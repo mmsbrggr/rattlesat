@@ -22,6 +22,9 @@ const REDUCTION_STEP: u64 = 300;
 const PROBING_SHARE: u64 = 20;
 /// How much work goes into literals that symmetries may rule out.
 const DOUBTFUL_WORK: u64 = 50_000_000;
+/// How often symmetries are broken, and how much work there may be before the last time.
+const MOST_TIMES: u32 = 20;
+const REPEATING_WORK: u64 = 50_000_000;
 const PROBING_WORK: u64 = 1_000_000;
 /// Learned clauses with at most this glue may be worth telling other workers. How many are told is up to them.
 const SHARED_GLUE: u32 = 10;
@@ -405,19 +408,31 @@ impl Search {
         let (mut kernel, mut parts) = Engine::begin(kernel, parts)?.open();
         clean(&mut kernel, self.variables);
         kernel.compact();
-        if let Some(broken) = break_symmetries(&mut kernel, self.variables) {
+        // The new clauses and what follows from them may bring new symmetries to light (Anders, Codel and Heule).
+        let limit = parts.work().wrapping_add(REPEATING_WORK);
+        let mut times = 0u32;
+        let mut is_small = true;
+        'repeat: while is_small && times < MOST_TIMES && parts.work() < limit {
+            let Some(broken) = break_symmetries(&mut kernel, self.variables) else {
+                if times == 0 {
+                    return Ok((kernel, parts));
+                }
+                break;
+            };
+            times += 1;
+            is_small = broken.is_small;
             parts.add_work(broken.work);
-            self.counts.symmetries = broken.symmetries;
-            self.counts.breaking = broken.clauses;
-            if broken.clauses > 0 {
-                (kernel, parts) = self.try_doubtful(Engine::begin(kernel, parts)?, &broken.doubtful)?.open();
-                clean(&mut kernel, self.variables);
-                kernel.compact();
+            self.counts.symmetries = self.counts.symmetries.wrapping_add(broken.symmetries);
+            self.counts.breaking = self.counts.breaking.wrapping_add(broken.clauses);
+            if broken.clauses == 0 {
+                break;
             }
-            // Afterwards, since the new clauses may not be symmetric.
-            (kernel, parts) = self.solve_parities(kernel, parts)?;
+            (kernel, parts) = self.try_doubtful(Engine::begin(kernel, parts)?, &broken.doubtful)?.open();
+            clean(&mut kernel, self.variables);
+            kernel.compact();
         }
-        Ok((kernel, parts))
+        // Afterwards, since the new clauses may not be symmetric.
+        self.solve_parities(kernel, parts)
     }
 
     /// Adds what is short and follows from the parity constraints. The work so far buys no other simplification.

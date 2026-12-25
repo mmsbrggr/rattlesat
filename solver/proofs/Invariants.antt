@@ -67,6 +67,7 @@ from Rattle.solver.crate.given use
     probe-impl-Prober-probe-given,
     probe-try_simple-given,
     search-impl-Search-advance-given,
+    search-impl-Search-break_symmetries-given,
     search-impl-Search-try_doubtful-given,
     search-impl-Search-vivify-given,
     search-spare_places-given,
@@ -369,6 +370,12 @@ factor-impl-Factorer-replace = record {
   definition-measure = λ now. 2 ^ 64 - now.i;
   remove-2-measure = λ now. length now.gone;
   touched-measure = λ now. length now.touched;
+}
+
+abbrev pub search-impl-Search-break_symmetries {𝓁} : search-impl-Search-break_symmetries-given {𝓁, _}
+search-impl-Search-break_symmetries = record {
+  repeat = λ now. (now.kernel.problem ≡ now.args.kernel.problem) × SamePace now.args.self.old now.self.old;
+  repeat-measure = λ now. 2 ^ 32 - now.times;
 }
 
 abbrev pub search-impl-Search-try_doubtful {𝓁} : search-impl-Search-try_doubtful-given {𝓁, _}

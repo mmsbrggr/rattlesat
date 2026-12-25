@@ -44,7 +44,9 @@ Some of these steps change the set of satisfying assignments, so an assignment f
 
 ## Symmetries
 
-Some formulas stay the same when certain variables trade places, such as the pigeons in the pigeonhole problem. Before the first simplification, the solver turns the formula into a graph (`graph.rt`), searches for symmetries of that graph (`partition.rt`, `symmetry.rt`) and chooses which ones to break (`leaders.rt`). For each symmetry, the kernel checks that it maps every clause to another clause, and then adds short clauses that exclude some of the symmetric assignments. If the formula was satisfiable, it stays satisfiable.
+Some formulas stay the same when certain variables trade places, such as the pigeons in the pigeonhole problem. Before the first simplification, the solver turns the formula into a graph (`graph.rt`), searches for symmetries of that graph (`partition.rt`, `symmetry.rt`) and chooses which ones to break (`leaders.rt`). It starts with clauses that exclude each other, such as those for the vertices of a clique in a graph colouring (`cliques.rt`). For each symmetry, the kernel checks that it maps every clause to another clause, and then adds short clauses that exclude some of the symmetric assignments. If the formula was satisfiable, it stays satisfiable.
+
+The new clauses and what follows from them can bring out further symmetries. Unless the formula is large, the solver repeats this until it finds none or reaches a limit. Each time, the kernel checks the symmetries against all clauses that it has at that point, including those it added before.
 
 ## Parity constraints
 

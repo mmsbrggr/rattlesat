@@ -16,6 +16,8 @@ use kernel::{Kernel, negated};
 const LEAST_WORK: u64 = 20_000_000;
 const SHARE: u64 = 40;
 const MOST_WORK: u64 = 200_000_000;
+/// How many neighbours a small graph has at most. Otherwise, refining it anew costs more than further symmetries give.
+const SMALL: u64 = 1_000_000;
 /// How many literals are tried in vain for one leader, and how often a try goes on with another cell.
 const MOST_FAILURES: u32 = 8;
 const MOST_CHOICES: u32 = 200;
@@ -29,6 +31,8 @@ pub struct Broken {
     pub clauses: u64,
     /// Literals that may well fail now, in the order in which to try them.
     pub doubtful: Vec<u32>,
+    /// Whether it is cheap to look for more.
+    pub is_small: bool,
     pub work: u64,
 }
 
@@ -100,6 +104,7 @@ pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
 {
     let graph = Graph::new(kernel, variables)?;
     let read = graph.clauses_read();
+    let is_small = graph.size() <= SMALL;
     for &double in &graph.doubles {
         // This fails if they only have the same hash.
         if !kernel.remove(double.clause, &[double.other]) {
@@ -118,7 +123,7 @@ pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
     }
     let symmetries = finder.symmetries.len() as u64;
     let clauses = doubtful.len().wrapping_sub(finder.orbits.len()) as u64;
-    Some(Broken { symmetries, clauses, doubtful, work: finder.work().wrapping_add(read) })
+    Some(Broken { symmetries, clauses, doubtful, is_small, work: finder.work().wrapping_add(read) })
 }
 
 fn find(graph: Graph) -> Option<Finder> {

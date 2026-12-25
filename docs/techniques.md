@@ -40,6 +40,7 @@ These are the techniques that RattleSAT uses, the files that implement them, and
 |---|---|---|
 | Finding symmetries | [`partition.rt`](../solver/src/partition.rt), [`symmetry.rt`](../solver/src/symmetry.rt) | [Darga et al. 2008](https://doi.org/10.1145/1391469.1391509) (saucy), [McKay and Piperno 2014](https://doi.org/10.1016/j.jsc.2013.09.003) |
 | Breaking symmetries | [`leaders.rt`](../solver/src/leaders.rt), [`symmetry.rt`](../kernel/src/symmetry.rt) in the kernel | [Devriendt et al. 2016](https://doi.org/10.1007/978-3-319-40970-2_8) (BreakID), [Anders et al. 2026](https://doi.org/10.1613/jair.1.18744) (Satsuma), [Anders et al. 2026](https://doi.org/10.1007/978-3-032-22752-2_5) (orbitopal fixing) |
+| Cliques first, breaking symmetries repeatedly | [`cliques.rt`](../solver/src/cliques.rt), [`search.rt`](../solver/src/search.rt) | [Anders et al. 2026](https://doi.org/10.4230/LIPIcs.SAT.2026.4) (Satsuma) |
 | Parity constraints, Gaussian elimination | [`parity.rt`](../solver/src/parity.rt) | [Soos et al. 2009](https://doi.org/10.1007/978-3-642-02777-2_24) (CryptoMiniSat) |
 | Sharing clauses between threads | [`worker.rt`](../solver/src/worker.rt), [`exchange.rt`](../solver/src/exchange.rt) | [Hamadi et al. 2009](https://doi.org/10.3233/SAT190070) (ManySAT), Plingeling |
 

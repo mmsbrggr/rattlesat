@@ -24,9 +24,7 @@ from Rattle.solver.crate.needs use
     prover-impl-Prover-begin-returns-goal,
     search-impl-Search-advance-returns-in-Err-goal,
     search-impl-Search-advance-search-preserved-goal,
-    search-impl-Search-break_symmetries-returns-goal,
-    search-impl-Search-break_symmetries-returns-in_err-begin-2-clause-refuted-goal,
-    search-impl-Search-break_symmetries-returns-in_err-kernel-clause-refuted-goal,
+    search-impl-Search-break_symmetries-repeat-preserved-goal,
     search-impl-Search-break_symmetries-returns-in_err-try_doubtful-clause-refuted-goal,
     search-impl-Search-restart-returns-clause-falls-goal,
     search-impl-Search-solve_parities-returns-goal,
@@ -214,64 +212,24 @@ search-impl-Search-advance-returns-in-Err known =
       (known.propagate-outcome.ensures.value.0 ∙ known.search.invariant.0)
       (known.tidy.ensures.refuted _ known.in-Err.is)
 
-pub search-impl-Search-break_symmetries-returns-in_err-begin-2-clause-refuted {𝓁} :
-    search-impl-Search-break_symmetries-returns-in_err-begin-2-clause-refuted-goal {𝓁}
-search-impl-Search-break_symmetries-returns-in_err-begin-2-clause-refuted known =
-    let begun = (known.begin.ensures.value _ known.in_ok-begin.is).0 in
-    handed_on
-      (known.break_symmetries.ensures.value ∙ known.compact.ensures.value ∙ known.clean.ensures.value
-        ∙ known.open-kernel.ensures.value.0 ∙ begun)
-      (known.begin-then-clauses-gt0.ensures.refuted _ known.in_err-begin-2.is)
+pub search-impl-Search-break_symmetries-repeat-preserved {𝓁} :
+    search-impl-Search-break_symmetries-repeat-preserved-goal {𝓁}
+search-impl-Search-break_symmetries-repeat-preserved known =
+    let before = known.repeat.invariant in
+    let begun = (known.begin-then-work-limit.ensures.value _ known.in_ok-begin-2.is).0 in
+    let pace = known.try_doubtful.ensures.pace in
+    (known.compact-then-work-limit.ensures.value ∙ known.clean-then-work-limit.ensures.value
+        ∙ known.open-kernel-then-work-limit.ensures.value.0
+        ∙ known.try_doubtful.ensures.value _ known.in_ok-try_doubtful.is
+        ∙ begun ∙ known.break_symmetries-broken.ensures.value ∙ before.0,
+      grind_qf only (pace, before.1))
 
 pub search-impl-Search-break_symmetries-returns-in_err-try_doubtful-clause-refuted {𝓁} :
     search-impl-Search-break_symmetries-returns-in_err-try_doubtful-clause-refuted-goal {𝓁}
 search-impl-Search-break_symmetries-returns-in_err-try_doubtful-clause-refuted known =
-    let begun = (known.begin.ensures.value _ known.in_ok-begin.is).0 in
-    let same = known.break_symmetries.ensures.value ∙ known.compact.ensures.value ∙ known.clean.ensures.value
-        ∙ known.open-kernel.ensures.value.0 ∙ begun in
-    let again = (known.begin-then-clauses-gt0.ensures.value _ known.in_ok-begin-2.is).0 in
-    handed_on (again ∙ same) (known.try_doubtful.ensures.refuted _ known.in_err-try_doubtful.is)
-
-pub search-impl-Search-break_symmetries-returns-in_err-kernel-clause-refuted {𝓁} :
-    search-impl-Search-break_symmetries-returns-in_err-kernel-clause-refuted-goal {𝓁}
-search-impl-Search-break_symmetries-returns-in_err-kernel-clause-refuted known =
-    let begun = (known.begin.ensures.value _ known.in_ok-begin.is).0 in
-    let same = known.break_symmetries.ensures.value ∙ known.compact.ensures.value ∙ known.clean.ensures.value
-        ∙ known.open-kernel.ensures.value.0 ∙ begun in
-    let joined : known.if-clauses-gt0.kernel.problem ≡ known.borrow-break_symmetries.new.problem =
-        elim known.if-clauses-gt0.branch [
-          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.compact-then-clauses-gt0.ensures.value
-              ∙ way.clean-then-clauses-gt0.ensures.value ∙ way.open-kernel-then-clauses-gt0.ensures.value.0
-              ∙ way.try_doubtful.ensures.value _ way.in_ok-try_doubtful.is
-              ∙ (way.begin-then-clauses-gt0.ensures.value _ way.in_ok-begin-2.is).0
-          | inr way ↦ ap (λ it. it.problem) way.kernel-is
-        ] in
-    handed_on (joined ∙ same) (known.solve_parities-kernel.ensures.refuted _ known.in_err-kernel.is)
-
-pub search-impl-Search-break_symmetries-returns {𝓁} : search-impl-Search-break_symmetries-returns-goal {𝓁}
-search-impl-Search-break_symmetries-returns known it is =
-    let begun = (known.begin.ensures.value _ known.in_ok-begin.is).0 in
-    let same = known.break_symmetries.ensures.value ∙ known.compact.ensures.value ∙ known.clean.ensures.value
-        ∙ known.open-kernel.ensures.value.0 ∙ begun in
-    let joined : known.after-match-break_symmetries.kernel.problem ≡ known.borrow-break_symmetries.new.problem =
-        elim known.after-match-break_symmetries.branch [
-          | inl way ↦
-              let inner : way.if-clauses-gt0.kernel.problem ≡ known.borrow-break_symmetries.new.problem =
-                  elim way.if-clauses-gt0.branch [
-                    | inl then ↦ ap (λ it. it.problem) then.kernel-is ∙ then.compact-then-clauses-gt0.ensures.value
-                        ∙ then.clean-then-clauses-gt0.ensures.value
-                        ∙ then.open-kernel-then-clauses-gt0.ensures.value.0
-                        ∙ then.try_doubtful.ensures.value _ then.in_ok-try_doubtful.is
-                        ∙ (then.begin-then-clauses-gt0.ensures.value _ then.in_ok-begin-2.is).0
-                    | inr then ↦ ap (λ it. it.problem) then.kernel-is
-                  ] in
-              ap (λ it. it.problem) way.kernel-is
-                ∙ way.solve_parities-kernel.ensures.value _ way.in_ok-kernel.is ∙ inner
-          | inr way ↦ ap (λ it. it.problem) way.kernel-is
-        ] in
-    let first : it.0 ≡ known.after-match-break_symmetries.kernel = cc is in
-    ap (λ it. it.problem) first ∙ joined ∙ same
-
+    let begun = (known.begin-then-work-limit.ensures.value _ known.in_ok-begin-2.is).0 in
+    let same = begun ∙ known.break_symmetries-broken.ensures.value ∙ known.repeat.invariant.0 in
+    handed_on same (known.try_doubtful.ensures.refuted _ known.in_err-try_doubtful.is)
 -- ---- The formula stays while clauses are removed and shortened
 
 pub search-impl-Search-solve_parities-returns {𝓁} : search-impl-Search-solve_parities-returns-goal {𝓁}
