@@ -2,13 +2,14 @@
 
 from Prim.Native.Nat use suc, zero
 from Rattle.formula.specs use is_true, satisfies_clause
+from Rattle.formula.specs.Lemmas.Lists use below_or
 from Rattle.formula.specs.Lemmas.Literals use negated_near, negated_true
 from Rattle.kernel.specs use
     Added, Contains, Defined, Everywhere, Keeps, Listed, Satisfied, Shaped, below, literals_at, negated, negations
 from RattleGenerated.Prelude use
     Bool, List, Some, [], cond, eqb, false, inl, inr, length, not, refl, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
     ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌
-from Rattle.kernel.crate.proofs.Memory use below_first, below_is, below_or, everywhere_more
+from Rattle.kernel.crate.proofs.Memory use below_first, below_is, everywhere_more
 from native.List use get_elem?, get_or, get_or-append, get_or-append_right
 from std.List use append_assoc
 from std.Path use ap, sym, ◌∙◌

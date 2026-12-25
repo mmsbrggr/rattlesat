@@ -1,5 +1,6 @@
 -- What other crates may cite.
 
+pub mod Clauses
 pub mod Lists
 pub mod Literals
 pub mod Truth

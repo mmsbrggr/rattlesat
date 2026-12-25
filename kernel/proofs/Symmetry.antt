@@ -4,7 +4,7 @@ from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take, same_or_not
 from Rattle.formula.specs use is_true, satisfies_clause
 from Rattle.formula.specs.Lemmas.Literals use negated_true
-pub from Rattle.formula.specs.Lemmas.Lists use get_elem?-get_or
+from Rattle.formula.specs.Lemmas.Lists use get_elem?-get_or
 from Rattle.formula.specs.Lemmas.Lists use at_push, at_taken
 from Rattle.formula.specs.Lemmas.Truth use true_or_false
 from Rattle.kernel.crate.proofs.Logic use Passed, passed_one, satisfied_by, true_literal

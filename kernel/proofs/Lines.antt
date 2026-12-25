@@ -2,12 +2,14 @@
 
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.formula.specs.Lemmas.Clauses use has_cases, same
+from Rattle.formula.specs.Lemmas.Lists use marked_before, marks_more
 from Rattle.formula.specs.Lemmas.Literals use negated_other, negated_twice
 from Rattle.formula.specs.Lemmas.Truth use either, never_both, true_or_false
 from Rattle.formula.specs.Proof use code_within, has, has_repeats, is_always_true
 from Rattle.kernel.crate.proofs.Checker use fair_within
-from Rattle.kernel.crate.proofs.Propagation use contains_has, has_cases, has_contains, same
-from Rattle.kernel.crate.proofs.Logic use marked_before, marks_more
+from Rattle.kernel.crate.proofs.Propagation use contains_has, has_contains
+
 from Rattle.kernel.specs use negated
 from Rattle.kernel.specs.Back use AreOpen, Closed
 from RattleGenerated.Prelude use

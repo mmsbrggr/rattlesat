@@ -1,10 +1,10 @@
 -- What the kernel's steps mean. None of it cites a goal.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take, same_or_not
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take
 from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
 pub from Rattle.formula.specs.Lemmas.Literals use negated_is, negated_true
-from Rattle.formula.specs.Lemmas.Lists use some_same
+from Rattle.formula.specs.Lemmas.Lists use marked_before, some_same, still_marked
 from Rattle.formula.specs.Lemmas.Truth use and_both, both, either
 from Rattle.kernel.specs use
     Added, Agree, ClauseAt, Contains, Entails, Grows, Keeps, Listed, Models, Poured, Refuted, Satisfied,
@@ -13,7 +13,7 @@ from RattleGenerated.Prelude use
     Bool, List, Option, Some, [], cond, eqb, false, inl, inr, length, not, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
     ◌-◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
 from Rattle.kernel.crate.proofs.Memory use below_first, passes_at
-from native.List use get_elem?, get_or, get_or-set-ne, get_or-set_same, set
+from native.List use get_elem?, get_or, set
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Literals
@@ -66,34 +66,6 @@ all_false assignment clause fails literal (at, found) =
       let so = satisfied_by assignment clause at literal found holds in absurd (grind only (so, fails))
 
 -- ---- Marks
-
-pub marks_more : (marks : List Bool) (literal : ℕ) → literal < length marks → Grows marks (set marks literal true)
-marks_more marks literal within other marked = elim (same_or_not literal other) [
-  | inl same ↦
-    ap (λ it. get_or (set marks literal true) it false) (sym same) ∙ get_or-set_same marks literal true false within
-  | inr differs ↦ get_or-set-ne marks literal other true false differs ∙ marked
-]
-
-pub marked_before : (marks : List Bool) (literal other : ℕ)
-    → get_or (set marks literal true) other false ≡ true
-    → (literal ≡ other) ⊎ (get_or marks other false ≡ true)
-marked_before marks literal other marked = elim (same_or_not literal other) [
-  | inl same ↦ inl same
-  | inr differs ↦ inr (sym (get_or-set-ne marks literal other true false differs) ∙ marked)
-]
-
-pub still_marked : (marks : List Bool) (literal other : ℕ)
-    → literal < length marks
-    → get_or (set marks literal false) other false ≡ true
-    → (literal ≢ other) × (get_or marks other false ≡ true)
-still_marked marks literal other within marked = elim (same_or_not literal other) [
-  | inl same ↦
-    let cleared : get_or (set marks literal false) other false ≡ false =
-      ap (λ it. get_or (set marks literal false) it false) (sym same)
-      ∙ get_or-set_same marks literal false false within in
-    absurd (grind only (cleared, marked))
-  | inr differs ↦ (differs, sym (get_or-set-ne marks literal other false false differs) ∙ marked)
-]
 
 -- ---- Members
 

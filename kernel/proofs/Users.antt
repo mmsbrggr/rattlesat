@@ -3,9 +3,9 @@
 
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, same_or_not, swap_moves
-from Rattle.formula.specs.Lemmas.Lists use at_push, some_same
+from Rattle.formula.specs.Lemmas.Lists use at_push, marked_before, some_same, still_marked
 from Rattle.formula.specs.Lemmas.Truth use never_both
-from Rattle.kernel.crate.proofs.Logic use marked_before, still_marked
+
 from Rattle.kernel.crate.proofs.Memory use Alike, literals_same, part_is, word_is, word_set
 from Rattle.kernel.crate.proofs.Needed use block_first, block_literals, marked_within, same_literals, same_word
 from Rattle.kernel.specs use

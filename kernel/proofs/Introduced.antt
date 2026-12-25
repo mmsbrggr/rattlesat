@@ -1,6 +1,7 @@
 -- What a checker has while `Kernel::define` adds its clauses. None of it cites a goal.
 
 from Prim.Native.Nat use suc, zero
+from Rattle.formula.specs.Lemmas.Clauses use has_cases, has_first, has_more
 from Rattle.formula.specs.Lemmas.Literals use negated_twice
 from Rattle.formula.specs.Lemmas.Truth use never_both, true_or_false
 from Rattle.formula.specs.Proof use
@@ -8,7 +9,7 @@ from Rattle.formula.specs.Proof use
 from Rattle.kernel.crate.proofs.Checker use in_pair, knows_added, knows_past
 from Rattle.kernel.crate.proofs.Logic use negated_is
 from Rattle.kernel.crate.proofs.Memory use below_first, below_is, below_more
-from Rattle.kernel.crate.proofs.Propagation use contains_has, has_cases, has_first, has_more
+from Rattle.kernel.crate.proofs.Propagation use contains_has
 from Rattle.kernel.specs use Contains, below, negated, negations
 from Rattle.kernel.specs.Proof use Knows, copies
 from RattleGenerated.Prelude use

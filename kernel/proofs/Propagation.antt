@@ -3,8 +3,11 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
 from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
+from Rattle.formula.specs.Lemmas.Clauses use
+    Within, all_is_within, has_cases, has_first, has_more, has_true, is_within_all, resolved_true, within_more,
+    within_true
 from Rattle.formula.specs.Lemmas.Literals use negated_twice
-from Rattle.formula.specs.Lemmas.Truth use and_both, both, either, or_left, or_right, true_or_false
+from Rattle.formula.specs.Lemmas.Truth use and_both, both, or_left, true_or_false
 from Rattle.formula.specs.Proof use has, is_within
 from Rattle.kernel.crate.proofs.Logic use decide, keeps_more, negated_is, negated_true
 from Rattle.kernel.crate.proofs.Users use Collected, collected_all
@@ -19,25 +22,6 @@ from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Literals of a clause
 
-pub same : (one other : ℕ) → eqb one other ≡ true → one ≡ other
-same one other is = grind only is
-
-pub itself : (one : ℕ) → eqb one one ≡ true
-itself one = grind
-
-pub has_first : (literal : ℕ) (rest : List ℕ) → has literal (literal ∷ rest) ≡ true
-has_first literal rest = or_left (eqb literal literal) (has literal rest) (itself literal)
-
-pub has_more : (literal first : ℕ) (rest : List ℕ) → has literal rest ≡ true → has literal (first ∷ rest) ≡ true
-has_more literal first rest is = or_right (eqb literal first) (has literal rest) is
-
-pub has_cases : (literal first : ℕ) (rest : List ℕ)
-    → has literal (first ∷ rest) ≡ true → (literal ≡ first) ⊎ (has literal rest ≡ true)
-has_cases literal first rest is = elim (either (eqb literal first) (has literal rest) is) [
-  | inl here ↦ inl (same literal first here)
-  | inr later ↦ inr later
-]
-
 pub contains_has : (literal : ℕ) (clause : List ℕ) → Contains literal clause → has literal clause ≡ true
 contains_has literal [] (at, found) = absurd (omega only (at_bound [] at found))
 contains_has literal (first ∷ rest) (zero, found) =
@@ -49,30 +33,6 @@ has_contains _ [] never = absurd (grind_qf only never)
 has_contains literal (first ∷ rest) is = elim (has_cases literal first rest is) [
   | inl here ↦ (0, ap Some (sym here))
   | inr later ↦ let (at, found) = has_contains literal rest later in (suc at, found)
-]
-
-abbrev pub Within : (one other : List ℕ) → Type 0
-Within one other = (literal : ℕ) → has literal one ≡ true → has literal other ≡ true
-
-pub is_within_all : (one other : List ℕ) → Within one other → is_within one other ≡ true
-is_within_all [] _ _ = refl
-is_within_all (first ∷ rest) other within =
-    and_both (has first other) (is_within rest other) (within first (has_first first rest))
-      (is_within_all rest other λ literal is. within literal (has_more literal first rest is))
-
-pub all_is_within : (one other : List ℕ) → is_within one other ≡ true → Within one other
-all_is_within [] _ _ _ never = absurd (grind_qf only never)
-all_is_within (first ∷ rest) other is literal found =
-    let (here, later) = both (has first other) (is_within rest other) is in
-    elim (has_cases literal first rest found) [
-      | inl same ↦ ap (λ it. has it other) same ∙ here
-      | inr more ↦ all_is_within rest other later literal more
-    ]
-
-pub within_more : (literal : ℕ) (wrong more : List ℕ) → Within wrong more → Within (literal ∷ wrong) (literal ∷ more)
-within_more literal wrong more within other is = elim (has_cases other literal wrong is) [
-  | inl here ↦ ap (λ it. has it (literal ∷ more)) here ∙ has_first literal more
-  | inr later ↦ has_more other literal more (within other later)
 ]
 
 -- ---- Propagation
@@ -300,42 +260,6 @@ derives_clash memory is_fixed literal one other =
 
 -- ---- What it means
 
-has_true : (assignment : ℕ → Bool) (literal : ℕ) (clause : List ℕ)
-    → has literal clause ≡ true
-    → is_true assignment literal ≡ true
-    → satisfies_clause assignment clause ≡ true
-has_true _ _ [] never _ = absurd (grind_qf only never)
-has_true assignment literal (first ∷ rest) is so = elim (has_cases literal first rest is) [
-  | inl here ↦ or_left (is_true assignment first) (satisfies_clause assignment rest)
-      (ap (is_true assignment) (sym here) ∙ so)
-  | inr later ↦ or_right (is_true assignment first) (satisfies_clause assignment rest)
-      (has_true assignment literal rest later so)
-]
-
-within_true : (assignment : ℕ → Bool) (one other : List ℕ)
-    → Within one other
-    → satisfies_clause assignment one ≡ true
-    → satisfies_clause assignment other ≡ true
-within_true _ [] _ _ never = absurd (grind_qf only never)
-within_true assignment (first ∷ rest) other within so =
-    elim (either (is_true assignment first) (satisfies_clause assignment rest) so) [
-      | inl here ↦ has_true assignment first other (within first (has_first first rest)) here
-      | inr later ↦ within_true assignment rest other (λ literal is. within literal (has_more literal first rest is)) later
-    ]
-
-split : (assignment : ℕ → Bool) (literal : ℕ) (wrong : List ℕ)
-    → satisfies_clause assignment (literal ∷ wrong) ≡ true
-    → satisfies_clause assignment (negated literal ∷ wrong) ≡ true
-    → satisfies_clause assignment wrong ≡ true
-split assignment literal wrong one other =
-    elim (either (is_true assignment literal) (satisfies_clause assignment wrong) one) [
-      | inr it ↦ it
-      | inl so ↦ elim (either (is_true assignment (negated literal)) (satisfies_clause assignment wrong) other) [
-        | inr it ↦ it
-        | inl never ↦ absurd (grind_qf only (negated_true assignment literal, so, never))
-      ]
-    ]
-
 -- A model makes one of the wrong literals true.
 pub derives_true : (assignment : ℕ → Bool) (memory : List ℕ) (is_fixed : List Bool) (wrong : List ℕ)
     → Models assignment memory is_fixed
@@ -355,11 +279,11 @@ derives_true assignment memory is_fixed wrong (all, fixed) (implies at literal _
     let one = within_true assignment (literals_at memory at) (literal ∷ wrong)
       (all_is_within (literals_at memory at) (literal ∷ wrong) is) (all at marked) in
     let other = derives_true assignment memory is_fixed (negated literal ∷ wrong) (all, fixed) rest in
-    split assignment literal wrong one other
+    resolved_true assignment literal wrong one other
 derives_true assignment memory is_fixed wrong (all, fixed) (holds literal _ is rest) =
     let one = or_left (is_true assignment literal) (satisfies_clause assignment wrong) (fixed literal is) in
     let other = derives_true assignment memory is_fixed (negated literal ∷ wrong) (all, fixed) rest in
-    split assignment literal wrong one other
+    resolved_true assignment literal wrong one other
 
 -- ---- What `learn` and `refutes` need
 

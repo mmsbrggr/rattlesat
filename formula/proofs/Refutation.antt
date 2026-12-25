@@ -1,6 +1,7 @@
 -- Why a formula that has a proof in the sense of `specs/Proof.antt` has no model. None of it is about the solver.
 
 from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
+from Rattle.formula.specs.Lemmas.Clauses use all_is_within, has_true, resolved_true, same, within_true
 from Rattle.formula.specs.Lemmas.Literals use negated_is, negated_true
 from Rattle.formula.specs.Lemmas.Truth use and_both, both, either, or_left, or_right, true_or_false
 from Rattle.formula.specs.Proof use
@@ -16,37 +17,8 @@ neither : (one other : Bool) → (one || other) ≡ false → (one ≡ false) ×
 neither true _ never = absurd (grind_qf only never)
 neither false _ never = (refl, never)
 
-same : (one other : ℕ) → eqb one other ≡ true → one ≡ other
-same one other is = grind only is
-
 not_same : (one other : ℕ) → eqb one other ≡ false → one ≢ other
 not_same one other is = grind only is
-
--- A clause that has a true literal is satisfied.
-has_true : (assignment : ℕ → Bool) (literal : ℕ) (clause : List ℕ)
-    → has literal clause ≡ true
-    → is_true assignment literal ≡ true
-    → satisfies_clause assignment clause ≡ true
-has_true _ _ [] is _ = absurd (grind_qf only is)
-has_true assignment literal (first ∷ rest) is holds =
-    elim (either (eqb literal first) (has literal rest) is) [
-      | inl here ↦ or_left (is_true assignment first) (satisfies_clause assignment rest)
-          (ap (is_true assignment) (sym (same literal first here)) ∙ holds)
-      | inr later ↦ or_right (is_true assignment first) (satisfies_clause assignment rest)
-          (has_true assignment literal rest later holds)
-    ]
-
-within_true : (assignment : ℕ → Bool) (one other : List ℕ)
-    → is_within one other ≡ true
-    → satisfies_clause assignment one ≡ true
-    → satisfies_clause assignment other ≡ true
-within_true _ [] _ _ holds = absurd (grind_qf only holds)
-within_true assignment (literal ∷ rest) other within holds =
-    let (first, others) = both (has literal other) (is_within rest other) within in
-    elim (either (is_true assignment literal) (satisfies_clause assignment rest) holds) [
-      | inl here ↦ has_true assignment literal other first here
-      | inr later ↦ within_true assignment rest other others later
-    ]
 
 among_true : (assignment : ℕ → Bool) (clause : List ℕ) (clauses : List (List ℕ))
     → satisfies assignment clauses ≡ true
@@ -56,7 +28,8 @@ among_true _ _ [] _ never = absurd (grind_qf only never)
 among_true assignment clause (first ∷ rest) holds among =
     let (here, later) = both (satisfies_clause assignment first) (satisfies assignment rest) holds in
     elim (either (is_alike clause first) (is_among clause rest) among) [
-      | inl alike ↦ within_true assignment first clause (both (is_within clause first) (is_within first clause) alike).1 here
+      | inl alike ↦ within_true assignment first clause
+          (all_is_within first clause (both (is_within clause first) (is_within first clause) alike).1) here
       | inr more ↦ among_true assignment clause rest later more
     ]
 
@@ -84,17 +57,13 @@ pub refutes_true : (assignment : ℕ → Bool) (clauses : List (List ℕ)) (wron
     → Refutes clauses wrong
     → satisfies_clause assignment wrong ≡ true
 refutes_true assignment clauses _ holds (conflicts clause wrong among within) =
-    within_true assignment clause wrong within (among_true assignment clause clauses holds among)
+    within_true assignment clause wrong (all_is_within clause wrong within)
+      (among_true assignment clause clauses holds among)
 refutes_true assignment clauses _ holds (implies clause wrong literal among within more) =
-    let one = within_true assignment clause (literal ∷ wrong) within (among_true assignment clause clauses holds among) in
-    let other = refutes_true assignment clauses (negated literal ∷ wrong) holds more in
-    elim (either (is_true assignment literal) (satisfies_clause assignment wrong) one) [
-      | inr it ↦ it
-      | inl right ↦ elim (either (is_true assignment (negated literal)) (satisfies_clause assignment wrong) other) [
-        | inr it ↦ it
-        | inl never ↦ absurd (grind_qf only (negated_true assignment literal, right, never))
-      ]
-    ]
+    resolved_true assignment literal wrong
+      (within_true assignment clause (literal ∷ wrong) (all_is_within clause (literal ∷ wrong) within)
+        (among_true assignment clause clauses holds among))
+      (refutes_true assignment clauses (negated literal ∷ wrong) holds more)
 
 -- ---- Making the first literal true
 

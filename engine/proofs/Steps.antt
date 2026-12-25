@@ -2,7 +2,7 @@
 
 from Prim.Native.Nat use suc, zero
 from Rattle.engine.crate.proofs.Facts use
-    assigned_place, below_or, but_watched, false_negated, ground_reasoned, remains_fits, remains_itself, remains_twice,
+    assigned_place, but_watched, false_negated, ground_reasoned, remains_fits, remains_itself, remains_twice,
     remains_watched, same_twice, undone_fits, undone_frees, undone_keeps
 from Rattle.engine.specs use
     Extends, Fits, Free, Implies, IsFalse, IsReady, IsTrail, KnowsFixed, Teaches, Undone, Watched, nowhere, origin,
@@ -10,6 +10,7 @@ from Rattle.engine.specs use
 from Rattle.engine.types use
     analyze-Analyzer as Analyzer, analyze-Learned as Learned, propagate-Watch as Watch, trail-Trail as Trail
 from Rattle.formula.specs use given_by, is_true
+from Rattle.formula.specs.Lemmas.Lists use below_or
 from Rattle.formula.specs.Lemmas.Literals use negated_half
 from Rattle.kernel.specs use
     ClauseAt, Contains, Everywhere, HasNew, IsKernel, Marks, Refuted, Remains, RemainsBut, below, literals_at, mark,

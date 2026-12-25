@@ -22,6 +22,8 @@ pub mod Users
 
 from Prim.Native.Nat use suc
 from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.formula.specs.Lemmas.Clauses use has_first, has_more
+from Rattle.formula.specs.Lemmas.Lists use below_or, get_elem?-get_or, marks_more, still_marked
 from Rattle.kernel.crate.needs use
     impl-Kernel-facts-returns-goal, impl-Kernel-literals_of-returns-goal,
     impl-Kernel-new-returns-then-is_none-clause-full-goal, watch_other-returns-clause-kept-goal,
@@ -98,22 +100,22 @@ from Rattle.kernel.crate.proofs.Eliminate use
     settles_new, settles_none, settling_last, settling_one, skipped_again, skipped_never
 from Rattle.kernel.crate.proofs.Gaps use closing_first, closing_skip, moved, same_word, shifted, shifted_second
 from Rattle.kernel.crate.proofs.Logic use
-    all_false, entails_clause, keeps_more, keeps_accepted, none_poured, poured_clause, poured_fixed, keeps_fixed,
-    keeps_same, listed_added, listed_cleared, listed_popped, marks_more, passed_marked, passed_one, still_marked
+    all_false, entails_clause, keeps_accepted, keeps_fixed, keeps_more, keeps_same, listed_added, listed_cleared,
+    listed_popped, none_poured, passed_marked, passed_one, poured_clause, poured_fixed
 from Rattle.kernel.crate.proofs.Checker use
     copied_one, copies_appended, copies_removed, derived_alike, ending, in_pair, copies_more, told_again, told_alike,
     told_fixed, told_last, told_copy, told_from_one, told_learned, told_next, told_on, told_removed, same_before, untold
 from Rattle.kernel.crate.proofs.Propagation use
-    derived_on, derived_resolved, derived_started, derives_clash, derives_none, derives_fixed, derives_resolvent,
-    gathered, has_contains, has_first, has_more, keeps_derived, none_derived
+    derived_on, derived_resolved, derived_started, derives_clash, derives_fixed, derives_none, derives_resolvent,
+    gathered, has_contains, keeps_derived, none_derived
 from Rattle.kernel.crate.proofs.Lines use
     code_last, code_next, fits, once_one, open_pushed, opens_first, opens_last, opens_one, still_once_one
 from Rattle.kernel.specs.Proof use
     AreLast, Derives, Knows, before_of, copies, is_copy, learned, more_lines, removed as removed_line
 from Rattle.kernel.crate.proofs.Memory use
-    Same, added, below_append, below_is, below_more, carries_one, copies_one, copies_first, ends_within,
-    everywhere_first, literals_small, no_ends, literals_swapped, literals_watched, noted, part_is, passes_at, removed,
-    second_is_word, second_small, second_word_small, borrowed, literals_length, starts_at, within_end, word_is
+    Same, added, below_append, below_is, below_more, borrowed, carries_one, copies_first, copies_one, ends_within,
+    everywhere_first, literals_length, literals_small, literals_swapped, literals_watched, no_ends, noted, part_is,
+    passes_at, removed, second_is_word, second_small, second_word_small, starts_at, within_end, word_is
 from Rattle.kernel.crate.proofs.Parity use
     all_hold_more, all_hold_without, entries_less, entries_more, marked_back, merge_one, merge_opposite, merge_other, merge_same, says_all, says_both, says_never,
     splits_end, IsFirst, entails_one, entails_two, follow_more, follow_none, one_is, spelled_one, two_are
@@ -134,10 +136,9 @@ from Rattle.kernel.crate.proofs.Rebuild use
     brought,
     Repaired, fits_one, repaired_first, repaired_not, repaired_outside, repairs_all, repairs_first, repairs_one, returned
 from Rattle.kernel.crate.proofs.Symmetry use
-    Kept, all_more, among_rest, choosable_first, choosable_more, get_elem?-get_or, image_reset,
-    image_set, keeps_ordering, listed_mark, mark_added, marks_one, nothing_left, ordering_one, pair_checked,
-    preserved_first, preserved_less, preserved_more, reachable_first, reachable_more, stamped_one, symmetric,
-    take_shorter, unmoved_more, use_added
+    Kept, all_more, among_rest, choosable_first, choosable_more, image_reset, image_set, keeps_ordering, listed_mark,
+    mark_added, marks_one, nothing_left, ordering_one, pair_checked, preserved_first, preserved_less, preserved_more,
+    reachable_first, reachable_more, stamped_one, symmetric, take_shorter, unmoved_more, use_added
 from Rattle.kernel.crate.needs use
     lines-push_number-digits-init-goal, lines-push_number-digits-preserved-goal, lines-push_number-returns-goal,
     lines-tell_first-returns-then-are_distinct-clause-told-goal, lines-are_distinct-loop-literal-init-goal,
@@ -157,7 +158,6 @@ from Rattle.kernel.crate.needs use
     impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains-goal, is_refuted-loop-literal-preserved-goal,
     is_refuted-returns-else-negation-len-clause-complete-goal, open_all-loop-literal-preserved-goal,
     open_all-returns-then-literal-len-clause-all-goal, watch_other-returns-then-place-first-clause-watched-goal
-from Rattle.kernel.crate.proofs.Memory use below_or
 from Rattle.kernel.crate.proofs.Users use
     after_second, collected_all, collected_one, forced, has_new, no_more_one, remains_alike, remains_all,
     remains_others, remains_same, resolves_with, starts_with

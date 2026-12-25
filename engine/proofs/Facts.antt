@@ -7,7 +7,7 @@ from Rattle.engine.specs use
     Assigned, Fits, Free, Implies, IsGood, IsLevel, IsTrail, KnowsFixed, Levelled, OnTrail, Placed, Reasoned, Starting,
     Undone, Watched, nowhere, origin, value
 from Rattle.engine.types use propagate-Watch as Watch, trail-Origin as Origin, trail-Trail as Trail
-from Rattle.formula.specs.Lemmas.Lists use at_taken, get_elem?-get_or, some_same
+from Rattle.formula.specs.Lemmas.Lists use at_taken, below_or, get_elem?-get_or, some_same
 from Rattle.formula.specs.Lemmas.Literals use negated_half, negated_is, negated_other, negated_twice, same_variable
 from Rattle.kernel.specs use Contains, Remains, RemainsBut, SameLiterals, below, literals_at, mark, negated, word
 from RattleGenerated.Prelude use
@@ -17,9 +17,6 @@ from native.List use get_elem?, get_or, get_or-eq_default, get_or-set-ne, get_or
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Lists
-
-pub below_or : (one other : ℕ) → (one < other) ⊎ (other ≤ one)
-below_or one other = omega
 
 -- In front of another list, a list has the same items. The item behind it is new.
 pub at_push : {A : Type 0} (list : List A) (item : A) (at : ℕ) {found : A}

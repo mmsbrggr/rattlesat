@@ -4,13 +4,13 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_take, same_or_not, take_at
 from Rattle.engine.crate.proofs.Facts use
-    all_below, assigned_place, at_dropped, below_is, below_or, false_negated, in_pushed, in_rest, last_in, on_trail,
+    all_below, assigned_place, at_dropped, below_is, false_negated, in_pushed, in_rest, last_in, on_trail,
     origin_negated, same_origin, still_in, value_within
 from Rattle.engine.specs use
     Counts, Derives, Implies, IsTrail, KnowsFixed, OnTrail, Placed, Reasoned, Resolving, Sees, Starting, count_seen,
     latest, origin, value
 from Rattle.engine.types use trail-Trail as Trail
-from Rattle.formula.specs.Lemmas.Lists use at_taken, get_elem?-get_or, some_same
+from Rattle.formula.specs.Lemmas.Lists use at_taken, below_or, get_elem?-get_or, marked_before, marks_more, some_same
 from Rattle.formula.specs.Lemmas.Literals use negated_half, negated_twice, same_variable
 from Rattle.formula.specs.Lemmas.Truth use never_both, true_or_false
 from Rattle.kernel.specs use
@@ -31,20 +31,6 @@ from std.Path use ap, subst, sym, ◌∙◌
 pub mark_new : (marks : List Bool) (variable : ℕ) → variable < length marks
     → get_or (set marks variable true) variable false ≡ true
 mark_new marks variable small = get_or-set_same marks variable true false small
-
-pub mark_stays : (marks : List Bool) (variable other : ℕ) → variable < length marks
-    → get_or marks other false ≡ true → get_or (set marks variable true) other false ≡ true
-mark_stays marks variable other small marked = elim (same_or_not variable other) [
-  | inl same ↦ ap (λ it. get_or (set marks variable true) it false) (sym same) ∙ mark_new marks variable small
-  | inr differs ↦ get_or-set-ne marks variable other true false differs ∙ marked
-]
-
-pub mark_only : (marks : List Bool) (variable other : ℕ) → get_or (set marks variable true) other false ≡ true
-    → (variable ≡ other) ⊎ (get_or marks other false ≡ true)
-mark_only marks variable other marked = elim (same_or_not variable other) [
-  | inl same ↦ inl same
-  | inr differs ↦ inr (sym (get_or-set-ne marks variable other true false differs) ∙ marked)
-]
 
 -- ---- Places on the trail
 
@@ -245,7 +231,7 @@ Lists is_seen seen =
 pub lists_more : (is_seen : List Bool) (seen : List ℕ) (variable : ℕ) → variable < length is_seen
     → Lists is_seen seen → Lists (set is_seen variable true) (seen ++ [ variable ])
 lists_more is_seen seen variable small (listed, bounded) =
-    (λ other marked. elim (mark_only is_seen variable other marked) [
+    (λ other marked. elim (marked_before is_seen variable other marked) [
         | inl same ↦ subst (λ it. Contains it (seen ++ [ variable ])) same (last_in seen variable)
         | inr was ↦ still_in seen [ variable ] (listed other was)
       ],
@@ -350,16 +336,16 @@ seeing_one trail clause rest before marks seen count after literal is_trail halv
         | inr (_, is) ↦ omega only (few, is)
       ],
       λ other (at, found). part other (suc at, found),
-      λ other was. mark_stays marks variable other small_variable (grows other was),
+      λ other was. marks_more marks variable small_variable other (grows other was),
       λ other within its_above. elim (passed other within its_above) [
-        | inl marked ↦ inl (mark_stays marks variable (other / 2) small_variable marked)
+        | inl marked ↦ inl (marks_more marks variable small_variable (other / 2) marked)
         | inr left ↦ elim (in_rest left) [
           | inr later ↦ inr later
           | inl same ↦ inl (ap (λ it. get_or (set marks variable true) (it / 2) false) same
             ∙ mark_new marks variable small_variable)
         ]
       ],
-      λ other marked. elim (mark_only marks variable other marked) [
+      λ other marked. elim (marked_before marks variable other marked) [
         | inl same ↦ inr (literal, in_clause, same, above)
         | inr was ↦ only other was
       ],

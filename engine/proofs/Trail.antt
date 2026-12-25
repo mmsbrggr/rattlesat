@@ -3,13 +3,13 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, same_or_not
 from Rattle.engine.crate.proofs.Facts use
-    assigned_keeps, assigned_length, assigned_new, assigned_only, at_push, below_or, both_set, false_negated,
-    negated_below, origin_negated, true_negated, value_within
+    assigned_keeps, assigned_length, assigned_new, assigned_only, at_push, both_set, false_negated, negated_below,
+    origin_negated, true_negated, value_within
 from Rattle.engine.specs use
     Assigned, Free, IsLevel, IsTrail, KnowsFixed, Levelled, OnTrail, Placed, Starting, nowhere, origin, unset, value
 from Rattle.engine.types use trail-Origin as Origin, trail-Trail as Trail
 from Rattle.formula.specs use given_by, is_true
-from Rattle.formula.specs.Lemmas.Lists use at_taken, get_elem?-get_or
+from Rattle.formula.specs.Lemmas.Lists use at_taken, below_or, get_elem?-get_or
 from Rattle.formula.specs.Lemmas.Literals use negated_is, negated_other, negated_twice
 from Rattle.kernel.specs use mark, negated
 from RattleGenerated.Prelude use

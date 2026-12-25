@@ -4,11 +4,13 @@ from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set, same_or_not, swap_moves
 from Rattle.formula.specs use is_true, satisfies, satisfies_clause
 from Rattle.formula.specs.Clauses use are_smaller, end
+from Rattle.formula.specs.Lemmas.Lists use below_or
+from Rattle.formula.specs.Lemmas.Truth use both
 from Rattle.kernel.specs use
     Added, ClauseAt, Everywhere, Rearranged, Satisfied, Shaped, Small, below, end_of, literals_at, mark, word
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], false, inl, inr, length, ltb, refl, take, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌∷◌,
-    ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, Some, [], inl, inr, length, ltb, refl, take, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌,
+    ◌≤◌, ◌⊎◌
 from native.List use
     drop, drop-drop, drop-take, ext_get_or, get_elem?, get_elem?-eq-get_or, get_or-append, get_or-append_right,
     get_or-drop, get_or-eq_default, get_or-set-ne, get_or-set_same, get_or-take, length-append, length-drop,
@@ -86,9 +88,6 @@ literals_same one other at shaped shaped_other marked same agree =
       literal_is one at place within
       ∙ agree (at + 2 + place) omega (omega only within)
       ∙ sym (literal_is other at place within_other)
-
-pub below_or : (one other : ℕ) → (one < other) ⊎ (other ≤ one)
-below_or one other = omega
 
 -- What `after` has to share with `before`, if only the clause at one place was changed.
 abbrev Outside : (before : List ℕ) (at i : ℕ) → Type 0
@@ -730,14 +729,10 @@ carries_one before _ clause _ at lies (shaped, carries) adds =
 
 -- ---- Literals below a limit
 
-both_true : (one other : Bool) → (one && other) ≡ true → (one ≡ true) × (other ≡ true)
-both_true true _ holds = (refl, holds)
-both_true false _ never = absurd (grind only never)
-
 pub below_first : (limit literal : ℕ) (rest : List ℕ)
     → below limit (literal ∷ rest) ≡ true → (literal < limit) × (below limit rest ≡ true)
 below_first limit literal rest holds =
-    let (first, later) = both_true (ltb literal limit) (below limit rest) holds in (grind only first, later)
+    let (first, later) = both (ltb literal limit) (below limit rest) holds in (grind only first, later)
 
 pub below_is : (limit : ℕ) (clause : List ℕ) (at literal : ℕ)
     → below limit clause ≡ true
