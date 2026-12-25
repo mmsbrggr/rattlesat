@@ -4,7 +4,7 @@ This folder compares RattleSAT with other solvers and tests it on random formula
 
 ```sh
 bench/bench.py check      # small instances with known answers, takes seconds
-bench/bench.py setup      # builds the other solvers
+bench/bench.py setup      # builds the other solvers and the proof checkers
 bench/fuzz.py             # 2000 random formulas
 bench/bench.py run        # times the development instances, takes an hour
 bench/bench.py baseline   # the other solvers on all instances, takes hours

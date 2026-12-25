@@ -5,7 +5,7 @@
     bench/bench.py run                 # times RattleSAT on the development instances
     bench/bench.py baseline            # times MiniSat, CaDiCaL and Kissat on all instances
     bench/bench.py report FILE..       # tables from earlier runs
-    bench/bench.py setup               # builds the solvers that fuzz.py and the comparisons need
+    bench/bench.py setup               # builds these solvers, and the proof checkers for fuzz.py
 
 Each action also builds and downloads what it needs. --set and --solvers choose something else to run.
 """
