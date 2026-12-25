@@ -318,20 +318,40 @@ pub assigned_keeps : (before after : Trail) (literal reason level other : ℕ) �
       × (origin after.origins other ≡ origin before.origins other)
 assigned_keeps before after literal reason level other is_trail free assigned known =
     let (not_same, not_negated, not_variable) = assigned_differs before literal other is_trail free known in
-    let new : Origin = record { level = level; reason = reason; place = length before.literals } in
+    let new : Origin = record {
+        level = level; reason = reason; place = length before.literals; other = (origin after.origins literal).other } in
     (ap (λ it. value it other) assigned.0
       ∙ get_or-set-ne (set before.values literal 1) (negated literal) other 2 0 not_negated
       ∙ get_or-set-ne before.values literal other 1 0 not_same,
       ap (λ it. origin it other) assigned.1
       ∙ get_or-set-ne before.origins (literal / 2) (other / 2) new nowhere not_variable)
 
+-- `Assigned` holds, whatever the hint is.
+pub assigned_so : (before after : Trail) (literal reason level other : ℕ)
+    → length before.values ≡ 2 * length before.origins → Free before.values literal
+    → after.values ≡ set (set before.values literal 1) (negated literal) 2
+    → after.origins ≡ set before.origins (literal / 2) (record {
+        level = level; reason = reason; place = length before.literals; other = other })
+    → after.literals ≡ before.literals ++ [ literal ] → after.done ≡ before.done
+    → Assigned before literal reason level after
+assigned_so before after literal reason level other sized free values origins literals done =
+    let entry : ℕ → Origin = λ hint. record {
+      level = level; reason = reason; place = length before.literals; other = hint } in
+    let is : (origin after.origins literal).other ≡ other =
+      ap (λ it. (origin it literal).other) origins
+      ∙ ap (λ it. it.other)
+        (get_or-set_same before.origins (literal / 2) (entry other) nowhere (omega only (sized, free.0))) in
+    (values, origins ∙ ap (λ it. set before.origins (literal / 2) (entry it)) (sym is), literals, done)
+
 -- The literal itself.
 pub assigned_new : (before after : Trail) (literal reason level : ℕ) → IsTrail before
     → Free before.values literal → Assigned before literal reason level after
     → (value after.values literal ≡ 1) × (value after.values (negated literal) ≡ 2)
-      × (origin after.origins literal ≡ record { level = level; reason = reason; place = length before.literals })
+      × (origin after.origins literal ≡ record {
+        level = level; reason = reason; place = length before.literals; other = (origin after.origins literal).other })
 assigned_new before after literal reason level is_trail free assigned =
-    let new : Origin = record { level = level; reason = reason; place = length before.literals } in
+    let new : Origin = record {
+        level = level; reason = reason; place = length before.literals; other = (origin after.origins literal).other } in
     let sized = is_trail.0.0 in
     let below : literal < 2 * length before.origins = omega only (free.0, sized) in
     let negated_there : negated literal < length (set before.values literal 1) =

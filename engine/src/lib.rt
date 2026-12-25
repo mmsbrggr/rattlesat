@@ -21,7 +21,7 @@ pub mod trail;
 use core::marker::Model;
 
 use analyze::Analyzer;
-use checked::small;
+use checked::{NONE, small};
 use kernel::{Full, Kernel, negated};
 use notes::{TEMPORARY, glue_of, new_note};
 use order::Order;
@@ -378,7 +378,7 @@ impl<'a> Engine<'a> {
         if self.kernel.literals_of(learned.clause).len() >= 2 {
             self.watches.attach(&self.kernel, learned.clause);
         }
-        imply(&mut self.kernel, &mut self.trail, learned.literal, learned.clause);
+        imply(&mut self.kernel, &mut self.trail, learned.literal, learned.clause, NONE);
         Lesson::Learned(learned)
     }
 

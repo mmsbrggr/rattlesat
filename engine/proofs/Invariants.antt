@@ -2,9 +2,11 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.engine.crate.given use
-    analyze-arrange-given, analyze-impl-Analyzer-collect_implied-given, analyze-impl-Analyzer-count_levels-given,
-    analyze-impl-Analyzer-find_gone-given, analyze-impl-Analyzer-glue-given, analyze-impl-Analyzer-resolve-given,
-    analyze-impl-Analyzer-see-given, analyze-impl-Analyzer-shorten-given, analyze-impl-Analyzer-shrink_block-given,
+    analyze-arrange-given, analyze-impl-Analyzer-collect_implied-given, analyze-impl-Analyzer-collect_blocks-given,
+    analyze-impl-Analyzer-find_gone-given, analyze-impl-Analyzer-find_unmarked-given,
+    analyze-impl-Analyzer-glue-given, analyze-impl-Analyzer-note_failed-given, analyze-impl-Analyzer-resolve-given,
+    analyze-impl-Analyzer-see-given, analyze-impl-Analyzer-shorten-given, analyze-impl-Analyzer-shrink_along-given,
+    analyze-impl-Analyzer-shrink_block-given,
     analyze-impl-Analyzer-try_derive-given, analyze-impl-Analyzer-unmark-given, heap-impl-Heap-rescale-given,
     heap-impl-Heap-rise-given, heap-impl-Heap-sink-given, highest_level-given, impl-Engine-a-accept-given,
     impl-Engine-a-count_kept-given, impl-Engine-a-finish-given, order-impl-Order-bump-given,
@@ -42,8 +44,6 @@ analyze-impl-Analyzer-shrink_block = record {
     × Lists now.self.old.is_seen now.self.old.seen;
   find = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
     × Lists now.self.old.is_seen now.self.old.seen;
-  loop-other = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
-    × Lists now.self.old.is_seen now.self.old.seen × (1 ≤ now.open);
   gone = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
     × Lists now.self.old.is_seen now.self.old.seen;
   unmark = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
@@ -85,18 +85,32 @@ analyze-impl-Analyzer-collect_implied = record {
   follow = λ now.
     (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
     × Lists now.self.old.is_seen now.self.old.seen;
-  follow-measure = λ now. 2 ^ 64 - now.next;
-  gone = λ _. ⊤;
-  gone-measure = λ now. 2 ^ 64 - now.i;
+  follow-measure = λ now. now.steps_left;
+}
+
+abbrev pub analyze-impl-Analyzer-find_unmarked {𝓁} : analyze-impl-Analyzer-find_unmarked-given {𝓁, _}
+analyze-impl-Analyzer-find_unmarked = record {
+  look = λ _. ⊤;
+  look-measure = λ now. 2 ^ 64 - now.next;
+}
+
+abbrev pub analyze-impl-Analyzer-note_failed {𝓁} : analyze-impl-Analyzer-note_failed-given {𝓁, _}
+analyze-impl-Analyzer-note_failed = record {
+  failed = λ _. ⊤;
+  failed-measure = λ now. length now.self.path;
+}
+
+abbrev pub analyze-impl-Analyzer-shrink_along {𝓁} : analyze-impl-Analyzer-shrink_along-given {𝓁, _}
+analyze-impl-Analyzer-shrink_along = record {
   loop-other = λ now.
     (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
     × Lists now.self.old.is_seen now.self.old.seen;
 }
 
-abbrev pub analyze-impl-Analyzer-count_levels {𝓁} : analyze-impl-Analyzer-count_levels-given {𝓁, _}
-analyze-impl-Analyzer-count_levels = record {
-  levels = λ _. ⊤;
-  levels-measure = λ now. 2 ^ 64 - now.i;
+abbrev pub analyze-impl-Analyzer-collect_blocks {𝓁} : analyze-impl-Analyzer-collect_blocks-given {𝓁, _}
+analyze-impl-Analyzer-collect_blocks = record {
+  collect = λ _. ⊤;
+  collect-measure = λ now. 2 ^ 64 - now.i;
 }
 
 abbrev pub analyze-impl-Analyzer-unmark {𝓁} : analyze-impl-Analyzer-unmark-given {𝓁, _}
@@ -274,8 +288,6 @@ analyze-impl-Analyzer-glue = record {
 
 abbrev pub analyze-impl-Analyzer-find_gone {𝓁} : analyze-impl-Analyzer-find_gone-given {𝓁, _}
 analyze-impl-Analyzer-find_gone = record {
-  collect = λ now. length now.self.old.is_seen ≡ length now.args.self.old.is_seen;
-  collect-measure = λ now. 2 ^ 64 - now.i;
   blocks = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
     × Lists now.self.old.is_seen now.self.old.seen;
   blocks-measure = λ now. now.end;

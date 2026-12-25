@@ -178,7 +178,8 @@ assigned_is before after literal reason level is_trail free_literal assigned lev
     size : length after.literals ≡ length before.literals + 1
     size = ap length assigned.2 ∙ length-append before.literals [ literal ]
     new : Origin
-    new = record { level = level; reason = reason; place = length before.literals }
+    new = record {
+      level = level; reason = reason; place = length before.literals; other = (origin after.origins literal).other }
     sized : length after.values ≡ 2 * length after.origins
     sized = omega only (same, is_trail.0.0, ap length assigned.1, length-set before.origins (literal / 2) new)
     counted : 2 * length after.literals + unset after.values ≡ length after.values

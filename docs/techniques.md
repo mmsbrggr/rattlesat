@@ -9,9 +9,10 @@ These are the techniques that RattleSAT uses, the files that implement them, and
 | Clause learning, first unique implication point | [`analyze.rt`](../engine/src/analyze.rt) | [Marques-Silva and Sakallah 1999](https://doi.org/10.1109/12.769433) (GRASP) |
 | Two watched literals | [`propagate.rt`](../engine/src/propagate.rt) | [Moskewicz et al. 2001](https://doi.org/10.1109/DAC.2001.935565) (Chaff) |
 | Blocking literals | [`propagate.rt`](../engine/src/propagate.rt) | [MiniSat](https://github.com/niklasso/minisat) |
+| Reasons with two literals kept in the trail | [`trail.rt`](../engine/src/trail.rt) | [Kissat](https://github.com/arminbiere/kissat) |
 | Variable scores (VSIDS) | [`heap.rt`](../engine/src/heap.rt) | [Moskewicz et al. 2001](https://doi.org/10.1109/DAC.2001.935565), [Eén and Sörensson 2003](https://doi.org/10.1007/978-3-540-24605-3_37) (MiniSat) |
 | Variable queue (VMTF) | [`queue.rt`](../engine/src/queue.rt) | [Ryan 2004](https://summit.sfu.ca/item/2725) (Siege), [Biere and Fröhlich 2015](https://doi.org/10.1007/978-3-319-24318-4_29) |
-| Clause minimisation | [`analyze.rt`](../engine/src/analyze.rt) | [Sörensson and Biere 2009](https://doi.org/10.1007/978-3-642-02777-2_23) |
+| Clause minimisation | [`analyze.rt`](../engine/src/analyze.rt) | [Sörensson and Biere 2009](https://doi.org/10.1007/978-3-642-02777-2_23), [Van Gelder 2009](https://doi.org/10.1007/978-3-642-02777-2_15), [CaDiCaL](https://github.com/arminbiere/cadical) |
 | Clause shrinking | [`analyze.rt`](../engine/src/analyze.rt) | [Fleury and Biere 2021](https://doi.org/10.1007/978-3-030-80223-3_12) |
 | Rating learned clauses by glue | [`notes.rt`](../engine/src/notes.rt) | [Audemard and Simon 2009](https://www.ijcai.org/proceedings/2009/74) (Glucose) |
 | Phase saving | [`phases.rt`](../engine/src/phases.rt) | [Pipatsrisawat and Darwiche 2007](https://doi.org/10.1007/978-3-540-72788-0_28) |

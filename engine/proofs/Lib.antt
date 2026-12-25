@@ -11,8 +11,7 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, with_last
 from Rattle.engine.contracts use trail-Trail-invariant-as-written
 from Rattle.engine.crate.needs use
     analyze-arrange-level_of-its_level-requires-goal, analyze-arrange-returns-clause-remains-goal,
-    analyze-arrange-returns-goal, analyze-impl-Analyzer-collect_implied-invariant_of-self-2-goal,
-    analyze-impl-Analyzer-collect_implied-loop-other-preserved-2-goal,
+    analyze-arrange-returns-goal, analyze-impl-Analyzer-mark-invariant_of-self-2-goal,
     analyze-impl-Analyzer-learn-glue-glue-requires-goal, analyze-impl-Analyzer-learn-literals_of-requires-goal,
     analyze-impl-Analyzer-learn-returns-clause-learned-goal, analyze-impl-Analyzer-learn-returns-clause-remains-goal,
     analyze-impl-Analyzer-learn-shorten-requires-clause-unnamed-1-goal,
@@ -33,7 +32,7 @@ from Rattle.engine.crate.needs use
     analyze-impl-Analyzer-resolve-see-requires-clause-unnamed-1-goal,
     analyze-impl-Analyzer-see-loop-literal-preserved-2-goal, analyze-impl-Analyzer-see-loop-literal-preserved-goal,
     analyze-impl-Analyzer-shorten-in_bounds-value-goal, analyze-impl-Analyzer-shorten-reason_of-reason-requires-goal,
-    analyze-impl-Analyzer-shorten-remove-preserved-2-goal, analyze-impl-Analyzer-shrink_block-gone-init-goal,
+    analyze-impl-Analyzer-shorten-remove-preserved-2-goal,
     analyze-impl-Analyzer-try_derive-invariant_of-self-2-goal,
     analyze-impl-Analyzer-try_derive-invariant_of-self-goal,
     analyze-impl-Analyzer-try_derive-invariant_of-self-in_err-clause-goal,
@@ -83,6 +82,7 @@ from Rattle.engine.crate.needs use
     trail-impl-Trail-below_last-index-requires-goal, trail-impl-Trail-decide-cast-origin-goal,
     trail-impl-Trail-decide-in_bounds-value-2-goal, trail-impl-Trail-decide-invariant_of-self-goal,
     trail-impl-Trail-decide-overflow_add-origin-goal, trail-impl-Trail-decide-returns-clause-fewer-goal,
+    trail-impl-Trail-assign-returns-goal, trail-impl-Trail-decide-returns-goal,
     trail-impl-Trail-eliminate-in_bounds-value-2-goal, trail-impl-Trail-eliminate-invariant_of-self-goal,
     trail-impl-Trail-for_worker-invariant_of-result-goal, trail-impl-Trail-for_worker-loop-value-preserved-goal,
     trail-impl-Trail-grow-invariant_of-self-goal, trail-impl-Trail-is_free-returns-clause-not-goal,
@@ -102,7 +102,7 @@ from Rattle.engine.crate.proofs.Analyze use
     remains_literals, remains_marked, resolving_done, resolving_first, resolving_next, resolving_reason,
     resolving_skip, resolving_small, resolving_starts, resolving_step, seeing_one, seeing_skip, start_within, teaches
 from Rattle.engine.crate.proofs.Facts use
-    assigned_new, at_is, decided_fits, false_negated, fixed_fits, ground_fits, implied_fits, negated_below,
+    assigned_new, assigned_so, at_is, decided_fits, false_negated, fixed_fits, ground_fits, implied_fits, negated_below,
     remains_fits, remains_twice, undone_fits, values_same
 from Rattle.engine.crate.proofs.Steps use
     Extends, Passed, among_rest, assigned_length, below_is, clause_fits, conflict_here, extends_fits, extends_learned,
@@ -265,15 +265,30 @@ trail-impl-Trail-assign-invariant_of-self known =
     let after : TrailValue = record {
       values = known.borrow-deref_mut-2.new; origins = known.borrow-deref_mut-3.new; literals = known.borrow-push.new;
       starts = before.starts; done = before.done } in
-    let assigned : Assigned before known.args.literal known.args.reason (length before.starts) after = (
-      grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
-        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value),
-      grind_qf only (known.deref_mut-3.ensures.before, known.deref_mut-3.ensures.after, known.end-value-3,
-        known.len.ensures.value, known.len-2.ensures.value, known.variable_of.ensures.value),
-      known.push.ensures.value, refl) in
+    let assigned = assigned_so before after known.args.literal known.args.reason (length before.starts) known.args.other
+      it.sized.0 known.requires
+      (grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
+        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value))
+      (grind_qf only (known.deref_mut-3.ensures.before, known.deref_mut-3.ensures.after, known.end-value-3,
+        known.len.ensures.value, known.len-2.ensures.value, known.variable_of.ensures.value))
+      known.push.ensures.value refl in
     let is = assigned_last before after known.args.literal known.args.reason
       (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting) known.requires assigned refl in
     record { sized = is.0; counted = is.1; placed = is.2; on_trail = is.3; levelled = is.4; starting = is.5 }
+
+pub trail-impl-Trail-assign-returns {𝓁} : trail-impl-Trail-assign-returns-goal {𝓁}
+trail-impl-Trail-assign-returns known =
+    let before = known.args.self.old in
+    let after : TrailValue = record {
+      values = known.borrow-deref_mut-2.new; origins = known.borrow-deref_mut-3.new; literals = known.borrow-push.new;
+      starts = before.starts; done = before.done } in
+    rw known.end-self (assigned_so before after known.args.literal known.args.reason (length before.starts) known.args.other
+      known.ranges.self-invariant.sized.0 known.requires
+      (grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
+        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value))
+      (grind_qf only (known.deref_mut-3.ensures.before, known.deref_mut-3.ensures.after, known.end-value-3,
+        known.len.ensures.value, known.len-2.ensures.value, known.variable_of.ensures.value))
+      known.push.ensures.value refl)
 
 pub trail-impl-Trail-assign-returns-clause-fewer {𝓁} : trail-impl-Trail-assign-returns-clause-fewer-goal {𝓁}
 trail-impl-Trail-assign-returns-clause-fewer known =
@@ -314,17 +329,32 @@ trail-impl-Trail-decide-invariant_of-self known =
     let after : TrailValue = record {
       values = known.borrow-deref_mut-2.new; origins = known.borrow-deref_mut-3.new; literals = known.borrow-push-2.new;
       starts = known.borrow-push.new; done = before.done } in
-    let assigned : Assigned before known.args.literal 4294967295 (length before.starts + 1) after = (
-      grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
-        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value),
-      grind_qf only (known.deref_mut-3.ensures.before, known.deref_mut-3.ensures.after, known.end-value-3,
-        known.len.ensures.value, known.len-place.ensures.value, known.variable_of.ensures.value),
-      known.push-2.ensures.value, refl) in
+    let assigned = assigned_so before after known.args.literal 4294967295 (length before.starts + 1) 4294967295
+      it.sized.0 known.requires
+      (grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
+        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value))
+      (grind_qf only (known.deref_mut-3.ensures.before, known.deref_mut-3.ensures.after, known.end-value-3,
+        known.len.ensures.value, known.len-place.ensures.value, known.variable_of.ensures.value))
+      known.push-2.ensures.value refl in
     let starts : after.starts ≡ before.starts ++ [ length before.literals ] =
       grind_qf only (known.push.ensures.value, known.len-place.ensures.value) in
     let is = assigned_first before after known.args.literal 4294967295
       (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting) known.requires assigned starts in
     record { sized = is.0; counted = is.1; placed = is.2; on_trail = is.3; levelled = is.4; starting = is.5 }
+
+pub trail-impl-Trail-decide-returns {𝓁} : trail-impl-Trail-decide-returns-goal {𝓁}
+trail-impl-Trail-decide-returns known =
+    let before = known.args.self.old in
+    let after : TrailValue = record {
+      values = known.borrow-deref_mut-2.new; origins = known.borrow-deref_mut-3.new; literals = known.borrow-push-2.new;
+      starts = known.borrow-push.new; done = before.done } in
+    rw known.end-self (assigned_so before after known.args.literal 4294967295 (length before.starts + 1) 4294967295
+      known.ranges.self-invariant.sized.0 known.requires
+      (grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
+        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value))
+      (grind_qf only (known.deref_mut-3.ensures.before, known.deref_mut-3.ensures.after, known.end-value-3,
+        known.len.ensures.value, known.len-place.ensures.value, known.variable_of.ensures.value))
+      known.push-2.ensures.value refl)
 
 pub trail-impl-Trail-decide-returns-clause-fewer {𝓁} : trail-impl-Trail-decide-returns-clause-fewer-goal {𝓁}
 trail-impl-Trail-decide-returns-clause-fewer known =
@@ -356,7 +386,7 @@ trail-impl-Trail-grow-invariant_of-self known =
         let after : TrailValue = record {
           values = known.if-len-lt2147483648.self-values; origins = known.if-len-lt2147483648.self-origins;
           literals = before.literals; starts = before.starts; done = before.done } in
-        let is = grown_is before after (record { level = 0; reason = 4294967295; place = 0 })
+        let is = grown_is before after (record { level = 0; reason = 4294967295; place = 0; other = 4294967295 })
           (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
           (omega only (way.if-len-lt2147483648.is, known.len.ensures.value))
           (way.self-values-is ∙ way.push-then-len-lt2147483648.ensures.value
@@ -1200,70 +1230,25 @@ analyze-impl-Analyzer-see-loop-literal-preserved-2 known =
         known.requires.sized (omega only (level, known.if-level-eq0.is)) free which
         (rw next at known.loop-literal.invariant))
 
-pub analyze-impl-Analyzer-collect_implied-loop-other-preserved-2 {𝓁}
-    : analyze-impl-Analyzer-collect_implied-loop-other-preserved-2-goal {𝓁}
-analyze-impl-Analyzer-collect_implied-loop-other-preserved-2 known =
-    let (sized, lists) = known.loop-other.invariant in
-    let is_seen = known.loop-other.self-is_seen in
-    let half = known.in-Some.field-0.now / 2 in
-    let is : known.borrow-deref_mut.new ≡ set is_seen half true =
-      grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.put.ensures.value,
-        known.variable_of-2.ensures.value) in
-    let same : known.deref_mut.result.old ≡ is_seen = grind_qf only known.deref_mut.ensures.before in
-    let within : known.variable_of-2.result < length known.deref_mut.result.old =
-      grind_qf only (known.put.ensures.within, known.in_ok-put.is) in
-    let small : half < length is_seen = omega only (within, ap length same, known.variable_of-2.ensures.value) in
-    rw (is, known.push.ensures.value)
-      (length-set is_seen half true ∙ sized, lists_more is_seen known.loop-other.self-seen half small lists)
-
-pub analyze-impl-Analyzer-collect_implied-invariant_of-self-2 {𝓁}
-    : analyze-impl-Analyzer-collect_implied-invariant_of-self-2-goal {𝓁}
-analyze-impl-Analyzer-collect_implied-invariant_of-self-2 known =
-    let (_, lists) = known.loop-other.invariant in
-    let is_seen = known.loop-other.self-is_seen in
-    let half = known.args.literal / 2 in
+pub analyze-impl-Analyzer-mark-invariant_of-self-2 {𝓁} : analyze-impl-Analyzer-mark-invariant_of-self-2-goal {𝓁}
+analyze-impl-Analyzer-mark-invariant_of-self-2 known =
+    let given = known.ranges.self-invariant in
+    let is_seen = known.args.self.old.is_seen in
+    let variable = known.args.variable in
     let it : Lists known.if-not-at.self-is_seen known.if-not-at.self-seen = elim known.if-not-at.branch [
-      | inr way ↦ rw (way.self-is_seen-is, way.self-seen-is) lists
+      | inr way ↦ rw (way.self-is_seen-is, way.self-seen-is) (given.listed, given.bounded)
       | inl way ↦
-        let is : known.if-not-at.self-is_seen ≡ set is_seen half true =
-          grind_qf only (way.deref_mut-then-not-at.ensures.before, way.deref_mut-then-not-at.ensures.after,
-            way.put-then-not-at.ensures.value, way.variable_of-then-not-at.ensures.value, way.self-is_seen-is) in
-        let same : way.deref_mut-then-not-at.result.old ≡ is_seen =
-          grind_qf only way.deref_mut-then-not-at.ensures.before in
-        let within : way.variable_of-then-not-at.result < length way.deref_mut-then-not-at.result.old =
-          grind_qf only (way.put-then-not-at.ensures.within, way.in_ok-put-2.is) in
-        let small : half < length is_seen =
-          omega only (within, ap length same, way.variable_of-then-not-at.ensures.value) in
-        rw (is, way.self-seen-is ∙ way.push-then-not-at.ensures.value)
-          (lists_more is_seen known.loop-other.self-seen half small lists)
+        let is : known.if-not-at.self-is_seen ≡ set is_seen variable true =
+          grind_qf only (way.deref_mut.ensures.before, way.deref_mut.ensures.after, way.put.ensures.value,
+            way.self-is_seen-is) in
+        let same : way.deref_mut.result.old ≡ is_seen = grind_qf only way.deref_mut.ensures.before in
+        let within : variable < length way.deref_mut.result.old =
+          grind_qf only (way.put.ensures.within, way.in_ok-put.is) in
+        rw (is, way.self-seen-is ∙ way.push.ensures.value)
+          (lists_more is_seen known.args.self.old.seen variable (omega only (within, ap length same))
+            (given.listed, given.bounded))
     ] in
     record { listed = it.0; bounded = it.1 }
-
-pub analyze-impl-Analyzer-shrink_block-gone-init {𝓁} : analyze-impl-Analyzer-shrink_block-gone-init-goal {𝓁}
-analyze-impl-Analyzer-shrink_block-gone-init known = elim known.after-find.branch [
-  | inr way ↦
-    let given = way.ranges-returned-self.self-invariant in
-    let (sized, _, _) = way.loop-other.invariant in
-    rw way.self-is (way.collect_implied.ensures.value ∙ sized, (given.listed, given.bounded))
-  | inl way ↦
-    let (sized, lists) = known.find.invariant in
-    let is_seen = known.find.self.is_seen in
-    let half = known.in_ok-literal-2.field-0 / 2 in
-    rw way.self-is (elim way.if-not-at-then-open-le1.branch [
-      | inr same ↦ rw (same.self-is_seen-is, same.self-seen-is) (sized, lists)
-      | inl new ↦
-        let is : way.if-not-at-then-open-le1.self-is_seen ≡ set is_seen half true =
-          grind_qf only (new.deref_mut.ensures.before, new.deref_mut.ensures.after, new.put.ensures.value,
-            new.variable_of-then-not-at.ensures.value, new.self-is_seen-is) in
-        let same : new.deref_mut.result.old ≡ is_seen = grind_qf only new.deref_mut.ensures.before in
-        let within : new.variable_of-then-not-at.result < length new.deref_mut.result.old =
-          grind_qf only (new.put.ensures.within, new.in_ok-put.is) in
-        let small : half < length is_seen =
-          omega only (within, ap length same, new.variable_of-then-not-at.ensures.value) in
-        rw (is, new.self-seen-is ∙ new.push.ensures.value)
-          (length-set is_seen half true ∙ sized, lists_more is_seen known.find.self.seen half small lists)
-    ])
-]
 
 pub analyze-impl-Analyzer-note_use-returns-else-glue_of-clause-remains {𝓁}
     : analyze-impl-Analyzer-note_use-returns-else-glue_of-clause-remains-goal {𝓁}

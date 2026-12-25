@@ -20,11 +20,14 @@ const MOST: usize = 1 << 31;
 
 /// Where a variable was assigned.
 #[derive(Clone, Copy)]
-struct Origin {
-    level: u32,
+pub struct Origin {
+    pub level: u32,
     /// The clause that implied it, or `NONE` for a decision.
-    reason: u32,
-    place: u32,
+    pub reason: u32,
+    pub place: u32,
+    /// If that clause has two literals, this is the other one, and otherwise `NONE`. So the clause itself needn't be
+    /// read (from Kissat). It is only a hint.
+    pub other: u32,
 }
 
 #[derive(Drop)]
@@ -54,7 +57,7 @@ impl Trail {
         let count = variables as usize;
         Trail {
             values: Vec::zeroed(count.wrapping_mul(2)),
-            origins: vec![Origin { level: 0, reason: NONE, place: 0 }; count],
+            origins: vec![Origin { level: 0, reason: NONE, place: 0, other: NONE }; count],
             literals: Vec::new(),
             starts: Vec::new(),
             done: 0,
@@ -83,7 +86,7 @@ impl Trail {
         }
         'known: for &known in &self.literals {
             if kernel.is_fixed(known) && trail.is_free(known) {
-                trail.assign(known, NONE);
+                trail.assign(known, NONE, NONE);
             }
         }
         'fixed: for literal in 0..literals as u32 {
@@ -91,7 +94,7 @@ impl Trail {
                 return None;
             }
             if kernel.is_fixed(literal) && trail.is_free(literal) {
-                trail.assign(literal, NONE);
+                trail.assign(literal, NONE, NONE);
             }
         }
         Some(trail)
@@ -103,7 +106,7 @@ impl Trail {
         for &value in &self.values {
             values.push(if value == GONE { GONE } else { UNSET });
         }
-        let origins = vec![Origin { level: 0, reason: NONE, place: 0 }; self.origins.len()];
+        let origins = vec![Origin { level: 0, reason: NONE, place: 0, other: NONE }; self.origins.len()];
         Trail { values, origins, literals: Vec::new(), starts: Vec::new(), done: 0 }
     }
 
@@ -161,6 +164,11 @@ impl Trail {
     }
 
     // The same for hints, which don't know that the literal is assigned.
+
+    #[inline]
+    pub fn origin(&self, variable: u32) -> Option<Origin> {
+        at(&self.origins, variable as usize)
+    }
 
     #[inline]
     pub fn find_level(&self, literal: u32) -> Option<u32> {
@@ -232,15 +240,15 @@ impl Trail {
         Some(literal)
     }
 
-    /// Assigns a free literal.
+    /// Assigns a free literal. The last argument is as in `Origin`.
     #[inline]
-    pub(crate) fn assign(&mut self, literal: u32, reason: u32)
+    pub(crate) fn assign(&mut self, literal: u32, reason: u32, other: u32)
         requires { specs.Free self.old.values literal }
         ensures { specs.Assigned self.old literal reason (length self.old.starts) self.new }
         ensures same { self.new.starts ≡ self.old.starts }
         ensures fewer { specs.unset self.new.values + 2 ≡ specs.unset self.old.values }
     {
-        let origin = Origin { level: self.starts.len() as u32, reason, place: self.literals.len() as u32 };
+        let origin = Origin { level: self.starts.len() as u32, reason, place: self.literals.len() as u32, other };
         self.values[literal as usize] = TRUE;
         self.values[negated(literal) as usize] = FALSE;
         self.origins[variable_of(literal)] = origin;
@@ -252,7 +260,7 @@ impl Trail {
         if !self.is_free(literal) {
             return false;
         }
-        self.assign(literal, NONE);
+        self.assign(literal, NONE, NONE);
         true
     }
 
@@ -265,7 +273,7 @@ impl Trail {
         ensures fewer { specs.unset self.new.values + 2 ≡ specs.unset self.old.values }
     {
         let place = self.literals.len();
-        let origin = Origin { level: self.starts.len() as u32 + 1, reason: NONE, place: place as u32 };
+        let origin = Origin { level: self.starts.len() as u32 + 1, reason: NONE, place: place as u32, other: NONE };
         self.starts.push(place);
         self.values[literal as usize] = TRUE;
         self.values[negated(literal) as usize] = FALSE;
@@ -288,7 +296,7 @@ impl Trail {
         if self.values.len() < MOST {
             self.values.push(UNSET);
             self.values.push(UNSET);
-            self.origins.push(Origin { level: 0, reason: NONE, place: 0 });
+            self.origins.push(Origin { level: 0, reason: NONE, place: 0, other: NONE });
         }
     }
 

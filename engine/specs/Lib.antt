@@ -24,7 +24,7 @@ abbrev pub value : (values : List ℕ) (literal : ℕ) → ℕ
 value values literal = get_or values literal 0
 
 abbrev pub nowhere : Origin
-nowhere = record { level = 0; reason = 0; place = 0 }
+nowhere = record { level = 0; reason = 0; place = 0; other = 0 }
 
 -- When the literal, or its negation, was assigned. This only means something as long as it is.
 abbrev pub origin : (origins : List Origin) (literal : ℕ) → Origin
@@ -95,13 +95,15 @@ Undone before level after =
         → (after.literals ≡ take (get_or before.starts level 0) before.literals)
           × (after.starts ≡ take level before.starts))
 
--- The literal is new at the end.
+-- The literal is new at the end. This says nothing of the other literal of its reason, which is only a hint.
 abbrev pub Assigned : (before : Trail) (literal reason level : ℕ) (after : Trail) → Type 0
 Assigned before literal reason level after =
     (after.values ≡ set (set before.values literal 1) (negated literal) 2)
     × (after.origins
         ≡ set before.origins (literal / 2)
-            (record { level = level; reason = reason; place = length before.literals }))
+            (record {
+              level = level; reason = reason; place = length before.literals;
+              other = (origin after.origins literal).other }))
     × (after.literals ≡ before.literals ++ [ literal ])
     × (after.done ≡ before.done)
 

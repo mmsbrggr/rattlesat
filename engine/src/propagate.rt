@@ -3,6 +3,7 @@
 //! watch also has a blocker, some other literal of the clause: if it is true, the clause isn't visited
 //! (MiniSat). In a clause of two literals the blocker is the other one, so such a clause is never visited.
 
+use crate::checked::NONE;
 use crate::trail::{FALSE, TRUE, Trail};
 use core::mem;
 use kernel::{Kernel, Watched, negated};
@@ -193,7 +194,8 @@ fn visit(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches, lite
                 break;
             }
             if value != TRUE {
-                imply(kernel, trail, watch.blocker, watch.clause % PAIR);
+                let other = if watch.clause >= PAIR { literal } else { NONE };
+                imply(kernel, trail, watch.blocker, watch.clause % PAIR, other);
             }
         }
         list[kept] = watch;
@@ -218,9 +220,9 @@ fn visit(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches, lite
     outcome
 }
 
-/// Assigns a free literal because of a clause whose other literals are false.
+/// Assigns a free literal because of a clause whose other literals are false. The last argument is as in `Origin`.
 #[inline]
-pub fn imply(kernel: &mut Kernel<'_>, trail: &mut Trail, literal: u32, clause: u32)
+pub fn imply(kernel: &mut Kernel<'_>, trail: &mut Trail, literal: u32, clause: u32, other: u32)
     requires { specs.Fits kernel.old trail.old }
     requires free { specs.Free trail.old.values literal }
     requires implied { specs.Implies kernel.old.memory trail.old clause literal (length trail.old.literals) }
@@ -236,7 +238,7 @@ pub fn imply(kernel: &mut Kernel<'_>, trail: &mut Trail, literal: u32, clause: u
     if trail.level() == 0 {
         kernel.fix(clause, literal);
     }
-    trail.assign(literal, clause);
+    trail.assign(literal, clause, other);
 }
 
 /// Watches a clause. If it has only one literal, this assigns it.
@@ -265,7 +267,7 @@ pub fn enter(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches, 
         return Outcome::Conflict(place);
     }
     if value != TRUE {
-        imply(kernel, trail, literal, place);
+        imply(kernel, trail, literal, place, NONE);
     }
     Outcome::Settled
 }

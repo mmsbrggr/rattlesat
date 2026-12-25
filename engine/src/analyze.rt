@@ -4,7 +4,7 @@
 use crate::checked::{NONE, at, put, small, variable_of};
 use crate::notes::{BEST_GLUE, TEMPORARY, first_note, glue_of, touch};
 use crate::order::Order;
-use crate::trail::Trail;
+use crate::trail::{Origin, Trail};
 use kernel::{Kernel, negated};
 
 ghost { from Rattle.kernel.specs use Contains, IsFull, Listed, Remains, literals_at, mark, word };
@@ -16,8 +16,9 @@ pub struct Analyzer {
     /// By variable: whether it is, or was, in the clause that we are deriving, or follows from it.
     is_seen: Vec<bool>,
     seen: Vec<u32>,
-    /// By level: when we last counted it.
+    /// By level: when we last counted it, and for `find_gone` also the first place of a marked variable in the trail.
     counted: Vec<u32>,
+    earliest: Vec<u32>,
     count: u32,
     /// As in `Counts`, for this conflict.
     work: u64,
@@ -28,6 +29,10 @@ pub struct Analyzer {
     gone_here: Vec<u32>,
     is_shrunk: Vec<bool>,
     shrunk: Vec<u32>,
+    /// Used for leaving out literals: when we last found that the marked variables don't imply this one, and the
+    /// variables whose reasons we are looking at, each with the next place in its reason.
+    failed: Vec<u32>,
+    path: Vec<(u32, usize)>,
     ghost listed: { Listed is_seen seen },
     ghost bounded: { (variable : ℕ) → Contains variable seen → variable < length is_seen },
 }
@@ -51,6 +56,7 @@ impl Analyzer {
             is_seen: Vec::zeroed(count),
             seen: Vec::new(),
             counted: Vec::zeroed(count.wrapping_add(1)),
+            earliest: Vec::zeroed(count.wrapping_add(1)),
             count: 0,
             work: 0,
             blocks: Vec::new(),
@@ -58,6 +64,8 @@ impl Analyzer {
             gone_here: Vec::new(),
             is_shrunk: Vec::zeroed(count),
             shrunk: Vec::new(),
+            failed: Vec::zeroed(count),
+            path: Vec::new(),
         }
     }
 
@@ -312,18 +320,7 @@ impl Analyzer {
         ensures { length self.new.is_seen ≡ length self.old.is_seen }
     {
         self.gone.clear();
-        self.count_levels(trail)?;
-        // The clause's literals below the current level: the level, the place in the trail.
-        self.blocks.clear();
-        let mut i = 0;
-        'collect: while i < self.seen.len() {
-            let literal = self.seen[i].checked_mul(2)?;
-            let level = trail.find_level(literal)?;
-            if level as usize != trail.level() {
-                self.blocks.push((level as u64) << 32 | trail.find_place(literal)? as u64);
-            }
-            i += 1;
-        }
+        self.collect_blocks(trail)?;
         self.blocks.sort_unstable();
         let mut end = self.blocks.len();
         'blocks: while end > 0 {
@@ -337,13 +334,36 @@ impl Analyzer {
                 let mut i = start + 1;
                 'minimize: while i < end {
                     let place = at(&self.blocks, i)? & 0xffff_ffff;
-                    self.collect_implied(kernel, trail, trail.literal_at(place as usize)?)?;
+                    self.collect_implied(kernel, trail, trail.literal_at(place as usize)? / 2)?;
                     i += 1;
                 }
             }
             end = start;
         }
         self.gone.sort_unstable();
+        Some(())
+    }
+
+    /// Notes the clause's literals below the current level, each by its level and its place in the trail. Also counts
+    /// the levels of all marked variables.
+    fn collect_blocks(&mut self, trail: &Trail) -> Option<()>
+        ensures { (self.new.is_seen ≡ self.old.is_seen) × (self.new.seen ≡ self.old.seen) }
+    {
+        self.count = self.count.wrapping_add(1);
+        self.blocks.clear();
+        let mut i = 0;
+        'collect: while i < self.seen.len() {
+            let origin = trail.origin(self.seen[i])?;
+            let level = origin.level as usize;
+            if at(&self.counted, level)? != self.count || origin.place < at(&self.earliest, level)? {
+                put(&mut self.counted, level, self.count)?;
+                put(&mut self.earliest, level, origin.place)?;
+            }
+            if level != trail.level() {
+                self.blocks.push((level as u64) << 32 | origin.place as u64);
+            }
+            i += 1;
+        }
         Some(())
     }
 
@@ -362,37 +382,22 @@ impl Analyzer {
         }
         let level = (at(&self.blocks, start)? >> 32) as u32;
         let mut place = (at(&self.blocks, end - 1)? & 0xffff_ffff) as usize;
-        let mut open = end - start;
         let is_one = 'find: loop {
             let literal = trail.literal_at(place)?;
             if !at(&self.is_shrunk, variable_of(literal))? {
                 place = place.checked_sub(1)?;
                 continue;
             }
-            if open <= 1 {
+            // All but those that are resolved away.
+            let left = self.shrunk.len().wrapping_sub(marked).wrapping_sub(self.gone_here.len());
+            if left <= 1 {
                 // It may be new in the clause.
-                if !at(&self.is_seen, variable_of(literal))? {
-                    put(&mut self.is_seen, variable_of(literal), true)?;
-                    self.seen.push(literal / 2);
-                }
+                self.mark(literal / 2)?;
                 break true;
             }
-            let reason = trail.find_reason(literal)?;
-            for &other in kernel.clause(reason)? {
-                let its_level = trail.find_level(other)?;
-                if its_level == 0 || other == literal {
-                    continue;
-                }
-                if its_level == level {
-                    if !at(&self.is_shrunk, variable_of(other))? {
-                        self.mark_shrunk(other)?;
-                        open = open.checked_add(1)?;
-                    }
-                } else if !at(&self.is_seen, variable_of(other))? && !self.collect_implied(kernel, trail, other)? {
-                    break 'find false;
-                }
+            if !self.shrink_along(kernel, trail, literal / 2, level)? {
+                break false;
             }
-            open -= 1;
             self.gone_here.push(small(place)?);
             place = place.checked_sub(1)?;
         };
@@ -411,6 +416,41 @@ impl Analyzer {
         Some(is_one)
     }
 
+    /// Goes on with the literals that imply this variable. Says whether marked ones imply those of lower levels.
+    #[inline]
+    fn shrink_along(&mut self, kernel: &Kernel<'_>, trail: &Trail, variable: u32, level: u32) -> Option<bool>
+        ensures { length self.new.is_seen ≡ length self.old.is_seen }
+    {
+        let origin = trail.origin(variable)?;
+        if origin.other != NONE {
+            return self.shrink_with(kernel, trail, origin.other, level);
+        }
+        for &other in kernel.clause(origin.reason)? {
+            if !self.shrink_with(kernel, trail, other, level)? {
+                return Some(false);
+            }
+        }
+        Some(true)
+    }
+
+    #[inline]
+    fn shrink_with(&mut self, kernel: &Kernel<'_>, trail: &Trail, literal: u32, level: u32) -> Option<bool>
+        ensures { length self.new.is_seen ≡ length self.old.is_seen }
+    {
+        if at(&self.is_shrunk, variable_of(literal))? {
+            return Some(true);
+        }
+        let its_level = trail.find_level(literal)?;
+        if its_level == level {
+            self.mark_shrunk(literal)?;
+            return Some(true);
+        }
+        if its_level == 0 || at(&self.is_seen, variable_of(literal))? {
+            return Some(true);
+        }
+        self.collect_implied(kernel, trail, literal / 2)
+    }
+
     #[inline]
     fn mark_shrunk(&mut self, literal: u32) -> Option<()>
         ensures { (self.new.is_seen ≡ self.old.is_seen) × (self.new.seen ≡ self.old.seen) }
@@ -420,70 +460,105 @@ impl Analyzer {
         Some(())
     }
 
-    /// Notes which levels the marked variables have.
-    fn count_levels(&mut self, trail: &Trail) -> Option<()>
+    /// Whether marked variables imply this one. If so, adds its place and those of the variables between,
+    /// which are marked too. Otherwise it remembers this, so that nothing is looked at twice (Van Gelder).
+    fn collect_implied(&mut self, kernel: &Kernel<'_>, trail: &Trail, variable: u32) -> Option<bool>
+        ensures { length self.new.is_seen ≡ length self.old.is_seen }
+    {
+        if !self.may_be_implied(trail, variable)? {
+            return Some(false);
+        }
+        self.path.clear();
+        let mut current = variable;
+        let mut next = 0;
+        let mut steps_left = u64::MAX;
+        'follow: loop {
+            steps_left = steps_left.checked_sub(1)?;
+            let origin = trail.origin(current)?;
+            let (other, after) = self.find_unmarked(kernel, trail, origin, current, next)?;
+            if other == NONE {
+                self.gone.push(origin.place);
+                self.mark(current)?;
+                let Some((before, place)) = self.path.pop() else {
+                    return Some(true);
+                };
+                current = before;
+                next = place;
+            } else if self.may_be_implied(trail, other)? {
+                self.path.push((current, after));
+                current = other;
+                next = 0;
+            } else {
+                self.note_failed(current)?;
+                return Some(false);
+            }
+        }
+    }
+
+    /// The next variable in the reason of this one that is above level 0 and not marked, and the place after it.
+    #[inline]
+    fn find_unmarked(
+        &self,
+        kernel: &Kernel<'_>,
+        trail: &Trail,
+        origin: Origin,
+        variable: u32,
+        start: usize,
+    ) -> Option<(u32, usize)> {
+        let mut next = start;
+        if origin.other != NONE {
+            let is_open = start == 0 && self.is_unmarked(trail, origin.other / 2)?;
+            return Some((if is_open { origin.other / 2 } else { NONE }, 1));
+        }
+        let clause = kernel.clause(origin.reason)?;
+        'look: while let Some(literal) = at(clause, next) {
+            next = next.wrapping_add(1);
+            if literal / 2 != variable && self.is_unmarked(trail, literal / 2)? {
+                return Some((literal / 2, next));
+            }
+        }
+        Some((NONE, next))
+    }
+
+    #[inline]
+    fn is_unmarked(&self, trail: &Trail, variable: u32) -> Option<bool> {
+        Some(!at(&self.is_seen, variable as usize)? && trail.origin(variable)?.level != 0)
+    }
+
+    /// Whether it makes sense to look at this variable's reason. Something else of its level has to imply it, so it
+    /// comes after some marked variable of that level (Knuth).
+    #[inline]
+    fn may_be_implied(&self, trail: &Trail, variable: u32) -> Option<bool> {
+        let origin = trail.origin(variable)?;
+        let level = origin.level as usize;
+        Some(
+            origin.reason != NONE && at(&self.counted, level)? == self.count
+                && origin.place > at(&self.earliest, level)?
+                && at(&self.failed, variable as usize)? != self.count,
+        )
+    }
+
+    /// Notes that the marked variables don't imply this one, nor those that led to it.
+    fn note_failed(&mut self, variable: u32) -> Option<()>
         ensures { (self.new.is_seen ≡ self.old.is_seen) × (self.new.seen ≡ self.old.seen) }
     {
-        self.count = self.count.wrapping_add(1);
-        let mut i = 0;
-        'levels: while i < self.seen.len() {
-            let level = trail.find_level(self.seen[i].checked_mul(2)?)?;
-            put(&mut self.counted, level as usize, self.count)?;
-            i += 1;
+        put(&mut self.failed, variable as usize, self.count)?;
+        'failed: while let Some((before, _)) = self.path.pop() {
+            put(&mut self.failed, before as usize, self.count)?;
         }
         Some(())
     }
 
-    /// Whether marked variables imply this one. If so, adds its place and those of the variables between,
-    /// which are marked too.
-    fn collect_implied(
-        &mut self,
-        kernel: &Kernel<'_>,
-        trail: &Trail,
-        literal: u32,
-    ) -> Option<bool>
+    /// Marks a variable, unless it is marked already.
+    #[inline]
+    fn mark(&mut self, variable: u32) -> Option<()>
         ensures { length self.new.is_seen ≡ length self.old.is_seen }
     {
-        if trail.find_reason(literal).is_none() || at(&self.counted, trail.find_level(literal)? as usize)? != self.count {
-            return Some(false);
+        if !at(&self.is_seen, variable as usize)? {
+            put(&mut self.is_seen, variable as usize, true)?;
+            self.seen.push(variable);
         }
-        let marked = self.seen.len();
-        let mut next = marked;
-        let mut current = literal;
-        'follow: loop {
-            let reason = trail.find_reason(current)?;
-            let clause = kernel.clause(reason)?;
-            for &other in clause {
-                let level = trail.find_level(other)?;
-                if level == 0 || at(&self.is_seen, variable_of(other))? {
-                    continue;
-                }
-                // A decision, or a level where no marked variable could imply it.
-                if trail.find_reason(other).is_none() || at(&self.counted, level as usize)? != self.count {
-                    self.unmark(marked);
-                    return Some(false);
-                }
-                put(&mut self.is_seen, variable_of(other), true)?;
-                self.seen.push(other / 2);
-            }
-            let Some(variable) = at(&self.seen, next) else {
-                break;
-            };
-            next = next.wrapping_add(1);
-            current = variable.checked_mul(2)?;
-        }
-        self.gone.push(trail.find_place(literal)?);
-        let mut i = marked;
-        'gone: while i < self.seen.len() {
-            let place = trail.find_place(self.seen[i].checked_mul(2)?)?;
-            self.gone.push(place);
-            i += 1;
-        }
-        if !at(&self.is_seen, variable_of(literal))? {
-            put(&mut self.is_seen, variable_of(literal), true)?;
-            self.seen.push(literal / 2);
-        }
-        Some(true)
+        Some(())
     }
 
     /// Unmarks all variables but the first few.

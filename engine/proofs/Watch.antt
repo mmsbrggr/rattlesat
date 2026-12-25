@@ -241,7 +241,9 @@ assigned_trail before after literal reason trail free assigned same_starts fewer
       placed_after, (true_after, false_after), levelled_after, starting_after)
   where
     new : Origin
-    new = record { level = length before.starts; reason = reason; place = length before.literals }
+    new = record {
+      level = length before.starts; reason = reason; place = length before.literals;
+      other = (origin after.origins literal).other }
     parts : ((length before.values ≡ 2 * length before.origins) × (length before.values ≤ mark)
       × (before.done ≤ length before.literals))
     parts = trail.0
