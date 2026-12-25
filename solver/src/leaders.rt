@@ -8,10 +8,10 @@
 //! We look for those units here, only to pick the next leader. The search derives them again. A leader that gives
 //! none isn't worth its clauses: they made two of our instances harder, `or_randxor` and `coloring`.
 
-use engine::checked::{at, put};
 use crate::cliques::find_clique;
 use crate::graph::Graph;
 use crate::partition::Partition;
+use engine::checked::{at, put};
 use engine::trail::{FALSE, TRUE, UNSET};
 use kernel::negated;
 use std::collections::BinaryHeap;

@@ -2,8 +2,8 @@
 //! have it, so they replace those if they aren't more (Davis and Putnam, SatELite). If the variable is
 //! defined by a gate, only resolutions with the gate's clauses matter.
 
-use engine::checked::{NONE, at, put};
 use crate::occurrences::Occurrences;
+use engine::checked::{NONE, at, put};
 use engine::trail::{Trail, UNSET};
 use kernel::{Kernel, negated};
 

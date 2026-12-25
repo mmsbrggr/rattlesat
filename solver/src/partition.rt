@@ -3,8 +3,8 @@
 //! an order that symmetries don't change, and each step can be undone. So two partitions can be split alike,
 //! and compared (saucy, by Darga, Sakallah and Markov).
 
-use engine::checked::{at, put, small};
 use crate::graph::Graph;
+use engine::checked::{at, put, small};
 use kernel::negated;
 
 /// What a negation counts as a neighbour, to tell it from the other literal of a clause of two.

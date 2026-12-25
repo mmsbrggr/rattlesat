@@ -2,11 +2,11 @@
 //! of the same kind with equal inputs have equal outputs, and those may be the inputs of further gates. This
 //! only derives clauses which say what is equal. The substitution then replaces the literals.
 
-use engine::checked::{NONE, at, put, small};
 use crate::eliminate::{Finder, Side};
-use engine::notes::TEMPORARY;
 use crate::occurrences::Occurrences;
 use crate::uses::Uses;
+use engine::checked::{NONE, at, put, small};
+use engine::notes::TEMPORARY;
 use kernel::{Kernel, negated};
 
 /// A variable with more clauses for one of its literals isn't taken as an output.

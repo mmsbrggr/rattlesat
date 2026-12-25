@@ -1,8 +1,8 @@
 //! Removes clauses that contain another one, and shortens those that nearly do: if a clause has all literals
 //! of another one but for one that is negated, that literal can go (SatELite, by Eén and Biere).
 
-use engine::checked::{NONE, at, put};
 use crate::occurrences::Occurrences;
+use engine::checked::{NONE, at, put};
 use engine::trail::Trail;
 use kernel::{Kernel, negated};
 
