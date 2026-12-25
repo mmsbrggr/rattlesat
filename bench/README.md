@@ -85,4 +85,5 @@ Runs are done one at a time, because they slow each other down. With two at once
 |---|---|
 | `test_bench.py` | Tests the harness with fake solvers that lie, crash or never stop |
 | `speed.py`, `solve.py`, `copies.py` | Compare development versions of RattleSAT |
+| `profile.sh` | Remakes `rattlesat/profile.txt`, which tells the compiler which parts of the program run most |
 | `select_instances.py`, `freeze_instances.py` | Rebuild `instances.csv` |

@@ -58,4 +58,4 @@ The threads exchange fixed literals and their best learned clauses. A kernel can
 
 ## Working on the code
 
-`bazel run //solver:solver.dev` checks one folder's proofs quickly and prints the open goals. It is meant for development and gives no guarantee. Only `bazel build //rattlesat` checks everything. [`CLAUDE.md`](../CLAUDE.md) has the project's rules.
+`bazel run //solver:solver.dev` checks one folder's proofs quickly and prints the open goals. It is meant for development and gives no guarantee. Only `bazel build //rattlesat` checks everything. The compiler optimizes with a profile, `rattlesat/profile.txt`, which `bench/profile.sh` measures. An outdated profile makes the program a little slower, but it can't make it wrong. [`CLAUDE.md`](../CLAUDE.md) has the project's rules.

@@ -4,6 +4,8 @@ rattle_binary(
     name = "rattlesat",
     fallback = False,
     o3 = True,
+    # What the optimizer goes by. No proof depends on it. bench/profile.sh makes it.
+    profile = "profile.txt",
     deps = [
         "//formula",
         "//solver",
