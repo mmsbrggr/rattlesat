@@ -348,11 +348,9 @@ congruence-imply_choice = record {
 
 abbrev pub factor-impl-Factorer-run {𝓁} : factor-impl-Factorer-run-given {𝓁, _}
 factor-impl-Factorer-run = record {
-  room = λ _. ⊤;
   schedule = λ _. ⊤;
   literals = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   literals-measure = λ now. now.steps_left;
-  room-measure = λ now. now.variables - length now.self.reach;
   schedule-measure = λ now. now.literal;
 }
 

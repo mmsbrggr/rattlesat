@@ -18,6 +18,7 @@ from Rattle.kernel.types use Refutation
 from Rattle.engine.types use Conflict
 from Rattle.solver.crate.needs use
     exchange-impl-Batch-K-push-invariant_of-self-goal,
+    search-impl-Search-advance-prove-goal,
     search-impl-Search-advance-search-preserved-4-goal,
     parity-impl-Rows-add-invariant_of-self-goal,
     parity-impl-Rows-add_use-invariant_of-self-goal,
@@ -232,21 +233,29 @@ search-impl-Search-advance-search-preserved known =
             known.facts-then-until_reduction-eq0.ensures.value.1 in
         (now, omega only (less, same, falls), λ _. omega only (less, same, falls)))
 
+pub search-impl-Search-advance-prove {𝓁} : search-impl-Search-advance-prove-goal {𝓁}
+search-impl-Search-advance-prove known =
+    let start = known.search.invariant.0 in
+    let kept = known.propagate-outcome.ensures.value.0 in
+    elim known.after-match-outcome.branch [
+      | inl way ↦ rw (way.engine-is, way.conflict-is)
+          (kept ∙ start, rw way.in-Conflict.is at known.propagate-outcome.ensures.right)
+      | inr way ↦
+          let (missed, is_false) = way.finish.ensures.missed _ way.in-Missed.is in
+          let decided = way.decide_next.ensures.same way.if-decide_next.is in
+          let same = ap (λ it. it.problem) (missed ∙ decided) ∙ way.restart.ensures.value.0 in
+          rw way.engine-is (same ∙ kept ∙ start, rw (way.conflict-is, missed) is_false)
+    ]
+
 pub search-impl-Search-advance-search-preserved-4 {𝓁} : search-impl-Search-advance-search-preserved-4-goal {𝓁}
 search-impl-Search-advance-search-preserved-4 known =
     let start = known.search.invariant in
     let kept = known.propagate-outcome.ensures.value in
     let now = known.after-match-outcome in
-    let same : (now.engine.problem ≡ known.search.engine.problem)
-          × (now.self.is_worker ≡ known.search.self.is_worker) =
-        elim now.branch [
-          | inl way ↦ (ap (λ it. it.problem) way.engine-is ∙ kept.0, ap (λ it. it.is_worker) way.self-is)
-          | inr way ↦
-              let missed = (way.finish.ensures.missed _ way.in-Missed.is).0 in
-              let decided = way.decide_next.ensures.same way.if-decide_next.is in
-              (ap (λ it. it.problem) (way.engine-is ∙ missed ∙ decided) ∙ way.restart.ensures.value.0 ∙ kept.0,
-                ap (λ it. it.is_worker) way.self-is ∙ way.restart.ensures.pace.3)
-        ] in
+    let worker : now.self.is_worker ≡ known.search.self.is_worker = elim now.branch [
+      | inl way ↦ ap (λ it. it.is_worker) way.self-is
+      | inr way ↦ ap (λ it. it.is_worker) way.self-is ∙ way.restart.ensures.pace.3
+    ] in
     let before : (slack : ℕ) → Paced slack known.search.self known.search.engine
           → Paced slack now.self now.engine
             × (potential slack now.self now.engine ≤ potential slack known.search.self known.search.engine) =
@@ -268,8 +277,8 @@ search-impl-Search-advance-search-preserved-4 known =
                       (ap length way.restart.ensures.value.1) moved,
                     omega only (way.restart.ensures.falls slack, less))
           ] in
-    (known.learn.ensures.value ∙ same.0 ∙ start.0,
-      known.learn.ensures.worker ∙ same.1 ∙ start.1,
+    (known.learn.ensures.value ∙ known.prove.0,
+      known.learn.ensures.worker ∙ worker ∙ start.1,
       omega only (known.left.is, start.2), known.ranges-returned-self.self-invariant.alone,
       λ slack paced.
         let (is_paced, falls, _) = start.4 slack paced in

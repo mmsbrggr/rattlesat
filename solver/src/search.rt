@@ -201,6 +201,7 @@ impl Search {
                     Finish::Missed(clause) => clause,
                 }
             };
+            prove! { (engine.problem ≡ args.engine.problem) × IsFalse engine.memory engine.values conflict };
             self.counts.conflicts = self.counts.conflicts.wrapping_add(1);
             match self.learn(&mut engine, conflict) {
                 Lesson::Learned(_) => {}
@@ -359,9 +360,9 @@ impl Search {
         let simplified =
             self.simplifier.run(&mut kernel, &mut parts.trail, self.variables, self.counts.conflicts, counted);
         self.counts.eliminated = self.simplifier.eliminated();
-        self.counts.substituted = self.simplifier.substituted();
+        self.counts.substituted = self.simplifier.substituted;
         self.counts.merged = self.simplifier.merged;
-        self.counts.added = self.simplifier.added();
+        self.counts.added = self.simplifier.added;
         if let Some(simplified) = simplified {
             parts.add_work(simplified.work);
             if let Outcome::Conflict(clause) = simplified.outcome {

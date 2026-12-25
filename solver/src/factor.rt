@@ -33,25 +33,18 @@ pub struct Factorer {
 }
 
 impl Factorer {
-    pub fn new() -> Factorer {
+    pub fn new(variables: u32) -> Factorer {
         Factorer {
             base: Vec::new(),
             is_used: Vec::new(),
             matches: Matches::new(),
             chosen: Vec::new(),
             ties: Vec::new(),
-            reach: Vec::new(),
+            reach: Vec::zeroed(variables as usize),
             reached: Vec::new(),
             schedule: Schedule::new(),
             added: 0,
         }
-    }
-
-    /// Gives the memory back.
-    pub fn clear(&mut self) {
-        let added = self.added;
-        *self = Factorer::new();
-        self.added = added;
     }
 
     /// Goes through all literals, those with the most clauses first, until nothing more helps or the work
@@ -68,11 +61,7 @@ impl Factorer {
     ) -> Option<u32>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
-        'room: while self.reach.len() < variables as usize {
-            self.reach.push(0);
-        }
         let mut count = variables;
-        self.schedule.clear();
         let mut literal = variables.checked_mul(2)?;
         'schedule: while literal > 0 {
             literal -= 1;
@@ -513,12 +502,6 @@ struct Schedule {
 impl Schedule {
     fn new() -> Schedule {
         Schedule { literals: Vec::new(), is_waiting: Vec::new(), most: 0 }
-    }
-
-    fn clear(&mut self) {
-        self.literals.clear();
-        self.is_waiting.clear();
-        self.most = 0;
     }
 
     /// Adds a literal, unless it is there or has too few or too many clauses.
