@@ -4,7 +4,7 @@ These are the measurements that decided how the solver was built, in the order i
 
 ## Baselines
 
-Timed on 23 and 24 December 2026, with a limit of 300 s. The raw data is in `results/`, and `bench.py report results/2026-12-24-baseline.csv` prints the full tables. No solver gave a wrong answer.
+Timed on 23 and 24 December 2026, with a limit of 300 s. The raw data is in `results/`, and `bench/bench.py report bench/results/2026-12-24-baseline.csv` prints the full tables. No solver gave a wrong answer.
 
 | Solver | Smoke, solved of 29 | Dev, solved of 40 | Dev PAR-2 (s) | Held-out, solved of 20 | Held-out PAR-2 (s) |
 |---|---|---|---|---|---|
@@ -33,20 +33,12 @@ Before we proved the fast core, it had to make at least half as many propagation
 
 `cadical-core` on dev, with a limit of 60 s, makes 2.7 million propagations per CPU second in the median. But that ranges from 0.007 to 15 million between instances. So compare speeds instance by instance, with the same 60 s limit, and take the median of the ratios. The data is in `results/2026-12-24-cadical-core.csv`.
 
-Result: the median ratio is 1.16, and the lowest is 0.64. This is the first proved version of the search, built with `solver/try`, on 39 instances. On `bitvector`, `cadical-core` got stuck and gave no number. Other work ran on the machine, so both solvers ran at the same moment and only CPU time counts. The data is in `results/2026-12-24-speed-gate.csv`.
+Result of `speed.py --all --seconds 60 --together`: the median ratio is 1.16, and the lowest is 0.64. This is the first proved version of the search, built with `solver/try`, on 39 instances. On `bitvector`, `cadical-core` got stuck and gave no number. Other work ran on the machine, so both solvers ran at the same moment and only CPU time counts. The data is in `results/2026-12-24-speed-gate.csv`.
 
 Memory layout: two ideas didn't help, so the clauses stay in one plain block. Each test compared the CPU time for exactly the same search on 8 development instances.
 
 - Pages of 2 MiB: 1.02 times as fast in the median, between 0.96 and 1.08. A test tool turned them on from outside.
 - Loading the next watch list early: between 0.84 and 1.05 times as fast, and 1.01 in the median. This was an ordinary read in place of a prefetch, which only an `asm fn` could do and which can't be inlined.
-
-## Comparing versions of the search
-
-These scripts take test binaries, which are builds of `//solver/try`. They use development instances only.
-
-- `speed.py` compares propagations per CPU second with `cadical-core`, instance by instance. With `--all --seconds 60` it is the speed gate.
-- `solve.py` counts the solved instances among the 29 that a baseline solved, and checks each answer. With `--work N` the limit is N million steps of work instead of seconds. The result is then the same however busy the machine is, but it says nothing about speed.
-- `copies.py` compares with Kissat on those 29 and on renumbered copies of them, both under the same load. This shows how much is luck.
 
 ## Adding new variables
 

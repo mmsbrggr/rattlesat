@@ -4,7 +4,8 @@ This folder compares RattleSAT with other solvers and tests it on random formula
 
 ```sh
 bench/bench.py run --set smoke --solvers rattlesat   # small instances with known answers
-bench/bench.py baseline                              # all solvers on all instances, takes hours
+bench/bench.py run --set dev --solvers rattlesat     # the results below, takes an hour
+bench/bench.py baseline                              # the other solvers on all instances, takes hours
 bench/fuzz.py                                        # 2000 random formulas
 ```
 
@@ -79,11 +80,27 @@ Runs are done one at a time, because they slow each other down. With two at once
 
 `fuzz.py` runs RattleSAT and CaDiCaL on small random formulas and compares the answers. It checks each assignment against the formula, and checks CaDiCaL's proof with cake_lpr when the formula is unsatisfiable. Use `--seed` and `--count` to choose the formulas.
 
+## Comparing versions
+
+To see what a change does to the speed, compare test binaries. `//solver/try` is built without proofs in seconds, can stop after a fixed amount of work, and prints counts.
+
+```sh
+bazel build //solver/try
+cp bazel-bin/solver/try/try before
+# change something, build again, and copy the result to `after`
+bench/solve.py --work 500 before after
+```
+
+All three scripts use the development instances only:
+
+- `solve.py` counts the solved instances among the 29 that MiniSat, CaDiCaL or Kissat solved, and checks each answer. With `--work N` the limit is N million steps of work instead of seconds. The result is then the same however busy the machine is, but it says nothing about speed.
+- `copies.py` compares with Kissat on those 29 and on renumbered copies of them, both under the same load. This shows how much is luck.
+- `speed.py` compares propagations per CPU second with `cadical-core`, instance by instance.
+
 ## Other scripts
 
 | Script | Purpose |
 |---|---|
 | `test_bench.py` | Tests the harness with fake solvers that lie, crash or never stop |
-| `speed.py`, `solve.py`, `copies.py` | Compare development versions of RattleSAT |
 | `profile.sh` | Remakes `rattlesat/profile.txt`, which tells the compiler which parts of the program run most |
 | `select_instances.py`, `freeze_instances.py` | Rebuild `instances.csv` |
