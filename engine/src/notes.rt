@@ -1,5 +1,8 @@
 //! What the search remembers of each clause, in the kernel's note for it: how many levels it had when it was
-//! learned (its glue), and how many more rounds of removal it survives, and whether we tried to shorten it. An original clause has glue 0.
+//! learned (its glue), whether we tried to shorten it, and how many more rounds of removal it survives.
+//!
+//! The glue is above the lowest three bits. An original clause has glue 0, so its note is below the kernel's
+//! `NEEDED`, and the kernel doesn't let go of it without a reason.
 
 use kernel::Kernel;
 
