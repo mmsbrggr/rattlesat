@@ -15,7 +15,7 @@ It is a CDCL solver in the tradition of [MiniSat](https://github.com/niklasso/mi
 - If it prints `s UNSATISFIABLE`, no assignment satisfies the formula.
 - The solver always terminates with one of these two answers, unless the clauses outgrow the 8 GB of memory that it has for them. Then the program prints `s UNKNOWN`.
 
-This relies on Rattle's proof checker and on its models of the processor and of Linux. [docs/proof.md](docs/proof.md) shows the theorem and lists everything that you have to trust.
+This relies on Rattle's proof checker and on its models of the processor and of Linux, and it assumes that the machine doesn't run out of memory. [docs/proof.md](docs/proof.md) shows the theorem and lists everything that you have to trust.
 
 ## Installation
 
