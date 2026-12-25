@@ -12,7 +12,7 @@ from Rattle.engine.crate.given use
     impl-Engine-finish-given, order-impl-Order-bump-given, order-impl-Order-next-given, phases-impl-Phases-fill-given,
     phases-impl-Phases-fit-given, phases-impl-Phases-flip-given, phases-impl-Phases-take_best-given,
     phases-impl-Record-clear-given, propagate-attach_all-given, propagate-impl-Watches-drop_watch-given,
-    propagate-impl-Watches-make_room-given, propagate-impl-Watches-reset-given, propagate-propagate-given,
+    propagate-impl-Watches-make_room-given, propagate-impl-Watches-new-given, propagate-propagate-given,
     propagate-visit-given, queue-impl-Queue-next-given, queue-impl-Queue-number-given,
     trail-impl-Trail-for_worker-given, trail-impl-Trail-model-given, trail-impl-Trail-renew-given,
     trail-impl-Trail-undo-given
@@ -230,14 +230,10 @@ trail-impl-Trail-model = record {
   model-measure = λ now. length now.self.values - now.i;
 }
 
-abbrev pub propagate-impl-Watches-reset {𝓁} : propagate-impl-Watches-reset-given {𝓁, _}
-propagate-impl-Watches-reset = record {
-  clear = λ now. (length now.self.old.lists ≤ now.literals) × (now.i ≤ length now.self.old.lists)
-    × ((at : ℕ) → at < now.i → get_or now.self.old.lists at [] ≡ []);
-  clear-measure = λ now. length now.self.lists - now.i;
-  grow = λ now. (length now.self.old.lists ≤ now.literals)
-    × ((at : ℕ) → get_or now.self.old.lists at [] ≡ []);
-  grow-measure = λ now. now.literals - length now.self.lists;
+abbrev pub propagate-impl-Watches-new {𝓁} : propagate-impl-Watches-new-given {𝓁, _}
+propagate-impl-Watches-new = record {
+  grow = λ now. (length now.lists ≤ now.literals) × ((at : ℕ) → get_or now.lists at [] ≡ []);
+  grow-measure = λ now. now.literals - length now.lists;
 }
 
 abbrev pub propagate-impl-Watches-make_room {𝓁} : propagate-impl-Watches-make_room-given {𝓁, _}

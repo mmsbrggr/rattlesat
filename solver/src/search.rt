@@ -355,7 +355,6 @@ impl Search {
         ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
         ensures pace { specs.SamePace self.old self.new }
     {
-        parts.forget_watches();
         let counted = parts.work().wrapping_sub(self.broken);
         let simplified =
             self.simplifier.run(&mut kernel, &mut parts.trail, self.variables, self.counts.conflicts, counted);
@@ -410,7 +409,6 @@ impl Search {
         let mut times = 0u32;
         let mut is_small = true;
         'repeat: while is_small && times < MOST_TIMES && parts.work() < limit {
-            parts.forget_watches();
             let Some(broken) = break_symmetries(&mut kernel, self.variables) else {
                 if times == 0 {
                     return Ok((kernel, parts));

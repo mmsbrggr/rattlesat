@@ -29,23 +29,15 @@ pub struct Watches {
 }
 
 impl Watches {
-    pub fn new() -> Watches {
-        Watches { lists: Vec::new(), work: 0 }
-    }
-
-    /// Watches nothing, with room for so many literals.
-    pub fn reset(&mut self, literals: usize)
-        ensures { (memory : List ℕ) → specs.Watched memory literals self.new.lists }
+    /// Watches nothing yet, and has a list for so many literals. `work` is what was read so far.
+    pub fn new(literals: usize, work: u64) -> Watches
+        ensures { (memory : List ℕ) → specs.Watched memory literals result.lists }
     {
-        self.lists.truncate(literals);
-        let mut i = 0;
-        'clear: while i < self.lists.len() {
-            self.lists[i].clear();
-            i += 1;
+        let mut lists = Vec::with_capacity(literals);
+        'grow: while lists.len() < literals {
+            lists.push(Vec::new());
         }
-        'grow: while self.lists.len() < literals {
-            self.lists.push(Vec::new());
-        }
+        Watches { lists, work }
     }
 
     /// Makes room for the watches of all clauses, since lists that grow bit by bit take up to twice the memory.

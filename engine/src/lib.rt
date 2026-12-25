@@ -36,11 +36,12 @@ ghost { from Rattle.formula.specs use given_by, satisfies };
 ghost { from Rattle.kernel.specs use Contains, Entails, IsFull, Snapshot, below };
 ghost { from Rattle.kernel.specs.Proof use IsRefuted, Leads };
 
-/// All but the kernel. The next engine goes on with it.
+/// What the next engine goes on with, besides the kernel. The watches aren't in it, as each engine makes its own.
 #[derive(Drop)]
 pub struct Parts {
     pub trail: Trail,
-    watches: Watches,
+    /// How much was read, as in `Watches`.
+    work: u64,
     analyzer: Analyzer,
     order: Order,
     phases: Phases,
@@ -95,7 +96,7 @@ impl Parts {
     {
         Parts {
             trail: Trail::new(variables),
-            watches: Watches::new(),
+            work: 0,
             analyzer: Analyzer::new(variables),
             order: Order::new(variables),
             phases: Phases::new(variables),
@@ -112,24 +113,15 @@ impl Parts {
         if starts_false {
             phases.start_false();
         }
-        let mut watches = Watches::new();
-        watches.work = self.watches.work;
-        Parts { trail: self.trail.for_worker(), watches, analyzer: Analyzer::new(0), order, phases }
-    }
-
-    /// Gives back the memory of the watches. The next engine makes new ones anyway.
-    pub fn forget_watches(&mut self) {
-        let work = self.watches.work;
-        self.watches = Watches::new();
-        self.watches.work = work;
+        Parts { trail: self.trail.for_worker(), work: self.work, analyzer: Analyzer::new(0), order, phases }
     }
 
     pub fn work(&self) -> u64 {
-        self.watches.work
+        self.work
     }
 
     pub fn add_work(&mut self, work: u64) {
-        self.watches.work = self.watches.work.wrapping_add(work);
+        self.work = self.work.wrapping_add(work);
     }
 }
 
@@ -140,10 +132,10 @@ impl Engine {
         ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
     {
         kernel.facts();
-        let Parts { trail: old, mut watches, mut analyzer, mut order, mut phases } = parts;
+        let Parts { trail: old, work, mut analyzer, mut order, mut phases } = parts;
         let trail = old.renew(&kernel)?;
         let variables = (kernel.literals() / 2) as u32;
-        watches.reset(kernel.literals());
+        let watches = Watches::new(kernel.literals(), work);
         analyzer.fit(variables);
         phases.fit(variables);
         order.fit(variables);
@@ -189,7 +181,7 @@ impl Engine {
     {
         self.undo(0);
         let Engine { kernel, trail, watches, analyzer, order, phases } = self;
-        (kernel, Parts { trail, watches, analyzer, order, phases })
+        (kernel, Parts { trail, work: watches.work, analyzer, order, phases })
     }
 
     /// As in `Kernel`.

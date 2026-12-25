@@ -63,9 +63,8 @@ from Rattle.engine.crate.needs use
     propagate-impl-Watches-attach-add-2-requires-goal, propagate-impl-Watches-attach-add-requires-goal,
     propagate-impl-Watches-attach-returns-goal, propagate-impl-Watches-drop_watch-returns-goal,
     propagate-impl-Watches-drop_watch-returns-then-clause-clause-goal,
-    propagate-impl-Watches-make_room-reserve-preserved-goal, propagate-impl-Watches-reset-clear-init-goal,
-    propagate-impl-Watches-reset-clear-preserved-goal, propagate-impl-Watches-reset-grow-init-goal,
-    propagate-impl-Watches-reset-grow-preserved-goal, propagate-impl-Watches-reset-returns-goal,
+    propagate-impl-Watches-make_room-reserve-preserved-goal, propagate-impl-Watches-new-grow-init-goal,
+    propagate-impl-Watches-new-grow-preserved-goal, propagate-impl-Watches-new-returns-goal,
     propagate-imply-returns-clause-same-goal, propagate-imply-returns-goal, propagate-propagate-returns-goal,
     propagate-propagate-visit-requires-clause-falsified-goal, propagate-propagate-visit-requires-clause-unnamed-1-goal,
     propagate-visit-add-requires-goal, propagate-visit-imply-requires-clause-implied-goal,
@@ -118,11 +117,11 @@ from Rattle.engine.types use analyze-Learned as Learned, propagate-Watch as Watc
 from Rattle.formula.specs.Lemmas.Lists use get_elem?-get_or
 from Rattle.kernel.specs use Contains, Listed, Remains, Resolves, SameLiterals, literals_at, mark, negated
 from RattleGenerated.Prelude use
-    Some, [], eqb, false, inl, inr, length, min, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌,
-    ◌≢◌, ◌≤◌, ◌⊎◌
+    Some, [], eqb, false, inl, inr, length, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌,
+    ◌≤◌, ◌⊎◌
 from native.List use
-    get_elem?, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-append, length-set, length-take, set,
-    set-get_or, set_of_length-le, take-length, take-take
+    get_elem?, get_or, get_or-eq_default, length-append, length-set, set, set-get_or, set_of_length-le, take-length,
+    take-take
 from std.List use append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 
@@ -626,62 +625,24 @@ propagate-impl-Watches-make_room-reserve-preserved known =
     let slice = known.deref_mut-then-i-len.ensures in
     cc (same, known.reserve_exact.ensures.keeps, known.end-value, slice.before, slice.after, known.reserve.invariant)
 
-pub propagate-impl-Watches-reset-clear-init {𝓁} : propagate-impl-Watches-reset-clear-init-goal {𝓁}
-propagate-impl-Watches-reset-clear-init known =
-    let is = known.truncate.ensures.keeps in
-    let size = ap length is ∙ length-take known.args.literals known.args.self.old.lists in
-    (omega only (size, min_low known.args.literals (length known.args.self.old.lists)), omega only, λ at below.
-      absurd (omega only below))
-  where
-    min_low : (one other : ℕ) → min one other ≤ one
-    min_low one other = grind only
+pub propagate-impl-Watches-new-grow-init {𝓁} : propagate-impl-Watches-new-grow-init-goal {𝓁}
+propagate-impl-Watches-new-grow-init known =
+    rw known.with_capacity-lists.ensures.value (omega, λ _. refl)
 
-pub propagate-impl-Watches-reset-clear-preserved {𝓁} : propagate-impl-Watches-reset-clear-preserved-goal {𝓁}
-propagate-impl-Watches-reset-clear-preserved known =
-    let lists = known.clear.self-lists in
-    let i = known.clear.i in
-    let after = known.borrow-deref_mut.new in
-    let (few, _, empty) = known.clear.invariant in
-    let below : i < length lists = grind_qf only (known.clear-test.is, known.len.ensures.value) in
-    let is : after ≡ set lists i [] = grind_qf in
-    let size = length-set lists i [] in
-    rw is (omega only (few, size), omega only (below, size, known.i.is), λ at before.
-      elim (before_or i at (omega only (before, known.i.is))) [
-        | inl same ↦ rw (← same) (get_or-set_same lists i [] [] below)
-        | inr earlier ↦
-          get_or-set-ne lists i at [] [] (λ same. omega only (same, earlier)) ∙ empty at earlier
-      ])
-  where
-    before_or : (i at : ℕ) → at < i + 1 → (i ≡ at) ⊎ (at < i)
-    before_or i at before = omega
-
-pub propagate-impl-Watches-reset-grow-init {𝓁} : propagate-impl-Watches-reset-grow-init-goal {𝓁}
-propagate-impl-Watches-reset-grow-init known =
-    let lists = known.clear.self-lists in
-    let (few, _, empty) = known.clear.invariant in
-    let ended : length lists ≤ known.clear.i = grind_qf only (known.clear-test.is, known.len.ensures.value) in
-    (few, λ at. elim (inside at (length lists)) [
-      | inl below ↦ empty at (omega only (below, ended))
-      | inr past ↦ get_or-eq_default lists [] past
-    ])
-  where
-    inside : (at count : ℕ) → (at < count) ⊎ (count ≤ at)
-    inside at count = omega
-
-pub propagate-impl-Watches-reset-grow-preserved {𝓁} : propagate-impl-Watches-reset-grow-preserved-goal {𝓁}
-propagate-impl-Watches-reset-grow-preserved known =
-    let lists = known.grow.self-lists in
+pub propagate-impl-Watches-new-grow-preserved {𝓁} : propagate-impl-Watches-new-grow-preserved-goal {𝓁}
+propagate-impl-Watches-new-grow-preserved known =
+    let lists = known.grow.lists in
     let (_, empty) = known.grow.invariant in
-    let below : length lists < known.args.literals = grind_qf only (known.grow-test.is, known.len-2.ensures.value) in
+    let below : length lists < known.args.literals = grind_qf only (known.grow-test.is, known.len.ensures.value) in
     let is : known.borrow-push.new ≡ lists ++ [ [] ] = grind_qf in
     rw is (omega only (below, length-append lists [ [] ]), push_empty lists empty)
 
-pub propagate-impl-Watches-reset-returns {𝓁} : propagate-impl-Watches-reset-returns-goal {𝓁}
-propagate-impl-Watches-reset-returns known memory =
-    let lists = known.grow.self-lists in
+pub propagate-impl-Watches-new-returns {𝓁} : propagate-impl-Watches-new-returns-goal {𝓁}
+propagate-impl-Watches-new-returns known memory =
+    let lists = known.grow.lists in
     let (few, empty) = known.grow.invariant in
-    let size : length lists ≡ known.args.literals = grind_qf only (few, known.grow-test.is, known.len-2.ensures.value) in
-    rw (known.end-self, ← size) (none_watched memory lists empty)
+    let size : length lists ≡ known.args.literals = grind_qf only (few, known.grow-test.is, known.len.ensures.value) in
+    rw (← size) (none_watched memory lists empty)
 
 pub propagate-impl-Watches-drop_watch-returns-then-clause-clause {𝓁} :
     propagate-impl-Watches-drop_watch-returns-then-clause-clause-goal {𝓁}
@@ -1882,8 +1843,8 @@ impl-Engine-new-invariant_of-result known =
     let even = known.facts.ensures.value.5 in
     record {
       fits = fits;
-      watched = subst (λ count. Watched kernel.memory count known.borrow-reset.new.lists)
-        known.literals-2.ensures.value (known.reset.ensures.value kernel.memory);
+      watched = subst (λ count. Watched kernel.memory count known.new-watches.result.lists)
+        known.literals-2.ensures.value (known.new-watches.ensures.value kernel.memory);
       ready = (omega only (room.0, known.variables.is, known.literals.ensures.value, even, fits.0), room.1);
     }
 
