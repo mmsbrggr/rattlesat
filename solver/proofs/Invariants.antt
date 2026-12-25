@@ -103,7 +103,6 @@ from Rattle.solver.crate.given use
     symmetry-impl-Finder-root-given,
     symmetry-moves_between-given,
     uses-impl-Uses-new-given,
-    vivify-impl-Vivifier-fit-given,
     vivify-impl-Vivifier-plan-given,
     vivify-impl-Vivifier-run-given,
     vivify-impl-Vivifier-shorten-given,
@@ -255,13 +254,11 @@ vivify-impl-Vivifier-run = record {
 
 abbrev pub vivify-impl-Vivifier-plan {𝓁} : vivify-impl-Vivifier-plan-given {𝓁, _}
 vivify-impl-Vivifier-plan = record {
-  clear = λ _. ⊤;
   count = λ _. ⊤;
   loop-literal = λ _. ⊤;
   collect = λ _. ⊤;
   again = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
   again-measure = λ now. 2 ^ 64 - now.place;
-  clear-measure = λ now. 2 ^ 64 - now.i;
   collect-measure = λ now. 2 ^ 64 - now.place;
   count-measure = λ now. 2 ^ 64 - now.place;
 }
@@ -915,12 +912,6 @@ abbrev pub probe-impl-Prober-fit {𝓁} : probe-impl-Prober-fit-given {𝓁, _}
 probe-impl-Prober-fit = record {
   grow = λ _. ⊤;
   grow-measure = λ now. 2 * now.variables % 2 ^ 64 - length now.self.tried;
-}
-
-abbrev pub vivify-impl-Vivifier-fit {𝓁} : vivify-impl-Vivifier-fit-given {𝓁, _}
-vivify-impl-Vivifier-fit = record {
-  grow = λ _. ⊤;
-  grow-measure = λ now. 2 * now.variables % 2 ^ 64 - length now.self.counts;
 }
 
 abbrev pub uses-impl-Uses-new {𝓁} : uses-impl-Uses-new-given {𝓁, _}

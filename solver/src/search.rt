@@ -77,7 +77,6 @@ pub struct Search {
     restarts: Restarts,
     simplifier: Simplifier,
     prober: Prober,
-    vivifier: Vivifier,
     until_reduction: u64,
     reduction: u64,
     /// Whether there was a conflict since it last went back without one.
@@ -111,7 +110,6 @@ impl Search {
             restarts: Restarts::new(),
             simplifier: Simplifier::new(variables),
             prober: Prober::new(variables),
-            vivifier: Vivifier::new(variables),
             until_reduction: 0,
             reduction: FIRST_REDUCTION - REDUCTION_STEP,
             may_restart: false,
@@ -136,7 +134,6 @@ impl Search {
             restarts: self.restarts.clone(),
             simplifier: self.simplifier.for_worker(self.variables),
             prober: Prober::new(self.variables),
-            vivifier: Vivifier::new(self.variables),
             until_reduction: self.until_reduction,
             reduction: self.reduction,
             may_restart: false,
@@ -377,7 +374,6 @@ impl Search {
         kernel.facts();
         self.variables = (kernel.literals() / 2) as u32;
         self.prober.fit(self.variables);
-        self.vivifier.fit(self.variables);
         clean(&mut kernel, self.variables);
         Ok((kernel, parts))
     }
@@ -487,13 +483,14 @@ impl Search {
                 Kind::Learned => share,
                 Kind::Original => share / 4,
             });
-            if let Outcome::Conflict(clause) = self.vivifier.run(&mut engine, kind, limit) {
+            let mut vivifier = Vivifier::new(self.variables);
+            let outcome = vivifier.run(&mut engine, kind, limit);
+            self.counts.shortened = self.counts.shortened.wrapping_add(vivifier.shortened);
+            if let Outcome::Conflict(clause) = outcome {
                 return go_on(engine, clause);
             }
         }
-        self.vivifier.clear();
         self.vivified = engine.work();
-        self.counts.shortened = self.vivifier.shortened;
         Ok(engine)
     }
 }

@@ -8,6 +8,7 @@ use engine::trail::{FALSE, TRUE};
 use engine::{Engine, Outcome};
 use kernel::{Kernel, negated};
 
+/// Shortens clauses of one kind, once.
 #[derive(Drop)]
 pub struct Vivifier {
     /// By literal: how many of the clauses have it.
@@ -36,18 +37,6 @@ impl Vivifier {
         }
     }
 
-    /// Makes room for so many variables.
-    pub fn fit(&mut self, variables: u32) {
-        'grow: while self.counts.len() < (variables as usize).wrapping_mul(2) {
-            self.counts.push(0);
-        }
-    }
-
-    /// Gives the memory of the schedule back.
-    pub fn clear(&mut self) {
-        self.schedule = Vec::new();
-    }
-
     /// Tries clauses of one kind until the work reaches the limit. If something doesn't work, it stops.
     pub fn run(&mut self, engine: &mut Engine, kind: Kind, limit: u64) -> Outcome
         ensures { engine.new.problem ≡ engine.old.problem }
@@ -74,12 +63,6 @@ impl Vivifier {
     fn plan(&mut self, engine: &mut Engine, kind: Kind) -> Option<bool>
         ensures { engine.new.problem ≡ engine.old.problem }
     {
-        let mut i = 0;
-        'clear: while i < self.counts.len() {
-            self.counts[i] = 0;
-            i += 1;
-        }
-        self.schedule.clear();
         let mut place = 0;
         'count: while let Some(entry) = engine.kernel().entry(place) {
             if entry.is_clause {
