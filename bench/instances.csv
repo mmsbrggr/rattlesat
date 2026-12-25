@@ -7,6 +7,7 @@ smoke,edge,tautology-and-duplicates,edge-case,sat,local,65c111b7f09f9ab10791dc9c
 smoke,edge,odd-line-breaks,edge-case,sat,local,7612400aa620cc0f0bb624174394868d2a9fa75be048c84b6c75f6ed9d94e442,3,3
 smoke,edge,all-pairs,edge-case,unsat,local,bdcfed14408fb3f368fe82437336d283a9dedc953677460e9c7317724c5e1e58,2,4
 smoke,edge,pigeons-8-in-7,edge-case,unsat,local,4bb396e300cf10fc6cdd96d6b7a254a0162b810fd2903c195a8814543d6d969c,56,204
+smoke,edge,merged-inputs-50,edge-case,unsat,local,80ae191571d7b4a402352139f40d8c63aea9c6b7201374d1d55f76a7566ce153,153,405
 smoke,smoke,clustered-random-0bbdb9c1,clustered-random,sat,0bbdb9c15c80e79e8c8059246d7480b3,15f69480c0f481e2f89d2f87a1b8ec606875b2c7f919d3edf5b7312ae55d5748,1090,4103
 smoke,smoke,coloring-1b7ace91,coloring,unsat,1b7ace91c2783cc58a4c3bba7f95d122,8761f7825a3cba6efdf1e22187229b1704597a5746f9d92203b657483d744803,252,588
 smoke,smoke,dining-philosophers-137ce786,dining-philosophers,sat,137ce786edc85a0dfb57bb979faed4bf,d85c33e96565bbd8d0c730858d06a8d3f07924c6eff9c4350f6ec09f709544ad,319,683

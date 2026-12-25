@@ -49,7 +49,7 @@ On satisfiable formulas, the gain from more threads is mostly luck. On the unsat
 
 | Set | Contents | Purpose |
 |---|---|---|
-| `smoke` | 29 small instances, including 8 edge cases written by hand | Quick check after a change |
+| `smoke` | 30 small instances, including 9 edge cases of our own | Quick check after a change |
 | `dev` | 40 competition instances | Tuning |
 | `heldout` | 20 competition instances | Reporting only, never tuning |
 

@@ -11,7 +11,8 @@ import bench
 
 FIELDS = ["set", "stratum", "name", "family", "result", "source", "sha256", "variables", "clauses"]
 EDGE = {"no-variables": "sat", "empty-clause": "unsat", "opposite-units": "unsat", "unused-variables": "sat",
-        "tautology-and-duplicates": "sat", "odd-line-breaks": "sat", "all-pairs": "unsat", "pigeons-8-in-7": "unsat"}
+        "tautology-and-duplicates": "sat", "odd-line-breaks": "sat", "all-pairs": "unsat", "pigeons-8-in-7": "unsat",
+        "merged-inputs-50": "unsat"}
 SMOKE_LIMIT, SMOKE_COUNT = 3.0, 22
 
 
