@@ -4,6 +4,7 @@
 //! with one clause for each literal and one for each rest.
 
 use engine::checked::{NONE, at, put, small};
+use crate::matches::{Match, Matches};
 use crate::occurrences::Occurrences;
 use engine::trail::Trail;
 use kernel::{Kernel, negated};
@@ -13,24 +14,13 @@ const LONGEST: usize = 30;
 const MOST_CLAUSES: u32 = 5000;
 /// Doesn't count paths if they go through more clauses than that.
 const MOST_PATHS: u64 = 100_000;
-const UNKNOWN: u64 = u64::MAX;
-
-/// The clause with this literal, `number`, has the same rest as the base clause of this column.
-#[derive(Clone, Copy)]
-struct Match {
-    literal: u32,
-    column: u32,
-    number: u32,
-}
 
 #[derive(Drop)]
 pub struct Factorer {
     /// The clauses of the literal that we start from, one for each column, and whether we still use it.
     base: Vec<u32>,
     is_used: Vec<bool>,
-    /// Sorted by literal, and then by column.
-    matches: Vec<Match>,
-    keys: Vec<(u64, u32)>,
+    matches: Matches,
     /// The chosen literals, but for the first one: where their matches start and end.
     chosen: Vec<(usize, usize)>,
     /// Those with the most columns.
@@ -38,8 +28,6 @@ pub struct Factorer {
     /// How many paths of two steps lead to each variable, and the variables that have any.
     reach: Vec<u64>,
     reached: Vec<u32>,
-    /// The paths to the literal of each group of matches, at the group's start.
-    paths: Vec<u64>,
     schedule: Schedule,
     pub added: u64,
 }
@@ -49,13 +37,11 @@ impl Factorer {
         Factorer {
             base: Vec::new(),
             is_used: Vec::new(),
-            matches: Vec::new(),
-            keys: Vec::new(),
+            matches: Matches::new(),
             chosen: Vec::new(),
             ties: Vec::new(),
             reach: Vec::new(),
             reached: Vec::new(),
-            paths: Vec::new(),
             schedule: Schedule::new(),
             added: 0,
         }
@@ -125,7 +111,7 @@ impl Factorer {
     ) -> Option<bool> {
         self.base.clear();
         self.is_used.clear();
-        self.keys.clear();
+        self.matches.clear();
         self.chosen.clear();
         for &number in occurrences.list_of(literal)? {
             if let Some(place) = occurrences.place_of(number) {
@@ -144,20 +130,7 @@ impl Factorer {
             self.find_matches(kernel, occurrences, marks, literal, column)?;
             column += 1;
         }
-        self.keys.sort_unstable();
-        self.matches.clear();
-        self.paths.clear();
-        for &(key, number) in &self.keys {
-            let found = Match { literal: (key >> 32) as u32, column: (key & 0xffff_ffff) as u32, number };
-            // Two equal clauses are only one match.
-            let is_new = match self.matches.last() {
-                Some(last) => last.literal != found.literal || last.column != found.column,
-                None => true,
-            };
-            if is_new {
-                self.matches.push(found);
-            }
-        }
+        self.matches.sort();
         // Always add the literal with the most columns. In the end, keep as many as save the most.
         let mut saved = 0usize;
         let mut kept = 0usize;
@@ -244,7 +217,7 @@ impl Factorer {
                 }
             }
             if more == 1 && found != literal && found != negated(literal) {
-                self.keys.push(((found as u64) << 32 | column as u64, its_number));
+                self.matches.add(Match { literal: found, column: small(column)?, number: its_number });
             }
         }
         for &other in clause {
@@ -266,12 +239,14 @@ impl Factorer {
         self.ties.clear();
         let mut most = 1usize;
         let mut start = 0;
-        'groups: while start < self.matches.len() {
-            let its = self.matches[start].literal;
+        'groups: while let Some(first) = self.matches.get(start) {
             let mut count = 0usize;
             let mut end = start;
-            'group: while end < self.matches.len() && self.matches[end].literal == its {
-                if at(&self.is_used, self.matches[end].column as usize)? {
+            'group: while let Some(found) = self.matches.get(end) {
+                if found.literal != first.literal {
+                    break;
+                }
+                if at(&self.is_used, found.column as usize)? {
                     count = count.wrapping_add(1);
                 }
                 end += 1;
@@ -295,7 +270,7 @@ impl Factorer {
         let mut i = 0;
         'ties: while let Some((start, end)) = at(&self.ties, i) {
             i = i.wrapping_add(1);
-            let its = at(&self.matches, start)?.literal;
+            let its = self.matches.get(start)?.literal;
             let paths = if self.ties.len() == 1 { 0 } else { self.paths_to(kernel, occurrences, literal, its, start)? };
             let distance = if its < literal { literal - its } else { its - literal };
             if best.is_none() || paths > highest || paths == highest && distance < nearest {
@@ -318,15 +293,10 @@ impl Factorer {
         to: u32,
         start: usize,
     ) -> Option<u64> {
-        if self.paths.len() != self.matches.len() {
+        if !self.matches.has_paths() {
             self.count_paths(kernel, occurrences, from)?;
-            self.paths.clear();
-            for _ in 0..self.matches.len() {
-                self.paths.push(UNKNOWN);
-            }
         }
-        let known = at(&self.paths, start)?;
-        if known != UNKNOWN {
+        if let Some(known) = self.matches.paths_at(start) {
             return Some(known);
         }
         let mut paths = 0u64;
@@ -344,7 +314,7 @@ impl Factorer {
             }
         }
         occurrences.work = occurrences.work.wrapping_add(work);
-        put(&mut self.paths, start, paths)?;
+        self.matches.note_paths(start, paths);
         Some(paths)
     }
 
@@ -413,7 +383,7 @@ impl Factorer {
         'columns: while column < self.is_used.len() {
             let mut has = false;
             'matches: while next < end {
-                let found = at(&self.matches, next)?;
+                let found = self.matches.get(next)?;
                 if found.column as usize > column {
                     break;
                 }
@@ -441,7 +411,7 @@ impl Factorer {
         let mut literals = Vec::new();
         literals.push(literal);
         for &(start, _) in &self.chosen {
-            literals.push(at(&self.matches, start)?.literal);
+            literals.push(self.matches.get(start)?.literal);
         }
         let mut place = kernel.end();
         let Some(positive) = kernel.define(&literals) else {
@@ -520,7 +490,7 @@ impl Factorer {
     fn find_match(&self, start: usize, end: usize, column: usize) -> Option<Match> {
         let mut i = start;
         'find: while i < end {
-            let found = at(&self.matches, i)?;
+            let found = self.matches.get(i)?;
             if found.column as usize == column {
                 return Some(found);
             }

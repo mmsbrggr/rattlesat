@@ -1,0 +1,94 @@
+//! The clauses that are like those of one literal, but for having another literal in its place.
+//!
+//! A literal may have 5,000 clauses, and each of those may have as many matches. So there is a limit.
+
+/// So the lists take at most 100 MB, or twice that with the room that they keep for more. The largest of our practice
+/// instances has 2.9 million matches.
+const MOST_MATCHES: usize = 1 << 22;
+/// The paths haven't been counted yet.
+const UNKNOWN: u64 = u64::MAX;
+
+/// The clause with this literal, `number`, has the same rest as the base clause of this column.
+#[derive(Clone, Copy)]
+pub struct Match {
+    pub literal: u32,
+    pub column: u32,
+    pub number: u32,
+}
+
+#[derive(Drop)]
+pub struct Matches {
+    /// The literal and the column in one word, and the clause's number.
+    list: Vec<(u64, u32)>,
+    /// The paths to the literal of each group of matches, at the group's start.
+    paths: Vec<u64>,
+    ghost few: { length list ≤ types.matches-MOST_MATCHES },
+    ghost few_paths: { length paths ≤ types.matches-MOST_MATCHES },
+}
+
+impl Matches {
+    pub fn new() -> Matches {
+        Matches { list: Vec::new(), paths: Vec::new() }
+    }
+
+    pub fn clear(&mut self) {
+        self.list.clear();
+        self.paths.clear();
+    }
+
+    /// Leaves it out if there are too many.
+    pub fn add(&mut self, found: Match) {
+        if self.list.len() < MOST_MATCHES {
+            self.list.push(((found.literal as u64) << 32 | found.column as u64, found.number));
+        }
+    }
+
+    /// Sorts them by literal, and then by column. Of several equal clauses, it keeps only one.
+    pub fn sort(&mut self) {
+        self.paths.clear();
+        self.list.sort_unstable();
+        let mut kept = 0;
+        let mut i = 0;
+        'equal: while i < self.list.len() {
+            if kept == 0 || self.list[kept - 1].0 != self.list[i].0 {
+                self.list[kept] = self.list[i];
+                kept += 1;
+            }
+            i += 1;
+        }
+        self.list.truncate(kept);
+    }
+
+    pub fn len(&self) -> usize {
+        self.list.len()
+    }
+
+    pub fn get(&self, index: usize) -> Option<Match>
+        ensures { (it : _) → result ≡ Some it → index < length self.now.list }
+    {
+        if index >= self.list.len() {
+            return None;
+        }
+        let (key, number) = self.list[index];
+        Some(Match { literal: (key >> 32) as u32, column: (key & 0xffff_ffff) as u32, number })
+    }
+
+    /// Whether paths have been noted since the matches were sorted.
+    pub fn has_paths(&self) -> bool {
+        self.paths.len() > 0
+    }
+
+    /// The paths to the literal of the group that starts here, if they are known.
+    pub fn paths_at(&self, start: usize) -> Option<u64> {
+        if start < self.paths.len() && self.paths[start] != UNKNOWN { Some(self.paths[start]) } else { None }
+    }
+
+    pub fn note_paths(&mut self, start: usize, paths: u64) {
+        'groups: while self.paths.len() < self.list.len() {
+            self.paths.push(UNKNOWN);
+        }
+        if start < self.paths.len() {
+            self.paths[start] = paths;
+        }
+    }
+}

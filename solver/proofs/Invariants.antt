@@ -34,6 +34,8 @@ from Rattle.solver.crate.given use
     eliminate-impl-Side-choose_place-given,
     eliminate-mark_inputs-given,
     exchange-may_be_kept-given,
+    matches-impl-Matches-note_paths-given,
+    matches-impl-Matches-sort-given,
     factor-impl-Factorer-best-given,
     factor-impl-Factorer-find-given,
     factor-impl-Factorer-find_match-given,
@@ -113,7 +115,7 @@ from Rattle.solver.crate.given use
 from Rattle.formula.specs.Clauses use are_smaller
 from Rattle.kernel.specs use AllEntailed
 from Rattle.solver.specs use HasStarted, Paced, SamePace, entries, potential, row_entries
-from Rattle.solver.types use parity-MOST_ENTRIES as MOST_ENTRIES
+from Rattle.solver.types use matches-MOST_MATCHES as MOST_MATCHES, parity-MOST_ENTRIES as MOST_ENTRIES
 from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
 
 abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
@@ -483,7 +485,6 @@ factor-impl-Factorer-find = record {
   keep-measure = λ now. 2 ^ 64 - now.i;
   reset = λ _. ⊤;
   reset-measure = λ now. 2 ^ 64 - now.column;
-  loop-key = λ _. ⊤;
   loop-number = λ _. ⊤;
 }
 
@@ -505,6 +506,18 @@ factor-impl-Factorer-keep_columns = record {
   columns-measure = λ now. 2 ^ 64 - now.column;
   matches = λ _. ⊤;
   matches-measure = λ now. 2 ^ 64 - now.next;
+}
+
+abbrev pub matches-impl-Matches-sort {𝓁} : matches-impl-Matches-sort-given {𝓁, _}
+matches-impl-Matches-sort = record {
+  equal = λ now. (now.kept ≤ now.i) × (length now.self.old.list ≤ MOST_MATCHES);
+  equal-measure = λ now. length now.self.list - now.i;
+}
+
+abbrev pub matches-impl-Matches-note_paths {𝓁} : matches-impl-Matches-note_paths-given {𝓁, _}
+matches-impl-Matches-note_paths = record {
+  groups = λ now. length now.self.old.paths ≤ MOST_MATCHES;
+  groups-measure = λ now. length now.self.list - length now.self.paths;
 }
 
 abbrev pub factor-impl-Schedule-add {𝓁} : factor-impl-Schedule-add-given {𝓁, _}

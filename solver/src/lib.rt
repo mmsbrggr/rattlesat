@@ -11,6 +11,7 @@ pub mod exchange;
 mod factor;
 mod graph;
 mod leaders;
+mod matches;
 mod occurrences;
 mod parity;
 mod partition;
