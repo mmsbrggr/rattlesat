@@ -189,10 +189,6 @@ Collected before now clause =
     × ((literal : ℕ) → get_or before literal false ≡ true → Contains literal clause ⊎ (get_or now literal false ≡ true))
     × ((literal : ℕ) → get_or now literal false ≡ true → get_or before literal false ≡ true)
 
-pub collected_first : (marks : List Bool) → Collected marks marks []
-collected_first _ =
-    (λ _ (at, found). absurd (omega only (at_bound [] at found)), λ _ marked. inr marked, λ _ marked. marked)
-
 pub collected_one : (before now : List Bool) (clause : List ℕ) (literal : ℕ)
     → literal < length now
     → get_or now literal false ≡ true

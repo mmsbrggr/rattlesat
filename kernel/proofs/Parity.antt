@@ -248,9 +248,6 @@ abbrev Follows : (literals : List ℕ) (is_odd : Bool) (clause : List ℕ) → T
 Follows literals is_odd clause =
     (assignment : ℕ → Bool) → odd assignment literals ≡ is_odd → satisfies_clause assignment clause ≡ true
 
-pub follows_none : (clause : List ℕ) → Follows [] true clause
-follows_none _ _ never = absurd (grind only never)
-
 pub follows_one : (literal : ℕ) → Follows [ literal ] true [ literal ]
 follows_one literal assignment = split (is_true assignment literal)
   where

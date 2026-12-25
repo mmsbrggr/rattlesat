@@ -43,9 +43,6 @@ nothing_left _ (_, found) = absurd (grind only found)
 abbrev pub Among : {A : Type 0} (left all : List A) → Type 0
 Among {A} left all = (at : ℕ) (it : A) → get_elem? left at ≡ Some it → (place : ℕ) × (get_elem? all place ≡ Some it)
 
-pub among_all : {A : Type 0} (all : List A) → Among all all
-among_all _ at _ found = (at, found)
-
 pub among_rest : {A : Type 0} (first : A) (left all : List A) → Among (first ∷ left) all → Among left all
 among_rest _ _ _ among at it found = among (suc at) it found
 
@@ -300,9 +297,6 @@ preserved_less symmetries count more _ _ _ less preserved at it found =
 
 -- ---- The new clauses
 
-pub ordering_first : (memory : List ℕ) (limit : ℕ) (groups : List Group) → Ordering memory limit groups memory
-ordering_first _ _ _ shaped = (shaped, λ _ all _. all)
-
 pub ordering_one : (before : List ℕ) (limit : ℕ) (groups : List Group) (memory after : List ℕ) (at : ℕ)
     (group : Group) (literal : ℕ)
     → get_elem? groups at ≡ Some group
@@ -383,11 +377,6 @@ all_more P list count last is all here at it found =
         let one : last ≡ it = grind only (is, there, same) in
         subst P one here
     ]
-
-pub listed_first : (literals : ℕ) (others : List ℕ) (marks : List Bool)
-    → ((other : ℕ) → get_or marks other false ≡ false)
-    → Listed marks others
-listed_first _ _ _ none other marked = absurd (grind only (none other, marked))
 
 pub listed_mark : (marks : List Bool) (others : List ℕ) (literal : ℕ)
     → literal < length marks
