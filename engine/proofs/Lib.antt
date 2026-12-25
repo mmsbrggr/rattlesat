@@ -1070,7 +1070,7 @@ analyze-impl-Analyzer-new-invariant_of-result known =
 pub analyze-impl-Analyzer-unmark-in_bounds-value {𝓁} : analyze-impl-Analyzer-unmark-in_bounds-value-goal {𝓁}
 analyze-impl-Analyzer-unmark-in_bounds-value known =
     let (_, (_, bounded)) = known.unmark.invariant in
-    let found = sym known.pop-variable.ensures.last ∙ known.in-Some.is in
+    let found = sym known.pop.ensures.last ∙ known.in-Some.is in
     let small = bounded known.in-Some.field-0 (length known.unmark.self-seen - 1, found) in
     let same : known.deref_mut.result.old ≡ known.unmark.self-is_seen = grind_qf only known.deref_mut.ensures.before in
     omega only (small, ap length same)
@@ -1079,11 +1079,11 @@ pub analyze-impl-Analyzer-unmark-unmark-preserved {𝓁} : analyze-impl-Analyzer
 analyze-impl-Analyzer-unmark-unmark-preserved known =
     let (sized, lists) = known.unmark.invariant in
     let is_seen = known.unmark.self-is_seen in
-    let found = sym known.pop-variable.ensures.last ∙ known.in-Some.is in
+    let found = sym known.pop.ensures.last ∙ known.in-Some.is in
     let is : known.borrow-deref_mut.new ≡ set is_seen known.in-Some.field-0 false =
       grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value) in
     let less = lists_less is_seen known.unmark.self-seen known.in-Some.field-0 found lists in
-    rw (is, known.pop-variable.ensures.rest) (length-set is_seen known.in-Some.field-0 false ∙ sized, less)
+    rw (is, known.pop.ensures.rest) (length-set is_seen known.in-Some.field-0 false ∙ sized, less)
 
 pub analyze-impl-Analyzer-is_marked-returns {𝓁} : analyze-impl-Analyzer-is_marked-returns-goal {𝓁}
 analyze-impl-Analyzer-is_marked-returns known =

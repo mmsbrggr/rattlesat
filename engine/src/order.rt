@@ -80,7 +80,7 @@ impl Order {
         self.keys.sort_unstable();
         let mut i = 0;
         'bump: while i < self.keys.len() {
-            self.queue.bump((self.keys[i] & 0xffff_ffff) as u32, false)?;
+            self.queue.bump((self.keys[i] & 0xffff_ffff) as u32)?;
             i += 1;
         }
         Some(())

@@ -97,8 +97,8 @@ impl Queue {
         Some(())
     }
 
-    /// Moves a variable to the end.
-    pub fn bump(&mut self, variable: u32, is_free: bool) -> Option<()> {
+    /// Moves a variable, which has a value, to the end.
+    pub fn bump(&mut self, variable: u32) -> Option<()> {
         let link = at(&self.links, variable as usize)?;
         if link.after == NONE {
             return Some(());
@@ -124,9 +124,6 @@ impl Queue {
         self.time = self.time.checked_add(1)?;
         put(&mut self.links, variable as usize, Link { before: last, after: NONE, time: self.time })?;
         self.last = variable;
-        if is_free {
-            self.free = variable;
-        }
         Some(())
     }
 }

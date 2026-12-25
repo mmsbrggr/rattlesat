@@ -109,7 +109,7 @@ impl Analyzer {
         let last = self.resolve(kernel, trail, conflict);
         order.bump(&self.seen);
         self.find_gone(kernel, trail);
-        self.unmark(0);
+        self.unmark();
         self.shorten(kernel, trail, last);
         let clause = kernel.learn(TEMPORARY)?;
         let level = arrange(kernel, trail, clause, negated(last));
@@ -240,7 +240,7 @@ impl Analyzer {
     {
         let result = self.try_derive(kernel, trail, clause, literal, len);
         // Marks are left if it gave up.
-        self.unmark(0);
+        self.unmark();
         result
     }
 
@@ -586,15 +586,12 @@ impl Analyzer {
         Some(())
     }
 
-    /// Unmarks all variables but the first few.
-    fn unmark(&mut self, count: usize)
+    /// Unmarks all variables.
+    fn unmark(&mut self)
         ensures { length self.new.is_seen ≡ length self.old.is_seen }
-        ensures cleared { count ≡ 0 → self.new.seen ≡ [] }
+        ensures cleared { self.new.seen ≡ [] }
     {
-        'unmark: while self.seen.len() > count {
-            let Some(variable) = self.seen.pop() else {
-                break;
-            };
+        'unmark: while let Some(variable) = self.seen.pop() {
             self.is_seen[variable as usize] = false;
         }
     }

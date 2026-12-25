@@ -235,6 +235,61 @@ starts_before trail is_seen limit some =
     let taken = length-take limit trail.literals in
     omega only (some, few, size, taken)
 
+-- ---- The marks and their list
+
+-- What the type of `Analyzer` says.
+abbrev pub Lists : (is_seen : List Bool) (seen : List ℕ) → Type 0
+Lists is_seen seen =
+    Listed is_seen seen × ((variable : ℕ) → Contains variable seen → variable < length is_seen)
+
+pub lists_more : (is_seen : List Bool) (seen : List ℕ) (variable : ℕ) → variable < length is_seen
+    → Lists is_seen seen → Lists (set is_seen variable true) (seen ++ [ variable ])
+lists_more is_seen seen variable small (listed, bounded) =
+    (λ other marked. elim (mark_only is_seen variable other marked) [
+        | inl same ↦ subst (λ it. Contains it (seen ++ [ variable ])) same (last_in seen variable)
+        | inr was ↦ still_in seen [ variable ] (listed other was)
+      ],
+      λ other within. elim (in_pushed seen variable within) [
+        | inl was ↦ omega only (bounded other was, length-set is_seen variable true)
+        | inr same ↦ omega only (same, small, length-set is_seen variable true)
+      ])
+
+pub lists_new : (count : ℕ) → Lists (replicate count false) []
+lists_new count =
+    (λ variable marked. elim (below_or variable count) [
+        | inl small ↦ absurd (never_both marked
+          (get_or-replicate false false count small))
+        | inr large ↦ absurd (never_both marked
+          (get_or-eq_default (replicate count false) false (omega only (large, length-replicate count false))))
+      ],
+      λ variable (at, found). absurd (omega only (at_bound [] at found)))
+
+-- Without the last one.
+pub lists_less : (is_seen : List Bool) (seen : List ℕ) (variable : ℕ)
+    → get_elem? seen (length seen - 1) ≡ Some variable
+    → Lists is_seen seen → Lists (set is_seen variable false) (take (length seen - 1) seen)
+lists_less is_seen seen variable last (listed, bounded) =
+    (λ other marked. elim (same_or_not variable other) [
+        | inl same ↦
+          let cleared = ap (λ it. get_or (set is_seen variable false) it false) (sym same)
+            ∙ get_or-set_same is_seen variable false false small in
+          absurd (never_both marked cleared)
+        | inr differs ↦
+          let (at, found) = listed other (sym (get_or-set-ne is_seen variable other false false differs) ∙ marked) in
+          let within = at_bound seen at found in
+          let cases : (at ≡ length seen - 1) ⊎ (at < length seen - 1) = omega only within in
+          elim cases [
+            | inl here ↦ absurd (differs (some_same (sym last ∙ ap (get_elem? seen) (sym here) ∙ found)))
+            | inr before ↦ (at, at_take seen (length seen - 1) at before ∙ found)
+          ]
+      ],
+      λ other (at, found).
+        let (_, there) = at_taken seen (length seen - 1) at found in
+        omega only (bounded other (at, there), length-set is_seen variable false))
+  where
+    small : variable < length is_seen
+    small = bounded variable (length seen - 1, last)
+
 -- ---- Marking a clause
 
 -- The rest of the clause is still to be looked at. As in `Sees` and `Counts`.
@@ -242,8 +297,7 @@ abbrev pub Seeing : (trail : Trail) (clause rest : List ℕ) (before marks : Lis
     → Type 0
 Seeing trail clause rest before marks seen count =
     (length marks ≡ length before)
-    × Listed marks seen
-    × ((variable : ℕ) → Contains variable seen → variable < length marks)
+    × Lists marks seen
     × (below (length trail.values) rest ≡ true)
     × (count + length rest ≤ length clause)
     × ((literal : ℕ) → Contains literal rest → Contains literal clause)
@@ -260,8 +314,8 @@ pub seeing_skip : (trail : Trail) (clause rest : List ℕ) (before marks : List 
     → ((origin trail.origins literal).level ≡ 0) ⊎ (get_or marks (literal / 2) false ≡ true)
     → Seeing trail clause (literal ∷ rest) before marks seen count → Seeing trail clause rest before marks seen count
 seeing_skip trail clause rest before marks seen count literal why
-  (sized, listed, bounded, small, few, part, grows, passed, only, counts) =
-    (sized, listed, bounded, grind_qf only small, omega only few,
+  (sized, lists, small, few, part, grows, passed, only, counts) =
+    (sized, lists, grind_qf only small, omega only few,
       λ other (at, found). part other (suc at, found), grows,
       λ other within above. elim (passed other within above) [
         | inl marked ↦ inl marked
@@ -287,16 +341,9 @@ pub seeing_one : (trail : Trail) (clause rest : List ℕ) (before marks : List B
     → Seeing trail clause (literal ∷ rest) before marks seen count
     → Seeing trail clause rest before (set marks (literal / 2) true) (seen ++ [ literal / 2 ]) after
 seeing_one trail clause rest before marks seen count after literal is_trail halves above free which
-  (sized, listed, bounded, small, few, part, grows, passed, only, counts) =
+  (sized, lists, small, few, part, grows, passed, only, counts) =
     (length-set marks variable true ∙ sized,
-      λ other marked. elim (mark_only marks variable other marked) [
-        | inl same ↦ subst (λ it. Contains it (seen ++ [ variable ])) same (last_in seen variable)
-        | inr was ↦ still_in seen [ variable ] (listed other was)
-      ],
-      λ other within. elim (in_pushed seen variable within) [
-        | inl was ↦ omega only (bounded other was, length-set marks variable true)
-        | inr same ↦ omega only (same, small_variable, length-set marks variable true)
-      ],
+      lists_more marks seen variable small_variable lists,
       grind_qf only small,
       elim which [
         | inl (_, is) ↦ omega only (few, is)
@@ -704,61 +751,6 @@ teaches trail is_open last level clause copy levels (_, is_last, opened, all) (m
           | inl is ↦ inl is
           | inr below ↦ inr ((all other (marked other inside)).0, below)
         ])
-
--- ---- The marks and their list
-
--- What the type of `Analyzer` says.
-abbrev pub Lists : (is_seen : List Bool) (seen : List ℕ) → Type 0
-Lists is_seen seen =
-    Listed is_seen seen × ((variable : ℕ) → Contains variable seen → variable < length is_seen)
-
-pub lists_more : (is_seen : List Bool) (seen : List ℕ) (variable : ℕ) → variable < length is_seen
-    → Lists is_seen seen → Lists (set is_seen variable true) (seen ++ [ variable ])
-lists_more is_seen seen variable small (listed, bounded) =
-    (λ other marked. elim (mark_only is_seen variable other marked) [
-        | inl same ↦ subst (λ it. Contains it (seen ++ [ variable ])) same (last_in seen variable)
-        | inr was ↦ still_in seen [ variable ] (listed other was)
-      ],
-      λ other within. elim (in_pushed seen variable within) [
-        | inl was ↦ omega only (bounded other was, length-set is_seen variable true)
-        | inr same ↦ omega only (same, small, length-set is_seen variable true)
-      ])
-
-pub lists_new : (count : ℕ) → Lists (replicate count false) []
-lists_new count =
-    (λ variable marked. elim (below_or variable count) [
-        | inl small ↦ absurd (never_both marked
-          (get_or-replicate false false count small))
-        | inr large ↦ absurd (never_both marked
-          (get_or-eq_default (replicate count false) false (omega only (large, length-replicate count false))))
-      ],
-      λ variable (at, found). absurd (omega only (at_bound [] at found)))
-
--- Without the last one.
-pub lists_less : (is_seen : List Bool) (seen : List ℕ) (variable : ℕ)
-    → get_elem? seen (length seen - 1) ≡ Some variable
-    → Lists is_seen seen → Lists (set is_seen variable false) (take (length seen - 1) seen)
-lists_less is_seen seen variable last (listed, bounded) =
-    (λ other marked. elim (same_or_not variable other) [
-        | inl same ↦
-          let cleared = ap (λ it. get_or (set is_seen variable false) it false) (sym same)
-            ∙ get_or-set_same is_seen variable false false small in
-          absurd (never_both marked cleared)
-        | inr differs ↦
-          let (at, found) = listed other (sym (get_or-set-ne is_seen variable other false false differs) ∙ marked) in
-          let within = at_bound seen at found in
-          let cases : (at ≡ length seen - 1) ⊎ (at < length seen - 1) = omega only within in
-          elim cases [
-            | inl here ↦ absurd (differs (some_same (sym last ∙ ap (get_elem? seen) (sym here) ∙ found)))
-            | inr before ↦ (at, at_take seen (length seen - 1) at before ∙ found)
-          ]
-      ],
-      λ other (at, found).
-        let (_, there) = at_taken seen (length seen - 1) at found in
-        omega only (bounded other (at, there), length-set is_seen variable false))
-  where
-    small : variable < length is_seen
-    small = bounded variable (length seen - 1, last)
 
 -- ---- Clauses in the memory
 
