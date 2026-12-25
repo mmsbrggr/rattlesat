@@ -46,7 +46,7 @@ The executable is `bazel-bin/rattlesat/rattlesat`.
 
 ## Usage
 
-RattleSAT reads a formula in the [DIMACS format](https://satcompetition.github.io/2026/rules.html) from standard input:
+RattleSAT reads a formula in the [DIMACS format](https://satcompetition.github.io/2026/rules.html), from a file or from standard input:
 
 ```console
 $ cat example.cnf
@@ -54,7 +54,7 @@ p cnf 3 3
 1 2 0
 -1 3 0
 -2 -3 0
-$ rattlesat < example.cnf
+$ rattlesat example.cnf
 s SATISFIABLE
 v -1
 v 2
@@ -62,9 +62,11 @@ v -3
 v 0
 ```
 
-It uses one thread by default. For more, give the number as the argument, as in `rattlesat 6 < example.cnf`.
+It uses one thread by default. For more, use `--threads`, as in `rattlesat --threads=6 example.cnf`.
 
-The exit status is 10 for satisfiable, 20 for unsatisfiable, 0 for unknown and 1 for an error. RattleSAT doesn't write DRAT or LRAT proofs.
+With a second path, as in `rattlesat example.cnf proof.out`, RattleSAT also writes a proof if the formula is unsatisfiable. The format is binary DRAT, which checkers like [drat-trim](https://github.com/marijnheule/drat-trim) read. It then uses only one thread, and doesn't eliminate or add variables, replace equivalent literals, break symmetries or solve parity constraints, so some formulas take much longer. An existing file with a name like that of a formula, such as `example.cnf`, is only overwritten with the option `-f`.
+
+The exit status is 10 for satisfiable, 20 for unsatisfiable, 0 for unknown and 1 for an error.
 
 ## Performance
 
