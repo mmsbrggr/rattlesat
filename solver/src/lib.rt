@@ -14,6 +14,7 @@ mod occurrences;
 mod parity;
 mod partition;
 mod probe;
+pub mod proof;
 mod restarts;
 pub mod search;
 mod simplify;
@@ -24,12 +25,14 @@ mod vivify;
 pub mod worker;
 
 use engine::{Engine, Parts};
-use kernel::{Full, Kernel};
+use kernel::{Full, Kernel, Refutation};
+use proof::{NoProof, Proof};
 use search::{Progress, Search, spare_places};
 use worker::search_together;
 
-ghost { from Rattle.formula.specs use InRange, Unsatisfiable as HasNoModel, given_by, satisfies };
-ghost { from Rattle.solver.types use Full, Satisfiable, Unsatisfiable };
+ghost { from Rattle.formula.specs use InRange };
+ghost { from Rattle.formula.specs.Proof use IsProof };
+ghost { from Rattle.solver.types use Unsatisfiable };
 
 #[derive(Drop)]
 pub enum Answer {
@@ -74,40 +77,87 @@ const STEPS: u64 = 1000;
 pub fn solve(variables: u32, clauses: &[Vec<u32>], plan: Plan) -> Answer
     requires { variables ≤ 2 ^ 30 }
     requires in_range { InRange variables clauses.now }
-    ensures {
-        elim result [
-          | Satisfiable values ↦ (length values ≡ variables) × (satisfies (given_by values) clauses.now ≡ true)
-          | Unsatisfiable ↦ HasNoModel clauses.now
-          | Full full ↦ 2 ^ 31 ≤ length full.memory + 2 + length full.clause
-        ]
-    }
+    ensures { specs.IsAnswer variables clauses.now result }
     total_if { 2 < this-call.lock_limit }
 {
-    let kernel = match Kernel::new(variables, clauses, clauses.len()) {
+    match prove(variables, clauses, plan, &mut NoProof) {
+        Some(answer) => answer,
+        None => unreachable!(),
+    }
+}
+
+/// As `solve`, and writes a proof if one is wanted. If there is no model, the proof is whole before this returns. Then it
+/// uses only one thread. `None` if it couldn't write.
+pub fn prove<P: Proof>(variables: u32, clauses: &[Vec<u32>], plan: Plan, proof: &mut P) -> Option<Answer>
+    requires { variables ≤ 2 ^ 30 }
+    requires in_range { InRange variables clauses.now }
+    requires ready { P-Proof.IsReady proof.old }
+    requires empty { (bytes : List ℕ) → P-Proof.written proof.old ≡ Some bytes → bytes ≡ [] }
+    ensures { (it : _) → result ≡ Some it → specs.IsAnswer variables clauses.now it }
+    ensures proved {
+        result ≡ Some Unsatisfiable → P-Proof.written proof.old ≡ Some []
+          → (bytes : List ℕ) × (P-Proof.written proof.new ≡ Some bytes) × IsProof clauses.now bytes
+    }
+    ensures ready { P-Proof.IsReady proof.new }
+    ensures failed { result ≡ None → P-Proof.written proof.old ≡ Some [] }
+    total_if { 2 < this-call.lock_limit }
+{
+    let mut kernel = match Kernel::new(variables, clauses, clauses.len()) {
         Ok(kernel) => kernel,
-        Err(full) => return Answer::Full(full),
+        Err(full) => return Some(Answer::Full(full)),
     };
+    let is_wanted = proof.is_wanted();
+    if is_wanted {
+        kernel.tell();
+    }
     let mut search = Search::new(variables);
-    let Some(mut engine) = Engine::new(kernel, Parts::new(variables)) else {
-        return Answer::Unsatisfiable;
+    let mut engine = match Engine::new(kernel, Parts::new(variables)) {
+        Ok(engine) => engine,
+        Err(refutation) => return end(refutation, proof),
     };
-    'alone: while search.counts.work < plan.alone {
+    'alone: while is_wanted || search.counts.work < plan.alone {
         match search.advance(engine, STEPS) {
-            Progress::Model(values) => return Answer::Satisfiable(values),
-            Progress::Refuted => return Answer::Unsatisfiable,
-            Progress::OutOfRoom(full) => return Answer::Full(full),
+            Progress::Model(values) => return Some(Answer::Satisfiable(values)),
+            Progress::Refuted(refutation) => return end(refutation, proof),
+            Progress::OutOfRoom(full) => return Some(Answer::Full(full)),
             Progress::Paused(next) => engine = next,
+        }
+        if let Some(lines) = engine.take_lines() {
+            if !proof.write(&lines) {
+                return None;
+            }
         }
     }
     let (kernel, parts) = engine.open();
     let places = spare_places(&kernel);
     let poured = kernel.pour(&places);
-    match search_together(&search, &parts, poured.variables, poured.clauses, poured.required, &poured.notes, plan.threads) {
-        Found::Model(mut values) => {
-            poured.removed.rebuild(&mut values);
-            Answer::Satisfiable(values)
-        }
-        Found::Refuted => Answer::Unsatisfiable,
-        Found::OutOfRoom(full) => Answer::Full(full),
+    Some(
+        match search_together(&search, &parts, poured.variables, poured.clauses, poured.required, &poured.notes, plan.threads) {
+            Found::Model(mut values) => {
+                poured.removed.rebuild(&mut values);
+                Answer::Satisfiable(values)
+            }
+            Found::Refuted => Answer::Unsatisfiable,
+            Found::OutOfRoom(full) => Answer::Full(full),
+        },
+    )
+}
+
+/// Writes the last lines.
+fn end<P: Proof>(refutation: Refutation, proof: &mut P) -> Option<Answer>
+    requires { P-Proof.IsReady proof.old }
+    ensures { (it : _) → result ≡ Some it → it ≡ Unsatisfiable }
+    ensures ready { P-Proof.IsReady proof.new }
+    ensures failed { result ≡ None → refutation.lines ≢ None }
+    ensures written {
+        (before lines : List ℕ) → result ≢ None → P-Proof.written proof.old ≡ Some before → refutation.lines ≡ Some lines
+          → P-Proof.written proof.new ≡ Some (before ++ lines)
     }
+{
+    if let Some(lines) = refutation.lines {
+        if !proof.write(&lines) {
+            return None;
+        }
+    }
+    Some(Answer::Unsatisfiable)
 }

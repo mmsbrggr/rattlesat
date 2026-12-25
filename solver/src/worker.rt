@@ -113,7 +113,7 @@ fn run_alone<K: Common>(start: Start<'_>) -> Found
     'alone: loop {
         match search.advance(engine, STEPS) {
             Progress::Model(values) => return Found::Model(values),
-            Progress::Refuted => return Found::Refuted,
+            Progress::Refuted(_) => return Found::Refuted,
             Progress::OutOfRoom(full) => return Found::OutOfRoom(full),
             Progress::Paused(next) => {
                 engine = next;
@@ -156,8 +156,8 @@ fn begin<'a, K: Common>(start: Start<'a>, worker: u32) -> Begun<'a>
         place = entry.next;
     }
     match Engine::begin(kernel, start.parts.for_worker(mode_of(worker), worker / 3 % 2 == 1)) {
-        Some(engine) => Begun::Ready(start.first.for_worker(worker), engine),
-        None => Begun::Ended(Found::Refuted),
+        Ok(engine) => Begun::Ready(start.first.for_worker(worker), engine),
+        Err(_) => Begun::Ended(Found::Refuted),
     }
 }
 
@@ -178,7 +178,7 @@ fn run<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Opti
     'work: loop {
         let found = match search.advance(engine, STEPS) {
             Progress::Model(values) => Found::Model(values),
-            Progress::Refuted => Found::Refuted,
+            Progress::Refuted(_) => Found::Refuted,
             Progress::OutOfRoom(full) => Found::OutOfRoom(full),
             Progress::Paused(next) => {
                 engine = next;
@@ -194,7 +194,7 @@ fn run<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Opti
                 };
                 match search.learn(&mut engine, conflict) {
                     Lesson::Learned(_) => continue,
-                    Lesson::Refuted => Found::Refuted,
+                    Lesson::Refuted(_) => Found::Refuted,
                     Lesson::Full(clause) => Found::OutOfRoom(engine.give_up(clause)),
                 }
             }

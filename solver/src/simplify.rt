@@ -106,9 +106,11 @@ impl Simplifier {
         self.turns = self.turns.wrapping_add(1);
         self.next = conflicts.wrapping_add(self.turns.wrapping_mul(INTERVAL));
         self.occurrences.work = 0;
-        let mut rounds = ROUNDS;
+        // A proof file can't have the other steps yet.
+        let is_told = kernel.is_told();
+        let mut rounds = if is_told { 0 } else { ROUNDS };
         'equal: loop {
-            if let Outcome::Conflict(clause) = self.substitute(kernel, trail, variables)? {
+            if !is_told && let Outcome::Conflict(clause) = self.substitute(kernel, trail, variables)? {
                 return Some(Simplified { outcome: Outcome::Conflict(clause), work: 0, variables });
             }
             self.occurrences.collect(kernel, variables)?;
@@ -124,6 +126,9 @@ impl Simplifier {
             self.merged = self.merged.wrapping_add(merged);
         }
         subsume(kernel, trail, &mut self.occurrences, &mut self.marks, limit / 2)?;
+        if is_told {
+            return self.end(kernel, trail, variables, work);
+        }
         // Eliminating them again would give more clauses than that.
         let least = self.eliminator.bound;
         let factoring_limit = self.occurrences.work.wrapping_add(limit / 2);
@@ -139,6 +144,12 @@ impl Simplifier {
         self.occurrences.settle(kernel, trail)?;
         // Eliminating a new variable would only undo that, as soon as more clauses are allowed.
         self.eliminate(kernel, trail, self.original, limit)?;
+        self.end(kernel, trail, variables, work)
+    }
+
+    fn end(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail, variables: u32, work: u64) -> Option<Simplified>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
         self.occurrences.settle(kernel, trail)?;
         remove_eliminated(kernel, trail)?;
         let took = self.occurrences.work;

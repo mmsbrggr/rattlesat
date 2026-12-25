@@ -213,6 +213,10 @@ impl<'a> Kernel<'a> {
         self.lines = Some(Lines::after(&self.memory, &self.is_fixed));
     }
 
+    pub fn is_told(&self) -> bool {
+        self.lines.is_some()
+    }
+
     /// Hands out the lines since the last call, or since `tell`.
     pub fn take_lines(&mut self) -> Option<Vec<u8>>
         ensures rest { self.new.memory ≡ self.old.memory × self.new.is_fixed ≡ self.old.is_fixed }

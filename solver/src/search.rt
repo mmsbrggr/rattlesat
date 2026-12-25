@@ -9,12 +9,12 @@ use crate::symmetry::break_symmetries;
 use crate::vivify::{Kind, Vivifier};
 use engine::notes::is_original;
 use engine::{Engine, Finish, Lesson, Outcome, Parts};
-use kernel::{Full, Kernel};
+use kernel::{Full, Kernel, Refutation};
 
-ghost { from Rattle.formula.specs use Unsatisfiable };
 ghost { from Rattle.engine.specs use IsFalse, State };
 ghost { from Rattle.engine.types use Full, Learned, Refuted };
 ghost { from Rattle.kernel.specs use IsFull };
+ghost { from Rattle.kernel.specs.Proof use IsRefuted };
 
 const FIRST_REDUCTION: u64 = 2000;
 const REDUCTION_STEP: u64 = 300;
@@ -34,7 +34,7 @@ pub enum Progress<'a> {
     /// A model of the formula.
     Model(Vec<bool>),
     /// The formula has no model.
-    Refuted,
+    Refuted(Refutation),
     /// The memory for clauses is full.
     OutOfRoom(Full),
     /// The steps are used up, or a worker has to trade.
@@ -182,10 +182,10 @@ impl Search {
                 }
                 let before = engine.work();
                 engine.facts();
-                let Some(tidied) = self.tidy(engine) else {
-                    return Progress::Refuted;
+                engine = match self.tidy(engine) {
+                    Ok(tidied) => tidied,
+                    Err(refutation) => return Progress::Refuted(refutation),
                 };
-                engine = tidied;
                 engine.facts();
                 self.tidied = self.tidied.wrapping_add(engine.work().wrapping_sub(before));
                 continue;
@@ -204,7 +204,7 @@ impl Search {
             self.counts.conflicts = self.counts.conflicts.wrapping_add(1);
             match self.learn(&mut engine, conflict) {
                 Lesson::Learned(_) => {}
-                Lesson::Refuted => return Progress::Refuted,
+                Lesson::Refuted(refutation) => return Progress::Refuted(refutation),
                 Lesson::Full(clause) => return Progress::OutOfRoom(engine.give_up(clause)),
             }
         }
@@ -248,7 +248,7 @@ impl Search {
               → specs.Paced slack self.new engine.new
                 × (specs.potential slack self.new engine.new + 2 ^ 32 ≤ specs.potential slack self.old engine.old)
         }
-        ensures refuted { result ≡ Refuted → Unsatisfiable engine.old.problem.clauses }
+        ensures refuted { (it : _) → result ≡ Refuted it → IsRefuted engine.old.problem it.lines }
         ensures full { (it : _) → result ≡ Full it → IsFull engine.new.memory it }
     {
         engine.facts();
@@ -315,10 +315,10 @@ impl Search {
         self.may_restart = false;
     }
 
-    /// Removes and shortens clauses. `None` if the formula has no model.
-    fn tidy<'a>(&mut self, engine: Engine<'a>) -> Option<Engine<'a>>
-        ensures { (it : _) → result ≡ Some it → it.problem ≡ engine.problem }
-        ensures refuted { result ≡ None → Unsatisfiable engine.problem.clauses }
+    /// Removes and shortens clauses. It fails if the formula has no model.
+    fn tidy<'a>(&mut self, engine: Engine<'a>) -> Result<Engine<'a>, Refutation>
+        ensures { (it : _) → result ≡ Ok it → it.problem ≡ engine.problem }
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
         ensures rounds {
             (self.old.reduction + 300 < 2 ^ 64 → self.new.reduction ≡ self.old.reduction + 300)
               × (self.new.until_reduction ≡ self.new.reduction)
@@ -331,7 +331,7 @@ impl Search {
         // What fails here is left out, as the next engine relies on nothing.
         reduce(&mut kernel);
         clean(&mut kernel, self.variables);
-        if self.counts.work == 0 && !self.is_worker {
+        if self.counts.work == 0 && !self.is_worker && !kernel.is_told() {
             (kernel, parts) = self.break_symmetries(kernel, parts)?;
         }
         let is_simplified = self.simplifier.is_due(self.counts.conflicts);
@@ -341,7 +341,7 @@ impl Search {
         kernel.compact();
         let mut engine = Engine::begin(kernel, parts)?;
         if self.counts.conflicts == 0 && try_simple(&mut engine, self.variables) {
-            return Some(engine);
+            return Ok(engine);
         }
         if is_simplified {
             engine = self.probe(engine)?;
@@ -349,10 +349,10 @@ impl Search {
         self.vivify(engine)
     }
 
-    /// `None` if the formula has no model, as for all that follow.
-    fn simplify<'a>(&mut self, mut kernel: Kernel<'a>, mut parts: Parts) -> Option<(Kernel<'a>, Parts)>
-        ensures { (it : _) → result ≡ Some it → it.0.problem ≡ kernel.problem }
-        ensures refuted { result ≡ None → Unsatisfiable kernel.problem.clauses }
+    /// It fails if the formula has no model, as all that follow.
+    fn simplify<'a>(&mut self, mut kernel: Kernel<'a>, mut parts: Parts) -> Result<(Kernel<'a>, Parts), Refutation>
+        ensures { (it : _) → result ≡ Ok it → it.0.problem ≡ kernel.problem }
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
         ensures pace { specs.SamePace self.old self.new }
     {
         let counted = parts.work().wrapping_sub(self.broken);
@@ -365,8 +365,8 @@ impl Search {
         if let Some(simplified) = simplified {
             parts.add_work(simplified.work);
             if let Outcome::Conflict(clause) = simplified.outcome {
-                if kernel.refutes(clause) {
-                    return None;
+                if let Some(refutation) = kernel.refutes(clause) {
+                    return Err(refutation);
                 }
             }
         }
@@ -375,13 +375,13 @@ impl Search {
         self.prober.fit(self.variables);
         self.vivifier.fit(self.variables);
         clean(&mut kernel, self.variables);
-        Some((kernel, parts))
+        Ok((kernel, parts))
     }
 
     /// Looks for failed literals.
-    fn probe<'a>(&mut self, mut engine: Engine<'a>) -> Option<Engine<'a>>
-        ensures { (it : _) → result ≡ Some it → it.problem ≡ engine.problem }
-        ensures refuted { result ≡ None → Unsatisfiable engine.problem.clauses }
+    fn probe<'a>(&mut self, mut engine: Engine<'a>) -> Result<Engine<'a>, Refutation>
+        ensures { (it : _) → result ≡ Ok it → it.problem ≡ engine.problem }
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
         ensures pace { specs.SamePace self.old self.new }
     {
         let work = engine.work();
@@ -392,13 +392,13 @@ impl Search {
         if let Some(Outcome::Conflict(clause)) = outcome {
             return go_on(engine, clause);
         }
-        Some(engine)
+        Ok(engine)
     }
 
     /// This only makes sense once, before the search learns clauses.
-    fn break_symmetries<'a>(&mut self, kernel: Kernel<'a>, parts: Parts) -> Option<(Kernel<'a>, Parts)>
-        ensures { (it : _) → result ≡ Some it → it.0.problem ≡ kernel.problem }
-        ensures refuted { result ≡ None → Unsatisfiable kernel.problem.clauses }
+    fn break_symmetries<'a>(&mut self, kernel: Kernel<'a>, parts: Parts) -> Result<(Kernel<'a>, Parts), Refutation>
+        ensures { (it : _) → result ≡ Ok it → it.0.problem ≡ kernel.problem }
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
         ensures pace { specs.SamePace self.old self.new }
     {
         // Units first, since they may take away what isn't symmetric.
@@ -417,13 +417,13 @@ impl Search {
             // Afterwards, since the new clauses may not be symmetric.
             (kernel, parts) = self.solve_parities(kernel, parts)?;
         }
-        Some((kernel, parts))
+        Ok((kernel, parts))
     }
 
     /// Adds what is short and follows from the parity constraints. The work so far buys no other simplification.
-    fn solve_parities<'a>(&mut self, mut kernel: Kernel<'a>, mut parts: Parts) -> Option<(Kernel<'a>, Parts)>
-        ensures { (it : _) → result ≡ Some it → it.0.problem ≡ kernel.problem }
-        ensures refuted { result ≡ None → Unsatisfiable kernel.problem.clauses }
+    fn solve_parities<'a>(&mut self, mut kernel: Kernel<'a>, mut parts: Parts) -> Result<(Kernel<'a>, Parts), Refutation>
+        ensures { (it : _) → result ≡ Ok it → it.0.problem ≡ kernel.problem }
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
         ensures pace { specs.SamePace self.old self.new }
     {
         if let Some(solved) = solve_parities(&mut kernel, self.variables) {
@@ -438,13 +438,13 @@ impl Search {
         self.probed = parts.work();
         self.vivified = parts.work();
         clean(&mut kernel, self.variables);
-        Some((kernel, parts))
+        Ok((kernel, parts))
     }
 
     /// Tries literals that the new clauses may rule out, before other simplifications change those clauses.
-    fn try_doubtful<'a>(&mut self, mut engine: Engine<'a>, doubtful: &[u32]) -> Option<Engine<'a>>
-        ensures { (it : _) → result ≡ Some it → it.problem ≡ engine.problem }
-        ensures refuted { result ≡ None → Unsatisfiable engine.problem.clauses }
+    fn try_doubtful<'a>(&mut self, mut engine: Engine<'a>, doubtful: &[u32]) -> Result<Engine<'a>, Refutation>
+        ensures { (it : _) → result ≡ Ok it → it.problem ≡ engine.problem }
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
         ensures pace { specs.SamePace self.old self.new }
     {
         let limit = engine.work().wrapping_add(DOUBTFUL_WORK);
@@ -456,12 +456,12 @@ impl Search {
                 return go_on(engine, clause);
             }
         }
-        Some(engine)
+        Ok(engine)
     }
 
-    fn vivify<'a>(&mut self, mut engine: Engine<'a>) -> Option<Engine<'a>>
-        ensures { (it : _) → result ≡ Some it → it.problem ≡ engine.problem }
-        ensures refuted { result ≡ None → Unsatisfiable engine.problem.clauses }
+    fn vivify<'a>(&mut self, mut engine: Engine<'a>) -> Result<Engine<'a>, Refutation>
+        ensures { (it : _) → result ≡ Ok it → it.problem ≡ engine.problem }
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
         ensures pace { specs.SamePace self.old self.new }
     {
         let share = engine.work().wrapping_sub(self.vivified) / VIVIFYING_SHARE;
@@ -476,16 +476,19 @@ impl Search {
         }
         self.vivified = engine.work();
         self.counts.shortened = self.vivifier.shortened;
-        Some(engine)
+        Ok(engine)
     }
 }
 
 /// After a simplification had a conflict. That refutes the formula, and if not, the search goes on.
-fn go_on<'a>(engine: Engine<'a>, conflict: u32) -> Option<Engine<'a>>
-    ensures { (it : _) → result ≡ Some it → it ≡ engine }
-    ensures refuted { result ≡ None → Unsatisfiable engine.problem.clauses }
+fn go_on<'a>(engine: Engine<'a>, conflict: u32) -> Result<Engine<'a>, Refutation>
+    ensures { (it : _) → result ≡ Ok it → it ≡ engine }
+    ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
 {
-    if engine.kernel().refutes(conflict) { None } else { Some(engine) }
+    match engine.kernel().refutes(conflict) {
+        Some(refutation) => Err(refutation),
+        None => Ok(engine),
+    }
 }
 
 /// The mode that the worker with this number stays in, if it does.
