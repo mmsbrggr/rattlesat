@@ -28,7 +28,7 @@ const REPEATING_WORK: u64 = 50_000_000;
 const PROBING_WORK: u64 = 1_000_000;
 /// Learned clauses with at most this glue may be worth telling other workers. How many are told is up to them.
 const SHARED_GLUE: u32 = 10;
-/// The same for shortening learned clauses. Original ones get a quarter of that.
+/// Shortening learned clauses may take this share of the work since the last time, and original ones a quarter of it.
 const VIVIFYING_SHARE: u64 = 10;
 
 /// How far the search is.
