@@ -5,8 +5,7 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
 from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
 from Rattle.formula.specs.Lemmas.Literals use negated_twice
 from Rattle.formula.specs.Lemmas.Truth use and_both, both, either, or_left, or_right, true_or_false
-from Rattle.formula.specs.Proof use
-    Refutes, conflicts as conflicts_there, has, implies as implies_there, is_alike, is_always_true, is_among, is_within
+from Rattle.formula.specs.Proof use has, is_within
 from Rattle.kernel.crate.proofs.Logic use decide, keeps_more, negated_is, negated_true
 from Rattle.kernel.crate.proofs.Users use Collected, collected_all
 from Rattle.kernel.specs use
@@ -14,9 +13,8 @@ from Rattle.kernel.specs use
 from Rattle.kernel.specs.Back use WithinBut
 from Rattle.kernel.specs.Proof use Derived, Derives, clashes, conflicts, holds, implies
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], bit_xor, eqb, false, inl, inr, length, not, refl, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
-    ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.List use get_elem?, get_or
+    Bool, List, None, Some, [], eqb, false, inl, inr, not, refl, true, ℕ, ◌/◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_or
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Literals of a clause

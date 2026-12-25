@@ -121,6 +121,7 @@ turned_keeps literal assignment other differs holds = elim (true_or_false (eqb (
       omega only (negated_is literal, not_same (negated literal) other differs, same (other / 2) (literal / 2) alike) in
     ap (is_true (turned literal assignment)) is ∙ turned_true literal assignment
 ]
+
 turned_all : (literal : ℕ) (assignment : ℕ → Bool) (clause : List ℕ)
     → has (negated literal) clause ≡ false
     → satisfies_clause assignment clause ≡ true

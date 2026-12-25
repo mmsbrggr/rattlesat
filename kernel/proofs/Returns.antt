@@ -17,7 +17,7 @@ from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, false, inl, inr, length, ltb, refl, take, true, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌/◌,
     ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌
 from native.List use get_or, get_or-eq_default, length-append, set, take-append_of_le, take-length
-from std.List use append-nil, append_assoc
+from std.List use append-nil
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Any change
@@ -117,11 +117,6 @@ spare_counted before after note clause (Some _) counts shaped shaped_after large
     let same : tally after literal ≡ tally before literal =
       ap (λ it. tally it literal) is ∙ grind only (more, large) in
     counted literal ∙ sym same
-
-pub extended_more : (one two three : List ℕ) → Extended one two → Extended two three → Extended one three
-extended_more one _ _ (first, is_two, few) (second, is_three, still_few) =
-    (first ++ second, is_three ∙ ap (λ it. it ++ second) is_two ∙ append_assoc one first second,
-      λ small. still_few (few small))
 
 -- ---- More fixed literals
 

@@ -24,26 +24,24 @@ from Prim.Native.Nat use suc
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.kernel.crate.needs use
     impl-Kernel-facts-returns-goal, impl-Kernel-literals_of-returns-goal,
-    impl-Kernel-new-returns-then-is_none-clause-full-goal,
-    watch_other-returns-clause-kept-goal,
-    parity-add_short-returns-then-is_none-clause-extended-goal,
-    parity-add_short-returns-clause-extended-goal,
-    symmetry-add_groups-returns-then-is_none-clause-extended-goal,
-    symmetry-add_groups-returns-clause-extended-goal,
-    impl-Kernel-pour-returns-clause-refutes-goal,
-    impl-Kernel-pour-returns-clause-returns-goal, impl-Kernel-pour-returns-clause-below-goal,
-    impl-Kernel-add_parities-invariant_of-self-2-goal,
+    impl-Kernel-new-returns-then-is_none-clause-full-goal, watch_other-returns-clause-kept-goal,
+    parity-add_short-returns-then-is_none-clause-extended-goal, parity-add_short-returns-clause-extended-goal,
+    symmetry-add_groups-returns-then-is_none-clause-extended-goal, symmetry-add_groups-returns-clause-extended-goal,
+    impl-Kernel-pour-returns-clause-refutes-goal, impl-Kernel-pour-returns-clause-returns-goal,
+    impl-Kernel-pour-returns-clause-below-goal, impl-Kernel-add_parities-invariant_of-self-2-goal,
     impl-Kernel-eliminate-invariant_of-self-then-not-add_resolvents-goal,
-    impl-Kernel-eliminate-save-requires-clause-marked-goal,
-    impl-Kernel-eliminate-invariant_of-self-2-goal,
-    impl-Kernel-pour-needed-init-goal, impl-Kernel-pour-push-requires-goal, impl-Kernel-pour-push-2-requires-goal, impl-Kernel-pour-needed-preserved-goal, impl-Kernel-pour-needed-preserved-2-goal, impl-Kernel-pour-fixed-init-goal, impl-Kernel-pour-loop-place-init-goal, impl-Kernel-new-copy-preserved-goal,
-    impl-Kernel-compact-compact-init-goal, impl-Kernel-compact-copy_within-allowed-goal, impl-Kernel-compact-compact-preserved-goal, impl-Kernel-compact-compact-preserved-2-goal, impl-Kernel-compact-invariant_of-self-goal, impl-Kernel-learn-invariant_of-self-2-goal,
-    count-are_all-loop-place-preserved-goal, count-are_all-returns-goal, count-count_all-count-preserved-2-goal,
-    count-count_in-loop-literal-preserved-goal, count-count_out-loop-literal-preserved-goal,
-    count-has-loop-it-preserved-goal, count-has-returns-clause-no-goal,
-    count-has-returns-then-it-number-clause-yes-goal,
-    back-untrue_clause-clauses-preserved-2-goal, back-rebuild-repair-init-goal, back-rebuild-repair-preserved-goal,
-    back-rebuild-returns-goal, back-untrue_clause-returns-then-not-satisfies_clause-clause-untrue-goal,
+    impl-Kernel-eliminate-save-requires-clause-marked-goal, impl-Kernel-eliminate-invariant_of-self-2-goal,
+    impl-Kernel-pour-needed-init-goal, impl-Kernel-pour-push-requires-goal, impl-Kernel-pour-push-2-requires-goal,
+    impl-Kernel-pour-needed-preserved-goal, impl-Kernel-pour-needed-preserved-2-goal, impl-Kernel-pour-fixed-init-goal,
+    impl-Kernel-pour-loop-place-init-goal, impl-Kernel-new-copy-preserved-goal, impl-Kernel-compact-compact-init-goal,
+    impl-Kernel-compact-copy_within-allowed-goal, impl-Kernel-compact-compact-preserved-goal,
+    impl-Kernel-compact-compact-preserved-2-goal, impl-Kernel-compact-invariant_of-self-goal,
+    impl-Kernel-learn-invariant_of-self-2-goal, count-are_all-loop-place-preserved-goal, count-are_all-returns-goal,
+    count-count_all-count-preserved-2-goal, count-count_in-loop-literal-preserved-goal,
+    count-count_out-loop-literal-preserved-goal, count-has-loop-it-preserved-goal, count-has-returns-clause-no-goal,
+    count-has-returns-then-it-number-clause-yes-goal, back-untrue_clause-clauses-preserved-2-goal,
+    back-rebuild-repair-init-goal, back-rebuild-repair-preserved-goal, back-rebuild-returns-goal,
+    back-untrue_clause-returns-then-not-satisfies_clause-clause-untrue-goal,
     impl-Kernel-model-returns-in-Some-clause-untrue-goal, impl-Kernel-model-returns-clause-unnamed-2-goal,
     eliminate-add_resolvents-loop-one-preserved-goal, eliminate-add_resolvents-loop-other-preserved-goal,
     eliminate-add_resolvents-loop-other-preserved-2-goal, eliminate-collect-loop-literal-preserved-goal,
@@ -51,25 +49,24 @@ from Rattle.kernel.crate.needs use
     eliminate-collect-returns-then-deref-goal, eliminate-resolve-loop-literal-preserved-goal,
     eliminate-save-loop-place-preserved-goal, eliminate-take_away-loop-place-preserved-goal,
     impl-Kernel-accept-invariant_of-self-2-goal, impl-Kernel-pour-fixed-preserved-goal,
-    impl-Kernel-pour-loop-place-preserved-2-goal,  impl-Kernel-share-returns-goal,
-    impl-Kernel-is_shared-returns-goal,
+    impl-Kernel-pour-loop-place-preserved-2-goal, impl-Kernel-share-returns-goal,
     parity-add_short-loop-clause-preserved-goal, parity-add_short-loop-row-preserved-goal,
     parity-add_short-returns-then-is_none-goal, parity-spell-returns-goal,
     parity-impl-Rows-forget-invariant_of-self-goal, parity-impl-Rows-forget-returns-goal,
-    parity-impl-Rows-push-invariant_of-self-goal,
-    parity-add_up-loop-source-preserved-goal, parity-add_up-loop-sum-preserved-goal,
-    parity-merge-merge-preserved-goal, parity-merge-returns-goal, parity-says-returns-clause-said-goal,
-    parity-says-returns-clause-same-goal, parity-says-returns-then-len-eq0-clause-said-goal,
-    add_definition-loop-literal-init-goal, add_definition-tell_learned-requires-clause-below-goal,
-    add_definition-tell_learned-2-requires-clause-below-goal, add_definition-returns-clause-told-goal,
-    impl-Kernel-define-add_definition-requires-clause-listed-goal,
+    parity-impl-Rows-push-invariant_of-self-goal, parity-add_up-loop-source-preserved-goal,
+    parity-add_up-loop-sum-preserved-goal, parity-merge-merge-preserved-goal, parity-merge-returns-goal,
+    parity-says-returns-clause-said-goal, parity-says-returns-clause-same-goal,
+    parity-says-returns-then-len-eq0-clause-said-goal, add_definition-loop-literal-init-goal,
+    add_definition-tell_learned-requires-clause-below-goal, add_definition-tell_learned-2-requires-clause-below-goal,
+    add_definition-returns-clause-told-goal, impl-Kernel-define-add_definition-requires-clause-listed-goal,
     eliminate-add_resolvents-tell_learned-requires-clause-below-goal,
-    eliminate-take_away-tell_removed-requires-clause-below-goal,
-    add-returns-goal, add_definition-loop-literal-preserved-goal, clause_at-returns-clause-lies-goal,
-    clause_at-returns-clause-small-goal,  impl-Kernel-define-invariant_of-self-2-goal,
-    impl-Kernel-fix-invariant_of-self-goal, impl-Kernel-learn-collect-preserved-goal,
-    impl-Kernel-new-copy-init-goal, impl-Kernel-refutes-refutation-requires-goal, impl-Kernel-clashes-refutation-requires-goal, impl-Kernel-refutation-returns-goal,
-    impl-Kernel-remove-invariant_of-self-2-goal, impl-Kernel-remove-tell_removed-requires-clause-below-goal, impl-Kernel-resolve-invariant_of-self-2-goal,
+    eliminate-take_away-tell_removed-requires-clause-below-goal, add-returns-goal,
+    add_definition-loop-literal-preserved-goal, clause_at-returns-clause-lies-goal, clause_at-returns-clause-small-goal,
+    impl-Kernel-define-invariant_of-self-2-goal, impl-Kernel-fix-invariant_of-self-goal,
+    impl-Kernel-learn-collect-preserved-goal, impl-Kernel-new-copy-init-goal,
+    impl-Kernel-refutes-refutation-requires-goal, impl-Kernel-clashes-refutation-requires-goal,
+    impl-Kernel-refutation-returns-goal, impl-Kernel-remove-invariant_of-self-2-goal,
+    impl-Kernel-remove-tell_removed-requires-clause-below-goal, impl-Kernel-resolve-invariant_of-self-2-goal,
     impl-Kernel-set_note-invariant_of-self-goal, impl-Kernel-start-invariant_of-self-2-goal,
     impl-Kernel-swap-invariant_of-self-goal, impl-Kernel-watch-invariant_of-self-goal,
     impl-Kernel-break_symmetries-invariant_of-self-2-goal, open_all-loop-literal-preserved-2-goal,
@@ -101,22 +98,22 @@ from Rattle.kernel.crate.proofs.Eliminate use
     settles_new, settles_none, settling_last, settling_one, skipped_again, skipped_never
 from Rattle.kernel.crate.proofs.Gaps use closing_first, closing_skip, moved, same_word, shifted, shifted_second
 from Rattle.kernel.crate.proofs.Logic use
-    all_false, entails_clause, keeps_more, entails_fixed, keeps_accepted, none_poured, poured_clause, poured_fixed, keeps_fixed, keeps_same,
-    listed_added, listed_cleared, listed_popped, marks_more, passed_marked, passed_one, still_marked
+    all_false, entails_clause, keeps_more, keeps_accepted, none_poured, poured_clause, poured_fixed, keeps_fixed,
+    keeps_same, listed_added, listed_cleared, listed_popped, marks_more, passed_marked, passed_one, still_marked
 from Rattle.kernel.crate.proofs.Checker use
-    copied_one, copied_skip, copies_appended, copies_removed, derived_alike, ending, in_pair, knows_fewer, leads_adds, leads_deletes,
-    copies_more, leads_ends, leads_fixes, leads_none, leads_unit, told_again, told_alike, told_fixed, told_last,
-    told_copy, told_from_one, told_learned, told_next, told_on, told_removed, same_before, untold
+    copied_one, copies_appended, copies_removed, derived_alike, ending, in_pair, copies_more, told_again, told_alike,
+    told_fixed, told_last, told_copy, told_from_one, told_learned, told_next, told_on, told_removed, same_before, untold
 from Rattle.kernel.crate.proofs.Propagation use
     derived_on, derived_resolved, derived_started, derives_clash, derives_none, derives_fixed, derives_resolvent,
-    gathered, has_contains, contains_has, has_first, has_more, keeps_derived, none_derived
+    gathered, has_contains, has_first, has_more, keeps_derived, none_derived
 from Rattle.kernel.crate.proofs.Lines use
     code_last, code_next, fits, once_one, open_pushed, opens_first, opens_last, opens_one, still_once_one
 from Rattle.kernel.specs.Proof use
     AreLast, Derives, Knows, before_of, copies, is_copy, learned, more_lines, removed as removed_line
 from Rattle.kernel.crate.proofs.Memory use
-    Same, added, below_append, below_is, below_more, carries_first, carries_one, copies_one, copies_first, ends_within, everywhere_first,
-    literals_small, no_ends, literals_swapped, literals_watched, noted, part_is, passes_at, removed, second_is_word, second_small, second_word_small, borrowed, literals_length, starts_at, within_end, word_is
+    Same, added, below_append, below_is, below_more, carries_one, copies_one, copies_first, ends_within,
+    everywhere_first, literals_small, no_ends, literals_swapped, literals_watched, noted, part_is, passes_at, removed,
+    second_is_word, second_small, second_word_small, borrowed, literals_length, starts_at, within_end, word_is
 from Rattle.kernel.crate.proofs.Parity use
     all_hold_more, all_hold_without, entries_less, entries_more, marked_back, merge_one, merge_opposite, merge_other, merge_same, says_all, says_both, says_never,
     splits_end, IsFirst, entails_one, entails_two, follow_more, follow_none, one_is, spelled_one, two_are
@@ -129,20 +126,18 @@ from Rattle.kernel.crate.proofs.Introduced use
     Introduces, introduced_long, introduced_none, introduced_pair, introduced_past, long_below, pair_below, pair_plain
 from Rattle.kernel.crate.proofs.Eliminated use eliminated, other_side_stays, still_there
 from Rattle.kernel.crate.proofs.Returns use
-    needed_counted, removed_counted, removed_uncounted, poured_one, poured_skip, poured_spare,
-    alike_counted, alike_fits, spare_counted, all_below, all_poured, compacted_first, compacted_one, compacted_skip, extended_fits, extended_more,
-    extended_one, fixed_fits, fixed_one, fixed_skip, new_variable_fits, poured_more, removed_fits, returns_kept,
-    started_first, started_one,
-    below_poured, none_below,
-    FixedBelow, PouredBelow
+    needed_counted, removed_counted, removed_uncounted, poured_one, poured_skip, poured_spare, alike_counted,
+    alike_fits, spare_counted, all_below, all_poured, compacted_one, extended_fits, extended_one, fixed_fits, fixed_one,
+    fixed_skip, new_variable_fits, poured_more, removed_fits, returns_kept, started_first, started_one, below_poured,
+    none_below, PouredBelow
 from Rattle.kernel.crate.proofs.Rebuild use
     brought,
     Repaired, fits_one, repaired_first, repaired_not, repaired_outside, repairs_all, repairs_first, repairs_one, returned
-from Rattle.kernel.crate.proofs.Symmetry use get_elem?-get_or,
-    Kept, Preserved, all_more, among_rest, choosable_first, choosable_more, get_elem?-get_or, image_reset, image_set,
-    keeps_ordering, listed_mark, mark_added, marks_one, nothing_left, ordering_one, pair_checked, preserved_first,
-    preserved_less, preserved_more, reachable_first, reachable_more, stamped_one, symmetric, take_shorter,
-    unmoved_more, use_added
+from Rattle.kernel.crate.proofs.Symmetry use
+    Kept, all_more, among_rest, choosable_first, choosable_more, get_elem?-get_or, image_reset,
+    image_set, keeps_ordering, listed_mark, mark_added, marks_one, nothing_left, ordering_one, pair_checked,
+    preserved_first, preserved_less, preserved_more, reachable_first, reachable_more, stamped_one, symmetric,
+    take_shorter, unmoved_more, use_added
 from Rattle.kernel.crate.needs use
     lines-push_number-digits-init-goal, lines-push_number-digits-preserved-goal, lines-push_number-returns-goal,
     lines-tell_first-returns-then-are_distinct-clause-told-goal, lines-are_distinct-loop-literal-init-goal,

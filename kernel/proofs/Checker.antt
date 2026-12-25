@@ -6,8 +6,8 @@ from Rattle.formula.specs.Proof use
     has_repeats, implies as implies_there, is_alike, is_always_true, is_among, is_long, is_within, line, lines, without
 from Rattle.kernel.crate.proofs.Count use total_alike, total_less, total_quiet, total_with
 from Rattle.kernel.crate.proofs.Propagation use
-    Within, all_is_within, contains_has, derived_on, has_cases, has_contains, has_first, has_more, is_within_all,
-    itself, same, within_more
+    Within, all_is_within, contains_has, derived_on, has_cases, has_contains, has_first, has_more, is_within_all, same,
+    within_more
 from Rattle.kernel.crate.proofs.Logic use marked_before
 from Rattle.kernel.specs.Lemmas.Proof use after_then, allowed_then, lines_then
 from Rattle.kernel.crate.proofs.Memory use Alike, below_or, literals_same, removed, word_set
@@ -18,14 +18,13 @@ from Rattle.kernel.specs.Back use AllBelow, Appended, block, total
 from Rattle.kernel.specs.Proof use
     AreLast, AreTold, AreToldTo, Derived, Derives, Ends, Knows, Leads, LeadsTo, Lines, before_of, clashes, conflicts,
     copies, count, fixed as fixed_line, holds, implies, is_copy, learned, more_lines, removed as removed_line
-from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
 from Rattle.formula.specs.Lemmas.Literals use negated_other, negated_twice
 from Rattle.formula.specs.Lemmas.Truth use and_both, both, either, never_both, or_left, or_right, true_or_false
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], bit_xor, cond, eqb, false, inl, inr, leb, length, not, refl, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌,
-    ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, not, refl, true, ℕ, ◌&&◌, ◌++◌, ◌+◌,
+    ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌
 from native.List use get_or, get_or-set_same, length-append, length-set, set
-from std.List use append-nil, append_assoc
+from std.List use append-nil
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Clauses with the same literals
@@ -142,14 +141,6 @@ count_among clause (first ∷ rest) some = elim (true_or_false (is_alike clause 
   | inl here ↦ or_left (is_alike clause first) (is_among clause rest) here
   | inr differs ↦ or_right (is_alike clause first) (is_among clause rest)
       (count_among clause rest (omega only (subst (λ it. 0 < cond it 1 0 + count clause rest) differs some)))
-]
-
-among_alike : (one other : List ℕ) (clauses : List (List ℕ))
-    → is_alike one other ≡ true → is_among other clauses ≡ true → is_among one clauses ≡ true
-among_alike _ _ [] _ never = absurd (grind_qf only never)
-among_alike one other (first ∷ rest) is among = elim (either (is_alike other first) (is_among other rest) among) [
-  | inl here ↦ or_left (is_alike one first) (is_among one rest) (alike_then one other first is here)
-  | inr later ↦ or_right (is_alike one first) (is_among one rest) (among_alike one other rest is later)
 ]
 
 count_without : (it clause : List ℕ) (clauses : List (List ℕ))
@@ -492,9 +483,6 @@ knows_fixed checker _ is_fixed literal among (all, fixed, small) =
       subst (λ size. AllBelow size checker.seen) (sym (length-set is_fixed literal true)) small)
 
 -- ---- Lines
-
-pub leads_none : (it : Snapshot) → Leads it [] it
-leads_none _ _ knows = ([], refl, tt, knows)
 
 -- What changes without a line.
 pub leads_on : (before : Snapshot) (now later : Checker → Type 0) (bytes : List ℕ)

@@ -8,7 +8,6 @@ use formula::clauses::Clauses;
 use kernel::{Kernel, Refutation};
 
 ghost { from Rattle.formula.specs use InRange };
-ghost { from Rattle.formula.specs.Proof use IsProof };
 ghost { from Rattle.solver.types use Done, Lines, Unsatisfiable };
 
 /// It uses one thread. For now it breaks no symmetries and solves no parity constraints.

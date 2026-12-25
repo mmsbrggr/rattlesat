@@ -242,15 +242,6 @@ entails_clause shared _ memory _ at clause lies small keeps assignment holds =
     same_clause shared assignment other clause agree small
       ∙ passes_at (satisfies_clause other) memory at clause lies model
 
-pub entails_fixed : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (literal : ℕ)
-    → get_or is_fixed literal false ≡ true
-    → literal < 2 * shared
-    → Keeps shared original memory is_fixed
-    → Entails original [ literal ]
-entails_fixed shared _ _ _ literal marked small keeps assignment holds =
-    let (other, agree, (_, fixed)) = keeps assignment holds in
-    ap (λ it. it || false) (same_literal shared assignment other literal agree small ∙ fixed literal marked)
-
 pub keeps_accepted : (shared : ℕ) (original : List (List ℕ)) (before : List ℕ) (clause : List ℕ) (after : List ℕ)
     (is_fixed : List Bool)
     → Shaped before

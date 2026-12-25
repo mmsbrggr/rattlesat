@@ -65,8 +65,8 @@ from Rattle.formula.specs.Proof use IsProof
 from Rattle.formula.specs.Reading use Follows, IsRead
 from Rattle.rattlesat.specs.Arguments use asked_by as asked_for, help, looks_like_formula, text_asked_by
 from Rattle.rattlesat.specs use
-    Answers, Exits, GivesUp, HasOpened, OnlyProves, bytes_to, makes_no_sense, model_text, no_file, no_proof,
-    satisfiable, unknown, unsatisfiable
+    Answers, GivesUp, HasOpened, OnlyProves, bytes_to, makes_no_sense, model_text, no_file, no_proof, satisfiable,
+    unknown, unsatisfiable
 from Rattle.std.specs.Lemmas.Claims use only_own
 from Rattle.std.specs.Lemmas.Io use count_is, length_joined
 from Rattle.std.specs.System.Env use arguments
