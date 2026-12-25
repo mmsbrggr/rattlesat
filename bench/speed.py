@@ -22,6 +22,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 CNF, KEPT = HERE / "work" / "cnf", HERE / "work" / "speed"
+MEMORY = 8 << 30  # Bytes for each run.
 # Every one runs for longer than 5 s, and together they cover slow and fast propagation.
 FEW = ["count", "exam-scheduling", "prime-factoring", "quasigroup-completion", "register-allocation", "hamiltonian",
        "linear-equations", "school-timetabling", "ensemble-computation", "algorithm-equivalence", "graph-coloring",
@@ -31,7 +32,7 @@ FEW = ["count", "exam-scheduling", "prime-factoring", "quasigroup-completion", "
 def start(command, cnf):
     out = tempfile.TemporaryFile("w+")
     with open(cnf, "rb") as given:
-        return subprocess.Popen(["timeout", "-k", "2", "240", *map(str, command)], stdin=given, stdout=out, stderr=out), out
+        return subprocess.Popen(["prlimit", f"--as={MEMORY}", "timeout", "-k", "2", "240", *map(str, command)], stdin=given, stdout=out, stderr=out), out
 
 
 def finish(run, out):

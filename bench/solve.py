@@ -22,11 +22,15 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 BASELINE = HERE / "results" / "2026-12-24-baseline.csv"
+MEMORY = 8 << 30  # Bytes for each run.
 
 
 def run(binary, cnf, seconds, work):
     """The status, the CPU seconds (or millions of steps, if they are limited), and the conflicts if it says them."""
-    limit = lambda: resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds + 2))
+    def limit():
+        resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds + 2))
+        resource.setrlimit(resource.RLIMIT_AS, (MEMORY, MEMORY))
+
     # The solver's own limit goes by the clock, so it only matters here if it gets very little of the machine.
     command = ["nice", "-n", "10", binary, str(10 * seconds)] + ([str(work)] if work else [])
     with open(cnf, "rb") as given, tempfile.TemporaryFile("w+") as notes:

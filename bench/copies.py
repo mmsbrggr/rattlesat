@@ -24,6 +24,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 WORK = HERE / "work"
+MEMORY = 8 << 30  # Bytes for each run.
 
 
 def shuffled(text, seed):
@@ -48,7 +49,10 @@ def shuffled(text, seed):
 
 def run(command, cnf, seconds, known, name):
     """The CPU seconds until the right answer, or `None`."""
-    limit = lambda: resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds + 2))
+    def limit():
+        resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds + 2))
+        resource.setrlimit(resource.RLIMIT_AS, (MEMORY, MEMORY))
+
     with open(cnf, "rb") as given:
         process = subprocess.Popen(["nice", "-n", "10"] + command, stdin=given, stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, preexec_fn=limit)
