@@ -203,7 +203,7 @@ impl<'a> Kernel<'a> {
     /// nothing: `eliminate`, `define`, `break_symmetries`, `add_parities` and `accept`.
     pub fn tell(&mut self)
         ensures rest { self.new.memory ≡ self.old.memory × self.new.is_fixed ≡ self.old.is_fixed }
-        ensures {
+        ensures told {
             self.new.problem
               ≡ record self.old.problem {
                   told_from = Some (record { memory = self.old.memory; is_fixed = self.old.is_fixed });
@@ -221,7 +221,7 @@ impl<'a> Kernel<'a> {
     pub fn take_lines(&mut self) -> Option<Vec<u8>>
         ensures rest { self.new.memory ≡ self.old.memory × self.new.is_fixed ≡ self.old.is_fixed }
         ensures none { result ≡ None → (self.old.problem.told_from ≡ None) × (self.new.problem ≡ self.old.problem) }
-        ensures {
+        ensures lines {
             (it : _) → result ≡ Some it
               → (before after : Snapshot) × (self.old.problem.told_from ≡ Some before)
                 × (self.new.problem ≡ record self.old.problem { told_from = Some after })

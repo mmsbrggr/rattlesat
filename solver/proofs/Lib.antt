@@ -2,29 +2,46 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Pace
+pub mod Told
 
 from Prim.Native.Nat use suc, zero, ◌*◌, ◌<◌, ◌≤◌
+from Rattle.kernel.contracts use lines-Lines-read-Hidden
 from Rattle.kernel.specs use AllEntailed, Contains, Entails
 from Rattle.formula.specs use InRange, Unsatisfiable, given_by, satisfies
 from Rattle.engine.specs use IsRight as IsRightOutcome, State
-from Rattle.kernel.specs use Problem, below
+from Rattle.kernel.specs use Problem, Snapshot, below
 from Rattle.kernel.specs.Back use AllBelow, Brings
+from Rattle.kernel.specs.Proof use IsRefuted
+from Rattle.kernel.types use Refutation
 from Rattle.engine.types use Conflict
 from Rattle.solver.crate.needs use
     exchange-impl-Batch-K-push-invariant_of-self-goal,
     search-impl-Search-advance-search-preserved-4-goal,
+    prove-alone-init-goal,
+    prove-alone-preserved-goal,
+    prove-alone-smaller-goal,
+    prove-new-requires-clause-below-goal,
+    prove-returns-goal,
+    prove-returns-in-Err-2-clause-failed-goal,
+    prove-returns-in-Err-2-clause-proved-goal,
+    prove-returns-in-Err-2-goal,
+    prove-returns-in-Model-goal,
+    prove-returns-in-Refuted-clause-failed-goal,
+    prove-returns-in-Refuted-clause-proved-goal,
+    search-impl-Search-advance-returns-in-Err-goal,
     search-impl-Search-advance-search-preserved-goal,
-    search-impl-Search-break_symmetries-returns-clause-refuted-goal,
     search-impl-Search-break_symmetries-returns-goal,
+    search-impl-Search-break_symmetries-returns-in_err-begin-2-clause-refuted-goal,
     search-impl-Search-break_symmetries-returns-in_err-kernel-clause-refuted-goal,
     search-impl-Search-break_symmetries-returns-in_err-try_doubtful-clause-refuted-goal,
     search-impl-Search-restart-returns-clause-falls-goal,
-    solve-alone-preserved-goal,
-    solve-alone-smaller-goal,
-    solve-new-requires-clause-below-goal,
-    solve-returns-else-new-goal,
-    solve-returns-goal,
-    solve-returns-in-Model-goal,
+    search-impl-Search-solve_parities-returns-goal,
+    search-impl-Search-tidy-returns-clause-refuted-goal,
+    search-impl-Search-tidy-returns-goal,
+    search-impl-Search-tidy-returns-in_err-engine-2-clause-refuted-goal,
+    search-impl-Search-tidy-returns-in_err-engine-clause-refuted-goal,
+    search-impl-Search-tidy-returns-in_err-kernel-2-clause-refuted-goal,
+    search-impl-Search-tidy-returns-then-try_simple-goal,
     worker-begin-returns-goal,
     worker-run-learn-requires-goal,
     worker-run-returns-goal,
@@ -36,16 +53,19 @@ from Rattle.solver.crate.needs use
     worker-run_alone-alone-preserved-goal,
     worker-run_alone-alone-smaller-goal,
     worker-trade-returns-in-Conflict-clause-conflict-goal
+from Rattle.solver.crate.proofs.Told use
+    Begun, IsTold, begun, ends_told, is_wanted_for, told_so_far, wants
 from Rattle.solver.crate.proofs.Pace use
     fewer_free, first_paced, grown, learned_less, round_paced, same_paced, traded, went_back
-from Rattle.solver.specs use HasStarted, HasToTrade, IsOnTrack, IsRight, Paced, potential
+from Rattle.solver.specs use HasStarted, HasToTrade, IsAnswer, IsOnTrack, IsRight, Paced, potential
+use Rattle.solver.types as types
 from Rattle.solver.types use
-    Found, Model, Paused, Refuted, search-Progress as Progress, search-Search as Search, worker-Start as Start
+    Found, Model, Paused, Satisfiable, search-Progress as Progress, search-Search as Search, worker-Start as Start
 from RattleGenerated.Prelude use
-    Bool, List, None, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌
+    Bool, Err, List, None, Result, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌
 from native.List use get_elem?, take-length
 from native.Nat use le_of_eq, le_refl
-from std.Path use ap, subst, sym, ◌∙◌
+from std.Path use Path, ap, subst, sym, ◌∙◌
 
 pub from Rattle.core.specs.Lemmas.Auto use with_elements as default_tactic
 
@@ -119,9 +139,9 @@ pub search-impl-Search-advance-search-preserved {𝓁} : search-impl-Search-adva
 search-impl-Search-advance-search-preserved known =
     let start = known.search.invariant in
     let kept = known.propagate-outcome.ensures.value in
-    let rounds = known.tidy-tidied.ensures.rounds in
+    let rounds = known.tidy.ensures.rounds in
     let worker = rounds.2 ∙ start.1 in
-    (known.tidy-tidied.ensures.value _ known.in-Some.is ∙ kept.0 ∙ start.0,
+    (known.tidy.ensures.value _ known.in-Ok.is ∙ kept.0 ∙ start.0,
       worker, omega only (known.left.is, start.2), known.ranges-returned-self.self-invariant.alone,
       λ slack paced.
         let (is_paced, falls, _) = start.4 slack paced in
@@ -130,7 +150,7 @@ search-impl-Search-advance-search-preserved known =
         let same = fewer_free slack known.search.self known.search.self known.search.engine known.borrow-propagate.new 0
             (refl, refl, refl, refl, refl) kept.1 (omega only known.propagate-outcome.ensures.fewer) in
         let (now, less) = round_paced slack known.search.self known.borrow-tidy.new known.borrow-propagate.new
-            known.in-Some.field-0 moved known.if-until_reduction-eq0.is rounds.0 rounds.1
+            known.in-Ok.field-0 moved known.if-until_reduction-eq0.is rounds.0 rounds.1
             known.facts.ensures.value.0 known.facts-then-until_reduction-eq0.ensures.value.0
             known.facts-then-until_reduction-eq0.ensures.value.1 in
         (now, omega only (less, same, falls), λ _. omega only (less, same, falls)))
@@ -182,19 +202,39 @@ search-impl-Search-advance-search-preserved-4 known =
 
 -- ---- The formula stays while symmetries are broken
 
+-- A refutation is passed on, and only the formula is known by another name.
+handed_on : {A : Type 0} {one other : Problem} {it : Refutation} → one ≡ other → IsRefuted one it.lines
+    → (refutation : Refutation) → Path (Result A Refutation) (Err it) (Err refutation) → IsRefuted other refutation.lines
+handed_on {other = other} same refuted refutation is =
+    subst (λ (refutation : Refutation). IsRefuted other refutation.lines) (cc is) (subst (λ it. IsRefuted it _) same refuted)
+
+pub search-impl-Search-advance-returns-in-Err {𝓁} : search-impl-Search-advance-returns-in-Err-goal {𝓁}
+search-impl-Search-advance-returns-in-Err known =
+    subst (λ it. IsRefuted it known.in-Err.field-0.lines)
+      (known.propagate-outcome.ensures.value.0 ∙ known.search.invariant.0)
+      (known.tidy.ensures.refuted _ known.in-Err.is)
+
+pub search-impl-Search-break_symmetries-returns-in_err-begin-2-clause-refuted {𝓁} :
+    search-impl-Search-break_symmetries-returns-in_err-begin-2-clause-refuted-goal {𝓁}
+search-impl-Search-break_symmetries-returns-in_err-begin-2-clause-refuted known =
+    let begun = (known.begin.ensures.value _ known.in_ok-begin.is).0 in
+    handed_on
+      (known.break_symmetries.ensures.value ∙ known.compact.ensures.value ∙ known.clean.ensures.value
+        ∙ known.open-kernel.ensures.value.0 ∙ begun)
+      (known.begin-then-clauses-gt0.ensures.refuted _ known.in_err-begin-2.is)
+
 pub search-impl-Search-break_symmetries-returns-in_err-try_doubtful-clause-refuted {𝓁} :
     search-impl-Search-break_symmetries-returns-in_err-try_doubtful-clause-refuted-goal {𝓁}
-search-impl-Search-break_symmetries-returns-in_err-try_doubtful-clause-refuted known _ =
+search-impl-Search-break_symmetries-returns-in_err-try_doubtful-clause-refuted known =
     let begun = (known.begin.ensures.value _ known.in_ok-begin.is).0 in
     let same = known.break_symmetries.ensures.value ∙ known.compact.ensures.value ∙ known.clean.ensures.value
         ∙ known.open-kernel.ensures.value.0 ∙ begun in
     let again = (known.begin-then-clauses-gt0.ensures.value _ known.in_ok-begin-2.is).0 in
-    subst (λ it. Unsatisfiable it.clauses) (again ∙ same)
-      (known.try_doubtful.ensures.refuted known.in_err-try_doubtful.is)
+    handed_on (again ∙ same) (known.try_doubtful.ensures.refuted _ known.in_err-try_doubtful.is)
 
 pub search-impl-Search-break_symmetries-returns-in_err-kernel-clause-refuted {𝓁} :
     search-impl-Search-break_symmetries-returns-in_err-kernel-clause-refuted-goal {𝓁}
-search-impl-Search-break_symmetries-returns-in_err-kernel-clause-refuted known _ =
+search-impl-Search-break_symmetries-returns-in_err-kernel-clause-refuted known =
     let begun = (known.begin.ensures.value _ known.in_ok-begin.is).0 in
     let same = known.break_symmetries.ensures.value ∙ known.compact.ensures.value ∙ known.clean.ensures.value
         ∙ known.open-kernel.ensures.value.0 ∙ begun in
@@ -206,8 +246,7 @@ search-impl-Search-break_symmetries-returns-in_err-kernel-clause-refuted known _
               ∙ (way.begin-then-clauses-gt0.ensures.value _ way.in_ok-begin-2.is).0
           | inr way ↦ ap (λ it. it.problem) way.kernel-is
         ] in
-    subst (λ it. Unsatisfiable it.clauses) (joined ∙ same)
-      (known.solve_parities-kernel.ensures.refuted known.in_err-kernel.is)
+    handed_on (joined ∙ same) (known.solve_parities-kernel.ensures.refuted _ known.in_err-kernel.is)
 
 pub search-impl-Search-break_symmetries-returns {𝓁} : search-impl-Search-break_symmetries-returns-goal {𝓁}
 search-impl-Search-break_symmetries-returns known it is =
@@ -233,15 +272,140 @@ search-impl-Search-break_symmetries-returns known it is =
     let first : it.0 ≡ known.after-match-break_symmetries.kernel = cc is in
     ap (λ it. it.problem) first ∙ joined ∙ same
 
-pub search-impl-Search-break_symmetries-returns-clause-refuted {𝓁} :
-    search-impl-Search-break_symmetries-returns-clause-refuted-goal {𝓁}
-search-impl-Search-break_symmetries-returns-clause-refuted known is = absurd (cc is)
+-- ---- The formula stays while clauses are removed and shortened
+
+pub search-impl-Search-solve_parities-returns {𝓁} : search-impl-Search-solve_parities-returns-goal {𝓁}
+search-impl-Search-solve_parities-returns known it is =
+    let solved : known.after-match-solve_parities.kernel.problem ≡ known.args.kernel.problem =
+        elim known.after-match-solve_parities.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ elim way.if-short-gt0.branch [
+              | inl then ↦ ap (λ it. it.problem) then.kernel-is ∙ then.open-kernel.ensures.value.0
+                  ∙ (then.begin.ensures.value _ then.in_ok-begin.is).0
+              | inr then ↦ ap (λ it. it.problem) then.kernel-is
+            ]
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ known.solve_parities.ensures.value in
+    let same : it.0 ≡ known.borrow-clean.new = cc is in
+    ap (λ it. it.problem) same ∙ known.clean.ensures.value ∙ solved
+
+pub search-impl-Search-tidy-returns-in_err-kernel-2-clause-refuted {𝓁} :
+    search-impl-Search-tidy-returns-in_err-kernel-2-clause-refuted-goal {𝓁}
+search-impl-Search-tidy-returns-in_err-kernel-2-clause-refuted known =
+    let first : known.after-if-work-eq0.kernel.problem ≡ known.args.engine.problem =
+        elim known.after-if-work-eq0.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+    handed_on first (known.simplify-kernel.ensures.refuted _ known.in_err-kernel-2.is)
+
+pub search-impl-Search-tidy-returns-in_err-engine-clause-refuted {𝓁} :
+    search-impl-Search-tidy-returns-in_err-engine-clause-refuted-goal {𝓁}
+search-impl-Search-tidy-returns-in_err-engine-clause-refuted known =
+    let first : known.after-if-work-eq0.kernel.problem ≡ known.args.engine.problem =
+        elim known.after-if-work-eq0.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+    let second : known.borrow-compact.new.problem ≡ known.args.engine.problem =
+        known.compact.ensures.value ∙ elim known.if-is_simplified.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.simplify-kernel.ensures.value _ way.in_ok-kernel-2.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ first in
+    handed_on second (known.begin-engine.ensures.refuted _ known.in_err-engine.is)
+
+pub search-impl-Search-tidy-returns-then-try_simple {𝓁} : search-impl-Search-tidy-returns-then-try_simple-goal {𝓁}
+search-impl-Search-tidy-returns-then-try_simple known it is =
+    let first : known.after-if-work-eq0.kernel.problem ≡ known.args.engine.problem =
+        elim known.after-if-work-eq0.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+    let second : known.borrow-compact.new.problem ≡ known.args.engine.problem =
+        known.compact.ensures.value ∙ elim known.if-is_simplified.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.simplify-kernel.ensures.value _ way.in_ok-kernel-2.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ first in
+    let begun = (known.begin-engine.ensures.value _ known.in_ok-engine.is).0 ∙ second in
+    let same : it ≡ known.borrow-try_simple.new = cc is in
+    ap (λ it. it.problem) same ∙ known.try_simple.ensures.value ∙ begun
+
+pub search-impl-Search-tidy-returns-in_err-engine-2-clause-refuted {𝓁} :
+    search-impl-Search-tidy-returns-in_err-engine-2-clause-refuted-goal {𝓁}
+search-impl-Search-tidy-returns-in_err-engine-2-clause-refuted known =
+    let first : known.after-if-work-eq0.kernel.problem ≡ known.args.engine.problem =
+        elim known.after-if-work-eq0.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+    let second : known.borrow-compact.new.problem ≡ known.args.engine.problem =
+        known.compact.ensures.value ∙ elim known.if-is_simplified.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.simplify-kernel.ensures.value _ way.in_ok-kernel-2.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ first in
+    let begun = (known.begin-engine.ensures.value _ known.in_ok-engine.is).0 ∙ second in
+    let third : known.not-then-conflicts-eq0.engine.problem ≡ known.args.engine.problem =
+        elim known.not-then-conflicts-eq0.branch [
+          | inl way ↦ ap (λ it. it.problem) way.engine-is
+          | inr way ↦ ap (λ it. it.problem) way.engine-is ∙ way.try_simple.ensures.value
+        ] ∙ begun in
+    handed_on third (known.probe-engine.ensures.refuted _ known.in_err-engine-2.is)
+
+pub search-impl-Search-tidy-returns {𝓁} : search-impl-Search-tidy-returns-goal {𝓁}
+search-impl-Search-tidy-returns known it is =
+    let first : known.after-if-work-eq0.kernel.problem ≡ known.args.engine.problem =
+        elim known.after-if-work-eq0.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+    let second : known.borrow-compact.new.problem ≡ known.args.engine.problem =
+        known.compact.ensures.value ∙ elim known.if-is_simplified.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.simplify-kernel.ensures.value _ way.in_ok-kernel-2.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ first in
+    let begun = (known.begin-engine.ensures.value _ known.in_ok-engine.is).0 ∙ second in
+    let third : known.not-then-conflicts-eq0.engine.problem ≡ known.args.engine.problem =
+        elim known.not-then-conflicts-eq0.branch [
+          | inl way ↦ ap (λ it. it.problem) way.engine-is
+          | inr way ↦ ap (λ it. it.problem) way.engine-is ∙ way.try_simple.ensures.value
+        ] ∙ begun in
+    let last : known.if-is_simplified-2.engine.problem ≡ known.args.engine.problem =
+        elim known.if-is_simplified-2.branch [
+          | inl way ↦ ap (λ it. it.problem) way.engine-is ∙ way.probe-engine.ensures.value _ way.in_ok-engine-2.is
+          | inr way ↦ ap (λ it. it.problem) way.engine-is
+        ] ∙ third in
+    known.vivify.ensures.value it is ∙ last
+
+pub search-impl-Search-tidy-returns-clause-refuted {𝓁} : search-impl-Search-tidy-returns-clause-refuted-goal {𝓁}
+search-impl-Search-tidy-returns-clause-refuted known it is =
+    let first : known.after-if-work-eq0.kernel.problem ≡ known.args.engine.problem =
+        elim known.after-if-work-eq0.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+    let second : known.borrow-compact.new.problem ≡ known.args.engine.problem =
+        known.compact.ensures.value ∙ elim known.if-is_simplified.branch [
+          | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.simplify-kernel.ensures.value _ way.in_ok-kernel-2.is
+          | inr way ↦ ap (λ it. it.problem) way.kernel-is
+        ] ∙ first in
+    let begun = (known.begin-engine.ensures.value _ known.in_ok-engine.is).0 ∙ second in
+    let third : known.not-then-conflicts-eq0.engine.problem ≡ known.args.engine.problem =
+        elim known.not-then-conflicts-eq0.branch [
+          | inl way ↦ ap (λ it. it.problem) way.engine-is
+          | inr way ↦ ap (λ it. it.problem) way.engine-is ∙ way.try_simple.ensures.value
+        ] ∙ begun in
+    let last : known.if-is_simplified-2.engine.problem ≡ known.args.engine.problem =
+        elim known.if-is_simplified-2.branch [
+          | inl way ↦ ap (λ it. it.problem) way.engine-is ∙ way.probe-engine.ensures.value _ way.in_ok-engine-2.is
+          | inr way ↦ ap (λ it. it.problem) way.engine-is
+        ] ∙ third in
+    subst (λ problem. IsRefuted problem it.lines) last (known.vivify.ensures.refuted it is)
 
 -- ---- Workers
 
 -- The problem that a worker starts from.
 abbrev started : Start → Problem
-started start = record { variables = start.variables; clauses = start.clauses.now; required = start.required }
+started start =
+    record { variables = start.variables; clauses = start.clauses.now; required = start.required; told_from = None }
 
 -- While it isn't done, the formula stays.
 on_track : (problem : Problem) (progress : Progress) (next : State) → progress ≡ Paused next
@@ -256,7 +420,7 @@ right_for start clauses problem found same given right =
     subst (λ it. IsRight start.variables it start.required found) given
       (subst (λ it. IsRight it.variables it.clauses it.required found) same right)
 
-pub worker-begin-returns {𝓁} : worker-begin-returns-goal {𝓁}
+pub worker-begin-returns {𝓁} : ⦃lines : lines-Lines-read-Hidden {𝓁}⦄ → worker-begin-returns-goal {𝓁}
 worker-begin-returns generics known =
     let start = known.args.start in
     let given = known.requires in
@@ -267,11 +431,11 @@ worker-begin-returns generics known =
     ] in
     elim known.match-begin.branch [
       | inl way ↦ rw way.value-2-is
-          ((known.begin.ensures.value _ way.in-Some-begin.is).0 ∙ same,
-            first_paced way.for_worker-in-Some.result way.in-Some-begin.field-0 start.first.now.reduction given.3 way.for_worker-in-Some.ensures.value.0)
+          ((known.begin.ensures.value _ way.in-Ok-begin.is).0 ∙ same,
+            first_paced way.for_worker-in-Ok.result way.in-Ok-begin.field-0 start.first.now.reduction given.3 way.for_worker-in-Ok.ensures.value.0)
       | inr way ↦ rw way.value-2-is
           (subst Unsatisfiable (ap (λ it. it.clauses) same ∙ given.1)
-            (known.begin.ensures.refuted way.in-None-begin.is))
+            (known.begin.ensures.refuted _ way.in-Err-begin.is).0)
     ]
 
 pub worker-run_alone-alone-preserved {𝓁} : worker-run_alone-alone-preserved-goal {𝓁}
@@ -369,8 +533,8 @@ worker-run-returns generics known =
           (right_for start _ known.work.engine.problem (Model way.in-Model.field-0) same given
             (subst (IsOnTrack known.work.engine.problem) way.in-Model.is track))
       | inr (inl way) ↦ rw way.found-is
-          (right_for start _ known.work.engine.problem Refuted same given
-            (subst (IsOnTrack known.work.engine.problem) way.in-Refuted.is track))
+          (right_for start _ known.work.engine.problem types.Refuted same given
+            (subst (IsOnTrack known.work.engine.problem) way.in-Refuted.is track).0)
       | inr (inr (inl way)) ↦ rw way.found-is
           (subst (IsOnTrack known.work.engine.problem) way.in-OutOfRoom.is track)
       | inr (inr (inr way)) ↦
@@ -378,15 +542,15 @@ worker-run-returns generics known =
           let whole = way.trade-conflict.ensures.value ∙ on ∙ same in
           rw way.found-is (elim way.match-learn.branch [
               | inl then ↦ rw then.found-is
-                  (right_for start _ way.borrow-trade-in-Paused.new.problem Refuted whole given
-                    (way.learn.ensures.refuted then.in-Refuted-learn.is))
+                  (right_for start _ way.borrow-trade-in-Paused.new.problem types.Refuted whole given
+                    (way.learn.ensures.refuted _ then.in-Refuted-learn.is).0)
               | inr then ↦ rw (then.found-is, then.give_up.ensures.value.0, then.give_up.ensures.value.1)
                   (way.learn.ensures.full _ then.in-Full.is)
             ])
     ]
 
 pub worker-trade-returns-in-Conflict-clause-conflict {𝓁} :
-    worker-trade-returns-in-Conflict-clause-conflict-goal {𝓁}
+    ⦃lines : lines-Lines-read-Hidden {𝓁}⦄ → worker-trade-returns-in-Conflict-clause-conflict-goal {𝓁}
 worker-trade-returns-in-Conflict-clause-conflict generics known slack conflict is is_paced = 
     let (_, more, pace, _) = known.clauses.invariant in
     let engine = known.borrow-accept.new in
@@ -413,47 +577,180 @@ range_below variables clauses all clause is_in =
     let (at, is) = is_in in
     all_in_range (2 * variables) clause (λ place literal. all at place literal clause is)
 
-pub solve-new-requires-clause-below {𝓁} : solve-new-requires-clause-below-goal {𝓁}
-solve-new-requires-clause-below known = range_below _ _ known.requires.in_range
+pub prove-new-requires-clause-below {𝓁} : prove-new-requires-clause-below-goal {𝓁}
+prove-new-requires-clause-below generics known = range_below _ _ known.requires.in_range
 
-pub solve-returns-else-new {𝓁} : solve-returns-else-new-goal {𝓁}
-solve-returns-else-new known =
-    subst (λ it. Unsatisfiable it.clauses) (known.new.ensures.value _ known.in-Ok.is)
-      (known.new-engine.ensures.refuted known.in-None.is)
+pub prove-alone-init {𝓁} : prove-alone-init-goal {𝓁}
+prove-alone-init generics known =
+    let clauses = known.args.clauses.now in
+    let problem : Problem = record {
+      variables = known.args.variables;
+      clauses = clauses;
+      required = length clauses;
+      told_from = None;
+    } in
+    let before = generics.P-Proof.written known.args.proof.old in
+    let start : Begun problem before known.if-is_wanted.kernel =
+        begun problem before known.in-Ok.field-0 known.if-is_wanted.kernel known.is_wanted-is_wanted.result refl
+          (known.new.ensures.value _ known.in-Ok.is ∙ ap (λ required. record problem { required = required }) known.len.ensures.value) (known.new.ensures.covered _ known.in-Ok.is)
+          known.is_wanted-is_wanted.ensures.value
+          (elim known.if-is_wanted.branch [
+            | inl way ↦ inl (way.if-is_wanted.is, ap (λ it. it.problem) way.kernel-is ∙ way.tell.ensures.told)
+            | inr way ↦ inr (way.if-is_wanted.is, way.kernel-is)
+          ]) in
+    let (told, same, so_far) = start in
+    let search = known.new-search.ensures.value in
+    (told, (known.new-3.ensures.value _ known.in-Ok-new.is).0 ∙ same, so_far, known.requires.ready,
+      (omega, omega only search.0, omega only search.0), search.2)
 
-pub solve-returns-in-Model {𝓁} : solve-returns-in-Model-goal {𝓁}
-solve-returns-in-Model known = 
-    let (same, _, _) = known.alone.invariant in
+pub prove-returns-in-Err-2 {𝓁} : prove-returns-in-Err-2-goal {𝓁}
+prove-returns-in-Err-2 generics known it is =
+    let clauses = known.args.clauses.now in
+    let problem : Problem = record {
+      variables = known.args.variables;
+      clauses = clauses;
+      required = length clauses;
+      told_from = None;
+    } in
+    let before = generics.P-Proof.written known.args.proof.old in
+    let start : Begun problem before known.if-is_wanted.kernel =
+        begun problem before known.in-Ok.field-0 known.if-is_wanted.kernel known.is_wanted-is_wanted.result refl
+          (known.new.ensures.value _ known.in-Ok.is ∙ ap (λ required. record problem { required = required }) known.len.ensures.value) (known.new.ensures.covered _ known.in-Ok.is)
+          known.is_wanted-is_wanted.ensures.value
+          (elim known.if-is_wanted.branch [
+            | inl way ↦ inl (way.if-is_wanted.is, ap (λ it. it.problem) way.kernel-is ∙ way.tell.ensures.told)
+            | inr way ↦ inr (way.if-is_wanted.is, way.kernel-is)
+          ]) in
+    let (told, same, so_far) = start in
+    let refuted = subst (λ it. IsRefuted it known.in-Err-new.field-0.lines) same
+        (known.new-3.ensures.refuted _ known.in-Err-new.is) in
+    subst (IsAnswer known.args.variables clauses) (sym (known.end.ensures.value it is)) refuted.0
+
+pub prove-returns-in-Err-2-clause-proved {𝓁} : prove-returns-in-Err-2-clause-proved-goal {𝓁}
+prove-returns-in-Err-2-clause-proved generics known other is given =
+    let clauses = known.args.clauses.now in
+    let problem : Problem = record {
+      variables = known.args.variables;
+      clauses = clauses;
+      required = length clauses;
+      told_from = None;
+    } in
+    let before = generics.P-Proof.written known.args.proof.old in
+    let start : Begun problem before known.if-is_wanted.kernel =
+        begun problem before known.in-Ok.field-0 known.if-is_wanted.kernel known.is_wanted-is_wanted.result refl
+          (known.new.ensures.value _ known.in-Ok.is ∙ ap (λ required. record problem { required = required }) known.len.ensures.value) (known.new.ensures.covered _ known.in-Ok.is)
+          known.is_wanted-is_wanted.ensures.value
+          (elim known.if-is_wanted.branch [
+            | inl way ↦ inl (way.if-is_wanted.is, ap (λ it. it.problem) way.kernel-is ∙ way.tell.ensures.told)
+            | inr way ↦ inr (way.if-is_wanted.is, way.kernel-is)
+          ]) in
+    let (told, same, so_far) = start in
+    let refuted = subst (λ it. IsRefuted it known.in-Err-new.field-0.lines) same
+        (known.new-3.ensures.refuted _ known.in-Err-new.is) in
+    ends_told clauses before before _ _ told so_far refuted.1 (λ start more. known.end.ensures.written start more is)
+      other given
+
+pub prove-returns-in-Err-2-clause-failed {𝓁} : prove-returns-in-Err-2-clause-failed-goal {𝓁}
+prove-returns-in-Err-2-clause-failed generics known none =
+    let clauses = known.args.clauses.now in
+    let problem : Problem = record {
+      variables = known.args.variables;
+      clauses = clauses;
+      required = length clauses;
+      told_from = None;
+    } in
+    let before = generics.P-Proof.written known.args.proof.old in
+    let start : Begun problem before known.if-is_wanted.kernel =
+        begun problem before known.in-Ok.field-0 known.if-is_wanted.kernel known.is_wanted-is_wanted.result refl
+          (known.new.ensures.value _ known.in-Ok.is ∙ ap (λ required. record problem { required = required }) known.len.ensures.value) (known.new.ensures.covered _ known.in-Ok.is)
+          known.is_wanted-is_wanted.ensures.value
+          (elim known.if-is_wanted.branch [
+            | inl way ↦ inl (way.if-is_wanted.is, ap (λ it. it.problem) way.kernel-is ∙ way.tell.ensures.told)
+            | inr way ↦ inr (way.if-is_wanted.is, way.kernel-is)
+          ]) in
+    let (told, same, so_far) = start in
+    let refuted = subst (λ it. IsRefuted it known.in-Err-new.field-0.lines) same
+        (known.new-3.ensures.refuted _ known.in-Err-new.is) in
+    is_wanted_for clauses before before _ told so_far refuted.1 (known.end.ensures.failed none)
+
+pub prove-returns-in-Model {𝓁} : prove-returns-in-Model-goal {𝓁}
+prove-returns-in-Model generics known it is =
+    let same = known.alone.invariant.1 in
     let values = known.in-Model.field-0 in
     let right = subst (IsOnTrack known.alone.engine.problem) known.in-Model.is known.advance.ensures.value in
     let (count, holds) = subst (λ it. IsOnTrack it (Model values)) same right in
-    (count, all_true known.args.clauses.now values holds)
+    let same : Satisfiable values ≡ it = cc is in
+    subst (IsAnswer known.args.variables known.args.clauses.now) same
+      (count, all_true known.args.clauses.now values holds)
 
-pub solve-alone-preserved {𝓁} : solve-alone-preserved-goal {𝓁}
-solve-alone-preserved known =
-    let (same, is_paced, alone) = known.alone.invariant in
-    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
-    (on ∙ same, (known.advance.ensures.goes_on 2000 _ known.in-Paused.is is_paced).0,
-      known.advance.ensures.worker ∙ alone)
+pub prove-returns-in-Refuted-clause-proved {𝓁} : prove-returns-in-Refuted-clause-proved-goal {𝓁}
+prove-returns-in-Refuted-clause-proved generics known other is given =
+    let (told, same, so_far, _, _, _) = known.alone.invariant in
+    let clauses = known.args.clauses.now in
+    let refuted = subst (λ it. IsRefuted it known.in-Refuted.field-0.lines) same
+        (subst (IsOnTrack known.alone.engine.problem) known.in-Refuted.is known.advance.ensures.value) in
+    ends_told clauses _ _ _ _ told so_far refuted.1 (λ start more. known.end-in-Refuted.ensures.written start more is)
+      other given
 
-pub solve-alone-smaller {𝓁} : solve-alone-smaller-goal {𝓁}
-solve-alone-smaller known _ = 
-    let (_, is_paced, alone) = known.alone.invariant in
+pub prove-returns-in-Refuted-clause-failed {𝓁} : prove-returns-in-Refuted-clause-failed-goal {𝓁}
+prove-returns-in-Refuted-clause-failed generics known none =
+    let (told, same, so_far, _, _, _) = known.alone.invariant in
+    let clauses = known.args.clauses.now in
+    let refuted = subst (λ it. IsRefuted it known.in-Refuted.field-0.lines) same
+        (subst (IsOnTrack known.alone.engine.problem) known.in-Refuted.is known.advance.ensures.value) in
+    is_wanted_for clauses _ _ _ told so_far refuted.1 (known.end-in-Refuted.ensures.failed none)
+
+pub prove-alone-preserved {𝓁} : prove-alone-preserved-goal {𝓁}
+prove-alone-preserved generics known =
+    let (told, same, so_far, ready, is_paced, alone) = known.alone.invariant in
+    let before = generics.P-Proof.written known.args.proof.old in
+    let clauses = known.args.clauses.now in
+    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value ∙ same in
+    let rest = known.take_lines.ensures.rest in
+    let paced = (known.advance.ensures.goes_on 2000 _ known.in-Paused.is is_paced).0 in
+    let paced_after = same_paced 2000 known.borrow-advance.new known.borrow-advance.new known.in-Paused.field-0
+        known.borrow-take_lines.new refl refl (ap length rest.0) paced in
+    let worker = known.advance.ensures.worker ∙ alone in
+    elim known.after-match-take_lines.branch [
+      | inl way ↦
+          let (now, next, was, is, leads) = known.take_lines.ensures.lines _ way.in-Some.is in
+          let writes = way.write.ensures.written in
+          (Some next, is ∙ ap (λ (it : Problem). record it { told_from = Some next }) on,
+            subst (λ it. IsTold clauses before (generics.P-Proof.written it) (Some next)) (sym way.proof-is)
+              (told_so_far clauses before _ _ told now next _ so_far (sym (ap (λ it. it.told_from) on) ∙ was) leads
+                (λ start has. writes start has way.if-not-write.is
+                  ∙ ap (λ it. Some (start ++ it)) way.deref.ensures.value)),
+            subst generics.P-Proof.IsReady (sym way.proof-is) way.write.ensures.value, paced_after, worker)
+      | inr way ↦
+          let (_, still) = known.take_lines.ensures.none way.in-None.is in
+          (told, still ∙ on, subst (λ it. IsTold clauses before (generics.P-Proof.written it) told) (sym way.proof-is) so_far,
+            subst generics.P-Proof.IsReady (sym way.proof-is) ready, paced_after, worker)
+    ]
+
+pub prove-alone-smaller {𝓁} : prove-alone-smaller-goal {𝓁}
+prove-alone-smaller generics known _ =
+    let (_, _, _, _, is_paced, alone) = known.alone.invariant in
     let (_, _, less) = known.advance.ensures.goes_on 2000 _ known.in-Paused.is is_paced in
+    let rest = known.take_lines.ensures.rest in
+    let still : potential 2000 known.borrow-advance.new known.borrow-take_lines.new
+          ≡ potential 2000 known.borrow-advance.new known.in-Paused.field-0 =
+          rw (rest.0, rest.1) refl in
     elim (less omega) [
-      | inl now ↦ now
+      | inl now ↦ omega only (now, still)
       | inr has ↦
           let none = known.ranges-returned-search.search-invariant.alone (known.advance.ensures.worker ∙ alone) in
           absurd (omega only (none, has.1))
     ]
 
-pub solve-returns {𝓁} : solve-returns-goal {𝓁}
-solve-returns known = 
+pub prove-returns {𝓁} : prove-returns-goal {𝓁}
+prove-returns generics known it is =
     let poured = known.pour-poured.result in
     let right = IsRight poured.variables poured.clauses poured.required in
     let found = known.search_together.ensures.value in
-    let same = known.open-kernel.ensures.value.0 ∙ known.alone.invariant.0 in
-    elim known.match-search_together.branch [
+    let clauses = known.args.clauses.now in
+    let same = known.open-kernel.ensures.value.0 ∙ known.alone.invariant.1 in
+    let value = known.match-search_together.value in
+    let right_one : IsAnswer known.args.variables clauses value = elim known.match-search_together.branch [
       | inl way ↦
           let before = way.in-Model-search_together.field-0 in
           let after = way.borrow-rebuild.new in
@@ -461,10 +758,12 @@ solve-returns known =
           let brings = subst (Brings poured.variables poured.clauses poured.required poured.removed) same
               known.pour-poured.ensures.returns in
           let (count_after, holds_after) = brings before after count holds way.rebuild.ensures.value in
-          rw way.value-is (count_after, all_true known.args.clauses.now after holds_after)
+          rw way.value-is (count_after, all_true clauses after holds_after)
       | inr (inl way) ↦
           let none = subst right way.in-Refuted-search_together.is found in
           rw way.value-is
             (subst (λ it. Unsatisfiable it.clauses) same (known.pour-poured.ensures.refutes none))
       | inr (inr way) ↦ rw way.value-is (subst right way.in-OutOfRoom-search_together.is found)
-    ]
+    ] in
+    let same : value ≡ it = cc is in
+    subst (IsAnswer known.args.variables clauses) same right_one

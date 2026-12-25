@@ -86,21 +86,21 @@ pub fn solve(variables: u32, clauses: &[Vec<u32>], plan: Plan) -> Answer
     }
 }
 
-/// As `solve`, and writes a proof if one is wanted. If there is no model, the proof is whole before this returns. Then it
-/// uses only one thread. `None` if it couldn't write.
+/// As `solve`, and writes a proof if one is wanted, with only one thread. If there is no model, the proof is whole
+/// before this returns. `None` if it couldn't be written.
 pub fn prove<P: Proof>(variables: u32, clauses: &[Vec<u32>], plan: Plan, proof: &mut P) -> Option<Answer>
     requires { variables ≤ 2 ^ 30 }
     requires in_range { InRange variables clauses.now }
     requires ready { P-Proof.IsReady proof.old }
-    requires empty { (bytes : List ℕ) → P-Proof.written proof.old ≡ Some bytes → bytes ≡ [] }
     ensures { (it : _) → result ≡ Some it → specs.IsAnswer variables clauses.now it }
     ensures proved {
-        result ≡ Some Unsatisfiable → P-Proof.written proof.old ≡ Some []
-          → (bytes : List ℕ) × (P-Proof.written proof.new ≡ Some bytes) × IsProof clauses.now bytes
+        (before : List ℕ) → result ≡ Some Unsatisfiable → P-Proof.written proof.old ≡ Some before
+          → (bytes : List ℕ) × (P-Proof.written proof.new ≡ Some (before ++ bytes)) × IsProof clauses.now bytes
     }
     ensures ready { P-Proof.IsReady proof.new }
-    ensures failed { result ≡ None → P-Proof.written proof.old ≡ Some [] }
-    total_if { 2 < this-call.lock_limit }
+    ensures failed { result ≡ None → P-Proof.written proof.old ≢ None }
+    total_if { (2 < this-call.lock_limit) × bounds-end }
+    panics_only_if { bounds-panic }
 {
     let mut kernel = match Kernel::new(variables, clauses, clauses.len()) {
         Ok(kernel) => kernel,
@@ -150,8 +150,8 @@ fn end<P: Proof>(refutation: Refutation, proof: &mut P) -> Option<Answer>
     ensures ready { P-Proof.IsReady proof.new }
     ensures failed { result ≡ None → refutation.lines ≢ None }
     ensures written {
-        (before lines : List ℕ) → result ≢ None → P-Proof.written proof.old ≡ Some before → refutation.lines ≡ Some lines
-          → P-Proof.written proof.new ≡ Some (before ++ lines)
+        (before lines : List ℕ) → result ≡ Some Unsatisfiable → P-Proof.written proof.old ≡ Some before
+          → refutation.lines ≡ Some lines → P-Proof.written proof.new ≡ Some (before ++ lines)
     }
 {
     if let Some(lines) = refutation.lines {

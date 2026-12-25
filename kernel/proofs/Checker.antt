@@ -679,5 +679,5 @@ pub told_last : (lines : Option Lines) (memory : List ℕ) (is_fixed : List Bool
     → Derives memory is_fixed []
     → AreTold lines memory is_fixed
     → AreLast (before_of lines) (ending lines)
-told_last None _ _ _ _ = tt
+told_last None _ _ _ _ = refl
 told_last (Some it) memory is_fixed derives told = leads_ends it.before it.bytes memory is_fixed derives told

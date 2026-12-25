@@ -71,7 +71,7 @@ from Rattle.solver.crate.given use
     simplify-impl-Simplifier-run-given,
     simplify-impl-Simplifier-substitute-given,
     simplify-remove_eliminated-given,
-    solve-given,
+    prove-given,
     substitute-impl-Graph-new-given,
     substitute-impl-Substituter-close-given,
     substitute-impl-Substituter-find_circles-given,
@@ -98,8 +98,11 @@ from Rattle.solver.crate.given use
     worker-run_alone-given,
     worker-search_together-given,
     worker-trade-given
+from Rattle.kernel.contracts use lines-Lines-read-Hidden
+from Rattle.kernel.specs use Snapshot
+from Rattle.solver.crate.proofs.Told use IsTold
 from Rattle.solver.specs use HasStarted, Paced, SamePace, potential
-from RattleGenerated.Prelude use false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
+from RattleGenerated.Prelude use None, Option, false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
 
 abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
 clauses-clean = record {
@@ -761,14 +764,19 @@ parity-place_of_pair = record {
   halve-measure = λ now. now.high - now.low;
 }
 
-abbrev pub solve {𝓁} : solve-given {𝓁, _}
-solve = record {
+abbrev pub prove {𝓁} : (generics : _) → prove-given {𝓁, _} generics
+prove generics = record {
   alone = λ now.
-    (now.engine.problem ≡ record {
+    (told : Option Snapshot)
+    × (now.engine.problem ≡ record {
       variables = now.args.variables;
       clauses = now.args.clauses.now;
       required = length now.args.clauses.now;
+      told_from = told;
     })
+    × IsTold now.args.clauses.now (generics.P-Proof.written now.args.proof.old)
+        (generics.P-Proof.written now.proof.old) told
+    × generics.P-Proof.IsReady now.proof.old
     × Paced 2000 now.search now.engine
     × (now.search.is_worker ≡ false);
   alone-measure = λ now. potential 2000 now.search now.engine;
@@ -795,16 +803,17 @@ worker-run_alone _ = record {
   alone-measure = λ now. potential now.args.start.first.now.reduction now.search now.engine;
 }
 
-abbrev pub worker-begin {𝓁} : (generics : _) → worker-begin-given {𝓁, _} generics
+abbrev pub worker-begin {𝓁} : ⦃lines : lines-Lines-read-Hidden {𝓁}⦄ → (generics : _) → worker-begin-given {𝓁, _} generics
 worker-begin _ = record {
   notes = λ now. now.kernel.problem ≡ record {
       variables = now.args.start.variables;
       clauses = now.args.start.clauses.now;
       required = now.args.start.required;
+      told_from = None;
     };
 }
 
-abbrev pub worker-trade {𝓁} : (generics : _) → worker-trade-given {𝓁, _} generics
+abbrev pub worker-trade {𝓁} : ⦃lines : lines-Lines-read-Hidden {𝓁}⦄ → (generics : _) → worker-trade-given {𝓁, _} generics
 worker-trade _ = record {
   learned = λ _. ⊤;
   fixed = λ _. ⊤;

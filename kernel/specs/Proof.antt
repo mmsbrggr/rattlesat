@@ -96,13 +96,9 @@ abbrev pub AreTold : (lines : Option Lines) (memory : List ℕ) (is_fixed : List
 AreTold None _ _ = ⊤
 AreTold (Some it) memory is_fixed = Leads it.before it.bytes (record { memory = memory; is_fixed = is_fixed })
 
-abbrev pub HaveEnded : (lines : Option Lines) → Type 0
-HaveEnded None = ⊤
-HaveEnded (Some it) = Ends it.before it.bytes
-
 -- The last lines, if some are wanted.
 abbrev pub AreLast : (before : Option Snapshot) (lines : Option (List ℕ)) → Type 0
-AreLast None _ = ⊤
+AreLast None lines = lines ≡ None
 AreLast (Some _) None = ⊥
 AreLast (Some before) (Some bytes) = Ends before bytes
 
