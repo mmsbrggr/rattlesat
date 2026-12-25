@@ -17,9 +17,13 @@ It is a CDCL solver in the tradition of [MiniSat](https://github.com/niklasso/mi
 
 This relies on Rattle's proof checker and on its models of the processor and of Linux. [docs/proof.md](docs/proof.md) shows the theorem and lists everything that you have to trust.
 
-## Building
+## Installation
 
-You need Linux on x86-64 with AVX2, GCC, [rustup](https://rustup.rs), and [Bazelisk](https://github.com/bazelbuild/bazelisk) installed as `bazel`.
+The [latest release](https://github.com/mmsbrggr/rattlesat/releases/latest) has an executable for Linux on x86-64. It needs a processor with AVX2 and nothing else.
+
+### Building from source
+
+Building also checks all proofs. You need GCC, [rustup](https://rustup.rs), and [Bazelisk](https://github.com/bazelbuild/bazelisk) installed as `bazel`.
 
 Rattle has no binary releases yet, so you have to build its compiler first. According to its documentation, this takes four to six hours on 12 cores and needs 32 GB of memory. The two repositories must be next to each other:
 
@@ -30,7 +34,7 @@ git -C rattle checkout 3237c1496bb7566637d2bacf51c67d8c984d4e56
 (cd rattle/rattle && ./bootstrap.sh)
 ```
 
-Then build RattleSAT, which also checks its proofs. This takes about 8 minutes on a laptop with six cores.
+Then build RattleSAT. This takes about 8 minutes on a laptop with six cores.
 
 ```sh
 git clone https://github.com/mmsbrggr/rattlesat
