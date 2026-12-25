@@ -436,16 +436,9 @@ impl Engine {
                 return Outcome::Settled;
             }
         }
-        let Some(mut place) = self.kernel.accept(clause, note) else {
+        let Some(place) = accept(&mut self.kernel, clause, note, is_longer) else {
             return Outcome::Settled;
         };
-        if is_longer && self.kernel.start(place) {
-            // The kernel leaves out false literals.
-            if let Ok(shorter) = self.kernel.learn(note) {
-                self.kernel.remove(place, &[]);
-                place = shorter;
-            }
-        }
         enter(&mut self.kernel, &mut self.trail, &mut self.watches, place)
     }
 
@@ -468,23 +461,63 @@ impl Engine {
         self.kernel.facts();
         self.trail.undo(0, &mut self.order, &mut self.phases);
         let glue = glue_of(&self.kernel, place)?;
-        let new = self.kernel.learn(TEMPORARY).ok()?;
-        let len = small(self.kernel.clause(new)?.len())?;
-        self.kernel.set_note(new, new_note(if glue < len { glue } else { len }));
-        let old = self.kernel.clause(place)?;
-        // Those of two literals have watches that rely on them.
-        if old.len() <= 2 {
-            return None;
-        }
-        self.watches.detach(place, old);
-        if !self.kernel.remove(place, &[new]) {
-            return None;
-        }
+        let (new, len) = learn_noted(&mut self.kernel, glue)?;
+        retire(&mut self.kernel, &self.trail, &mut self.watches, place, new)?;
         if let Outcome::Conflict(clause) = enter(&mut self.kernel, &mut self.trail, &mut self.watches, new) {
             return Some(Outcome::Conflict(clause));
         }
         Some(if len > 1 { Outcome::Settled } else { self.propagate() })
     }
+}
+
+/// Adds a clause that follows, and says where it is. If `is_longer`, some of its literals are false at level 0, and a
+/// clause without them takes its place.
+fn accept(kernel: &mut Kernel, clause: &[u32], note: u32, is_longer: bool) -> Option<u32>
+    requires { Entails kernel.old.problem.clauses clause.now }
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+    ensures extends { specs.Extends kernel.old kernel.new }
+    ensures more { length kernel.old.memory ≤ length kernel.new.memory }
+{
+    let place = kernel.accept(clause, note)?;
+    if is_longer && kernel.start(place) {
+        // The kernel leaves out false literals.
+        if let Ok(shorter) = kernel.learn(note) {
+            kernel.remove(place, &[]);
+            return Some(shorter);
+        }
+    }
+    Some(place)
+}
+
+/// Adds the clause that the kernel has derived, with a note that its glue is at most this. Gives its place and length.
+fn learn_noted(kernel: &mut Kernel, glue: u32) -> Option<(u32, u32)>
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+    ensures extends { specs.Extends kernel.old kernel.new }
+    ensures more { length kernel.old.memory ≤ length kernel.new.memory }
+{
+    let place = kernel.learn(TEMPORARY).ok()?;
+    let len = small(kernel.clause(place)?.len())?;
+    kernel.set_note(place, new_note(if glue < len { glue } else { len }));
+    Some((place, len))
+}
+
+/// Removes a clause at level 0, as this other one makes it needless.
+fn retire(kernel: &mut Kernel, trail: &Trail, watches: &mut Watches, place: u32, other: u32) -> Option<()>
+    requires { specs.Fits kernel.old trail.now }
+    requires ground { length trail.now.starts ≡ 0 }
+    requires watched { specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists }
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+    ensures same { length kernel.new.memory ≡ length kernel.old.memory }
+    ensures fits { specs.Fits kernel.new trail.now }
+    ensures watched { specs.Watched kernel.new.memory (length kernel.new.is_fixed) watches.new.lists }
+{
+    let clause = kernel.clause(place)?;
+    // Those of two literals have watches that rely on them.
+    if clause.len() <= 2 {
+        return None;
+    }
+    watches.detach(place, clause);
+    if kernel.remove(place, &[other]) { Some(()) } else { None }
 }
 
 /// The highest level of these literals, which are all assigned.

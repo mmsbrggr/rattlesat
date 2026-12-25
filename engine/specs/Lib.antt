@@ -3,7 +3,7 @@
 from Rattle.engine.types use
     Conflict, Settled, analyze-Analyzer as Analyzer, analyze-Learned as Learned, propagate-Outcome as Outcome,
     propagate-Watch as Watch, trail-Origin as Origin, trail-Trail as Trail
-from Rattle.kernel.specs use Contains, Problem, literals_at, mark, negated, word
+from Rattle.kernel.specs use Contains, Problem, Remains, literals_at, mark, negated, word
 use Rattle.kernel.specs as kernel
 from RattleGenerated.Prelude use
     Bool, List, Some, [], cond, drop, eqb, false, length, true, ℕ, ⊤, ◌*◌, ◌+◌, ◌++◌, ◌-◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌,
@@ -187,6 +187,10 @@ GoesOn kernel kernel_after trail trail_after =
 abbrev pub IsRight : (memory values : List ℕ) (outcome : Outcome) → Type 0
 IsRight _ _ Settled = ⊤
 IsRight memory values (Conflict at) = IsFalse memory values at
+
+-- What stays of a kernel while the engine works with it: all its clauses, and the fixed literals.
+abbrev pub Extends : (before after : kernel.State) → Type 0
+Extends before after = Remains before.memory after.memory × (after.is_fixed ≡ before.is_fixed)
 
 -- ---- Learning
 

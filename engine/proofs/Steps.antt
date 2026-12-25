@@ -5,7 +5,8 @@ from Rattle.engine.crate.proofs.Facts use
     assigned_place, below_or, but_watched, false_negated, ground_reasoned, remains_fits, remains_itself, remains_twice,
     remains_watched, same_twice, undone_fits, undone_frees, undone_keeps
 from Rattle.engine.specs use
-    Fits, Free, Implies, IsFalse, IsReady, IsTrail, KnowsFixed, Teaches, Undone, Watched, nowhere, origin, value
+    Extends, Fits, Free, Implies, IsFalse, IsReady, IsTrail, KnowsFixed, Teaches, Undone, Watched, nowhere, origin,
+    value
 from Rattle.engine.types use
     analyze-Analyzer as Analyzer, analyze-Learned as Learned, propagate-Watch as Watch, trail-Trail as Trail
 from Rattle.formula.specs use given_by, is_true
@@ -89,10 +90,6 @@ pub ground_new : (kernel : kernel.State) (trail : Trail) → IsTrail trail
     → Fits kernel trail
 ground_new kernel trail is_trail fixes =
     (fixes.0, fixes.2, ground_reasoned kernel.memory trail is_trail (ap length fixes.1))
-
--- What stays of a kernel while the engine works with it: all its clauses, and the fixed literals.
-abbrev pub Extends : (before after : kernel.State) → Type 0
-Extends before after = Remains before.memory after.memory × (after.is_fixed ≡ before.is_fixed)
 
 pub extends_same : (before after : kernel.State) → after.memory ≡ before.memory → after.is_fixed ≡ before.is_fixed
     → Extends before after
