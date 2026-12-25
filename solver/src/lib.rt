@@ -22,6 +22,7 @@ mod simplify;
 mod subsume;
 mod substitute;
 mod symmetry;
+mod uses;
 mod vivify;
 pub mod worker;
 

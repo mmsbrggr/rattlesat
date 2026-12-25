@@ -6,21 +6,22 @@ use engine::checked::{NONE, at, put, small};
 use crate::eliminate::{Finder, Side};
 use engine::notes::TEMPORARY;
 use crate::occurrences::Occurrences;
+use crate::uses::Uses;
 use kernel::{Kernel, negated};
 
 /// A variable with more clauses for one of its literals isn't taken as an output.
 const MOST_CLAUSES: u32 = 100;
 
 #[derive(Clone, Copy)]
-struct Gate {
+pub struct Gate {
     output: u32,
     is_and: bool,
     /// Where its inputs start in `inputs`, and its clauses in `clauses`. An and gate has the clause with all
     /// inputs, and then one for each input. A choice has the test, the literal for true and the one for
     /// false, and four clauses.
-    inputs: u32,
+    pub inputs: u32,
     clauses: u32,
-    len: u32,
+    pub len: u32,
     /// The key is at the same place in `keys`, but may be shorter. It is 0 for a gate that isn't in the table.
     key_len: u32,
     /// Whether the key is for the negation of the output.
@@ -45,8 +46,8 @@ pub struct Closure {
     keys: Vec<u32>,
     clauses: Vec<u32>,
     table: Vec<u32>,
-    /// By variable: the gates with a literal of it in the key.
-    uses: Vec<Vec<u32>>,
+    /// By variable: the gates with a literal of it in the key, and maybe some that aren't in the table.
+    uses: Uses,
     /// By literal: an equal one, nearer to the leader, and the clause that says that it implies that one.
     parents: Vec<u32>,
     links: Vec<u32>,
@@ -67,7 +68,7 @@ pub fn close(kernel: &mut Kernel, occurrences: &Occurrences, marks: &mut Vec<boo
         keys: Vec::new(),
         clauses: Vec::new(),
         table: Vec::new(),
-        uses: Vec::new(),
+        uses: Uses::new(0, &[], &[])?,
         parents: Vec::new(),
         links: vec![NONE; literals as usize],
         pending: Vec::new(),
@@ -77,10 +78,8 @@ pub fn close(kernel: &mut Kernel, occurrences: &Occurrences, marks: &mut Vec<boo
     for literal in 0..literals {
         closure.parents.push(literal);
     }
-    for _ in 0..variables {
-        closure.uses.push(Vec::new());
-    }
     closure.collect(kernel, occurrences, marks, variables)?;
+    closure.uses = Uses::new(variables, &closure.gates, &closure.inputs)?;
     let mut slots = 16usize;
     'size: while slots < closure.gates.len() && slots < 1 << 30 {
         slots *= 2;
@@ -246,17 +245,7 @@ impl Closure {
         }
         gate.next = at(&self.table, slot)?;
         put(&mut self.table, slot, number)?;
-        put(&mut self.gates, number as usize, gate)?;
-        let mut i = 0;
-        'uses: while let Some(literal) = at(&self.key, i) {
-            let variable = (literal / 2) as usize;
-            if variable >= self.uses.len() {
-                return None;
-            }
-            self.uses[variable].push(number);
-            i = i.wrapping_add(1);
-        }
-        Some(())
+        put(&mut self.gates, number as usize, gate)
     }
 
     /// Sorts the inputs and leaves out repeated ones. Gives up if it is no gate any more.
@@ -483,7 +472,7 @@ impl Closure {
         if first == not_second {
             return Some(false);
         }
-        let is_first_smaller = self.uses_of(first)? < self.uses_of(second)?;
+        let is_first_smaller = self.uses.len_of(first / 2)? < self.uses.len_of(second / 2)?;
         // Along `from`, to the leader `to`: the old leader implies `from`, that `middle`, and that the new one.
         let (from, middle, old, new, not_old, not_new, clause, not_clause) = if is_first_smaller {
             (one, other, first, second, not_first, not_second, there, back)
@@ -492,23 +481,19 @@ impl Closure {
         };
         self.connect(kernel, old, from, middle, new, clause)?;
         self.connect(kernel, not_old, negated(from), negated(middle), not_new, not_clause)?;
-        let variable = (old / 2) as usize;
-        if variable >= self.uses.len() {
-            return None;
-        }
-        let mut changed = core::mem::take(&mut self.uses[variable]);
-        'again: while let Some(number) = changed.pop() {
+        for _ in 0..self.uses.len_of(old / 2)? {
+            let number = self.uses.last_of(old / 2)?;
             if at(&self.gates, number as usize)?.key_len > 0 {
                 self.leave(number)?;
                 self.enter(kernel, number)?;
             }
+            if at(&self.gates, number as usize)?.key_len > 0 {
+                self.uses.hand_on(old / 2, new / 2)?;
+            } else {
+                self.uses.pop(old / 2)?;
+            }
         }
         Some(true)
-    }
-
-    fn uses_of(&self, literal: u32) -> Option<usize> {
-        let variable = (literal / 2) as usize;
-        if variable < self.uses.len() { Some(self.uses[variable].len()) } else { None }
     }
 
     /// Links an old leader to the new one. The clause says that `from` implies `middle`.

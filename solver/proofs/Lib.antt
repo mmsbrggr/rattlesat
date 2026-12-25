@@ -3,6 +3,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Pace
 pub mod Said
+pub mod Uses
 
 from Prim.Native.Nat use suc, zero, ◌*◌, ◌<◌, ◌≤◌
 from Rattle.kernel.specs use AllEntailed, Contains, Entails
@@ -41,6 +42,11 @@ from Rattle.solver.crate.needs use
     solve-returns-else-new-goal,
     solve-returns-goal,
     solve-returns-in-Model-goal,
+    uses-impl-Uses-hand_on-invariant_of-self-goal,
+    uses-impl-Uses-new-loop-lists-preserved-goal,
+    uses-impl-Uses-new-loop-literal-preserved-goal,
+    uses-impl-Uses-pop-invariant_of-self-goal,
+    uses-impl-Uses-pop-returns-clause-shorter-goal,
     worker-begin-returns-goal,
     worker-run-learn-requires-goal,
     worker-run-returns-goal,
@@ -55,14 +61,15 @@ from Rattle.solver.crate.needs use
 from Rattle.solver.crate.proofs.Said use last_of, says_all, says_more, says_nothing
 from Rattle.solver.crate.proofs.Pace use
     fewer_free, first_paced, grown, learned_less, round_paced, same_paced, traded, went_back
+from Rattle.solver.crate.proofs.Uses use changed, entries_append, no_longer, popped
 from Rattle.solver.specs use
-    HasSaid, HasStarted, HasToTrade, IsOnTrack, IsRight, IsStep, Paced, Proving, potential
+    HasSaid, HasStarted, HasToTrade, IsOnTrack, IsRight, IsStep, Paced, Proving, entries, potential
 use Rattle.solver.types as types
 from Rattle.solver.types use
     Done, Found, Model, Paused, search-Progress as Progress, search-Search as Search, worker-Start as Start
 from RattleGenerated.Prelude use
-    Bool, Err, List, None, Option, Result, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌
-from native.List use get_elem?, take-length
+    Bool, Err, List, None, Option, Result, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌-◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use get_elem?, length-append, take-length
 from native.Nat use le_of_eq, le_refl
 from std.Path use Path, ap, subst, sym, ◌∙◌
 
@@ -98,6 +105,60 @@ exchange-impl-Batch-K-push-invariant_of-self generics known =
       entailed = rw new (entailed_more generics.K-Common.clauses before known.args.clause.now
         known.ranges.self-invariant.entailed known.requires);
     }
+
+-- ---- Lists of gates
+
+pub uses-impl-Uses-new-loop-lists-preserved {𝓁} : uses-impl-Uses-new-loop-lists-preserved-goal {𝓁}
+uses-impl-Uses-new-loop-lists-preserved known =
+    let empty = ap length known.new.ensures.value in
+    let one_more = ap entries known.push.ensures.value ∙ entries_append known.loop-lists.lists known.new.result in
+    omega only (one_more, empty, known.loop-lists.invariant)
+
+pub uses-impl-Uses-new-loop-literal-preserved {𝓁} : uses-impl-Uses-new-loop-literal-preserved-goal {𝓁}
+uses-impl-Uses-new-loop-literal-preserved known =
+    let one_more = changed known.deref_mut.ensures.before known.deref_mut.ensures.after known.end-value
+      known.element-value.is in
+    let longer = ap length known.push-2.ensures.value
+      ∙ length-append known.element-value.value [ known.loop-gate.number ] in
+    let (small, within) = known.loop-literal.invariant in
+    (grind only (one_more, longer, small, known.next-2.ensures.value, known.in-Some-next.is), within)
+
+pub uses-impl-Uses-pop-returns-clause-shorter {𝓁} : uses-impl-Uses-pop-returns-clause-shorter-goal {𝓁}
+uses-impl-Uses-pop-returns-clause-shorter known gate is = elim known.if-index-len.branch [
+  | inl way ↦
+    let one_less = changed way.deref_mut.ensures.before way.deref_mut.ensures.after way.end-value
+      way.element-value.is in
+    let last : get_elem? way.element-value.value (length way.element-value.value - 1) ≡ Some gate =
+      sym way.pop.ensures.last ∙ sym way.value-is ∙ is in
+    let shorter = popped way.element-value.value last (ap length way.pop.ensures.rest) in
+    let same = ap (λ it. entries it.lists) known.end-self ∙ ap entries way.self-lists-is in
+    omega only (one_less, shorter, same)
+  | inr way ↦ absurd (grind only (way.value-is, is))
+]
+
+pub uses-impl-Uses-pop-invariant_of-self {𝓁} : uses-impl-Uses-pop-invariant_of-self-goal {𝓁}
+uses-impl-Uses-pop-invariant_of-self known = record {
+  bounded = elim known.if-index-len.branch [
+    | inl way ↦
+      let less = changed way.deref_mut.ensures.before way.deref_mut.ensures.after way.end-value
+        way.element-value.is in
+      let left = ap length way.pop.ensures.rest in
+      let shorter = no_longer way.element-value.value (length way.element-value.value - 1) in
+      let same = ap entries way.self-lists-is in
+      omega only (less, left, shorter, same, known.ranges.self-invariant.bounded)
+    | inr way ↦ omega only (ap entries way.self-lists-is, known.ranges.self-invariant.bounded)
+  ];
+}
+
+pub uses-impl-Uses-hand_on-invariant_of-self {𝓁} : uses-impl-Uses-hand_on-invariant_of-self-goal {𝓁}
+uses-impl-Uses-hand_on-invariant_of-self known =
+    let one_more = changed known.deref_mut.ensures.before known.deref_mut.ensures.after known.end-value
+      known.element-value.is in
+    let shorter = known.pop-gate.ensures.shorter known.in_ok-gate.field-0 known.in_ok-gate.is in
+    let longer = ap length known.push.ensures.value
+      ∙ length-append known.element-value.value [ known.in_ok-gate.field-0 ] in
+    let same = ap (λ it. it.1) known.pop-gate.ensures.value in
+    record { bounded = omega only (one_more, shorter, longer, same, known.ranges.self-invariant.bounded) }
 
 -- ---- The answers
 

@@ -1,0 +1,85 @@
+//! Which gates have a literal of each variable among their inputs.
+//!
+//! If two variables become one, each use of the old one is handed on to the list of the new one, as in Kissat and
+//! CaDiCaL. Nothing else adds to a list, so all of them together never have more entries than the gates have inputs.
+//! Adding a changed gate to the lists of all its inputs once more could double them with each merge.
+//!
+//! One block with an entry for each input, linked into lists, is as fast. But nothing would rule out that an entry is
+//! in two lists or that a list leads back into itself.
+
+use core::cell::Seen;
+use crate::congruence::Gate;
+
+#[derive(Drop)]
+pub struct Uses {
+    /// By variable: the numbers of the gates.
+    lists: Vec<Vec<u32>>,
+    /// How many inputs the gates have together.
+    inputs: Seen<usize>,
+    ghost bounded: { specs.entries lists ≤ inputs.1 },
+}
+
+impl Uses {
+    /// The gates' inputs are in the order of the gates. `None` if they aren't, or if one has an unknown variable.
+    pub fn new(variables: u32, gates: &[Gate], inputs: &[u32]) -> Option<Uses>
+        ensures { (it : _) → result ≡ Some it → it.inputs.1 ≡ length inputs.now }
+    {
+        let mut lists: Vec<Vec<u32>> = Vec::new();
+        for _ in 0..variables {
+            lists.push(Vec::new());
+        }
+        let mut number = 0u32;
+        let mut end = 0usize;
+        for gate in gates {
+            let start = gate.inputs as usize;
+            if start < end || start > inputs.len() || gate.len as usize > inputs.len() - start {
+                return None;
+            }
+            end = start + gate.len as usize;
+            for &literal in &inputs[start..end] {
+                let variable = (literal / 2) as usize;
+                if variable >= lists.len() {
+                    return None;
+                }
+                lists[variable].push(number);
+            }
+            number = number.checked_add(1)?;
+        }
+        Some(Uses { lists, inputs: Seen::of(&inputs.len()) })
+    }
+
+    pub fn len_of(&self, variable: u32) -> Option<usize> {
+        let index = variable as usize;
+        if index < self.lists.len() { Some(self.lists[index].len()) } else { None }
+    }
+
+    /// The gate at the end of the variable's list.
+    pub fn last_of(&self, variable: u32) -> Option<u32> {
+        let index = variable as usize;
+        if index < self.lists.len() { self.lists[index].last().copied() } else { None }
+    }
+
+    /// Takes the last gate out of the variable's list.
+    pub fn pop(&mut self, variable: u32) -> Option<u32>
+        ensures { self.new.inputs ≡ self.old.inputs }
+        ensures shorter {
+            (it : _) → result ≡ Some it → specs.entries self.new.lists + 1 ≡ specs.entries self.old.lists
+        }
+    {
+        let index = variable as usize;
+        if index < self.lists.len() { self.lists[index].pop() } else { None }
+    }
+
+    /// Moves the last gate of one variable's list to the other one's.
+    pub fn hand_on(&mut self, from: u32, to: u32) -> Option<()>
+        ensures { self.new.inputs ≡ self.old.inputs }
+    {
+        let gate = self.pop(from)?;
+        let index = to as usize;
+        if index >= self.lists.len() {
+            return None;
+        }
+        self.lists[index].push(gate);
+        Some(())
+    }
+}

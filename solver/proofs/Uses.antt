@@ -1,0 +1,41 @@
+-- How the number of entries in all lists changes.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.solver.specs use entries
+from RattleGenerated.Prelude use List, Some, [], length, take, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use get_elem?, length-take, set
+from std.Path use ap, sym
+
+pub entries_append : (lists : List (List ℕ)) (list : List ℕ) → entries (lists ++ [ list ]) ≡ entries lists + length list
+entries_append [] _ = omega
+entries_append (first ∷ rest) list = grind only (entries_append rest list)
+
+-- If one list changes, the sum changes by as much.
+pub entries_set : (lists : List (List ℕ)) (at : ℕ) {before : List ℕ} (after : List ℕ)
+    → get_elem? lists at ≡ Some before
+    → entries (set lists at after) + length before ≡ entries lists + length after
+entries_set [] _ _ found = absurd grind
+entries_set (list ∷ rest) zero {before} after found =
+    let same : list ≡ before = grind_qf only found in
+    omega only (ap length same)
+entries_set (list ∷ rest) (suc at) after found = omega only (entries_set rest at after found)
+
+-- The same if the lists are seen as slices.
+pub changed : {old new : List (List ℕ)} {before after : List (List ℕ)} {at : ℕ} {list list' : List ℕ}
+    → before ≡ old
+    → after ≡ new
+    → after ≡ set before at list'
+    → get_elem? before at ≡ Some list
+    → entries new + length list ≡ entries old + length list'
+changed {before} {at} {list'} one other same found =
+    rw (sym one, sym other, same) (entries_set before at list' found)
+
+pub popped : (list : List ℕ) {last : ℕ} {left : ℕ}
+    → get_elem? list (length list - 1) ≡ Some last
+    → left ≡ length (take (length list - 1) list)
+    → left + 1 ≡ length list
+popped [] found _ = absurd grind
+popped (first ∷ rest) _ is = grind (is, length-take)
+
+pub no_longer : (list : List ℕ) (count : ℕ) → length (take count list) ≤ length list
+no_longer list count = grind (length-take)

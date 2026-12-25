@@ -98,6 +98,7 @@ from Rattle.solver.crate.given use
     symmetry-impl-Finder-pair_up_short-given,
     symmetry-impl-Finder-root-given,
     symmetry-moves_between-given,
+    uses-impl-Uses-new-given,
     vivify-impl-Vivifier-fit-given,
     vivify-impl-Vivifier-plan-given,
     vivify-impl-Vivifier-run-given,
@@ -107,7 +108,7 @@ from Rattle.solver.crate.given use
     worker-run_alone-given,
     worker-search_together-given,
     worker-trade-given
-from Rattle.solver.specs use HasStarted, Paced, SamePace, potential
+from Rattle.solver.specs use HasStarted, Paced, SamePace, entries, potential
 from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
 
 abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
@@ -282,7 +283,6 @@ simplify-impl-Simplifier-substitute = record {
 abbrev pub congruence-close {𝓁} : congruence-close-given {𝓁, _}
 congruence-close = record {
   loop-literal = λ _. ⊤;
-  loop-closure = λ _. ⊤;
   size = λ now. 1 ≤ now.slots;
   enter = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   merge = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
@@ -302,11 +302,9 @@ congruence-impl-Closure-enter = record {
   leaders = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   store = λ _. ⊤;
   chain = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  uses = λ _. ⊤;
   chain-measure = λ now. now.steps_left;
   leaders-measure = λ now. 2 ^ 64 - now.i;
   store-measure = λ now. 2 ^ 64 - now.i;
-  uses-measure = λ now. 2 ^ 64 - now.i;
 }
 
 abbrev pub congruence-impl-Closure-equate {𝓁} : congruence-impl-Closure-equate-given {𝓁, _}
@@ -334,8 +332,7 @@ congruence-impl-Closure-rewrite = record {
 
 abbrev pub congruence-impl-Closure-merge {𝓁} : congruence-impl-Closure-merge-given {𝓁, _}
 congruence-impl-Closure-merge = record {
-  again = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  again-measure = λ now. length now.changed;
+  loop-self = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
 }
 
 abbrev pub congruence-imply_choice {𝓁} : congruence-imply_choice-given {𝓁, _}
@@ -904,4 +901,12 @@ abbrev pub vivify-impl-Vivifier-fit {𝓁} : vivify-impl-Vivifier-fit-given {�
 vivify-impl-Vivifier-fit = record {
   grow = λ _. ⊤;
   grow-measure = λ now. 2 * now.variables % 2 ^ 64 - length now.self.counts;
+}
+
+abbrev pub uses-impl-Uses-new {𝓁} : uses-impl-Uses-new-given {𝓁, _}
+uses-impl-Uses-new = record {
+  loop-lists = λ now. entries now.lists ≡ 0;
+  loop-gate = λ now. (entries now.lists ≤ now.end) × (now.end ≤ length now.inputs.now);
+  loop-literal = λ now.
+    (entries now.lists + length now.literal-iterator ≤ now.end) × (now.end ≤ length now.inputs.now);
 }
