@@ -3,16 +3,18 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, same_or_not
 from Rattle.engine.crate.proofs.Facts use
-    assigned_keeps, assigned_new, assigned_only, at_is, at_push, at_taken, below_or, false_negated, negated_below,
-    negated_is, negated_other, negated_twice, origin_negated, true_negated, value_within, values_same
+    assigned_keeps, assigned_length, assigned_new, assigned_only, at_push, below_or, false_negated, negated_below,
+    origin_negated, true_negated, value_within
 from Rattle.engine.specs use
     Assigned, Free, IsLevel, IsTrail, KnowsFixed, Levelled, OnTrail, Placed, Starting, nowhere, origin, unset, value
 from Rattle.engine.types use trail-Origin as Origin, trail-Trail as Trail
 from Rattle.formula.specs use given_by, is_true
+from Rattle.formula.specs.Lemmas.Lists use at_taken, get_elem?-get_or
+from Rattle.formula.specs.Lemmas.Literals use negated_is, negated_other, negated_twice
 from Rattle.kernel.specs use mark, negated
 from RattleGenerated.Prelude use
-    Bool, List, None, Some, [], cond, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
-    ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, Some, [], cond, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌,
+    ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use
     get_elem?, get_or, get_or-append, get_or-append_right, get_or-eq_default, get_or-set-ne, get_or-set_same,
     get_or-take, length-append, length-set, length-take, replicate, set
@@ -116,7 +118,7 @@ old_start starts new level within = get_or-append starts [ new ] 0 level within
 
 new_start : (starts : List ℕ) (new level : ℕ) → level ≡ length starts → get_or (starts ++ [ new ]) level 0 ≡ new
 new_start starts new level same =
-    ap (λ it. get_or (starts ++ [ new ]) it 0) same ∙ at_is (starts ++ [ new ]) (length starts) 0 (at_end starts new)
+    ap (λ it. get_or (starts ++ [ new ]) it 0) same ∙ get_elem?-get_or (starts ++ [ new ]) (length starts) 0 (at_end starts new)
 
 one_more : (starts : List ℕ) (new : ℕ) → length (starts ++ [ new ]) ≡ length starts + 1
 one_more starts new = length-append starts [ new ]
@@ -174,7 +176,7 @@ assigned_is before after literal reason level is_trail free_literal assigned lev
       levelled, subst (Starting after.starts) (sym size) starting)
   where
     same : length after.values ≡ length before.values
-    same = values_same before after literal reason level assigned
+    same = assigned_length before after literal reason level assigned
     size : length after.literals ≡ length before.literals + 1
     size = ap length assigned.2 ∙ length-append before.literals [ literal ]
     new : Origin
@@ -668,7 +670,7 @@ reads_more values model new reads is variable within = elim (below_or variable (
   | inr past ↦
     let last : variable ≡ length model = omega only (past, within, length-append model [ new ]) in
     ap (λ it. get_or (model ++ [ new ]) it false) last
-    ∙ at_is (model ++ [ new ]) (length model) false (at_end model new) ∙ is
+    ∙ get_elem?-get_or (model ++ [ new ]) (length model) false (at_end model new) ∙ is
     ∙ ap (λ it. eqb (value values (2 * it)) 1) (sym last)
 ]
 

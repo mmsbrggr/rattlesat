@@ -1,66 +1,23 @@
 -- The watches, and how propagation keeps the trail and the kernel in step. None of it cites a goal.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set, same_or_not
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, same_or_not
 from Rattle.engine.crate.proofs.Facts use
-    assigned_keeps, assigned_place, false_negated, negated_half, remains_fits, remains_good, remains_watched
+    assigned_keeps, assigned_place, below_is, false_negated, in_append, in_drop, in_pushed, in_set, in_take,
+    remains_fits, remains_good, remains_watched
 from Rattle.engine.specs use
     AllGood, Assigned, Fits, Forces, Free, GoesOn, Implies, IsFalse, IsGood, IsPair, IsTrail, KnowsFixed, Reasoned,
     SameTrail, Watched, nowhere, unset, value
 from Rattle.engine.types use propagate-Watch as Watch, trail-Trail as Trail
+from Rattle.formula.specs.Lemmas.Lists use get_elem?-get_or
+from Rattle.formula.specs.Lemmas.Literals use negated_half
 from Rattle.kernel.specs use Contains, IsKernel, IsWatched, Refuted, Remains, below, literals_at, mark, negated, word
-use Rattle.kernel.specs as kernel
 from Rattle.kernel.types use Forced
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], drop, inl, inr, length, ltb, refl, take, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌,
-    ◌⊎◌
+    List, Some, [], drop, inl, inr, length, refl, take, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
 from native.List use get_elem?, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-set, set
 from std.Path use ap, subst, sym, ◌∙◌
-
--- ---- Lists
-
-pub same_again : {A : Type 0} (items : List A) (i : ℕ) (item : A) → get_elem? items i ≡ Some item → set items i item ≡ items
-same_again [] _ _ _ = refl
-same_again (first ∷ items) zero item found = ap (◌∷ items) (cc only found)
-same_again (first ∷ items) (suc i) item found = ap (first ∷◌) (same_again items i item found)
-
-mod _ {A : Type 0} where
-  pub in_append : (front back : List A) {item : A} → Contains item (front ++ back)
-      → Contains item front ⊎ Contains item back
-  in_append [] _ has = inr has
-  in_append (_ ∷ _) _ (zero, is) = inl (0, is)
-  in_append (_ ∷ front) back (suc at, is) = elim (in_append front back (at, is)) [
-    | inl (place, found) ↦ inl (suc place, found)
-    | inr has ↦ inr has
-  ]
-
-  pub in_one : (only : A) {item : A} → Contains item [ only ] → item ≡ only
-  in_one _ (zero, is) = cc
-  in_one _ (suc _, is) = absurd (grind only is)
-
-  pub in_take : (count : ℕ) (list : List A) {item : A} → Contains item (take count list) → Contains item list
-  in_take zero _ (_, is) = absurd (grind only is)
-  in_take (suc _) [] (_, is) = absurd (grind only is)
-  in_take (suc _) (_ ∷ _) (zero, is) = (0, is)
-  in_take (suc count) (_ ∷ list) (suc at, is) = let (place, found) = in_take count list (at, is) in (suc place, found)
-
-  pub in_drop : (count : ℕ) (list : List A) {item : A} → Contains item (drop count list) → Contains item list
-  in_drop zero _ has = has
-  in_drop (suc _) [] (_, is) = absurd (grind only is)
-  in_drop (suc count) (_ ∷ list) has = let (place, found) = in_drop count list has in (suc place, found)
-
-  pub in_set : (list : List A) (at : ℕ) (new : A) {item : A} → Contains item (set list at new)
-      → (item ≡ new) ⊎ Contains item list
-  in_set list at new (place, is) = elim (at_set list at place new is) [
-    | inl same ↦ inl same.1
-    | inr other ↦ inr (place, other.1)
-  ]
-
-  pub get_one : (list : List A) (at : ℕ) (other : A) {item : A} → get_elem? list at ≡ Some item
-      → get_or list at other ≡ item
-  get_one [] _ _ is = absurd (grind only is)
-  get_one (_ ∷ _) zero _ is = cc
-  get_one (_ ∷ list) (suc at) other is = get_one list at other is
+use Rattle.kernel.specs as kernel
 
 -- ---- Lists of watches
 
@@ -107,14 +64,14 @@ pub list_good : (memory : List ℕ) (count literal : ℕ) (lists : List (List Wa
     → Watched memory count lists → get_elem? lists literal ≡ Some list → AllGood memory count literal list
 unfolding Watched
 list_good memory count literal lists (_, good) is =
-    subst (AllGood memory count literal) (get_one lists literal [] is) (good literal)
+    subst (AllGood memory count literal) (get_elem?-get_or lists literal [] is) (good literal)
 
 pub add_good : (memory : List ℕ) (count literal : ℕ) (list : List Watch) (new : Watch)
     → AllGood memory count literal list → IsGood memory count literal new
     → AllGood memory count literal (list ++ [ new ])
-add_good memory count literal list new good is_good watch has = elim (in_append list [ new ] has) [
+add_good memory count literal list new good is_good watch has = elim (in_pushed list new has) [
   | inl before ↦ good watch before
-  | inr last ↦ subst (IsGood memory count literal) (sym (in_one new last)) is_good
+  | inr last ↦ subst (IsGood memory count literal) (sym last) is_good
 ]
 
 pub add_watched : (memory : List ℕ) (count literal : ℕ) (lists : List (List Watch)) (new : Watch)
@@ -147,22 +104,12 @@ long_good _ _ _ _ _ within long = (within, λ is_pair. absurd (omega only (long,
 
 -- ---- Literals of clauses
 
-pub in_below : (limit : ℕ) (clause : List ℕ) (literal : ℕ) → below limit clause ≡ true → Contains literal clause
-    → literal < limit
-in_below limit [] _ _ (_, is) = absurd (grind only is)
-in_below limit (first ∷ rest) literal small (zero, is) = grind only (small, is)
-in_below limit (first ∷ rest) literal small (suc at, is) =
-    in_below limit rest literal (both (ltb first limit) (below limit rest) small).1 (at, is)
-  where
-    both : (one other : Bool) → (one && other) ≡ true → (one ≡ true) × (other ≡ true)
-    both one other = grind_qf
-
 -- Each literal of a clause in the kernel is one of the kernel's literals.
 pub literal_within : (kernel : kernel.State) (at literal : ℕ) → IsKernel kernel → mark ≤ word kernel.memory at
     → Contains literal (literals_at kernel.memory at) → literal < length kernel.is_fixed
 unfolding kernel.Everywhere
 literal_within kernel at literal (_, small, _, _, _, _) marked has =
-    in_below (length kernel.is_fixed) (literals_at kernel.memory at) literal (small at marked) has
+    below_is (length kernel.is_fixed) (literals_at kernel.memory at) literal (small at marked) has
 
 pub two_only : (clause : List ℕ) (one other : ℕ) → length clause ≡ 2 → get_elem? clause 0 ≡ Some one
     → get_elem? clause 1 ≡ Some other → (literal : ℕ) → Contains literal clause → (literal ≡ one) ⊎ (literal ≡ other)
@@ -368,12 +315,3 @@ forces_implies memory trail at literal is_trail (marked, has, rest) =
       | inl same ↦ inl same
       | inr is_false ↦ inr (is_false, (assigned_place trail other is_trail (inr is_false)).0)
     ])
-
-pub false_within : (values : List ℕ) (literal : ℕ) → value values literal ≡ 2 → literal < length values
-false_within values literal is_false = elim (inside (length values)) [
-  | inl below ↦ below
-  | inr past ↦ let none = get_or-eq_default values 0 past in absurd (omega only (none, is_false))
-]
-  where
-    inside : (count : ℕ) → (literal < count) ⊎ (count ≤ literal)
-    inside count = omega

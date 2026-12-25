@@ -2,88 +2,29 @@
 -- of it cites a goal.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take, same_or_not, take_at
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_take, same_or_not, take_at
 from Rattle.engine.crate.proofs.Facts use
-    assigned_place, below_or, false_negated, negated_half, negated_twice, same_variable
+    all_below, assigned_place, at_dropped, below_is, below_or, false_negated, in_pushed, in_rest, last_in, on_trail,
+    origin_negated, remains_implies, same_origin, still_in, value_within
 from Rattle.engine.specs use
     Counts, Derives, Implies, IsTrail, KnowsFixed, OnTrail, Placed, Reasoned, Sees, Starting, count_seen, latest,
-    nowhere, origin, value
+    origin, value
 from Rattle.engine.types use trail-Trail as Trail
+from Rattle.formula.specs.Lemmas.Lists use at_taken, get_elem?-get_or, some_same
+from Rattle.formula.specs.Lemmas.Literals use negated_half, negated_twice, same_variable
+from Rattle.formula.specs.Lemmas.Truth use never_both, true_or_false
 from Rattle.kernel.specs use
     Contains, Everywhere, Listed, Marks, Remains, Resolves, SameLiterals, Starts, below, literals_at, mark, negated,
     word
 from RattleGenerated.Prelude use
-    Bool, List, None, Some, [], drop, false, inl, inr, length, refl, take, true, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌,
-    ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, Some, [], drop, false, inl, inr, length, refl, take, true, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌,
+    ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use
-    drop-append_of_le, get_elem?, get_elem?-eq-get_or, get_or, get_or-eq_default, get_or-replicate, get_or-set-ne,
-    get_or-set_same, length-drop, length-replicate, length-set, length-take, replicate, set
+    drop-append_of_le, get_elem?, get_or, get_or-eq_default, get_or-replicate, get_or-set-ne, get_or-set_same,
+    length-drop, length-replicate, length-set, length-take, replicate, set
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Lists
-
-pub both_ways : (one : Bool) → one ≡ true → one ≡ false → ⊥
-both_ways _ is not = absurd (grind only (is, not))
-
-pub true_or_false : (one : Bool) → (one ≡ true) ⊎ (one ≡ false)
-true_or_false true = inl refl
-true_or_false false = inr refl
-
-some_same : {one two : ℕ} → Some one ≡ Some two → one ≡ two
-some_same same = cc
-
-pub element_is : {A : Type 0} (list : List A) (at : ℕ) (default : A) {item : A} → get_elem? list at ≡ Some item
-    → get_or list at default ≡ item
-element_is list at default found =
-    let is = sym (get_elem?-eq-get_or list default (at_bound list at found)) ∙ found in cc
-
-pub in_rest : {first item : ℕ} {rest : List ℕ} → Contains item (first ∷ rest) → (item ≡ first) ⊎ Contains item rest
-in_rest (zero, found) = inl (some_same (sym found))
-in_rest (suc at, found) = inr (at, found)
-
-pub in_pushed : (list : List ℕ) (last item : ℕ) → Contains item (list ++ [ last ])
-    → Contains item list ⊎ (item ≡ last)
-in_pushed [] last item (zero, found) = inr (some_same (sym found))
-in_pushed [] last item (suc at, found) = absurd (omega only (at_bound [] at found))
-in_pushed (first ∷ rest) last item (zero, found) = inl (0, found)
-in_pushed (first ∷ rest) last item (suc at, found) = elim (in_pushed rest last item (at, found)) [
-  | inl (place, there) ↦ inl (suc place, there)
-  | inr same ↦ inr same
-]
-
-pub still_in : (list more : List ℕ) (item : ℕ) → Contains item list → Contains item (list ++ more)
-still_in list more item (at, found) = (at, at_front list more at (at_bound list at found) ∙ found)
-
-pub last_in : (list : List ℕ) (last : ℕ) → Contains last (list ++ [ last ])
-last_in list last = (length list, at_end list last)
-
-pub below_has : (limit : ℕ) (clause : List ℕ) (literal : ℕ) → below limit clause ≡ true → Contains literal clause
-    → literal < limit
-below_has limit [] literal _ (at, found) = absurd (omega only (at_bound [] at found))
-below_has limit (first ∷ rest) literal small (zero, found) =
-    let same = some_same found in grind only (small, same)
-below_has limit (first ∷ rest) literal small (suc at, found) =
-    below_has limit rest literal (grind_qf only small) (at, found)
-
-pub all_below : (limit : ℕ) (clause : List ℕ) → ((literal : ℕ) → Contains literal clause → literal < limit)
-    → below limit clause ≡ true
-all_below limit [] _ = refl
-all_below limit (first ∷ rest) small =
-    let one : first < limit = small first (0, refl) in
-    let others : below limit rest ≡ true = all_below limit rest λ literal (at, found). small literal (suc at, found) in
-    grind only (one, others)
-
-at_dropped : (list : List ℕ) (n at : ℕ) → get_elem? (drop n list) at ≡ get_elem? list (n + at)
-at_dropped list zero at = ap (get_elem? list) omega
-at_dropped [] (suc n) at = grind
-at_dropped (first ∷ rest) (suc n) at = 
-    let next : suc (n + at) ≡ suc n + at = omega in at_dropped rest n at ∙ ap (get_elem? (first ∷ rest)) next
-
-at_taken : (list : List ℕ) (n at : ℕ) {item : ℕ} → get_elem? (take n list) at ≡ Some item
-    → (at < n) × (get_elem? list at ≡ Some item)
-at_taken list n at found =
-    let small : at < n = omega only (at_bound (take n list) at found, length-take n list) in
-    (small, sym (at_take list n at small) ∙ found)
 
 -- ---- Marks
 
@@ -117,14 +58,6 @@ literal_at trail at literal (_, _, placed, _, _, _) found = placed at literal fo
 one_or_two : {one : ℕ} → one ≡ 1 → one ≡ 2 → ⊥
 one_or_two is not = absurd (omega only (is, not))
 
-pub same_origin : (trail : Trail) (one other : ℕ) → one / 2 ≡ other / 2
-    → origin trail.origins one ≡ origin trail.origins other
-same_origin trail one other same = ap (λ it. get_or trail.origins it nowhere) same
-
-pub negated_origin : (trail : Trail) (literal : ℕ)
-    → origin trail.origins (negated literal) ≡ origin trail.origins literal
-negated_origin trail literal = same_origin trail (negated literal) literal (negated_half literal)
-
 -- Where a false literal is, there is its negation.
 pub false_at : (trail : Trail) (literal : ℕ) → IsTrail trail → value trail.values literal ≡ 2
     → get_elem? trail.literals ((origin trail.origins literal).place) ≡ Some (negated literal)
@@ -135,15 +68,6 @@ pub true_at : (trail : Trail) (literal : ℕ) → IsTrail trail → value trail.
     → get_elem? trail.literals ((origin trail.origins literal).place) ≡ Some literal
 unfolding OnTrail
 true_at trail literal (_, _, _, only, _, _) is_true = only.0 literal is_true
-
--- At this place there is the literal or its negation.
-pub at_place : (trail : Trail) (literal : ℕ) → IsTrail trail
-    → (value trail.values literal ≡ 1) ⊎ (value trail.values literal ≡ 2)
-    → (it : ℕ) × (get_elem? trail.literals ((origin trail.origins literal).place) ≡ Some it) × (it / 2 ≡ literal / 2)
-at_place trail literal is_trail assigned = elim assigned [
-  | inl is_true ↦ (literal, true_at trail literal is_trail is_true, refl)
-  | inr is_false ↦ (negated literal, false_at trail literal is_trail is_false, negated_half literal)
-]
 
 -- If the variable of a false literal is at this place, the literal's negation is.
 pub is_negation : (trail : Trail) (at literal other : ℕ) → IsTrail trail
@@ -176,11 +100,6 @@ which_level trail literal is_trail above assigned =
       | inr upper ↦ inl (omega only (upper, most), from last (omega only (upper, above)))
     ]
 
-pub before_end : (trail : Trail) (literal : ℕ) → IsTrail trail
-    → (value trail.values literal ≡ 1) ⊎ (value trail.values literal ≡ 2)
-    → (origin trail.origins literal).place < length trail.literals
-before_end trail literal is_trail assigned = (assigned_place trail literal is_trail assigned).0
-
 pub start_within : (trail : Trail) → IsTrail trail → 1 ≤ length trail.starts → last_start trail < length trail.literals
 unfolding Starting
 start_within trail (_, _, _, _, _, (within, _)) above = within (length trail.starts - 1) (omega only above)
@@ -196,9 +115,8 @@ not_fixed is_fixed trail literal is_trail (_, knows) is_false free =
     elim cases [
       | inr above ↦ above
       | inl ground ↦
-        absurd (both_ways (get_or is_fixed (negated literal) false)
-          (knows (negated literal) (false_negated trail literal is_trail is_false)
-            (ap (λ it. it.level) (negated_origin trail literal) ∙ ground))
+        absurd (never_both (knows (negated literal) (false_negated trail literal is_trail is_false)
+            (ap (λ it. it.level) (origin_negated trail.origins literal) ∙ ground))
           free)
     ]
 
@@ -208,7 +126,7 @@ unfolding KnowsFixed
 is_free is_fixed trail literal (knows, _) above = elim (true_or_false (get_or is_fixed (negated literal) false)) [
   | inr free ↦ free
   | inl fixed ↦
-    let ground = ap (λ it. it.level) (sym (negated_origin trail literal)) ∙ (knows (negated literal) fixed).1 in
+    let ground = ap (λ it. it.level) (sym (origin_negated trail.origins literal)) ∙ (knows (negated literal) fixed).1 in
     absurd (omega only (ground, above))
 ]
 
@@ -376,9 +294,9 @@ seeing_one trail clause rest before marks seen count after literal is_trail halv
     (length-set marks variable true ∙ sized,
       λ other marked. elim (mark_only marks variable other marked) [
         | inl same ↦ subst (λ it. Contains it (seen ++ [ variable ])) same (last_in seen variable)
-        | inr was ↦ still_in seen [ variable ] other (listed other was)
+        | inr was ↦ still_in seen [ variable ] (listed other was)
       ],
-      λ other within. elim (in_pushed seen variable other within) [
+      λ other within. elim (in_pushed seen variable within) [
         | inl was ↦ omega only (bounded other was, length-set marks variable true)
         | inr same ↦ omega only (same, small_variable, length-set marks variable true)
       ],
@@ -405,18 +323,18 @@ seeing_one trail clause rest before marks seen count after literal is_trail halv
         let so_far = counts limit early in
         let was_free : get_or before variable false ≡ false = elim (true_or_false (get_or before variable false)) [
           | inr is ↦ is
-          | inl is ↦ absurd (both_ways (get_or marks variable false) (grows variable is) free)
+          | inl is ↦ absurd (never_both (grows variable is) free)
         ] in
         let (assigned, soon) = early literal in_clause was_free in
         let (_, (most, _, _)) = assigned_place trail literal is_trail assigned in
         let levels : 1 ≤ length trail.starts = omega only (above, most) in
-        let (it, found, same) = at_place trail literal is_trail assigned in
+        let (it, found, same) = on_trail trail literal is_trail assigned in
         -- Only one place has this variable.
         let one_place : (place other : ℕ) → get_elem? trail.literals place ≡ Some other → other / 2 ≡ variable
             → place ≡ (origin trail.origins literal).place =
           λ place other there is.
             let (_, _, _, its_place) = literal_at trail place other is_trail there in
-            sym its_place ∙ ap (λ it. it.place) (same_origin trail other literal is) in
+            sym its_place ∙ ap (λ it. it.place) (same_origin trail.origins other literal is) in
         elim (which_level trail literal is_trail levels assigned) [
           | inl (is_last, from) ↦ elim which [
             | inr (never, _) ↦ absurd (never is_last)
@@ -447,7 +365,7 @@ seeing_one trail clause rest before marks seen count after literal is_trail halv
     in_clause = part literal (0, refl)
     small_variable : literal / 2 < length marks
     small_variable =
-      let below_all = below_has (length trail.values) (literal ∷ rest) literal small (0, refl) in
+      let below_all = below_is (length trail.values) (literal ∷ rest) literal small (0, refl) in
       omega only (below_all, halves, sized)
 
 -- ---- Resolving
@@ -483,7 +401,7 @@ resolving_first trail is_fixed clause copy before after is_open count is_trail k
         let (within, free) = opens literal opened in
         let is_false = all_false literal within in
         (is_false, not_fixed is_fixed trail literal is_trail knows is_false free,
-          before_end trail literal is_trail (inr is_false)),
+          (assigned_place trail literal is_trail (inr is_false)).0),
       λ at literal _ found seen. elim (only (literal / 2) seen) [
         | inl was ↦ let (never, there) = none (literal / 2) was in absurd (omega only (at_bound [] never there))
         | inr (other, within, same, above) ↦
@@ -505,7 +423,7 @@ resolving_first trail is_fixed clause copy before after is_open count is_trail k
       ≡ count_seen before (latest trail (length trail.literals)) + count
     total = counts (length trail.literals) λ literal within _.
       let is_false = all_false literal (back literal within) in
-      (inr is_false, before_end trail literal is_trail (inr is_false))
+      (inr is_false, (assigned_place trail literal is_trail (inr is_false)).0)
     last_false : value trail.values last ≡ 2
     last_false = all_false last in_clause
     some : 1 ≤ count_seen after (latest trail (length trail.literals))
@@ -513,7 +431,7 @@ resolving_first trail is_fixed clause copy before after is_open count is_trail k
       | inr (lower, _) ↦ absurd (omega only (lower, is_last))
       | inl (_, from) ↦
         let there = latest_has trail (length trail.literals) (origin trail.origins last).place from
-          (before_end trail last is_trail (inr last_false)) (false_at trail last is_trail last_false) in
+          (assigned_place trail last is_trail (inr last_false)).0 (false_at trail last is_trail last_false) in
         count_has after (latest trail (length trail.literals)) (negated last)
           ((origin trail.origins last).place - last_start trail, there)
           (ap (λ it. get_or after it false) (negated_half last)
@@ -551,8 +469,7 @@ resolving_skip trail is_seen is_open at left literal is_trail found unseen resol
           | inr less ↦ less
           | inl here ↦
             let is = open_here trail at literal other is_trail found is_false here in
-            absurd (both_ways (get_or is_seen (literal / 2) false)
-              (open_seen at literal omega found (ap (λ it. get_or is_open it false) (sym is) ∙ opened)) unseen)
+            absurd (never_both (open_seen at literal omega found (ap (λ it. get_or is_open it false) (sym is) ∙ opened)) unseen)
         ]),
       λ place other sooner. seen_open place other (omega only sooner),
       λ place other sooner. open_seen place other (omega only sooner),
@@ -635,7 +552,7 @@ resolving_reason memory trail is_seen is_open at left literal is_trail reasoned 
       | inr implied ↦ implied
       | inl ((which, here), _) ↦
         let small = at_bound trail.starts which here in
-        let is : get_or trail.starts which 0 ≡ at = element_is trail.starts which 0 here in
+        let is : get_or trail.starts which 0 ≡ at = get_elem?-get_or trail.starts which 0 here in
         let last = length trail.starts - 1 in
         let cases : (which ≡ last) ⊎ (which < last) = omega only small in
         elim cases [
@@ -670,8 +587,7 @@ resolving_one trail is_fixed clause copy before after opened opened_after at lef
         | inr (is_false, sooner) ↦ (is_false, not_fixed is_fixed trail other is_trail knows is_false free, sooner)
       ] in
     let total = counts at λ other inside unseen. elim (implied other (back other inside)) [
-      | inl same ↦ absurd (both_ways (get_or before (other / 2) false)
-        (ap (λ it. get_or before (it / 2) false) same ∙ seen) unseen)
+      | inl same ↦ absurd (never_both (ap (λ it. get_or before (it / 2) false) same ∙ seen) unseen)
       | inr (is_false, sooner) ↦ (inr is_false, sooner)
     ] in
     (omega only within,
@@ -689,7 +605,7 @@ resolving_one trail is_fixed clause copy before after opened opened_after at lef
       λ place other sooner there marked.
         let (_, _, _, its_place) = literal_at trail place other is_trail there in
         let differs : other / 2 ≢ literal / 2 = λ same.
-          let same_place = ap (λ it. it.place) (same_origin trail other literal same) in
+          let same_place = ap (λ it. it.place) (same_origin trail.origins other literal same) in
           absurd (omega only (its_place, same_place, here, sooner)) in
         elim (only (other / 2) marked) [
           | inl was ↦ stay_open (negated other) (seen_open place other (omega only sooner) there was) λ same.
@@ -727,7 +643,7 @@ pub gone_reason : (memory : List ℕ) (trail : Trail) (is_open : List Bool) (las
 unfolding Reasoned
 gone_reason memory trail is_open last at literal reasoned found opened some (_, _, _, all) =
     let (_, above, _) = all (negated literal) opened in
-    let level = ap (λ it. it.level) (negated_origin trail literal) in
+    let level = ap (λ it. it.level) (origin_negated trail.origins literal) in
     elim (reasoned at literal found (omega only (above, level))) [
       | inr implied ↦ implied
       | inl (_, none) ↦ absurd (some none)
@@ -801,7 +717,7 @@ teaches trail is_open last level clause copy levels (_, is_last, opened, all) (m
       ],
       to (negated last) (has (negated last) opened),
       (all (negated last) opened).0,
-      ap (λ it. it.level) (negated_origin trail last) ∙ is_last,
+      ap (λ it. it.level) (origin_negated trail.origins last) ∙ is_last,
       λ other within.
         let inside = back other within in
         elim (highest other inside) [
@@ -821,9 +737,9 @@ pub lists_more : (is_seen : List Bool) (seen : List ℕ) (variable : ℕ) → va
 lists_more is_seen seen variable small (listed, bounded) =
     (λ other marked. elim (mark_only is_seen variable other marked) [
         | inl same ↦ subst (λ it. Contains it (seen ++ [ variable ])) same (last_in seen variable)
-        | inr was ↦ still_in seen [ variable ] other (listed other was)
+        | inr was ↦ still_in seen [ variable ] (listed other was)
       ],
-      λ other within. elim (in_pushed seen variable other within) [
+      λ other within. elim (in_pushed seen variable within) [
         | inl was ↦ omega only (bounded other was, length-set is_seen variable true)
         | inr same ↦ omega only (same, small, length-set is_seen variable true)
       ])
@@ -831,9 +747,9 @@ lists_more is_seen seen variable small (listed, bounded) =
 pub lists_new : (count : ℕ) → Lists (replicate count false) []
 lists_new count =
     (λ variable marked. elim (below_or variable count) [
-        | inl small ↦ absurd (both_ways (get_or (replicate count false) variable false) marked
+        | inl small ↦ absurd (never_both marked
           (get_or-replicate false false count small))
-        | inr large ↦ absurd (both_ways (get_or (replicate count false) variable false) marked
+        | inr large ↦ absurd (never_both marked
           (get_or-eq_default (replicate count false) false (omega only (large, length-replicate count false))))
       ],
       λ variable (at, found). absurd (omega only (at_bound [] at found)))
@@ -847,7 +763,7 @@ lists_less is_seen seen variable last (listed, bounded) =
         | inl same ↦
           let cleared = ap (λ it. get_or (set is_seen variable false) it false) (sym same)
             ∙ get_or-set_same is_seen variable false false small in
-          absurd (both_ways (get_or (set is_seen variable false) other false) marked cleared)
+          absurd (never_both marked cleared)
         | inr differs ↦
           let (at, found) = listed other (sym (get_or-set-ne is_seen variable other false false differs) ∙ marked) in
           let within = at_bound seen at found in
@@ -876,40 +792,23 @@ pub remains_literals : (before after : List ℕ) (at : ℕ) → Remains before a
 unfolding Remains
 remains_literals before after at remains marked = (remains at marked).1
 
-pub remains_itself : (memory : List ℕ) → Remains memory memory
-unfolding Remains
-remains_itself memory at marked = (marked, (refl, λ _ within. within, λ _ within. within))
-
-pub remains_implied : (before after : List ℕ) (trail : Trail) (at literal limit : ℕ) → Remains before after
-    → Implies before trail at literal limit → Implies after trail at literal limit
-unfolding Remains
-remains_implied before after trail at literal limit remains (marked, has, others) =
-    let (marked_after, (_, to, back)) = remains at marked in
-    (marked_after, to literal has, λ other within. others other (back other within))
-
 pub clause_below : (memory : List ℕ) (limit at : ℕ) → Everywhere (below limit) memory → mark ≤ word memory at
     → below limit (literals_at memory at) ≡ true
 unfolding Everywhere
 clause_below memory limit at all marked = all at marked
 
-pub assigned_small : (values : List ℕ) (literal : ℕ) → 1 ≤ value values literal → literal < length values
-assigned_small values literal some = elim (below_or literal (length values)) [
-  | inl small ↦ small
-  | inr large ↦ absurd (omega only (some, get_or-eq_default values 0 large))
-]
-
 pub false_below : (values clause : List ℕ) → ((literal : ℕ) → Contains literal clause → value values literal ≡ 2)
     → below (length values) clause ≡ true
 false_below values clause all_false =
     all_below (length values) clause λ literal within.
-      assigned_small values literal (omega only (all_false literal within))
+      value_within values literal (inr (all_false literal within))
 
 pub implied_below : (memory : List ℕ) (trail : Trail) (at literal limit : ℕ) → value trail.values literal ≡ 1
     → Implies memory trail at literal limit → below (length trail.values) (literals_at memory at) ≡ true
 implied_below memory trail at literal limit is_true (_, _, others) =
     all_below (length trail.values) (literals_at memory at) λ other within. elim (others other within) [
-      | inl same ↦ assigned_small trail.values other (omega only (ap (value trail.values) same, is_true))
-      | inr (is_false, _) ↦ assigned_small trail.values other (omega only is_false)
+      | inl same ↦ value_within trail.values other (inl (ap (value trail.values) same ∙ is_true))
+      | inr (is_false, _) ↦ value_within trail.values other (inr is_false)
     ]
 
 -- ---- One turn of the loop
@@ -942,7 +841,7 @@ pub resolving_step : (first now noted : List ℕ) (trail : Trail) (is_fixed befo
     → Resolving trail after opened_after at (left - 1 + count)
 resolving_step first now noted trail is_fixed before after opened opened_after at left count literal reason copy
   is_trail knows levels found seen many implied remains remains_after is_copy resolves sees counts resolving =
-    let (marked, _, others) = remains_implied first now trail reason literal at remains implied in
+    let (marked, _, others) = remains_implies first now trail reason literal at remains implied in
     let same = subst (SameLiterals (literals_at now reason)) (sym is_copy)
       (remains_literals now noted reason remains_after marked) in
     resolving_one trail is_fixed (literals_at now reason) copy before after opened opened_after at left count literal

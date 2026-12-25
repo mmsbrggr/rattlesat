@@ -2,23 +2,23 @@
 
 from Prim.Native.Nat use suc, zero
 from Rattle.engine.crate.proofs.Facts use
-    assigned_place, below_or, but_watched, false_negated, ground_reasoned, negated_half, remains_fits, remains_twice,
-    remains_watched, undone_fits, undone_frees, undone_keeps
+    assigned_place, below_or, but_watched, false_negated, ground_reasoned, remains_fits, remains_itself, remains_twice,
+    remains_watched, same_twice, undone_fits, undone_frees, undone_keeps
 from Rattle.engine.specs use
-    Assigned, Fits, Free, Implies, IsFalse, IsReady, IsTrail, KnowsFixed, Teaches, Undone, Watched,
-    nowhere, origin, value
+    Fits, Free, Implies, IsFalse, IsReady, IsTrail, KnowsFixed, Teaches, Undone, Watched, nowhere, origin, value
 from Rattle.engine.types use
     analyze-Analyzer as Analyzer, analyze-Learned as Learned, propagate-Watch as Watch, trail-Trail as Trail
 from Rattle.formula.specs use given_by, is_true
+from Rattle.formula.specs.Lemmas.Literals use negated_half
 from Rattle.kernel.specs use
-    ClauseAt, Contains, Everywhere, HasNew, IsKernel, Marks, Refuted, Remains, RemainsBut, SameLiterals, below,
-    literals_at, mark, negated, word
-use Rattle.kernel.specs as kernel
+    ClauseAt, Contains, Everywhere, HasNew, IsKernel, Marks, Refuted, Remains, RemainsBut, below, literals_at, mark,
+    negated, word
 from Rattle.kernel.specs.Back use Fixes
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Result, [], inl, inr, length, refl, true, ℕ, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.List use get_or, get_or-eq_default, length-set, length-take_of_le, set
+from native.List use get_or, get_or-eq_default, length-take_of_le
 from std.Path use ap, subst, sym, ◌∙◌
+use Rattle.kernel.specs as kernel
 
 -- ---- A loop over the literals of a clause
 
@@ -46,17 +46,6 @@ among_rest _ _ _ among literal (at, is) = among literal (suc at, is)
 pub none_left : (literal : ℕ) → Contains literal [] → ⊥
 none_left _ (_, is) = grind only is
 
-pub below_is : (limit : ℕ) (clause : List ℕ) (literal : ℕ)
-    → below limit clause ≡ true → Contains literal clause → literal < limit
-below_is _ [] literal _ has = absurd (none_left literal has)
-below_is limit (first ∷ rest) literal all (zero, is) =
-    let same : first ≡ literal = grind only is in
-    let small : first < limit = grind_qf only all in
-    omega only (same, small)
-below_is limit (first ∷ rest) literal all (suc at, is) =
-    let others : below limit rest ≡ true = grind_qf only all in
-    below_is limit rest literal others (at, is)
-
 -- ---- Level 0
 
 pub refuted_ground : (kernel : kernel.State) (trail : Trail) (at : ℕ) → IsTrail trail → Fits kernel trail
@@ -72,27 +61,13 @@ refuted_ground kernel trail at is_trail fits is_false low literal has =
 
 -- ---- The kernel's clauses
 
-pub clause_below : (kernel : kernel.State) (at : ℕ) → IsKernel kernel → mark ≤ word kernel.memory at
-    → below (length kernel.is_fixed) (literals_at kernel.memory at) ≡ true
-unfolding Everywhere
-clause_below kernel at facts marked = facts.1 at marked
-
--- The same, for the values of a trail.
+-- Each literal of a clause has a value.
 pub clause_fits : (kernel : kernel.State) (trail : Trail) (at : ℕ) → IsKernel kernel → Fits kernel trail
     → mark ≤ word kernel.memory at → below (length trail.values) (literals_at kernel.memory at) ≡ true
+unfolding Everywhere
 clause_fits kernel trail at facts fits marked =
-    ap (λ limit. below limit (literals_at kernel.memory at)) fits.0 ∙ clause_below kernel at facts marked
+    ap (λ limit. below limit (literals_at kernel.memory at)) fits.0 ∙ facts.1 at marked
 
-pub remains_same : (memory after : List ℕ) → after ≡ memory → Remains memory after
-unfolding Remains
-remains_same memory after same =
-    subst (Remains memory) (sym same) (λ at marked. (marked, (refl, (λ _ has. has), (λ _ has. has))))
-
-same_twice : (one two three : List ℕ) → SameLiterals one two → SameLiterals two three → SameLiterals one three
-same_twice _ _ _ first second =
-    (second.0 ∙ first.0, (λ it has. second.1 it (first.1 it has)), (λ it has. first.2 it (second.2 it has)))
-
--- The same for the memory alone.
 pub remains_but : (one two three : List ℕ) (gone : ℕ) → Remains one two → RemainsBut gone two three
     → word one gone < mark → Remains one three
 unfolding Remains RemainsBut
@@ -121,7 +96,7 @@ Extends before after = Remains before.memory after.memory × (after.is_fixed ≡
 
 pub extends_same : (before after : kernel.State) → after.memory ≡ before.memory → after.is_fixed ≡ before.is_fixed
     → Extends before after
-extends_same before after same fixed = (remains_same before.memory after.memory same, fixed)
+extends_same before after same fixed = (subst (Remains before.memory) (sym same) (remains_itself before.memory), fixed)
 
 pub extends_twice : (one two three : kernel.State) → Extends one two → Extends two three → Extends one three
 extends_twice one two three first second =
@@ -183,9 +158,6 @@ removed_watched before after gone clause lists remains fixed lies long watched =
       (but_watched gone before.memory after.memory (length before.is_fixed) lists remains (inl differs) watched)
 
 -- ---- Going back
-
-zero_least : (number : ℕ) → 0 ≤ number
-zero_least number = omega
 
 pub undone_level : (before after : Trail) (level : ℕ) → Undone before level after
     → level ≤ length before.starts → length after.starts ≡ level
@@ -254,19 +226,13 @@ returned_fits before after first second level is_first is_second undone extends 
     extends_fits before after second extends (undone_fits before first second level is_first is_second undone fits)
 
 pub ground : (before after : Trail) → Undone before 0 after → length after.starts ≡ 0
-ground before after undone = undone_level before after 0 undone (zero_least (length before.starts))
+ground before after undone = undone_level before after 0 undone omega
 
 -- ---- The analyzer
 
 pub ready_still : (analyzer : Analyzer) (before after : List ℕ) → length after ≡ length before
     → IsReady analyzer before → IsReady analyzer after
 ready_still analyzer before after same ready = (ready.0 ∙ sym same, ready.1)
-
-pub assigned_length : (before after : Trail) (literal reason level : ℕ) → Assigned before literal reason level after
-    → length after.values ≡ length before.values
-assigned_length before after literal reason level assigned =
-    ap length assigned.0 ∙ length-set (set before.values literal 1) (negated literal) 2
-    ∙ length-set before.values literal 1
 
 -- ---- Models
 
