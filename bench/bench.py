@@ -147,8 +147,8 @@ def run_one(solver, row, core, timeout, memory_gb):
     # A new process starts with its parent's peak memory. Resetting ours leaves only the few MB we use now.
     pathlib.Path("/proc/self/clear_refs").write_text("5")
     start, machine = time.monotonic(), machine_cpu_seconds()
-    with open(out, "wb") as log, open(cnf if spec.get("stdin") else os.devnull, "rb") as given:
-        process = subprocess.Popen(limits + command, stdout=log, stderr=subprocess.STDOUT, stdin=given)
+    with open(out, "wb") as log:
+        process = subprocess.Popen(limits + command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
     stopped = None
     while True:
         pid, status, usage = os.wait4(process.pid, os.WNOHANG)

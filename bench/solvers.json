@@ -20,8 +20,8 @@
     "isasat": {"command": "{src}/isasat/Weidenbach_Book/IsaSAT/code/src/isasat {cnf}", "stop": "TERM", "model": "{out}"},
     "cadical-core": {"command": "{src}/cadical/build/cadical --plain --lucky=0 --walk=0 {cnf}", "stop": "TERM", "model": "{out}"},
     "kissat-core": {"command": "{src}/kissat/build/kissat --simplify=0 --preprocess=0 --lucky=0 --rephase=0 {cnf}", "stop": "TERM", "model": "{out}"},
-    "rattlesat": {"command": "{root}/bazel-bin/rattlesat/rattlesat", "stdin": true, "stop": "TERM", "model": "{out}"},
-    "rattlesat-6": {"command": "{root}/bazel-bin/rattlesat/rattlesat --threads=6", "threads": 6, "stdin": true, "stop": "TERM", "model": "{out}"}
+    "rattlesat": {"command": "{root}/bazel-bin/rattlesat/rattlesat {cnf}", "stop": "TERM", "model": "{out}"},
+    "rattlesat-6": {"command": "{root}/bazel-bin/rattlesat/rattlesat --threads=6 {cnf}", "threads": 6, "stop": "TERM", "model": "{out}"}
   },
   "baseline": ["minisat", "cadical", "kissat"]
 }

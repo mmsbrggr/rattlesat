@@ -49,12 +49,6 @@ class Harness(unittest.TestCase):
         result = self.answer(HONEST)
         self.assertEqual((result["status"], result["propagations"]), ("sat", 1234))
 
-    def test_a_solver_can_read_its_input(self):
-        self.answer(HONEST)
-        bench.CONFIG["solvers"]["fake"]["stdin"] = True
-        (self.dir / "solver").write_text(HONEST.replace("exit 10", "grep -q '^p cnf 2 2' && exit 10"))
-        self.assertEqual(bench.run_one("fake", self.row, 1, 5, 1)["status"], "sat")
-
     def test_a_false_model_is_wrong(self):
         self.assertEqual(self.answer(LIAR_SAT)["status"], "wrong")
         self.assertEqual(self.answer(LIAR_SAT, result="unknown")["status"], "wrong")
