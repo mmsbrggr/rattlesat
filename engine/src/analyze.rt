@@ -471,7 +471,8 @@ impl Analyzer {
         self.path.clear();
         let mut current = variable;
         let mut next = 0;
-        let mut steps_left = u64::MAX;
+        // Each variable of the trail is entered and left at most once, as reasons have no circles.
+        let mut steps_left = trail.literals().len().wrapping_mul(2);
         'follow: loop {
             steps_left = steps_left.checked_sub(1)?;
             let origin = trail.origin(current)?;
