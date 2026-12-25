@@ -5,18 +5,16 @@ pub mod Pace
 pub mod Said
 pub mod Uses
 
-from Prim.Native.Nat use suc, zero, ◌*◌, ◌<◌, ◌≤◌
-from Rattle.formula.specs.Lemmas.Lists use sum_append, sum_last, sum_set
-from Rattle.kernel.specs use AllEntailed, Contains, Entails
-from Rattle.kernel.types use symmetry-Round as Round
+from Prim.Native.Nat use suc, ◌*◌, ◌<◌, ◌≤◌
+from Rattle.formula.specs.Lemmas.Lists use at_push, sum_append, sum_last, sum_set
 from Rattle.formula.specs use InRange, Unsatisfiable, given_by, satisfies
 from Rattle.formula.contracts use clauses-Clauses-read-Hidden
 from Rattle.engine.contracts use Engine-read-Hidden
 from Rattle.engine.specs use IsRight as IsRightOutcome, State
-from Rattle.kernel.specs use Problem, Snapshot, below
+from Rattle.kernel.specs use AllEntailed, Entails, Problem, Snapshot, below
 from Rattle.kernel.specs.Back use AllBelow, Brings
 from Rattle.kernel.specs.Proof use IsRefuted
-from Rattle.kernel.types use Refutation
+from Rattle.kernel.types use Refutation, symmetry-Round as Round
 from Rattle.engine.types use Conflict
 from Rattle.solver.crate.needs use
     exchange-impl-Batch-K-push-invariant_of-self-goal,
@@ -72,17 +70,15 @@ from Rattle.solver.crate.needs use
     worker-trade-clauses-preserved-goal, worker-trade-returns-in-Conflict-clause-conflict-goal
 from Rattle.solver.crate.proofs.Said use last_of, says_all, says_more, says_nothing
 from Rattle.solver.crate.proofs.Pace use
-    fewer_free, first_paced, grown, learned_less, round_paced, same_paced, traded, went_back
+    fewer_free, first_paced, grown, round_paced, same_paced, traded, went_back
 from Rattle.solver.crate.proofs.Uses use changed, no_longer, popped
 from Rattle.solver.specs use
-    HasSaid, HasStarted, HasToTrade, IsOnTrack, IsRight, IsStep, Paced, Proving, entries, potential,
-    symmetry_entries
+    HasSaid, IsOnTrack, IsRight, IsStep, Paced, Proving, entries, potential, symmetry_entries
 use Rattle.solver.types as types
 from Rattle.solver.types use
-    Done, Found, Model, Paused, parity-Row as Row, search-Progress as Progress, search-Search as Search,
-    worker-Start as Start
+    Done, Found, Model, Paused, parity-Row as Row, search-Progress as Progress, worker-Start as Start
 from RattleGenerated.Prelude use
-    Bool, Err, List, None, Option, Result, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌-◌, ◌∷◌, ◌≡◌, ◌⊎◌
+    Bool, Err, List, None, Option, Result, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌-◌, ◌∷◌, ◌≡◌
 from native.List use get_elem?, length-append, take-length
 from native.Nat use le_of_eq, le_refl
 from std.Path use Path, ap, subst, sym, ◌∙◌
@@ -90,17 +86,6 @@ from std.Path use Path, ap, subst, sym, ◌∙◌
 pub from Rattle.core.specs.Lemmas.Auto use with_elements as default_tactic
 
 -- ---- What workers share
-
-at_push : {A : Type 0} (front : List A) (last : A) (at : ℕ) {it : A}
-    → get_elem? (front ++ [ last ]) at ≡ Some it
-    → (get_elem? front at ≡ Some it) ⊎ (last ≡ it)
-at_push [] _ zero found = inr (some_same found)
-  where
-    some_same : {A : Type 0} {one two : A} → Some one ≡ Some two → one ≡ two
-    some_same same = cc
-at_push [] _ (suc _) found = absurd (grind only found)
-at_push (_ ∷ _) _ zero found = inl found
-at_push (_ ∷ rest) last (suc at) found = at_push rest last at found
 
 entailed_more : (original clauses : List (List ℕ)) (clause : List ℕ)
     → AllEntailed original clauses

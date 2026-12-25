@@ -4,7 +4,7 @@ from Rattle.formula.specs use is_true, satisfies_clause
 from Rattle.formula.specs.Lemmas.Literals use negated_true
 from Rattle.formula.specs.Lemmas.Truth use and_both, both, either, or_left, or_right
 from Rattle.formula.specs.Proof use has, is_within, negated
-from RattleGenerated.Prelude use Bool, List, [], eqb, inl, inr, refl, true, ℕ, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use Bool, List, [], eqb, inl, inr, refl, true, ℕ, ◌∷◌, ◌≡◌, ◌⊎◌
 from std.Path use ap, sym, ◌∙◌
 
 pub same : (one other : ℕ) → eqb one other ≡ true → one ≡ other

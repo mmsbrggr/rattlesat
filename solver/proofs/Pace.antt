@@ -57,17 +57,6 @@ cond_small : (test : Bool) → (cond test (2 ^ 32) 0 ≤ 2 ^ 32) × (cond test 0
 cond_small true = (omega, omega)
 cond_small false = (omega, omega)
 
--- A clause was learned, which takes at least three words.
-pub learned_less : (slack : ℕ) (before after : Search) (engine engine_after : State)
-    → after.reduction ≡ before.reduction
-    → length engine.memory + 3 ≤ length engine_after.memory → length engine_after.memory < mark
-    → unset engine_after.values ≤ mark
-    → potential slack after engine_after + 2 ^ 32 ≤ potential slack before engine
-learned_less slack before after engine engine_after reduction grows room small =
-    let one = (cond_small (eqb (length after.best) 0)).1 in
-    let two = (cond_small after.may_restart).0 in
-    rw reduction (omega only (grows, room, small, one, two))
-
 -- A new round has started, a longer one.
 pub round_less : (slack : ℕ) (before after : Search) (engine engine_after : State)
     → after.reduction ≡ before.reduction + 300 → before.reduction ≤ mark + slack

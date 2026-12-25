@@ -9,7 +9,7 @@ from Rattle.formula.specs.Proof use
     has, implies, is_alike, is_always_true, is_among, is_within, negated, without
 from RattleGenerated.Prelude use
     Bool, List, [], cond, eqb, false, inl, inr, not, refl, true, ℕ, ◌%◌, ◌++◌, ◌+◌, ◌/◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
-from std.Path use ap, sym, ◌∙◌
+from std.Path use ap, ◌∙◌
 
 -- ---- Truth values and literals
 
