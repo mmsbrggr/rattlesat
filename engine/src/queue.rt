@@ -1,0 +1,132 @@
+//! The variables by when a conflict last had them (VMTF, from Siege, in CaDiCaL's form). The next decision is
+//! the last one that is unassigned.
+
+use crate::checked::{NONE, at, put, small};
+
+#[derive(Clone, Copy)]
+struct Link {
+    before: u32,
+    after: u32,
+    /// Grows along the queue.
+    time: u32,
+}
+
+#[derive(Clone, Drop)]
+pub struct Queue {
+    links: Vec<Link>,
+    first: u32,
+    last: u32,
+    time: u32,
+    /// Behind it in the queue, each variable has a value.
+    free: u32,
+}
+
+impl Queue {
+    pub fn new(variables: u32) -> Queue {
+        let mut links = Vec::new();
+        for variable in 0..variables {
+            let before = if variable == 0 { NONE } else { variable - 1 };
+            let after = if variable + 1 == variables { NONE } else { variable + 1 };
+            links.push(Link { before, after, time: variable });
+        }
+        let last = if variables == 0 { NONE } else { variables - 1 };
+        Queue { links, first: if variables == 0 { NONE } else { 0 }, last, time: variables, free: last }
+    }
+
+    #[inline]
+    pub fn time_of(&self, variable: u32) -> Option<u32> {
+        Some(at(&self.links, variable as usize)?.time)
+    }
+
+    /// The variable is unassigned again.
+    #[inline]
+    pub fn release(&mut self, variable: u32) -> Option<()> {
+        if self.free == NONE || self.time_of(variable)? > self.time_of(self.free)? {
+            self.free = variable;
+        }
+        Some(())
+    }
+
+    /// The last unassigned variable. The values are by literal, and 0 for none.
+    pub fn next(&mut self, values: &[u8]) -> Option<u32> {
+        let mut variable = self.free;
+        let mut steps_left = u64::MAX;
+        'next: while variable != NONE && at(values, (variable as usize).checked_mul(2)?)? != 0 {
+            steps_left = steps_left.checked_sub(1)?;
+            variable = at(&self.links, variable as usize)?.before;
+        }
+        if variable == NONE {
+            return None;
+        }
+        self.free = variable;
+        Some(variable)
+    }
+
+    pub fn len(&self) -> Option<u32> {
+        small(self.links.len())
+    }
+
+    /// Adds new variables at the start, so that they are decided last.
+    pub fn grow(&mut self, count: u32) -> Option<()> {
+        for _ in 0..count {
+            let variable = small(self.links.len())?;
+            self.links.push(Link { before: NONE, after: self.first, time: 0 });
+            if self.first == NONE {
+                self.last = variable;
+            } else {
+                let old = at(&self.links, self.first as usize)?;
+                put(&mut self.links, self.first as usize, Link { before: variable, ..old })?;
+            }
+            self.first = variable;
+        }
+        self.number()?;
+        self.free = self.last;
+        Some(())
+    }
+
+    /// Gives all variables new times, in order.
+    fn number(&mut self) -> Option<()> {
+        self.time = 0;
+        let mut variable = self.first;
+        'number: while variable != NONE {
+            let link = at(&self.links, variable as usize)?;
+            self.time = self.time.checked_add(1)?;
+            put(&mut self.links, variable as usize, Link { time: self.time, ..link })?;
+            variable = link.after;
+        }
+        Some(())
+    }
+
+    /// Moves a variable to the end.
+    pub fn bump(&mut self, variable: u32, is_free: bool) -> Option<()> {
+        let link = at(&self.links, variable as usize)?;
+        if link.after == NONE {
+            return Some(());
+        }
+        if self.time == NONE {
+            self.number()?;
+        }
+        if self.free == variable {
+            // Those after it are assigned, so the search goes on before it.
+            self.free = if link.before == NONE { link.after } else { link.before };
+        }
+        if link.before == NONE {
+            self.first = link.after;
+        } else {
+            let old = at(&self.links, link.before as usize)?;
+            put(&mut self.links, link.before as usize, Link { after: link.after, ..old })?;
+        }
+        let old = at(&self.links, link.after as usize)?;
+        put(&mut self.links, link.after as usize, Link { before: link.before, ..old })?;
+        let last = self.last;
+        let old = at(&self.links, last as usize)?;
+        put(&mut self.links, last as usize, Link { after: variable, ..old })?;
+        self.time = self.time.checked_add(1)?;
+        put(&mut self.links, variable as usize, Link { before: last, after: NONE, time: self.time })?;
+        self.last = variable;
+        if is_free {
+            self.free = variable;
+        }
+        Some(())
+    }
+}

@@ -1,0 +1,27 @@
+-- Lemmas about lists of clauses.
+
+from Rattle.formula.specs.Dimacs use Formula, starting_with, with_header
+from Rattle.formula.specs.Text use is_same
+from RattleGenerated.Prelude use
+    List, None, Option, Some, [], false, refl, ℕ, ◌++◌, ◌∷◌, ◌≡◌
+from std.List use append_assoc
+from std.Path use ap
+
+abbrev pub joined : (front : List (List ℕ)) → Option (List (List ℕ)) → Option (List (List ℕ))
+joined _ None = None
+joined front (Some rest) = Some (front ++ rest)
+
+pub joined_nothing : (clauses : Option (List (List ℕ))) → joined [] clauses ≡ clauses
+joined_nothing None = refl
+joined_nothing (Some _) = refl
+
+pub joined_one : (front : List (List ℕ)) (clause : List ℕ) (rest : Option (List (List ℕ)))
+    → joined (front ++ [ clause ]) rest ≡ joined front (starting_with clause rest)
+joined_one _ _ None = refl
+joined_one front clause (Some rest) = ap Some (append_assoc front [ clause ] rest)
+
+pub not_cnf : (p cnf : List ℕ) (rest : List (List ℕ))
+    → is_same cnf [ 99, 110, 102 ] ≡ false → with_header (p ∷ cnf ∷ rest) ≡ None
+not_cnf _ _ [] _ = refl
+not_cnf _ _ (_ ∷ []) _ = refl
+not_cnf p cnf (_ ∷ _ ∷ _) is = grind_qf only is

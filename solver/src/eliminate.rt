@@ -1,0 +1,409 @@
+//! Eliminates variables. All clauses that follow by resolution on a variable say as much as the clauses that
+//! have it, so they replace those if they aren't more (Davis and Putnam, SatELite). If the variable is
+//! defined by a gate, only resolutions with the gate's clauses matter.
+
+use engine::checked::{NONE, at, put, variable_of};
+use crate::occurrences::Occurrences;
+use engine::trail::{Trail, UNSET};
+use kernel::{Kernel, negated};
+
+/// A variable with more clauses for one of its literals stays.
+const MOST_CLAUSES: u32 = 100;
+/// So does one that would give a longer clause.
+const LONGEST: usize = 100;
+/// With more clauses of three literals, it doesn't look for a choice.
+const MOST_TRIPLES: usize = 30;
+
+#[derive(Drop)]
+pub struct Eliminator {
+    finder: Finder,
+    /// The places of clauses to resolve.
+    pairs: Vec<(u32, u32)>,
+    /// How many more clauses there may be after eliminating a variable.
+    pub bound: usize,
+    pub eliminated: u64,
+}
+
+/// The other two literals of a clause with three, and its place.
+#[derive(Clone, Copy)]
+struct Triple {
+    one: u32,
+    other: u32,
+    place: u32,
+}
+
+/// The numbers and places of the clauses with a literal. Those of a gate come first.
+#[derive(Drop)]
+pub struct Side {
+    clauses: Vec<(u32, u32)>,
+    /// How many belong to the gate.
+    gate: usize,
+}
+
+/// Looks for a gate whose output is a certain variable.
+#[derive(Drop)]
+pub struct Finder {
+    pub positive: Side,
+    pub negative: Side,
+    /// The clauses with three literals on both sides.
+    triples: Vec<Triple>,
+    other_triples: Vec<Triple>,
+}
+
+impl Finder {
+    pub fn new() -> Finder {
+        Finder { positive: Side::new(), negative: Side::new(), triples: Vec::new(), other_triples: Vec::new() }
+    }
+
+    pub fn collect(&mut self, occurrences: &Occurrences, positive: u32) -> Option<()> {
+        self.positive.collect(occurrences, positive)?;
+        self.negative.collect(occurrences, negated(positive))
+    }
+
+    /// Looks for an and gate with this output, which is one of the variable's literals.
+    pub fn find_and(&mut self, kernel: &Kernel<'_>, marks: &mut Vec<bool>, output: u32) -> Option<bool> {
+        if output % 2 == 0 {
+            find_and(kernel, marks, output, &mut self.positive, &mut self.negative)
+        } else {
+            find_and(kernel, marks, output, &mut self.negative, &mut self.positive)
+        }
+    }
+
+    /// Looks for clauses that say that the variable is one literal if another one, the test, is true, and a
+    /// third one if not. Gives the test and the two. If those are each other's negation, this is an exclusive or.
+    pub fn find_choice(&mut self, kernel: &Kernel<'_>, positive: u32) -> Option<Option<(u32, u32, u32)>> {
+        collect_triples(kernel, &self.positive, positive, &mut self.triples)?;
+        collect_triples(kernel, &self.negative, negated(positive), &mut self.other_triples)?;
+        if self.triples.len() > MOST_TRIPLES || self.other_triples.len() > MOST_TRIPLES {
+            return Some(None);
+        }
+        let mut i = 0;
+        'first: while let Some(first) = at(&self.triples, i) {
+            i = i.wrapping_add(1);
+            let mut j = i;
+            'second: while let Some(second) = at(&self.triples, j) {
+                j = j.wrapping_add(1);
+                // The two share the variable of the test, with different signs.
+                for (test, then) in [(first.one, first.other), (first.other, first.one)] {
+                    let otherwise = if second.one == negated(test) {
+                        second.other
+                    } else if second.other == negated(test) {
+                        second.one
+                    } else {
+                        continue;
+                    };
+                    let Some(third) = find_triple(&self.other_triples, test, negated(then)) else {
+                        continue;
+                    };
+                    let Some(fourth) = find_triple(&self.other_triples, negated(test), negated(otherwise)) else {
+                        continue;
+                    };
+                    self.positive.choose_place(first.place)?;
+                    self.positive.choose_place(second.place)?;
+                    self.negative.choose_place(third)?;
+                    self.negative.choose_place(fourth)?;
+                    return Some(Some((test, negated(otherwise), negated(then))));
+                }
+            }
+        }
+        Some(None)
+    }
+}
+
+impl Side {
+    fn new() -> Side {
+        Side { clauses: Vec::new(), gate: 0 }
+    }
+
+    fn collect(&mut self, occurrences: &Occurrences, literal: u32) -> Option<()> {
+        self.clauses.clear();
+        self.gate = 0;
+        for &number in occurrences.list_of(literal)? {
+            if let Some(place) = occurrences.place_of(number) {
+                self.clauses.push((number, place));
+            }
+        }
+        Some(())
+    }
+
+    fn choose_place(&mut self, place: u32) -> Option<()> {
+        let mut i = self.gate;
+        'find: while i < self.clauses.len() {
+            if self.clauses[i].1 == place {
+                return self.choose(i);
+            }
+            i += 1;
+        }
+        None
+    }
+
+    /// The place of one of the clauses.
+    pub fn place_at(&self, index: usize) -> Option<u32> {
+        Some(at(&self.clauses, index)?.1)
+    }
+
+    /// Adds the places of the gate's clauses.
+    fn add_gate(&self, places: &mut Vec<u32>) {
+        let mut i = 0;
+        'gate: while i < self.gate && i < self.clauses.len() {
+            places.push(self.clauses[i].1);
+            i += 1;
+        }
+    }
+
+    /// Moves a clause to those of the gate.
+    fn choose(&mut self, index: usize) -> Option<()> {
+        let chosen = at(&self.clauses, index)?;
+        let first = at(&self.clauses, self.gate)?;
+        put(&mut self.clauses, index, first)?;
+        put(&mut self.clauses, self.gate, chosen)?;
+        self.gate = self.gate.wrapping_add(1);
+        Some(())
+    }
+}
+
+impl Eliminator {
+    pub fn new() -> Eliminator {
+        Eliminator { finder: Finder::new(), pairs: Vec::new(), bound: 0, eliminated: 0 }
+    }
+
+    /// Eliminates the variable, unless that gives too many clauses. Says whether it did.
+    pub fn eliminate(
+        &mut self,
+        kernel: &mut Kernel<'_>,
+        trail: &mut Trail,
+        occurrences: &mut Occurrences,
+        marks: &mut Vec<bool>,
+        variable: u32,
+    ) -> Option<bool>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let positive = variable.checked_mul(2)?;
+        let negative = negated(positive);
+        if trail.value(positive)? != UNSET
+            || occurrences.count_of(positive)? > MOST_CLAUSES
+            || occurrences.count_of(negative)? > MOST_CLAUSES
+        {
+            return Some(false);
+        }
+        self.finder.collect(occurrences, positive)?;
+        // A literal whose two values show that the gate's clauses define the variable.
+        let mut test = NONE;
+        if self.finder.find_and(kernel, marks, positive)? {
+            test = other_literal(kernel.clause(self.finder.positive.place_at(0)?)?, positive)?;
+        } else if self.finder.find_and(kernel, marks, negative)? {
+            test = other_literal(kernel.clause(self.finder.negative.place_at(0)?)?, negative)?;
+        } else if let Some((choice, _, _)) = self.finder.find_choice(kernel, positive)? {
+            test = choice;
+        }
+        if !self.find_pairs(kernel, occurrences, marks, positive)? {
+            return Some(false);
+        }
+        // The gate's clauses with two literals come first, so that they decide the others.
+        let mut gate = Vec::new();
+        if self.finder.positive.gate == 1 {
+            self.finder.negative.add_gate(&mut gate);
+            self.finder.positive.add_gate(&mut gate);
+        } else {
+            self.finder.positive.add_gate(&mut gate);
+            self.finder.negative.add_gate(&mut gate);
+        }
+        let with = forget(kernel, occurrences, &self.finder.positive.clauses)?;
+        let against = forget(kernel, occurrences, &self.finder.negative.clauses)?;
+        let mut place = kernel.end();
+        // The kernel keeps those of the first literal.
+        let is_done = if with.len() <= against.len() {
+            kernel.eliminate(positive, &with, &against, &gate, test)
+        } else {
+            kernel.eliminate(negative, &against, &with, &gate, test)
+        };
+        if !is_done {
+            return None;
+        }
+        'resolvents: while let Some(entry) = kernel.entry(place) {
+            occurrences.enter(kernel, trail, place)?;
+            place = entry.next;
+        }
+        trail.eliminate(variable);
+        self.eliminated = self.eliminated.wrapping_add(1);
+        Some(true)
+    }
+
+    /// Finds the pairs whose resolvents aren't always true. Says whether there are few enough.
+    fn find_pairs(
+        &mut self,
+        kernel: &Kernel<'_>,
+        occurrences: &mut Occurrences,
+        marks: &mut Vec<bool>,
+        positive: u32,
+    ) -> Option<bool> {
+        self.pairs.clear();
+        let most = self.finder.positive.clauses.len().wrapping_add(self.finder.negative.clauses.len()).wrapping_add(self.bound);
+        let has_gate = self.finder.positive.gate > 0;
+        let mut work = 0u64;
+        let mut is_fine = true;
+        let mut i = 0;
+        'one: while is_fine && i < self.finder.positive.clauses.len() {
+            let (_, place) = self.finder.positive.clauses[i];
+            let clause = kernel.clause(place)?;
+            for &literal in clause {
+                put(marks, literal as usize, true)?;
+            }
+            let mut j = 0;
+            'other: while is_fine && j < self.finder.negative.clauses.len() {
+                let (_, other_place) = self.finder.negative.clauses[j];
+                // With a gate, exactly one of the two has to belong to it.
+                if !has_gate || (i < self.finder.positive.gate) != (j < self.finder.negative.gate) {
+                    let other = kernel.clause(other_place)?;
+                    work = work.wrapping_add(1 + other.len() as u64 / 8);
+                    if let Some(more) = count_new(marks, other, negated(positive))? {
+                        self.pairs.push((place, other_place));
+                        is_fine = self.pairs.len() <= most && clause.len().wrapping_add(more) <= LONGEST;
+                    }
+                }
+                j += 1;
+            }
+            for &literal in clause {
+                put(marks, literal as usize, false)?;
+            }
+            i += 1;
+        }
+        occurrences.work = occurrences.work.wrapping_add(work);
+        Some(is_fine)
+    }
+}
+
+fn collect_triples(kernel: &Kernel<'_>, side: &Side, literal: u32, triples: &mut Vec<Triple>) -> Option<()> {
+    triples.clear();
+    let mut i = 0;
+    'clauses: while i < side.clauses.len() {
+        let (_, place) = side.clauses[i];
+        let clause = kernel.clause(place)?;
+        if clause.len() == 3 {
+            let (a, b, c) = (at(clause, 0)?, at(clause, 1)?, at(clause, 2)?);
+            triples.push(if a == literal {
+                Triple { one: b, other: c, place }
+            } else if b == literal {
+                Triple { one: a, other: c, place }
+            } else {
+                Triple { one: a, other: b, place }
+            });
+        }
+        i += 1;
+    }
+    Some(())
+}
+
+/// The place of the clause with these two literals.
+fn find_triple(triples: &[Triple], one: u32, other: u32) -> Option<u32> {
+    for &triple in triples {
+        if triple.one == one && triple.other == other || triple.one == other && triple.other == one {
+            return Some(triple.place);
+        }
+    }
+    None
+}
+
+/// How many of the clause's literals aren't marked. `None` if the negation of one is, other than this one's.
+fn count_new(marks: &[bool], clause: &[u32], except: u32) -> Option<Option<usize>> {
+    let mut count = 0usize;
+    for &literal in clause {
+        if literal != except {
+            if at(marks, negated(literal) as usize)? {
+                return Some(None);
+            }
+            if !at(marks, literal as usize)? {
+                count = count.wrapping_add(1);
+            }
+        }
+    }
+    Some(Some(count))
+}
+
+/// Looks for clauses that say that the output is true exactly if all inputs are: one with the output and the
+/// negations of the inputs, and for each input one with it and the output's negation.
+fn find_and(
+    kernel: &Kernel<'_>,
+    marks: &mut Vec<bool>,
+    output: u32,
+    long: &mut Side,
+    short: &mut Side,
+) -> Option<bool> {
+    mark_inputs(kernel, marks, output, short, true)?;
+    let mut found = None;
+    let mut i = 0;
+    'look: while found.is_none() && i < long.clauses.len() {
+        let (_, place) = long.clauses[i];
+        let clause = kernel.clause(place)?;
+        let mut is_gate = clause.len() > 1 && clause.len() <= LONGEST;
+        let mut j = 0;
+        'inputs: while is_gate && j < clause.len() {
+            let literal = clause[j];
+            is_gate = literal == output || at(marks, negated(literal) as usize)?;
+            j += 1;
+        }
+        if is_gate {
+            found = Some(place);
+            long.choose(i)?;
+        }
+        i += 1;
+    }
+    mark_inputs(kernel, marks, output, short, false)?;
+    let Some(place) = found else {
+        return Some(false);
+    };
+    for &literal in kernel.clause(place)? {
+        if literal != output {
+            choose_pair(kernel, short, negated(literal))?;
+        }
+    }
+    Some(true)
+}
+
+/// Marks the other literals of the clauses with two literals.
+fn mark_inputs(kernel: &Kernel<'_>, marks: &mut Vec<bool>, output: u32, side: &Side, mark: bool) -> Option<()> {
+    let mut i = 0;
+    'pairs: while i < side.clauses.len() {
+        let (_, place) = side.clauses[i];
+        let clause = kernel.clause(place)?;
+        if clause.len() == 2 {
+            for &literal in clause {
+                if literal != negated(output) {
+                    put(marks, literal as usize, mark)?;
+                }
+            }
+        }
+        i += 1;
+    }
+    Some(())
+}
+
+/// Moves one clause of two literals with this one to those of the gate.
+fn choose_pair(kernel: &Kernel<'_>, side: &mut Side, literal: u32) -> Option<()> {
+    let mut i = side.gate;
+    'find: while i < side.clauses.len() {
+        let (_, place) = side.clauses[i];
+        let clause = kernel.clause(place)?;
+        if clause.len() == 2 && (at(clause, 0)? == literal || at(clause, 1)? == literal) {
+            return side.choose(i);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// The first literal other than this one.
+fn other_literal(clause: &[u32], literal: u32) -> Option<u32> {
+    let first = at(clause, 0)?;
+    if first == literal { at(clause, 1) } else { Some(first) }
+}
+
+/// Leaves out the clauses, and gives their places in ascending order.
+fn forget(kernel: &Kernel<'_>, occurrences: &mut Occurrences, clauses: &[(u32, u32)]) -> Option<Vec<u32>> {
+    let mut places = Vec::new();
+    for &(number, _) in clauses {
+        places.push(occurrences.forget(kernel, number)?);
+    }
+    places.sort_unstable();
+    Some(places)
+}

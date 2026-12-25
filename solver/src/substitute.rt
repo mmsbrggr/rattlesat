@@ -1,0 +1,399 @@
+//! Replaces literals that are equal (equivalent literal substitution). Clauses with two literals say that one
+//! implies another. Literals that imply each other in a circle are equal, so one can stand for all.
+
+use engine::checked::{NONE, at, put, small};
+use engine::notes::{TEMPORARY, is_original};
+use crate::occurrences::Occurrences;
+use crate::clauses::fix;
+use engine::Outcome;
+use engine::trail::{FALSE, Trail, UNSET};
+use kernel::{Kernel, negated};
+
+/// An implication, from the literal in whose list it is.
+#[derive(Clone, Copy)]
+struct Arrow {
+    to: u32,
+    /// The place of the clause that says so.
+    clause: u32,
+}
+
+/// The arrows of all literals in one block. Those of a literal are from its start to the next one's.
+#[derive(Drop)]
+struct Graph {
+    starts: Vec<u32>,
+    arrows: Vec<Arrow>,
+}
+
+impl Graph {
+    fn new(kernel: &Kernel<'_>, literals: usize) -> Option<Graph> {
+        let mut starts: Vec<u32> = Vec::zeroed(literals.wrapping_add(2));
+        let mut place = 0;
+        'count: while let Some(entry) = kernel.entry(place) {
+            if entry.is_clause {
+                let clause = kernel.clause(place)?;
+                if clause.len() == 2 {
+                    for &literal in clause {
+                        let index = (negated(literal) as usize).wrapping_add(2);
+                        let count = at(&starts, index)?;
+                        put(&mut starts, index, count.checked_add(1)?)?;
+                    }
+                }
+            }
+            place = entry.next;
+        }
+        let mut sum = 0u32;
+        let mut i = 0;
+        'sum: while i < starts.len() {
+            sum = sum.checked_add(starts[i])?;
+            starts[i] = sum;
+            i += 1;
+        }
+        let mut arrows = vec![Arrow { to: NONE, clause: NONE }; sum as usize];
+        let mut place = 0;
+        'fill: while let Some(entry) = kernel.entry(place) {
+            if entry.is_clause {
+                let clause = kernel.clause(place)?;
+                if clause.len() == 2 {
+                    let one = at(clause, 0)?;
+                    let other = at(clause, 1)?;
+                    fill(&mut starts, &mut arrows, negated(one), Arrow { to: other, clause: place })?;
+                    fill(&mut starts, &mut arrows, negated(other), Arrow { to: one, clause: place })?;
+                }
+            }
+            place = entry.next;
+        }
+        Some(Graph { starts, arrows })
+    }
+}
+
+/// While the graph is built, the start of a literal's arrows is one place further, and marks the next free one.
+fn fill(starts: &mut Vec<u32>, arrows: &mut Vec<Arrow>, from: u32, arrow: Arrow) -> Option<()> {
+    let index = (from as usize).wrapping_add(1);
+    let place = at(starts, index)?;
+    put(arrows, place as usize, arrow)?;
+    put(starts, index, place.wrapping_add(1))
+}
+
+/// By literal: the one that stands for it, and the clause that says that it implies its parent, which is
+/// nearer to that one.
+#[derive(Drop)]
+pub struct Substituter {
+    /// When the search first reached it, counted from 1, and 0 if it didn't.
+    times: Vec<u32>,
+    /// The earliest one that it reaches, or `NONE` once its circle is known.
+    lows: Vec<u32>,
+    leaders: Vec<u32>,
+    pub substituted: u64,
+}
+
+impl Substituter {
+    pub fn new() -> Substituter {
+        Substituter { times: Vec::new(), lows: Vec::new(), leaders: Vec::new(), substituted: 0 }
+    }
+
+    /// Replaces all literals that aren't the leader of their circle. Says whether there were any.
+    pub fn run(
+        &mut self,
+        kernel: &mut Kernel<'_>,
+        trail: &mut Trail,
+        occurrences: &mut Occurrences,
+        variables: u32,
+    ) -> Option<(Outcome, bool)>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let literals = (variables as usize).wrapping_mul(2);
+        let graph = Graph::new(kernel, literals)?;
+        if graph.arrows.is_empty() {
+            return Some((Outcome::Settled, false));
+        }
+        self.times = Vec::zeroed(literals);
+        self.lows = Vec::zeroed(literals);
+        self.leaders = vec![NONE; literals];
+        if let Some(literal) = self.find_circles(&graph, small(literals)?)? {
+            // It implies its negation, and the other way round.
+            let clause = self.refute(kernel, &graph, trail, literal)?;
+            return Some((Outcome::Conflict(clause), true));
+        }
+        let mut is_changed = false;
+        for variable in 0..variables {
+            let literal = variable.checked_mul(2)?;
+            is_changed = is_changed || at(&self.leaders, literal as usize)? != literal;
+        }
+        if !is_changed {
+            return Some((Outcome::Settled, false));
+        }
+        // By literal: a clause that says that it implies its leader.
+        let mut links = vec![NONE; literals];
+        for literal in 0..small(literals)? {
+            let leader = at(&self.leaders, literal as usize)?;
+            if leader == literal {
+                self.link(kernel, &graph, &mut links, leader)?;
+            }
+        }
+        // They are reasons to remove other clauses.
+        for &link in &links {
+            if link != NONE && !is_original(kernel, link)? && !kernel.set_note(link, 0) {
+                return None;
+            }
+        }
+        let outcome = self.replace(kernel, trail, &links)?;
+        if let Outcome::Settled = outcome {
+            kernel.count();
+            for variable in 0..variables {
+                let literal = variable.checked_mul(2)?;
+                let leader = at(&self.leaders, literal as usize)?;
+                if leader != literal && trail.value(literal)? == UNSET {
+                    let one = at(&links, negated(literal) as usize)?;
+                    let other = at(&links, literal as usize)?;
+                    if !kernel.eliminate(literal, &[one], &[other], &[], NONE) {
+                        return None;
+                    }
+                    trail.eliminate(variable);
+                    occurrences.touch(leader)?;
+                    self.substituted = self.substituted.wrapping_add(1);
+                }
+            }
+        }
+        self.times = Vec::new();
+        self.lows = Vec::new();
+        self.leaders = Vec::new();
+        Some((outcome, true))
+    }
+
+    /// Finds the circles (Tarjan). The leader is the literal of the smallest variable, so that a literal's
+    /// negation has the negated leader. Gives a literal that is in one circle with its negation, if any.
+    fn find_circles(&mut self, graph: &Graph, literals: u32) -> Option<Option<u32>> {
+        let mut time = 0u32;
+        // The literals whose circle isn't known, and those that are being visited, with their next arrow.
+        let mut open: Vec<u32> = Vec::new();
+        let mut visits: Vec<(u32, u32)> = Vec::new();
+        for root in 0..literals {
+            if at(&self.times, root as usize)? != 0 {
+                continue;
+            }
+            visits.push((root, at(&graph.starts, root as usize)?));
+            time = time.checked_add(1)?;
+            put(&mut self.times, root as usize, time)?;
+            put(&mut self.lows, root as usize, time)?;
+            open.push(root);
+            let mut steps_left = u64::MAX;
+            'visit: while let Some((literal, next)) = visits.pop() {
+                steps_left = steps_left.checked_sub(1)?;
+                let index = literal as usize;
+                if next < at(&graph.starts, index.wrapping_add(1))? {
+                    visits.push((literal, next.wrapping_add(1)));
+                    let to = at(&graph.arrows, next as usize)?.to;
+                    if at(&self.times, to as usize)? == 0 {
+                        time = time.checked_add(1)?;
+                        put(&mut self.times, to as usize, time)?;
+                        put(&mut self.lows, to as usize, time)?;
+                        open.push(to);
+                        visits.push((to, at(&graph.starts, to as usize)?));
+                    } else if at(&self.leaders, to as usize)? == NONE {
+                        self.lower(literal, at(&self.times, to as usize)?)?;
+                    }
+                    continue;
+                }
+                let low = at(&self.lows, index)?;
+                if let Some(&(parent, _)) = visits.last() {
+                    if at(&self.leaders, index)? == NONE {
+                        self.lower(parent, low)?;
+                    }
+                }
+                if low == at(&self.times, index)? {
+                    if let Some(clash) = self.close(&mut open, literal)? {
+                        return Some(Some(clash));
+                    }
+                }
+            }
+        }
+        Some(None)
+    }
+
+    fn lower(&mut self, literal: u32, time: u32) -> Option<()> {
+        if time < at(&self.lows, literal as usize)? {
+            put(&mut self.lows, literal as usize, time)?;
+        }
+        Some(())
+    }
+
+    /// The open literals from this one on are a circle.
+    fn close(&mut self, open: &mut Vec<u32>, first: u32) -> Option<Option<u32>> {
+        let mut leader = first;
+        let mut start = open.len();
+        'least: loop {
+            start = start.checked_sub(1)?;
+            let literal = at(open, start)?;
+            if literal / 2 < leader / 2 {
+                leader = literal;
+            }
+            if literal == first {
+                break;
+            }
+        }
+        'close: while open.len() > start {
+            let literal = open.pop()?;
+            put(&mut self.leaders, literal as usize, leader)?;
+            if at(&self.leaders, negated(literal) as usize)? == leader {
+                return Some(Some(literal));
+            }
+        }
+        Some(None)
+    }
+
+    /// Derives for each literal of a circle that it implies the leader. Goes along the arrows backwards, which
+    /// are those of the negations forwards.
+    fn link(&self, kernel: &mut Kernel<'_>, graph: &Graph, links: &mut Vec<u32>, leader: u32) -> Option<()>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let mut queue = Vec::new();
+        queue.push(leader);
+        let mut i = 0;
+        'queue: while let Some(literal) = at(&queue, i) {
+            i = i.wrapping_add(1);
+            // An arrow from the negation to `to` says that `negated(to)` implies this literal.
+            let mut next = at(&graph.starts, negated(literal) as usize)?;
+            let end = at(&graph.starts, (negated(literal) as usize).wrapping_add(1))?;
+            'arrows: while next < end {
+                let arrow = at(&graph.arrows, next as usize)?;
+                next = next.wrapping_add(1);
+                let from = negated(arrow.to);
+                if from == leader
+                    || at(&self.leaders, from as usize)? != leader
+                    || at(links, from as usize)? != NONE
+                {
+                    continue;
+                }
+                let mut clause = arrow.clause;
+                if literal != leader {
+                    // The clauses say that it isn't true or the literal is, and that this isn't or the leader is.
+                    if !kernel.start(clause) || !kernel.resolve(at(links, literal as usize)?, negated(literal)) {
+                        return None;
+                    }
+                    clause = kernel.learn(TEMPORARY).ok()?;
+                }
+                put(links, from as usize, clause)?;
+                queue.push(from);
+            }
+        }
+        Some(())
+    }
+
+    /// Replaces the literals in all clauses. Some may get a literal and its negation.
+    fn replace(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail, links: &Vec<u32>) -> Option<Outcome>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let mut gone: Vec<u32> = Vec::new();
+        let mut reason: Vec<u32> = Vec::new();
+        let end = kernel.end();
+        let mut place = 0;
+        'clauses: while place < end {
+            let entry = kernel.entry(place)?;
+            let this = place;
+            place = entry.next;
+            if !entry.is_clause {
+                continue;
+            }
+            let note = kernel.note(this)?;
+            if note == TEMPORARY {
+                if !kernel.remove(this, &[]) {
+                    return None;
+                }
+                continue;
+            }
+            gone.clear();
+            reason.clear();
+            let mut is_link = false;
+            for &literal in kernel.clause(this)? {
+                if at(&self.leaders, literal as usize)? != literal {
+                    gone.push(literal);
+                    // It says that the literal is true if its leader is.
+                    let link = at(links, negated(literal) as usize)?;
+                    reason.push(link);
+                    is_link = is_link || link == this;
+                }
+            }
+            if gone.is_empty() || is_link {
+                continue;
+            }
+            if !kernel.start(this) {
+                return None;
+            }
+            let mut i = 0;
+            'literals: while let Some(literal) = at(&gone, i) {
+                i = i.wrapping_add(1);
+                if !kernel.resolve(at(links, literal as usize)?, negated(literal)) {
+                    return None;
+                }
+            }
+            let new = kernel.learn(note).ok()?;
+            reason.push(new);
+            if !kernel.remove(this, &reason) {
+                return None;
+            }
+            let clause = kernel.clause(new)?;
+            if clause.len() < 2 {
+                let Some(literal) = at(clause, 0) else {
+                    return Some(Outcome::Conflict(new));
+                };
+                let value = trail.value(literal)?;
+                if value == FALSE {
+                    return Some(Outcome::Conflict(new));
+                }
+                if value == UNSET {
+                    fix(kernel, trail, literal, new)?;
+                }
+            }
+        }
+        Some(Outcome::Settled)
+    }
+
+    /// Derives that neither this literal nor its negation can be true, from arrows both ways.
+    fn refute(&mut self, kernel: &mut Kernel<'_>, graph: &Graph, trail: &mut Trail, literal: u32) -> Option<u32>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let one = self.imply_negation(kernel, graph, literal)?;
+        fix(kernel, trail, negated(literal), one)?;
+        self.imply_negation(kernel, graph, negated(literal))
+    }
+
+    /// Derives that the literal is false, from arrows that lead from it to its negation.
+    fn imply_negation(&mut self, kernel: &mut Kernel<'_>, graph: &Graph, literal: u32) -> Option<u32>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        // By literal: the arrow that led to it.
+        let mut parents = vec![Arrow { to: NONE, clause: NONE }; self.times.len()];
+        let mut queue = Vec::new();
+        queue.push(literal);
+        let mut i = 0;
+        'search: while at(&parents, negated(literal) as usize)?.clause == NONE {
+            let from = at(&queue, i)?;
+            i = i.wrapping_add(1);
+            let mut next = at(&graph.starts, from as usize)?;
+            'arrows: while next < at(&graph.starts, (from as usize).wrapping_add(1))? {
+                let arrow = at(&graph.arrows, next as usize)?;
+                next = next.wrapping_add(1);
+                if at(&parents, arrow.to as usize)?.clause == NONE {
+                    put(&mut parents, arrow.to as usize, Arrow { to: from, clause: arrow.clause })?;
+                    queue.push(arrow.to);
+                }
+            }
+        }
+        let mut arrow = at(&parents, negated(literal) as usize)?;
+        if !kernel.start(arrow.clause) {
+            return None;
+        }
+        let mut steps_left = u64::MAX;
+        'back: while arrow.to != literal {
+            steps_left = steps_left.checked_sub(1)?;
+            let middle = arrow.to;
+            arrow = at(&parents, middle as usize)?;
+            // The derived clause has the negation of `middle`, and this one has it.
+            if !kernel.resolve(arrow.clause, middle) {
+                return None;
+            }
+        }
+        kernel.learn(TEMPORARY).ok()
+    }
+}
+

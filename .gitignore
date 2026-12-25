@@ -1,0 +1,11 @@
+# Downloads, solver builds and raw run logs
+/bench/work/
+/bazel-*
+/build/
+/MODULE.bazel.lock
+/user.bazelrc
+__pycache__/
+
+# Personal settings for Claude Code
+CLAUDE.local.md
+/.claude/settings.local.json

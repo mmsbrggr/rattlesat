@@ -1,0 +1,110 @@
+-- What the verdict claims. This fails if `main` loses a mark or a clause.
+from RattleGenerated.Prelude use ThisTarget
+mod Guarantee ⦃this_target : ThisTarget⦄ where
+
+from Rattle.formula.specs.Dimacs use Formula, parse
+from Rattle.rattlesat.crate.proofs.Events use are_reads
+from Rattle.rattlesat.contracts use main-guarantee
+from Rattle.rattlesat.specs use Answering, Answers, Exits, Refusing, Solving
+from Rattle.std.specs.Lemmas.Claims use AlwaysOfCalls, EndsOfCalls
+from Rattle.std.specs.Lemmas.Io use joined_append
+from Rattle.std.specs.System.Io use Exchange, bytes_in, bytes_out, input_of, is_transfer, joined, output_of
+from Prim.Native.Nat use Ordering, suc, zero
+from Prim.Native.String use String, compare
+from RattleGenerated.Logic.Special use Both
+from RattleGenerated.Prelude use Bool, List, Some, [], false, refl, true, ℕ, ◌&&◌, ◌++◌, ◌∷◌, ◌≡◌
+from RattleGuarantees.Calls use is_named
+from RattleLanguage.Options use all
+from std.List use append-nil, map, map-append
+from std.Option use none
+from std.Path use ap, subst, sym, ◌∙◌
+from text.TextEquality use path_by_compare
+
+its_claim {𝓁} : main-guarantee {𝓁} ≡ λ _. record {
+  always = AlwaysOfCalls Solving;
+  ensures = EndsOfCalls Solving λ status calls. Both {𝓁, _, _} (Unit {0}) (Exits status calls);
+  may_panic = false;
+  total = none;
+  detaches = true;
+  limit = none;
+}
+its_claim = refl
+
+-- ---- The claim in terms of the bytes alone
+
+is_name : (wanted name : String) → is_named wanted name ≡ true → wanted ≡ name
+is_name wanted name is = path_by_compare wanted name (go (compare wanted name) is)
+  where
+    go : (order : Ordering)
+        → elim order as (λ _. Bool) [ Ordering.eq ↦ true | _ ↦ false ] ≡ true
+        → order ≡ Ordering.eq
+    go Ordering.eq _ = refl
+    go Ordering.lt is = absurd cc
+    go Ordering.gt is = absurd cc
+
+both : (a b : Bool) → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
+both true _ is = (refl, is)
+both false _ is = absurd cc
+
+abbrev named : String → Exchange → Exchange
+named name call = record call { request = record call.request { name = name } }
+
+quiet : {name : String} {file : ℕ} (part : Exchange → List ℕ) (calls : List Exchange)
+    → ((call : Exchange) → is_transfer name file (named name call) ≡ true → part (named name call) ≡ [])
+    → all (is_transfer name file) calls ≡ true
+    → joined (map part calls) ≡ []
+quiet _ [] _ _ = refl
+quiet {name} {file} part (call ∷ calls) silent are =
+    let (is, rest) = both _ _ are in
+    let same : call.request.name ≡ name = sym (is_name name call.request.name (both _ _ is).0) in
+    let says_nothing = silent call (subst (λ it. is_transfer name file (named it call) ≡ true) same is) in
+    ap (◌++ joined (map part calls)) (ap (λ it. part (named it call)) same ∙ says_nothing)
+    ∙ quiet part calls silent rest
+
+-- A write to standard error isn't one to standard output.
+elsewhere : (call : Exchange) (arguments : List ℕ)
+    → let it = record call { request = record call.request { name = "write"; arguments = arguments } } in
+      is_transfer "write" 2 it ≡ true → output_of 1 it ≡ []
+elsewhere _ [] is = absurd cc
+elsewhere _ (_ ∷ []) is = absurd cc
+elsewhere _ (_ ∷ zero ∷ []) is = absurd cc
+elsewhere _ (_ ∷ zero ∷ _ ∷ _) is = absurd cc
+elsewhere _ (_ ∷ suc _ ∷ _ ∷ _) is = absurd cc
+elsewhere call (own ∷ suc size ∷ []) is =
+    let is_two : own ≡ 2 = grind only is in
+    ap
+      (λ it. output_of 1
+        (record call { request = record call.request { name = "write"; arguments = [ it, suc size ] } }))
+      is_two
+
+in_parts : (part : Exchange → List ℕ) (reads writes : List Exchange) {calls : List Exchange}
+    → reads ++ writes ≡ calls
+    → joined (map part calls) ≡ joined (map part reads) ++ joined (map part writes)
+in_parts part reads writes in_order =
+    ap (λ it. joined (map part it)) (sym in_order)
+    ∙ ap joined (map-append part reads writes)
+    ∙ joined_append (map part reads) (map part writes)
+
+-- What it has read is a formula, and what it has printed is the start of a right answer for it, or all of
+-- one if nothing is left.
+answers_are_right : {calls : List Exchange} {status : ℕ} {left : List ℕ}
+    → Answering calls status left
+    → (formula : Formula) × (parse (bytes_in 0 calls) ≡ Some formula)
+      × Answers formula status (bytes_out 1 calls ++ left)
+answers_are_right {status = status} {left = left} it =
+    let read = in_parts (input_of 0) it.reads it.writes it.in_order
+      ∙ ap (bytes_in 0 it.reads ++◌) (quiet (input_of 0) it.writes (λ _ _. refl) it.only_writes)
+      ∙ append-nil _ in
+    let printed = in_parts (output_of 1) it.reads it.writes it.in_order
+      ∙ ap (◌++ bytes_out 1 it.writes)
+          (quiet (output_of 1) it.reads (λ _ _. refl) (are_reads it.reads it.has_read.0)) in
+    (it.formula, ap parse read ∙ it.is_formula,
+      subst (Answers it.formula status) (sym (ap (◌++ left) printed ∙ it.written)) it.is_right)
+
+refusals_print_nothing : {calls : List Exchange} {left : List ℕ}
+    → Refusing calls left
+    → bytes_out 1 calls ≡ []
+refusals_print_nothing (reads, writes, in_order, has_read, _, only_writes, _) =
+    in_parts (output_of 1) reads writes in_order
+    ∙ ap (◌++ bytes_out 1 writes) (quiet (output_of 1) reads (λ _ _. refl) (are_reads reads has_read.0))
+    ∙ quiet (output_of 1) writes (λ call. elsewhere call call.request.arguments) only_writes

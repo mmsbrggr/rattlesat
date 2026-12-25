@@ -1,0 +1,440 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.kernel.crate.given use
+    count-are_all-given, count-count_all-given, count-count_in-given, count-count_out-given, count-has-given,
+    back-rebuild-given, back-untrue_clause-given,
+    eliminate-add_resolvents-given, eliminate-collect-given, eliminate-resolve-given, eliminate-save-given,
+    eliminate-take_away-given, parity-add_short-given, parity-add_up-given, parity-all_marked-given, parity-merge-given,
+    add_definition-given, are_below-given, find-given, impl-Kernel-a-compact-given, impl-Kernel-a-learn-given,
+    are_needed-given, reason-clash-given, reason-close_all-given, reason-follows-given, reason-left_of-given,
+    impl-Kernel-a-new-given, impl-Kernel-a-pour-given, is_refuted-given, open_all-given, symmetry-add_groups-given, symmetry-choose-given,
+    symmetry-are_checked-given, symmetry-check_pairs-given, symmetry-collect_uses-given,
+    symmetry-count_staying-given, symmetry-count_symmetries-given, symmetry-identity-given,
+    symmetry-is_within_image-given, symmetry-keeps_marks-given, symmetry-mark_all-given, symmetry-reach-given,
+    symmetry-reset_images-given, symmetry-set_images-given, symmetry-stays-given
+from Rattle.kernel.crate.proofs.Count use Adds, Has, Names, Tallied
+from Rattle.kernel.crate.proofs.Definitions use Defines
+from Rattle.kernel.crate.proofs.Eliminate use
+    Collecting, Growing, Removing, Saving, SettlesAll, Settling, StillCounted
+from Rattle.kernel.crate.proofs.Logic use Collects, Passed
+from Rattle.kernel.crate.proofs.Memory use Carries, Copies
+from Rattle.kernel.crate.proofs.Parity use Splits, Unmarked
+from Rattle.kernel.crate.proofs.Returns use Compacted, FixedBelow, PouredAll, PouredBelow, Started
+from Rattle.kernel.crate.proofs.Reason use Leaves, Narrows
+from Rattle.kernel.crate.proofs.Rebuild use FitsBefore, Repairs
+from Rattle.kernel.crate.proofs.Symmetry use Among, Preserved
+from Rattle.kernel.crate.proofs.Users use Collected, NoMore
+from Rattle.formula.specs use given_by
+from Rattle.kernel.specs use
+    AllHold, AllReachable, AllStay, AllSymmetric, Choosable, Contains, Covered, Everywhere, Grows, Holds, Listed,
+    Ordering, Poured, Settled, Spelled, Unmoved, below, image, literals_at, mark, negated, word
+from Rattle.kernel.specs.Back use AllBelow, Closed, Extended, IsNeeded
+from Rattle.kernel.types use symmetry-Move as Move
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], bit_xor, drop, false, length, take, true, ⊤, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from RattleOwnership.References use MutValue, RefValue
+from native.List use get_elem?, get_or
+
+abbrev pub impl-Kernel-a-new {𝓁} : impl-Kernel-a-new-given {𝓁, _}
+impl-Kernel-a-new = record {
+  loop-clause = λ now.
+    Copies now.original.now now.memory now.clause-iterator
+    × (length now.memory ≤ mark)
+    × Everywhere (below now.literals) now.memory
+    × Started now.literals now.original.now now.args.required now.memory now.left now.clause-iterator;
+}
+
+abbrev pub impl-Kernel-a-compact {𝓁} : impl-Kernel-a-compact-given {𝓁, _}
+impl-Kernel-a-compact = record {
+  compact = λ now.
+    Carries now.fields_of-self.memory now.memory × Compacted now.fields_of-self.memory now.memory now.at;
+  compact-measure = λ now. length now.fields_of-self.memory - now.at;
+}
+
+abbrev pub impl-Kernel-a-learn {𝓁} : impl-Kernel-a-learn-given {𝓁, _}
+impl-Kernel-a-learn = record {
+  collect = λ now. let it = now.fields_of-self in
+    Listed it.is_open it.members
+    × (length it.is_open ≡ length it.is_fixed)
+    × (below (length it.is_fixed) now.clause ≡ true)
+    × (it.is_deriving ≡ true → Collects it.memory it.is_fixed it.is_open now.clause)
+    × Collected now.args.self.old.is_open it.is_open now.clause;
+  collect-measure = λ now. length now.fields_of-self.members;
+}
+
+abbrev pub is_refuted {𝓁} : is_refuted-given {𝓁, _}
+is_refuted = record {
+  loop-literal = λ now.
+    Passed now.clause.now now.literal-iterator
+      (λ literal. (now.except ≡ Some literal) ⊎ (get_or now.is_fixed.now (negated literal) false ≡ true))
+    × Among now.literal-iterator now.clause.now;
+}
+
+abbrev pub open_all {𝓁} : open_all-given {𝓁, _}
+open_all = record {
+  loop-literal = λ now.
+    Passed now.clause.now now.literal-iterator (Settled now.is_fixed.now now.except now.is_open.old)
+    × Grows now.args.is_open.old now.is_open.old
+    × (Listed now.args.is_open.old now.args.members.old → Listed now.is_open.old now.members.old)
+    × (length now.is_open.old ≡ length now.args.is_open.old)
+    × Among now.literal-iterator now.clause.now
+    × NoMore now.clause.now now.is_fixed.now now.except now.args.is_open.old now.is_open.old;
+}
+
+abbrev pub are_below {𝓁} : are_below-given {𝓁, _}
+are_below = record {
+  loop-literal = λ now. below now.limit now.clause.now ≡ below now.limit now.literal-iterator;
+}
+
+abbrev pub add_definition {𝓁} : add_definition-given {𝓁, _}
+add_definition = record {
+  loop-literal = λ now.
+    Defines now.args.memory.old now.positive now.literals.now now.memory.old now.all now.literal-iterator
+    × Extended now.args.memory.old now.memory.old;
+}
+
+abbrev pub find {𝓁} : find-given {𝓁, _}
+find = record {
+  find = λ now.
+    now.args.start ≤ now.place × now.place ≤ now.end
+    × ((at : ℕ) → now.args.start ≤ at → at < now.place
+      → get_or now.values.now (get_or now.clause.now at 0) 0 ≡ 2);
+  find-measure = λ now. now.end - now.place;
+}
+
+-- ---- Symmetries
+
+abbrev pub symmetry-choose {𝓁} : symmetry-choose-given {𝓁, _}
+symmetry-choose = record {
+  loop-round = λ now.
+    (now.valid ≤ length now.symmetries.now)
+    × Preserved (take now.valid now.symmetries.now) now.memory.now now.is_fixed.now now.groups
+    × Choosable now.memory.now now.is_fixed.now now.groups;
+}
+
+abbrev pub symmetry-add_groups {𝓁} : symmetry-add_groups-given {𝓁, _}
+symmetry-add_groups = record {
+  loop-group = λ now.
+    Ordering now.args.memory.old now.limit now.groups.now now.memory.old × Among now.group-iterator now.groups.now
+    × Extended now.args.memory.old now.memory.old;
+  loop-literal = λ now.
+    Ordering now.args.memory.old now.limit now.groups.now now.memory.old
+    × Among now.literal-iterator now.group.now.others
+    × Extended now.args.memory.old now.memory.old;
+}
+
+abbrev pub symmetry-count_symmetries {𝓁} : symmetry-count_symmetries-given {𝓁, _}
+symmetry-count_symmetries = record {
+  loop-count = λ now.
+    (now.count ≤ length now.symmetries.now)
+    × AllSymmetric (take now.count now.symmetries.now) now.memory.now now.is_fixed.now
+    × Unmoved now.images
+    × ((literal : ℕ) → get_or now.stamps literal 0 ≤ now.clock)
+    × ((at : ℕ) → get_or now.checks at 0 ≤ now.clock);
+  loop-count-measure = λ now. length now.symmetries - now.count;
+}
+
+abbrev pub symmetry-collect_uses {𝓁} : symmetry-collect_uses-given {𝓁, _}
+symmetry-collect_uses = record {
+  fill = λ _. ⊤;
+  fill-measure = λ now. now.variables - length now.uses;
+  loop-at = λ now.
+    (at : ℕ) → at < now.at → mark ≤ word now.memory.now at
+      → (literal : ℕ) → Contains literal (literals_at now.memory.now at)
+      → Contains at (get_or now.uses (literal / 2) []);
+  loop-at-measure = λ now. length now.memory - now.at;
+  loop-literal = λ now.
+    ((at : ℕ) → at < now.at → mark ≤ word now.memory.now at
+      → (literal : ℕ) → Contains literal (literals_at now.memory.now at)
+      → Contains at (get_or now.uses (literal / 2) []))
+    × Passed now.clause.now now.literal-iterator λ literal. Contains now.at (get_or now.uses (literal / 2) []);
+}
+
+abbrev pub symmetry-identity {𝓁} : symmetry-identity-given {𝓁, _}
+symmetry-identity = record {
+  fill = λ now. (length now.images ≤ now.variables) × Unmoved now.images;
+  fill-measure = λ now. now.variables - length now.images;
+}
+
+abbrev pub symmetry-set_images {𝓁} : symmetry-set_images-given {𝓁, _}
+symmetry-set_images = record {
+  set = λ now.
+    ((variable : ℕ) → (get_or now.images.old variable (variable * 2) ≡ variable * 2)
+      ⊎ ((move : Move) × Contains move now.moves.now × (move.variable ≡ variable)))
+    × Among now.set-iterator now.moves.now;
+  compare = λ now. Passed now.moves.now now.compare-iterator λ move.
+    get_or now.images.old move.variable (move.variable * 2) ≡ move.image;
+}
+
+abbrev pub symmetry-reset_images {𝓁} : symmetry-reset_images-given {𝓁, _}
+symmetry-reset_images = record {
+  loop-change = λ now. (variable : ℕ) → (get_or now.images.old variable (variable * 2) ≡ variable * 2)
+    ⊎ ((move : Move) × Contains move now.change-iterator × (move.variable ≡ variable));
+}
+
+abbrev pub symmetry-keeps_marks {𝓁} : symmetry-keeps_marks-given {𝓁, _}
+symmetry-keeps_marks = record {
+  loop-change = λ now. Passed now.moves.now now.change-iterator λ move.
+    (literal : ℕ) → literal / 2 ≡ move.variable → get_or now.marks.now literal false ≡ true
+      → get_or now.marks.now (bit_xor move.image (literal % 2)) false ≡ true;
+}
+
+abbrev pub symmetry-check_pairs {𝓁} : symmetry-check_pairs-given {𝓁, _}
+symmetry-check_pairs = record {
+  loop-pair = λ now.
+    (now.start ≤ now.clock)
+    × ((literal : ℕ) → get_or now.stamps.old literal 0 ≤ now.clock)
+    × ((at : ℕ) → get_or now.checks.old at 0 ≤ now.clock)
+    × ((at : ℕ) → now.start < get_or now.checks.old at 0 → Covered now.images.now now.memory.now at);
+}
+
+abbrev pub symmetry-is_within_image {𝓁} : symmetry-is_within_image-given {𝓁, _}
+symmetry-is_within_image = record {
+  loop-literal = λ now.
+    ((literal : ℕ) → get_or now.stamps.old literal 0 ≤ now.stamp)
+    × ((other : ℕ) → get_or now.stamps.old other 0 ≡ now.stamp
+      → (literal : ℕ) × Contains literal now.clause.now × (image now.images.now literal ≡ other))
+    × Among now.literal-iterator now.clause.now;
+  loop-other = λ now. Passed now.partner.now now.other-iterator λ other. get_or now.stamps.old other 0 ≡ now.stamp;
+}
+
+abbrev pub symmetry-are_checked {𝓁} : symmetry-are_checked-given {𝓁, _}
+symmetry-are_checked = record {
+  loop-change = λ now. Passed now.moves.now now.change-iterator λ move.
+    (at : ℕ) → Contains at (get_or now.uses.now move.variable []) → now.start < get_or now.checks.now at 0;
+  loop-at = λ now.
+    Passed (get_or now.uses.now now.change.variable []) now.at-iterator λ at. now.start < get_or now.checks.now at 0;
+}
+
+abbrev pub symmetry-reach {𝓁} : symmetry-reach-given {𝓁, _}
+symmetry-reach = record {
+  loop-step = λ now. AllReachable now.symmetries.now now.leader now.reached;
+}
+
+abbrev pub symmetry-mark_all {𝓁} : symmetry-mark_all-given {𝓁, _}
+symmetry-mark_all = record {
+  loop-literal = λ now.
+    (length now.marks ≡ now.literals)
+    × Listed now.marks now.others.now
+    × Among now.literal-iterator now.others.now
+    × Passed now.others.now now.literal-iterator λ literal. get_or now.marks literal false ≡ true;
+}
+
+abbrev pub symmetry-count_staying {𝓁} : symmetry-count_staying-given {𝓁, _}
+symmetry-count_staying = record {
+  loop-count = λ now.
+    (now.count ≤ length now.symmetries.now)
+    × AllStay (take now.count now.symmetries.now) now.leader now.marks.now;
+  loop-count-measure = λ now. length now.symmetries - now.count;
+}
+
+abbrev pub symmetry-stays {𝓁} : symmetry-stays-given {𝓁, _}
+symmetry-stays = record {
+  loop-change = λ now. Passed now.moves.now now.change-iterator λ move. move.variable ≢ now.variable;
+}
+
+-- ---- Parity constraints
+
+abbrev pub parity-says-size {𝓁} : RefValue (List ℕ) → MutValue (List Bool) → RefValue (List ℕ) → Bool → RefValue (List ℕ) → ℕ → ℕ
+parity-says-size _ _ literals _ _ _ = length literals.now
+
+abbrev pub parity-add_up {𝓁} : parity-add_up-given {𝓁, _}
+parity-add_up = record {
+  loop-source = λ now. AllHold now.memory.now now.rows × Unmarked now.marks;
+  loop-sum = λ now. AllHold now.memory.now now.rows;
+}
+
+abbrev pub parity-add_short {𝓁} : parity-add_short-given {𝓁, _}
+parity-add_short = record {
+  loop-row = λ now.
+    Spelled now.args.memory.old now.limit now.rows.now now.memory.old × Among now.row-iterator now.rows.now
+    × Extended now.args.memory.old now.memory.old;
+  loop-clause = λ now.
+    Spelled now.args.memory.old now.limit now.rows.now now.memory.old × Among now.clause-iterator now.clauses
+    × Extended now.args.memory.old now.memory.old;
+}
+
+abbrev pub parity-all_marked {𝓁} : parity-all_marked-given {𝓁, _}
+parity-all_marked = record {
+  loop-literal = λ now. Passed now.clause.now now.literal-iterator λ literal. get_or now.marks.now literal false ≡ true;
+}
+
+abbrev pub parity-merge {𝓁} : parity-merge-given {𝓁, _}
+parity-merge = record {
+  merge = λ now.
+    (now.i ≤ length now.one.now.literals)
+    × (now.j ≤ length now.other.now.literals)
+    × ((assignment : ℕ → Bool)
+      → Holds assignment now.one.now → Holds assignment now.other.now
+      → Splits assignment now.literals now.is_odd (drop now.i now.one.now.literals)
+        (drop now.j now.other.now.literals));
+  merge-measure = λ now. length now.one.literals + length now.other.literals - now.i - now.j;
+}
+
+abbrev pub impl-Kernel-a-pour {𝓁} : impl-Kernel-a-pour-given {𝓁, _}
+impl-Kernel-a-pour = record {
+  needed = λ now. let it = now.fields_of-self in
+    (now.at ≤ length it.memory) × Poured it.memory it.is_fixed now.clauses × PouredBelow it.memory now.at now.clauses
+    × AllBelow (length it.is_fixed) now.clauses;
+  needed-measure = λ now. length now.fields_of-self.memory - now.at;
+  fixed = λ now. let it = now.fields_of-self in
+    Poured it.memory it.is_fixed now.clauses × FixedBelow it.memory it.is_fixed now.literal now.clauses
+    × AllBelow (length it.is_fixed) now.clauses;
+  fixed-measure = λ now. 2 ^ 64 - now.literal;
+  loop-place = λ now. let it = now.fields_of-self in
+    Poured it.memory it.is_fixed now.clauses × PouredAll it.memory it.is_fixed now.required now.clauses
+    × AllBelow (length it.is_fixed) now.clauses;
+}
+
+-- ---- Reasons
+
+abbrev pub are_needed {𝓁} : are_needed-given {𝓁, _}
+are_needed = record {
+  loop-place = λ now. Passed now.places.now now.place-iterator (IsNeeded now.memory.now);
+}
+
+abbrev pub reason-close_all {𝓁} : reason-close_all-given {𝓁, _}
+reason-close_all = record {
+  close = λ now.
+    Listed now.is_open.old now.members.old × (length now.is_open.old ≡ length now.args.is_open.old);
+  close-measure = λ now. length now.members;
+}
+
+abbrev pub reason-left_of {𝓁} : reason-left_of-given {𝓁, _}
+reason-left_of = record {
+  loop-literal = λ now.
+    Leaves now.clause.now now.literal-iterator now.is_fixed.now now.variable now.is_open.now now.left;
+}
+
+abbrev pub reason-clash {𝓁} : reason-clash-given {𝓁, _}
+reason-clash = record {
+  loop-place = λ now.
+    Narrows now.memory.now now.is_fixed.now now.places.now now.variable now.args.is_open.old now.is_open.old
+    × Among now.place-iterator now.places.now
+    × (Listed now.args.is_open.old now.args.members.old → Listed now.is_open.old now.members.old)
+    × (length now.is_open.old ≡ length now.args.is_open.old);
+}
+
+abbrev pub reason-follows {𝓁} : reason-follows-given {𝓁, _}
+reason-follows = record {
+  loop-literal = λ now.
+    ((literal : ℕ) → get_or now.is_open.old literal false ≡ true → Contains literal now.clause.now)
+    × Among now.literal-iterator now.clause.now
+    × Listed now.is_open.old now.members.old
+    × (length now.is_open.old ≡ length now.args.is_open.old);
+  loop-hint = λ now.
+    Passed now.hints.now now.hint-iterator λ hint. (hint ≢ now.at) × IsNeeded now.memory.now hint;
+}
+
+-- ---- Counts
+
+abbrev pub count-count_all {𝓁} : count-count_all-given {𝓁, _}
+count-count_all = record {
+  count = λ now.
+    (now.at ≤ length now.memory.now)
+    × (length now.counts.old ≡ length now.args.counts.old)
+    × Tallied now.counts.old now.memory.now now.at;
+  count-measure = λ now. length now.memory - now.at;
+}
+
+abbrev pub count-count_in {𝓁} : count-count_in-given {𝓁, _}
+count-count_in = record {
+  loop-literal = λ now. Adds now.args.counts.old now.counts.old now.clause.now now.literal-iterator;
+}
+
+-- Backwards, the loop adds what it took away.
+abbrev pub count-count_out {𝓁} : count-count_out-given {𝓁, _}
+count-count_out = record {
+  loop-literal = λ now. Adds now.counts.old now.args.counts.old now.clause.now now.literal-iterator;
+}
+
+abbrev pub count-are_all {𝓁} : count-are_all-given {𝓁, _}
+count-are_all = record {
+  loop-place = λ now.
+    (now.least ≤ length now.memory.now)
+    × Among now.place-iterator now.places.now
+    × Passed now.places.now now.place-iterator (Has now.memory.now now.literal)
+    × Names now.memory.now now.literal now.places.now now.place-iterator now.least;
+}
+
+abbrev pub count-has {𝓁} : count-has-given {𝓁, _}
+count-has = record {
+  loop-it = λ now. Among now.it-iterator now.list.now × Passed now.list.now now.it-iterator λ it. it ≢ now.number;
+}
+
+-- ---- The way back from a model
+
+abbrev pub back-rebuild {𝓁} : back-rebuild-given {𝓁, _}
+back-rebuild = record {
+  repair = λ now. Repairs now.words.now now.args.values.old now.values.old now.end;
+  repair-measure = λ now. now.end;
+}
+
+abbrev pub back-untrue_clause {𝓁} : back-untrue_clause-given {𝓁, _}
+back-untrue_clause = record {
+  clauses = λ now. FitsBefore now.at (given_by now.values.now) now.memory.now;
+  clauses-measure = λ now. length now.memory - now.at;
+}
+
+-- ---- Eliminating a variable
+
+abbrev pub eliminate-collect {𝓁} : eliminate-collect-given {𝓁, _}
+eliminate-collect = record {
+  loop-literal = λ now.
+    Collecting now.source.now now.literal-iterator now.variable now.is_fixed.now now.args.collected.old
+      now.collected.old
+    × Among now.literal-iterator now.source.now
+    × Listed now.is_open.old now.collected.old
+    × (length now.is_open.old ≡ length now.args.is_open.old)
+    × ((limit : ℕ) → below limit now.args.collected.old ≡ true → below limit now.source.now ≡ true
+      → below limit now.collected.old ≡ true);
+}
+
+abbrev pub eliminate-resolve {𝓁} : eliminate-resolve-given {𝓁, _}
+eliminate-resolve = record {
+  loop-literal = λ now.
+    Listed now.is_open.old now.literal-iterator × (length now.is_open.old ≡ length now.args.is_open.old);
+}
+
+abbrev pub eliminate-add_resolvents {𝓁} : eliminate-add_resolvents-given {𝓁, _}
+eliminate-add_resolvents = record {
+  loop-one = λ now.
+    Growing now.args.memory.old now.memory.old now.is_fixed.now
+    × Closed now.is_open.old
+    × (length now.is_open.old ≡ length now.args.is_open.old)
+    × (length now.counts.old ≡ length now.args.counts.old)
+    × StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old now.counts.old
+      now.memory.old
+    × Among now.one-iterator now.with.now
+    × Passed now.with.now now.one-iterator
+      (SettlesAll now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.against.now now.gate.now
+        now.has_gate);
+  loop-other = λ now.
+    Growing now.args.memory.old now.memory.old now.is_fixed.now
+    × Closed now.is_open.old
+    × (length now.is_open.old ≡ length now.args.is_open.old)
+    × (length now.counts.old ≡ length now.args.counts.old)
+    × StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old now.counts.old
+      now.memory.old
+    × Among now.other-iterator now.against.now
+    × Settling now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.with.now now.one-iterator
+      now.against.now now.other-iterator now.gate.now now.has_gate now.one;
+}
+
+abbrev pub eliminate-save {𝓁} : eliminate-save-given {𝓁, _}
+eliminate-save = record {
+  loop-place = λ now.
+    Saving now.memory.now now.literal now.places.now now.place-iterator now.args.removed.old now.removed.old
+    × Among now.place-iterator now.places.now;
+}
+
+abbrev pub eliminate-take_away {𝓁} : eliminate-take_away-given {𝓁, _}
+eliminate-take_away = record {
+  loop-place = λ now.
+    Removing now.args.memory.old now.places.now now.place-iterator now.memory.old
+    × (length now.counts.old ≡ length now.args.counts.old)
+    × (((at : ℕ) → Contains at now.places.now → IsNeeded now.args.memory.old at)
+      → StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
+        now.counts.old now.memory.old);
+}

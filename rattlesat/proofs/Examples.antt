@@ -1,0 +1,25 @@
+-- Examples that pin down the specification. Each holds by computing both sides.
+
+from Rattle.rattlesat.specs use model_text, unknown_line, unsatisfiable_line, value_line
+from RattleGenerated.Prelude use [], false, refl, true, ◌∷◌, ◌≡◌
+from text.TextBytes use bytes
+
+three_variables : model_text [ true, false, true ] ≡ bytes "s SATISFIABLE\nv 1\nv -2\nv 3\nv 0\n"
+three_variables = refl
+
+no_variables : model_text [] ≡ bytes "s SATISFIABLE\nv 0\n"
+no_variables = refl
+
+ten : value_line 10 false ≡ bytes "v -10\n"
+ten = refl
+
+-- The bytes themselves, so that nothing here rests on how a quoted text is read.
+unsatisfiable_bytes : unsatisfiable_line ≡ [ 115, 32, 85, 78, 83, 65, 84, 73, 83, 70, 73, 65, 66, 76, 69, 10 ]
+unsatisfiable_bytes = refl
+
+unknown_bytes : unknown_line ≡ [ 115, 32, 85, 78, 75, 78, 79, 87, 78, 10 ]
+unknown_bytes = refl
+
+small_model_bytes :
+    model_text [ false ] ≡ [ 115, 32, 83, 65, 84, 73, 83, 70, 73, 65, 66, 76, 69, 10, 118, 32, 45, 49, 10, 118, 32, 48, 10 ]
+small_model_bytes = refl

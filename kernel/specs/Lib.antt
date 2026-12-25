@@ -1,0 +1,404 @@
+-- What the kernel keeps true. None of this needs to be believed: `solve`'s contract follows from it.
+
+from Rattle.formula.specs use is_true, satisfies, satisfies_clause
+from Rattle.kernel.types use
+    Forced, Moved, Satisfied as OtherTrue, Watched,
+    parity-Parity as Parity, symmetry-Group as Group, symmetry-Move as Move, symmetry-Symmetry as Symmetry
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, [], bit_xor, cond, drop, false, length, ltb, not, take, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌,
+    ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?, get_or, set
+
+pub mod Back
+
+-- What a kernel works on. Only the first `required` clauses have to be true in a model.
+pub record Problem : Type 0 where
+  pub variables : ℕ
+  pub clauses : List (List ℕ)
+  pub required : ℕ
+
+-- What clauses see of a kernel. The problem never changes.
+pub record State : Type 0 where
+  pub problem : Problem
+  pub memory : List ℕ
+  -- By literal: whether it is true in every model that we still look for.
+  pub is_fixed : List Bool
+  -- By literal: whether it is in the clause that we are deriving.
+  pub is_open : List Bool
+  pub is_deriving : Bool
+
+-- ---- The clause memory
+
+-- A clause is a word `mark + length`, a word for the search, and the literals. It starts exactly where a
+-- word is at least `mark`.
+abbrev pub mark : ℕ
+mark = 2147483648
+
+abbrev pub word : (memory : List ℕ) (at : ℕ) → ℕ
+word memory at = get_or memory at 0
+
+-- Where the clause at this place ends.
+abbrev pub end_of : (memory : List ℕ) (at : ℕ) → ℕ
+end_of memory at = at + 2 + (word memory at - mark)
+
+abbrev pub literals_at : (memory : List ℕ) (at : ℕ) → List ℕ
+literals_at memory at = take (word memory at - mark) (drop (at + 2) memory)
+
+-- Each clause ends within the memory, and no other clause starts within it.
+unfoldable pub Shaped : (memory : List ℕ) → Type 0
+Shaped memory =
+    (at : ℕ) → mark ≤ word memory at
+      → (end_of memory at ≤ length memory)
+        × ((later : ℕ) → at < later → later < end_of memory at → word memory later < mark)
+
+-- Each clause in the memory passes the test.
+unfoldable pub Everywhere : (test : List ℕ → Bool) (memory : List ℕ) → Type 0
+Everywhere test memory = (at : ℕ) → mark ≤ word memory at → test (literals_at memory at) ≡ true
+
+-- The assignment satisfies every clause in the memory.
+abbrev pub Satisfied : (assignment : ℕ → Bool) (memory : List ℕ) → Type 0
+Satisfied assignment memory = Everywhere (satisfies_clause assignment) memory
+
+abbrev pub ClauseAt : (memory : List ℕ) (at : ℕ) (clause : List ℕ) → Type 0
+ClauseAt memory at clause = (mark ≤ word memory at) × (clause ≡ literals_at memory at)
+
+abbrev pub Contains : {A : Type 0} (item : A) (list : List A) → Type 0
+Contains item list = (at : ℕ) × (get_elem? list at ≡ Some item)
+
+abbrev pub Small : (clause : List ℕ) → Type 0
+Small clause = (at literal : ℕ) → get_elem? clause at ≡ Some literal → literal < mark
+
+abbrev pub negated : (literal : ℕ) → ℕ
+negated literal = bit_xor literal 1
+
+-- Each literal is below the limit.
+abbrev pub below : (limit : ℕ) (clause : List ℕ) → Bool
+below _ [] = true
+below limit (literal ∷ rest) = ltb literal limit && below limit rest
+
+-- The new memory has the old clauses, maybe this one, and no others.
+abbrev pub Added : (before : List ℕ) (clause : List ℕ) (after : List ℕ) → Type 0
+Added before clause after =
+    Shaped before
+      → Shaped after
+        × ((test : List ℕ → Bool) → Everywhere test before → test clause ≡ true → Everywhere test after)
+
+-- Two literals may have been swapped, and nothing else changed.
+abbrev pub Rearranged : (before after : List ℕ) → Type 0
+Rearranged before after =
+    (after ≡ before)
+    ⊎ ((one other x y : ℕ)
+      × (get_elem? before one ≡ Some x)
+      × (get_elem? before other ≡ Some y)
+      × (after ≡ set (set before one y) other x))
+
+-- ---- What stays, for those who use the kernel
+
+abbrev pub SameLiterals : (one other : List ℕ) → Type 0
+SameLiterals one other =
+    (length other ≡ length one)
+    × ((literal : ℕ) → Contains literal one → Contains literal other)
+    × ((literal : ℕ) → Contains literal other → Contains literal one)
+
+-- Each clause stays where it is, maybe with its literals in another order. There may be new ones.
+unfoldable pub Remains : (before after : List ℕ) → Type 0
+Remains before after =
+    (at : ℕ) → mark ≤ word before at
+      → (mark ≤ word after at) × SameLiterals (literals_at before at) (literals_at after at)
+
+-- The same for all but one.
+unfoldable pub RemainsBut : (gone : ℕ) (before after : List ℕ) → Type 0
+RemainsBut gone before after =
+    (at : ℕ) → at ≢ gone → mark ≤ word before at
+      → (mark ≤ word after at) × SameLiterals (literals_at before at) (literals_at after at)
+
+-- There is no room for the clause.
+abbrev pub IsFull : (memory clause : List ℕ) → Type 0
+IsFull memory clause = mark ≤ length memory + 2 + length clause
+
+-- A clause with these literals is new at the end, and there was room for it.
+abbrev pub HasNew : (before : List ℕ) (at : ℕ) (clause after : List ℕ) → Type 0
+HasNew before at clause after =
+    Remains before after
+    × (at ≡ length before)
+    × (mark ≤ word after at)
+    × (literals_at after at ≡ clause)
+    × (length after ≡ length before + 2 + length clause)
+    × (length after < mark)
+
+-- What is true of every kernel.
+abbrev pub IsKernel : (state : State) → Type 0
+IsKernel state =
+    Shaped state.memory
+    × Everywhere (below (length state.is_fixed)) state.memory
+    × (length state.is_open ≡ length state.is_fixed)
+    × (length state.memory ≤ mark)
+    × (length state.is_fixed ≤ mark)
+    × (length state.is_fixed % 2 ≡ 0)
+
+-- The derived clause has exactly the literals of this one that aren't fixed to false.
+abbrev pub Starts : (clause : List ℕ) (is_fixed is_open : List Bool) → Type 0
+Starts clause is_fixed is_open =
+    ((literal : ℕ) → get_or is_open literal false ≡ true
+      → Contains literal clause × (get_or is_fixed (negated literal) false ≡ false))
+    × ((literal : ℕ) → Contains literal clause → get_or is_fixed (negated literal) false ≡ false
+      → get_or is_open literal false ≡ true)
+
+-- It loses the negation of the literal, and gets the others of this clause that aren't fixed to false.
+abbrev pub Resolves : (clause : List ℕ) (literal : ℕ) (is_fixed before after : List Bool) → Type 0
+Resolves clause literal is_fixed before after =
+    ((other : ℕ) → get_or after other false ≡ true
+      → ((get_or before other false ≡ true) × (other ≢ negated literal))
+        ⊎ (Contains other clause × (other ≢ literal) × (get_or is_fixed (negated other) false ≡ false)))
+    × ((other : ℕ) → get_or before other false ≡ true → other ≢ negated literal → get_or after other false ≡ true)
+    × ((other : ℕ) → Contains other clause → other ≢ literal → get_or is_fixed (negated other) false ≡ false
+      → get_or after other false ≡ true)
+
+-- The literals of the clause are exactly the marked ones.
+abbrev pub Marks : (is_open : List Bool) (clause : List ℕ) → Type 0
+Marks is_open clause =
+    ((literal : ℕ) → Contains literal clause → get_or is_open literal false ≡ true)
+    × ((literal : ℕ) → get_or is_open literal false ≡ true → Contains literal clause)
+
+-- What a clause with a false watched literal turned out to be. 1 is true and 2 is false.
+abbrev pub IsWatched : (clause values : List ℕ) (gone : ℕ) (found : Watched) → Type 0
+IsWatched _ values _ (OtherTrue other) = (other < length values) × (get_or values other 0 ≡ 1)
+IsWatched clause values _ (Moved new other) =
+    Contains new clause × (new < length values) × (get_or values new 0 ≢ 2) × (other < length values)
+IsWatched clause values gone (Forced other) =
+    Contains other clause × (other < length values)
+    × ((literal : ℕ) → Contains literal clause
+        → (literal ≡ other) ⊎ (literal ≡ gone) ⊎ (get_or values literal 0 ≡ 2))
+
+-- ---- What it means
+
+-- `is_fixed` marks literals. The assignment satisfies the clauses, and makes each marked literal true.
+abbrev pub Models : (assignment : ℕ → Bool) (memory : List ℕ) (is_fixed : List Bool) → Type 0
+Models assignment memory is_fixed =
+    Satisfied assignment memory
+    × ((literal : ℕ) → get_or is_fixed literal false ≡ true → is_true assignment literal ≡ true)
+
+-- The first variables have the same values.
+abbrev pub Agree : (shared : ℕ) (one other : ℕ → Bool) → Type 0
+Agree shared one other = (variable : ℕ) → variable < shared → one variable ≡ other variable
+
+-- If the original formula has a model, so do the clauses. It may be a different one, so this allows for
+-- removed clauses, new variables and broken symmetries. But the shared variables keep their values.
+abbrev pub Keeps : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) → Type 0
+Keeps shared original memory is_fixed =
+    (assignment : ℕ → Bool) → satisfies assignment original ≡ true
+      → (other : ℕ → Bool) × Agree shared assignment other × Models other memory is_fixed
+
+-- Every model of the formula satisfies the clause.
+abbrev pub Entails : (original : List (List ℕ)) (clause : List ℕ) → Type 0
+Entails original clause =
+    (assignment : ℕ → Bool) → satisfies assignment original ≡ true → satisfies_clause assignment clause ≡ true
+
+-- Every model of the clauses in the memory is one of these.
+abbrev pub Poured : (memory : List ℕ) (is_fixed : List Bool) (clauses : List (List ℕ)) → Type 0
+Poured memory is_fixed clauses =
+    (assignment : ℕ → Bool) → Models assignment memory is_fixed → satisfies assignment clauses ≡ true
+
+-- Every model of the clauses makes a marked literal true. So the marked literals are an implied clause.
+abbrev pub Implied : (memory : List ℕ) (is_fixed is_open : List Bool) → Type 0
+Implied memory is_fixed is_open =
+    (assignment : ℕ → Bool) → Models assignment memory is_fixed
+      → (literal : ℕ) × (is_true assignment literal ≡ true) × (get_or is_open literal false ≡ true)
+
+abbrev pub AllEntailed : (original clauses : List (List ℕ)) → Type 0
+AllEntailed original clauses = (clause : List ℕ) → Contains clause clauses → Entails original clause
+
+-- Every marked literal is in the list.
+abbrev pub Listed : (is_open : List Bool) (members : List ℕ) → Type 0
+Listed is_open members =
+    (literal : ℕ) → get_or is_open literal false ≡ true → Contains literal members
+
+-- Each literal of the clause is the exception or fixed to false.
+abbrev pub Refuted : (clause : List ℕ) (is_fixed : List Bool) (except : Option ℕ) → Type 0
+Refuted clause is_fixed except =
+    (literal : ℕ) → Contains literal clause
+      → (except ≡ Some literal) ⊎ (get_or is_fixed (negated literal) false ≡ true)
+
+-- The literal is the exception, fixed to false or marked.
+abbrev pub Settled : (is_fixed : List Bool) (except : Option ℕ) (is_open : List Bool) (literal : ℕ) → Type 0
+Settled is_fixed except is_open literal =
+    (except ≡ Some literal)
+    ⊎ (get_or is_fixed (negated literal) false ≡ true)
+    ⊎ (get_or is_open literal false ≡ true)
+
+abbrev pub Opened : (clause : List ℕ) (is_fixed : List Bool) (except : Option ℕ) (is_open : List Bool) → Type 0
+Opened clause is_fixed except is_open =
+    (literal : ℕ) → Contains literal clause → Settled is_fixed except is_open literal
+
+-- What was marked before is still marked.
+abbrev pub Grows : (before after : List Bool) → Type 0
+Grows before after =
+    (literal : ℕ) → get_or before literal false ≡ true → get_or after literal false ≡ true
+
+-- ---- New variables
+
+abbrev pub negations : (literals : List ℕ) → List ℕ
+negations [] = []
+negations (literal ∷ rest) = negated literal ∷ negations rest
+
+-- The new memory has the old clauses, maybe some of those that say that the positive literal is true exactly if
+-- all these literals are, and no others.
+abbrev pub Defined : (before : List ℕ) (positive : ℕ) (literals : List ℕ) (after : List ℕ) → Type 0
+Defined before positive literals after =
+    Shaped before
+      → Shaped after
+        × ((test : List ℕ → Bool) → Everywhere test before
+            → ((literal : ℕ) → Contains literal literals → test [ negated positive, literal ] ≡ true)
+            → test (positive ∷ negations literals) ≡ true
+            → Everywhere test after)
+
+-- ---- Symmetries
+
+-- The images are by variable, for its positive literal. Other variables stay.
+abbrev pub image : (images : List ℕ) (literal : ℕ) → ℕ
+image images literal = bit_xor (get_or images (literal / 2) (literal / 2 * 2)) (literal % 2)
+
+-- Each variable gets the value of its image.
+abbrev pub moved : (images : List ℕ) (assignment : ℕ → Bool) → ℕ → Bool
+moved images assignment variable = is_true assignment (get_or images variable (variable * 2))
+
+abbrev pub Unmoved : (images : List ℕ) → Type 0
+Unmoved images = (variable : ℕ) → get_or images variable (variable * 2) ≡ variable * 2
+
+-- The images are those of the moves, and no other variable moves.
+abbrev pub Follows : (images : List ℕ) (moves : List Move) → Type 0
+Follows images moves =
+    ((move : Move) → Contains move moves → get_or images move.variable (move.variable * 2) ≡ move.image)
+    × ((variable : ℕ) → (get_or images variable (variable * 2) ≡ variable * 2)
+        ⊎ ((move : Move) × Contains move moves × (move.variable ≡ variable)))
+
+abbrev pub KeepsMarks : (moves : List Move) (marks : List Bool) → Type 0
+KeepsMarks moves marks =
+    (move : Move) → Contains move moves
+      → (literal : ℕ) → literal / 2 ≡ move.variable
+      → get_or marks literal false ≡ true → get_or marks (bit_xor move.image (literal % 2)) false ≡ true
+
+abbrev pub KeepsFixed : (images : List ℕ) (is_fixed : List Bool) → Type 0
+KeepsFixed images is_fixed =
+    (literal : ℕ) → get_or is_fixed literal false ≡ true → get_or is_fixed (image images literal) false ≡ true
+
+-- Each literal of the partner is the image of one of the clause.
+abbrev pub Covers : (images clause partner : List ℕ) → Type 0
+Covers images clause partner =
+    (other : ℕ) → Contains other partner → (literal : ℕ) × Contains literal clause × (image images literal ≡ other)
+
+abbrev pub Covered : (images memory : List ℕ) (at : ℕ) → Type 0
+Covered images memory at =
+    (place : ℕ) × (mark ≤ word memory place) × Covers images (literals_at memory at) (literals_at memory place)
+
+abbrev pub KeepsClauses : (images memory : List ℕ) → Type 0
+KeepsClauses images memory = (at : ℕ) → mark ≤ word memory at → Covered images memory at
+
+-- Each clause is in the list of each of its variables.
+abbrev pub Complete : (uses : List (List ℕ)) (memory : List ℕ) → Type 0
+Complete uses memory =
+    (at : ℕ) → mark ≤ word memory at
+      → (literal : ℕ) → Contains literal (literals_at memory at) → Contains at (get_or uses (literal / 2) [])
+
+abbrev pub Checked : (uses : List (List ℕ)) (moves : List Move) (checks : List ℕ) (start : ℕ) → Type 0
+Checked uses moves checks start =
+    (move : Move) → Contains move moves
+      → (at : ℕ) → Contains at (get_or uses move.variable []) → start < get_or checks at 0
+
+abbrev pub AllSymmetric : (symmetries : List Symmetry) (memory : List ℕ) (is_fixed : List Bool) → Type 0
+AllSymmetric symmetries memory is_fixed =
+    (at : ℕ) (it : Symmetry) → get_elem? symmetries at ≡ Some it
+      → (images : List ℕ) × Follows images it.moves × KeepsFixed images is_fixed × KeepsClauses images memory
+
+-- What the symmetries reach from the leader, one after the other.
+pub data Reachable (symmetries : List Symmetry) (leader : ℕ) : ℕ → Type 0 where
+  itself : Reachable symmetries leader leader
+  onward : (at : ℕ) (it : Symmetry) (move : Move) (literal : ℕ) → get_elem? symmetries at ≡ Some it
+    → Contains move it.moves → move.variable ≡ literal / 2
+    → Reachable symmetries leader literal → Reachable symmetries leader (bit_xor move.image (literal % 2))
+
+abbrev pub AllReachable : (symmetries : List Symmetry) (leader : ℕ) (literals : List ℕ) → Type 0
+AllReachable symmetries leader literals =
+    (literal : ℕ) → Contains literal literals → Reachable symmetries leader literal
+
+abbrev pub AllMarked : (marks : List Bool) (literals : List ℕ) → Type 0
+AllMarked marks literals = (literal : ℕ) → Contains literal literals → get_or marks literal false ≡ true
+
+abbrev pub Stays : (moves : List Move) (variable : ℕ) → Type 0
+Stays moves variable = (move : Move) → Contains move moves → move.variable ≢ variable
+
+-- The leader stays, and the image of each marked literal is marked.
+abbrev pub AllStay : (symmetries : List Symmetry) (leader : ℕ) (marks : List Bool) → Type 0
+AllStay symmetries leader marks =
+    (at : ℕ) (it : Symmetry) → get_elem? symmetries at ≡ Some it
+      → Stays it.moves (leader / 2) × KeepsMarks it.moves marks
+
+-- In each group, the leader is true if another one is.
+abbrev pub Ordered : (assignment : ℕ → Bool) (groups : List Group) → Type 0
+Ordered assignment groups =
+    (at : ℕ) (it : Group) → get_elem? groups at ≡ Some it
+      → (literal : ℕ) → Contains literal it.others
+      → is_true assignment literal ≡ true → is_true assignment it.leader ≡ true
+
+-- If there is a model, there is one with this order.
+abbrev pub Choosable : (memory : List ℕ) (is_fixed : List Bool) (groups : List Group) → Type 0
+Choosable memory is_fixed groups =
+    (assignment : ℕ → Bool) → Models assignment memory is_fixed
+      → (other : ℕ → Bool) × Models other memory is_fixed × Ordered other groups
+
+-- The new memory has the old clauses, maybe some that say this order, with literals below the limit, and no
+-- others.
+abbrev pub Ordering : (before : List ℕ) (limit : ℕ) (groups : List Group) (after : List ℕ) → Type 0
+Ordering before limit groups after =
+    Shaped before
+      → Shaped after
+        × ((test : List ℕ → Bool) → Everywhere test before
+            → ((at : ℕ) (it : Group) (literal : ℕ) → get_elem? groups at ≡ Some it → Contains literal it.others
+                → below limit [ it.leader, negated literal ] ≡ true
+                → test [ it.leader, negated literal ] ≡ true)
+            → Everywhere test after)
+
+-- ---- Parity constraints
+
+-- Whether the number of true literals is odd.
+abbrev pub odd : (assignment : ℕ → Bool) (literals : List ℕ) → Bool
+odd _ [] = false
+odd assignment (literal ∷ rest) =
+    cond (is_true assignment literal) (not (odd assignment rest)) (odd assignment rest)
+
+abbrev pub Holds : (assignment : ℕ → Bool) (row : Parity) → Type 0
+Holds assignment row = odd assignment row.literals ≡ row.is_odd
+
+-- Every model of the clauses keeps these constraints.
+abbrev pub AllHold : (memory : List ℕ) (rows : List Parity) → Type 0
+AllHold memory rows =
+    (assignment : ℕ → Bool) → Satisfied assignment memory → (row : Parity) → Contains row rows → Holds assignment row
+
+-- So does every model that makes the marked literals false.
+abbrev pub Says : (memory : List ℕ) (marks : List Bool) (literals : List ℕ) (is_odd : Bool) → Type 0
+Says memory marks literals is_odd =
+    (assignment : ℕ → Bool) → Satisfied assignment memory
+      → ((literal : ℕ) → get_or marks literal false ≡ true → is_true assignment literal ≡ false)
+      → odd assignment literals ≡ is_odd
+
+-- Each clause follows from the constraint.
+abbrev pub AllFollow : (row : Parity) (clauses : List (List ℕ)) → Type 0
+AllFollow row clauses =
+    (clause : List ℕ) → Contains clause clauses
+      → (assignment : ℕ → Bool) → Holds assignment row → satisfies_clause assignment clause ≡ true
+
+abbrev pub IsSum : (one other sum : Parity) → Type 0
+IsSum one other sum = (assignment : ℕ → Bool) → Holds assignment one → Holds assignment other → Holds assignment sum
+
+-- The new memory has the old clauses, maybe some that follow from one of the constraints, with literals below the
+-- limit, and no others.
+abbrev pub Spelled : (before : List ℕ) (limit : ℕ) (rows : List Parity) (after : List ℕ) → Type 0
+Spelled before limit rows after =
+    Shaped before
+      → Shaped after
+        × ((test : List ℕ → Bool) → Everywhere test before
+            → ((row : Parity) (clause : List ℕ) → Contains row rows
+                → ((assignment : ℕ → Bool) → Holds assignment row → satisfies_clause assignment clause ≡ true)
+                → below limit clause ≡ true
+                → test clause ≡ true)
+            → Everywhere test after)

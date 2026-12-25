@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "rattlesat",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//formula",
+        "//solver",
+        "@rattle//library/std",
+    ],
+    whole_program = True,
+)

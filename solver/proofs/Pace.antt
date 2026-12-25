@@ -1,0 +1,125 @@
+-- How the potential goes down. Nothing here is about code.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.engine.specs use State, unset
+from Rattle.kernel.specs use mark
+from Rattle.solver.specs use HasToTrade, MayTrade, Paced, SamePace, potential
+from Rattle.solver.types use search-Search as Search
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, false, inl, inr, length, refl, true, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from std.Path use ap, sym, ◌∙◌
+
+-- The potential, by the numbers that it depends on.
+abbrev weight : (slack reduction memory best : ℕ) (may_restart : Bool) (free : ℕ) → ℕ
+weight slack reduction memory best may_restart free =
+    (mark + slack + 300 - reduction) * 2 ^ 67 + (mark - memory) * 2 ^ 34 + cond (eqb best 0) 0 (2 ^ 32)
+    + cond may_restart (2 ^ 32) 0 + free
+
+back_less : (slack reduction memory best free after : ℕ) → after ≤ mark
+    → weight slack reduction memory best false after < weight slack reduction memory best true free
+back_less slack reduction memory best free after small = omega
+
+-- It went back, as it may after a conflict.
+pub went_back : (slack : ℕ) (before after : Search) (engine engine_after : State)
+    → after.reduction ≡ before.reduction → length after.best ≡ length before.best
+    → before.may_restart ≡ true → after.may_restart ≡ false
+    → length engine_after.memory ≡ length engine.memory → unset engine_after.values ≤ mark
+    → potential slack after engine_after < potential slack before engine
+went_back slack before after engine engine_after reduction best may not memory small =
+    rw (reduction, best, may, not, memory)
+      (back_less slack before.reduction (length engine.memory) (length before.best) (unset engine.values)
+        (unset engine_after.values) small)
+
+-- It went back, and the best clauses are told.
+trade_less : (slack reduction memory more best free after : ℕ) (may_restart : Bool) → after ≤ mark → memory ≤ more
+    → (may_restart ≡ true) ⊎ (0 < best)
+    → weight slack reduction more 0 false after < weight slack reduction memory best may_restart free
+trade_less slack reduction memory more best free after true small grows may = by_best (eqb best 0)
+  where
+    by_best : (is_empty : Bool)
+        → (mark + slack + 300 - reduction) * 2 ^ 67 + (mark - more) * 2 ^ 34 + 0 + 0 + after
+          < (mark + slack + 300 - reduction) * 2 ^ 67 + (mark - memory) * 2 ^ 34 + cond is_empty 0 (2 ^ 32) + 2 ^ 32 + free
+    by_best true = omega
+    by_best false = omega
+trade_less slack reduction memory more best free after false small grows may =
+    let full : 0 < best = grind_qf only may in
+    let some : eqb best 0 ≡ false = grind only full in
+    rw some omega
+
+pub traded : (slack : ℕ) (before after : Search) (engine engine_after : State)
+    → after.reduction ≡ before.reduction → length after.best ≡ 0 → after.may_restart ≡ false
+    → length engine.memory ≤ length engine_after.memory → unset engine_after.values ≤ mark
+    → MayTrade before
+    → potential slack after engine_after < potential slack before engine
+traded slack before after engine engine_after reduction best not memory small may =
+    rw (reduction, best, not)
+      (trade_less slack before.reduction (length engine.memory) (length engine_after.memory) (length before.best)
+        (unset engine.values) (unset engine_after.values) before.may_restart small memory may)
+
+cond_small : (test : Bool) → (cond test (2 ^ 32) 0 ≤ 2 ^ 32) × (cond test 0 (2 ^ 32) ≤ 2 ^ 32)
+cond_small true = (omega, omega)
+cond_small false = (omega, omega)
+
+-- A clause was learned, which takes at least three words.
+pub learned_less : (slack : ℕ) (before after : Search) (engine engine_after : State)
+    → after.reduction ≡ before.reduction
+    → length engine.memory + 3 ≤ length engine_after.memory → length engine_after.memory < mark
+    → unset engine_after.values ≤ mark
+    → potential slack after engine_after + 2 ^ 32 ≤ potential slack before engine
+learned_less slack before after engine engine_after reduction grows room small =
+    let one = (cond_small (eqb (length after.best) 0)).1 in
+    let two = (cond_small after.may_restart).0 in
+    rw reduction (omega only (grows, room, small, one, two))
+
+-- A new round has started, a longer one.
+pub round_less : (slack : ℕ) (before after : Search) (engine engine_after : State)
+    → after.reduction ≡ before.reduction + 300 → before.reduction ≤ mark + slack
+    → length engine_after.memory ≤ mark → unset engine_after.values ≤ mark
+    → potential slack after engine_after < potential slack before engine
+round_less slack before after engine engine_after reduction low room small =
+    let one = (cond_small (eqb (length after.best) 0)).1 in
+    let two = (cond_small after.may_restart).0 in
+    rw reduction (omega only (low, room, small, one, two))
+
+-- Fewer literals are free, and nothing else has changed.
+pub fewer_free : (slack : ℕ) (before after : Search) (engine engine_after : State) (less : ℕ)
+    → SamePace before after → length engine_after.memory ≡ length engine.memory
+    → unset engine_after.values + less ≤ unset engine.values
+    → potential slack after engine_after + less ≤ potential slack before engine
+fewer_free slack before after engine engine_after less (reduction, _, may, best, _) memory fewer =
+    rw (reduction, may, best, memory) (omega only fewer)
+
+-- The pace stays with the memory's length.
+pub same_paced : (slack : ℕ) (before after : Search) (engine engine_after : State)
+    → after.reduction ≡ before.reduction → after.until_reduction ≡ before.until_reduction
+    → length engine_after.memory ≡ length engine.memory
+    → Paced slack before engine → Paced slack after engine_after
+same_paced slack before after engine engine_after reduction until memory (small, below, room) =
+    (small, rw reduction below, rw (reduction, until, memory) room)
+
+pub round_paced : (slack : ℕ) (before after : Search) (engine engine_after : State)
+    → Paced slack before engine → before.until_reduction ≡ 0
+    → (before.reduction + 300 < 2 ^ 64 → after.reduction ≡ before.reduction + 300)
+    → after.until_reduction ≡ after.reduction
+    → length engine.memory ≤ mark → length engine_after.memory ≤ mark → unset engine_after.values ≤ mark
+    → Paced slack after engine_after × (potential slack after engine_after < potential slack before engine)
+round_paced slack before after engine engine_after (small, below, room) over longer until memory memory_after free =
+    let low : before.reduction ≤ mark + slack = omega only (rw over at room, memory) in
+    let more = longer (omega only (low, small)) in
+    ((small, rw more (omega only low), rw until (omega)),
+      round_less slack before after engine engine_after more low memory_after free)
+
+-- Clauses were added, but none was learned.
+pub grown : (slack : ℕ) (before after : Search) (engine engine_after : State)
+    → SamePace before after → length engine.memory ≤ length engine_after.memory → unset engine_after.values ≤ mark
+    → Paced slack before engine
+    → Paced slack after engine_after
+      × (potential slack after engine_after < potential slack before engine + 2 ^ 32)
+grown slack before after engine engine_after (reduction, until, may, best, _) more free (small, below, room) =
+    ((small, rw reduction below, rw (reduction, until) (omega only (room, more))),
+      rw (reduction, may, best) (omega only (more, free)))
+
+-- The first round of a worker.
+pub first_paced : (search : Search) (engine : State) (reduction : ℕ) → reduction ≤ 2 ^ 40
+    → search.reduction ≡ reduction → Paced reduction search engine
+first_paced search engine reduction small is = (small, rw is (omega), rw is (omega))

@@ -1,0 +1,88 @@
+//! Which variable to decide next. In the calm mode that is the one with the highest score, and in the other one
+//! the one that a conflict had last.
+
+use crate::checked::at;
+use crate::heap::Heap;
+use crate::queue::Queue;
+
+#[derive(Clone, Drop)]
+pub struct Order {
+    pub is_calm: bool,
+    heap: Heap,
+    queue: Queue,
+    /// Used for sorting.
+    keys: Vec<u64>,
+}
+
+impl Order {
+    pub fn new(variables: u32) -> Order {
+        Order { is_calm: false, heap: Heap::new(variables), queue: Queue::new(variables), keys: Vec::new() }
+    }
+
+    /// Has so many variables. New ones come last.
+    pub fn fit(&mut self, variables: u32) -> Option<()> {
+        let count = variables.checked_sub(self.queue.len()?)?;
+        if count == 0 {
+            return Some(());
+        }
+        for _ in 0..count {
+            self.heap.grow()?;
+        }
+        self.queue.grow(count)
+    }
+
+    /// The variable is unassigned again.
+    #[inline]
+    pub fn release(&mut self, variable: u32) -> Option<()> {
+        self.queue.release(variable)?;
+        self.heap.insert(variable)
+    }
+
+    /// The next variable to decide, if any is unassigned. The values are by literal, and 0 for none.
+    pub fn next(&mut self, values: &[u8]) -> Option<u32> {
+        if !self.is_calm {
+            return self.queue.next(values);
+        }
+        let mut steps_left = u64::MAX;
+        'next: loop {
+            steps_left = steps_left.checked_sub(1)?;
+            let variable = self.heap.first()?;
+            if at(values, (variable as usize).checked_mul(2)?)? == 0 {
+                return Some(variable);
+            }
+            self.heap.pop()?;
+        }
+    }
+
+    /// Whether the first variable would be decided before the second, if both were unassigned.
+    pub fn is_before(&self, one: u32, other: u32) -> Option<bool> {
+        if self.is_calm {
+            self.heap.is_before(one, other)
+        } else {
+            Some(self.queue.time_of(one)? > self.queue.time_of(other)?)
+        }
+    }
+
+    /// A conflict had these variables, all of them assigned.
+    pub fn bump(&mut self, variables: &[u32]) -> Option<()> {
+        if self.is_calm {
+            for &variable in variables {
+                self.heap.bump(variable)?;
+            }
+            self.heap.decay();
+            return Some(());
+        }
+        // They keep their order among each other.
+        self.keys.clear();
+        for &variable in variables {
+            self.keys.push((self.queue.time_of(variable)? as u64) << 32 | variable as u64);
+        }
+        self.keys.sort_unstable();
+        let mut i = 0;
+        'bump: while i < self.keys.len() {
+            self.queue.bump((self.keys[i] & 0xffff_ffff) as u32, false)?;
+            i += 1;
+        }
+        Some(())
+    }
+}

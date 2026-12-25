@@ -1,0 +1,322 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.engine.crate.given use
+    analyze-arrange-given, analyze-impl-Analyzer-collect_implied-given, analyze-impl-Analyzer-count_levels-given,
+    analyze-impl-Analyzer-find_gone-given, analyze-impl-Analyzer-glue-given, analyze-impl-Analyzer-resolve-given,
+    analyze-impl-Analyzer-see-given, analyze-impl-Analyzer-shorten-given, analyze-impl-Analyzer-shrink_block-given,
+    analyze-impl-Analyzer-try_derive-given, analyze-impl-Analyzer-unmark-given, heap-impl-Heap-rescale-given,
+    heap-impl-Heap-rise-given, heap-impl-Heap-sink-given, highest_level-given, impl-Engine-a-accept-given,
+    impl-Engine-a-count_kept-given, impl-Engine-a-finish-given, order-impl-Order-bump-given,
+    order-impl-Order-next-given, phases-impl-Phases-fill-given, phases-impl-Phases-fit-given,
+    phases-impl-Phases-flip-given, phases-impl-Phases-take_best-given, phases-impl-Record-clear-given,
+    propagate-attach_all-given, propagate-impl-Watches-drop_watch-given, propagate-impl-Watches-reset-given,
+    propagate-propagate-given, propagate-visit-given, queue-impl-Queue-next-given, queue-impl-Queue-number-given,
+    trail-impl-Trail-for_worker-given, trail-impl-Trail-model-given, trail-impl-Trail-renew-given,
+    trail-impl-Trail-undo-given
+from Rattle.engine.crate.proofs.Analyze use Arranging, Lists, Resolving, Seeing
+from Rattle.engine.crate.proofs.Steps use Among, Passed
+from Rattle.engine.crate.proofs.Trail use AllFixed, AllFree, FixedTrue, IsShort, Reads
+from Rattle.engine.crate.proofs.Watch use Visiting
+from Rattle.engine.specs use AllGood, Derives, Fits, GoesOn, IsTrail, Watched, origin, value
+from Rattle.kernel.specs use Contains, Remains, below, literals_at
+from RattleGenerated.Prelude use [], length, take, true, ℕ, ⊤, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or
+
+abbrev pub analyze-impl-Analyzer-resolve {𝓁} : analyze-impl-Analyzer-resolve-given {𝓁, _}
+analyze-impl-Analyzer-resolve = record {
+  resolve = λ now.
+    (now.kernel.old.problem ≡ now.args.kernel.old.problem)
+    × (now.kernel.old.is_fixed ≡ now.args.kernel.old.is_fixed)
+    × Remains now.args.kernel.old.memory now.kernel.old.memory
+    × (length now.kernel.old.memory ≡ length now.args.kernel.old.memory)
+    × (now.kernel.old.is_deriving ≡ true)
+    × (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Resolving now.trail.now now.self.old.is_seen now.kernel.old.is_open now.place now.left;
+  resolve-measure = λ now. now.place;
+}
+
+abbrev pub analyze-impl-Analyzer-shrink_block {𝓁} : analyze-impl-Analyzer-shrink_block-given {𝓁, _}
+analyze-impl-Analyzer-shrink_block = record {
+  mark = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen;
+  find = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen;
+  loop-other = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen × (1 ≤ now.open);
+  gone = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen;
+  unmark = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen;
+  find-measure = λ now. now.place;
+  gone-measure = λ now. 2 ^ 64 - now.i;
+  mark-measure = λ now. 2 ^ 64 - now.i;
+  unmark-measure = λ now. length now.self.shrunk;
+}
+
+abbrev pub propagate-propagate {𝓁} : propagate-propagate-given {𝓁, _}
+propagate-propagate = record {
+  queue = λ now. Fits now.kernel.old now.trail.old
+    × Watched now.kernel.old.memory (length now.kernel.old.is_fixed) now.watches.old.lists
+    × GoesOn now.args.kernel.old now.kernel.old now.args.trail.old now.trail.old;
+  queue-measure = λ now. length now.trail.values - now.trail.done;
+}
+
+abbrev pub propagate-visit {𝓁} : propagate-visit-given {𝓁, _}
+propagate-visit = record {
+  scan = λ now.
+    Visiting now.args.kernel.old now.kernel.old now.args.trail.old now.trail.old now.watches.old.lists now.list
+      now.literal
+    × (now.kept ≤ now.next) × (now.next ≤ length now.list);
+  rest = λ now. AllGood now.kernel.old.memory (length now.kernel.old.is_fixed) now.literal now.list
+    × (now.kept ≤ now.next) × (now.next ≤ length now.list);
+  rest-measure = λ now. 2 ^ 64 - now.next;
+  scan-measure = λ now. 2 ^ 64 - now.next;
+}
+
+abbrev pub analyze-arrange {𝓁} : analyze-arrange-given {𝓁, _}
+analyze-arrange = record {
+  look = λ now. Arranging now.trail.now (literals_at now.kernel.old.memory now.number) now.first now.place now.level;
+  look-measure = λ now. 2 ^ 64 - now.place;
+}
+
+abbrev pub analyze-impl-Analyzer-collect_implied {𝓁} : analyze-impl-Analyzer-collect_implied-given {𝓁, _}
+analyze-impl-Analyzer-collect_implied = record {
+  follow = λ now.
+    (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen;
+  follow-measure = λ now. 2 ^ 64 - now.next;
+  gone = λ _. ⊤;
+  gone-measure = λ now. 2 ^ 64 - now.i;
+  loop-other = λ now.
+    (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen;
+}
+
+abbrev pub analyze-impl-Analyzer-count_levels {𝓁} : analyze-impl-Analyzer-count_levels-given {𝓁, _}
+analyze-impl-Analyzer-count_levels = record {
+  levels = λ _. ⊤;
+  levels-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub analyze-impl-Analyzer-unmark {𝓁} : analyze-impl-Analyzer-unmark-given {𝓁, _}
+analyze-impl-Analyzer-unmark = record {
+  unmark = λ now.
+    (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen;
+  unmark-measure = λ now. length now.self.seen;
+}
+
+abbrev pub heap-impl-Heap-rescale {𝓁} : heap-impl-Heap-rescale-given {𝓁, _}
+heap-impl-Heap-rescale = record {
+  rescale = λ _. ⊤;
+  rescale-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub heap-impl-Heap-rise {𝓁} : heap-impl-Heap-rise-given {𝓁, _}
+heap-impl-Heap-rise = record {
+  rise = λ _. ⊤;
+  rise-measure = λ now. now.place;
+}
+
+abbrev pub heap-impl-Heap-sink {𝓁} : heap-impl-Heap-sink-given {𝓁, _}
+heap-impl-Heap-sink = record {
+  sink = λ _. ⊤;
+  sink-measure = λ now. 2 ^ 64 - now.place;
+}
+
+abbrev pub order-impl-Order-bump {𝓁} : order-impl-Order-bump-given {𝓁, _}
+order-impl-Order-bump = record {
+  bump-2 = λ _. ⊤;
+  bump-2-measure = λ now. 2 ^ 64 - now.i;
+  loop-variable = λ _. ⊤;
+  loop-variable-2 = λ _. ⊤;
+}
+
+abbrev pub order-impl-Order-next {𝓁} : order-impl-Order-next-given {𝓁, _}
+order-impl-Order-next = record {
+  next-2 = λ _. ⊤;
+  next-2-measure = λ now. now.steps_left;
+}
+
+abbrev pub phases-impl-Phases-fill {𝓁} : phases-impl-Phases-fill-given {𝓁, _}
+phases-impl-Phases-fill = record {
+  fill = λ _. ⊤;
+  fill-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub phases-impl-Phases-flip {𝓁} : phases-impl-Phases-flip-given {𝓁, _}
+phases-impl-Phases-flip = record {
+  flip = λ _. ⊤;
+  flip-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub phases-impl-Phases-take_best {𝓁} : phases-impl-Phases-take_best-given {𝓁, _}
+phases-impl-Phases-take_best = record {
+  take = λ _. ⊤;
+  take-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub phases-impl-Record-clear {𝓁} : phases-impl-Record-clear-given {𝓁, _}
+phases-impl-Record-clear = record {
+  clear = λ _. ⊤;
+  clear-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub propagate-impl-Watches-drop_watch {𝓁} : propagate-impl-Watches-drop_watch-given {𝓁, _}
+propagate-impl-Watches-drop_watch = record {
+  find = λ _. ⊤;
+  find-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub queue-impl-Queue-next {𝓁} : queue-impl-Queue-next-given {𝓁, _}
+queue-impl-Queue-next = record {
+  next = λ _. ⊤;
+  next-measure = λ now. now.steps_left;
+}
+
+abbrev pub queue-impl-Queue-number {𝓁} : queue-impl-Queue-number-given {𝓁, _}
+queue-impl-Queue-number = record {
+  number = λ _. ⊤;
+  number-measure = λ now. 2 ^ 32 - now.self.time;
+}
+
+abbrev pub trail-impl-Trail-undo {𝓁} : trail-impl-Trail-undo-given {𝓁, _}
+trail-impl-Trail-undo = record {
+  unassign = λ now.
+    IsShort now.self.old × (now.start ≤ length now.self.old.literals)
+    × (now.self.old.literals ≡ take (length now.self.old.literals) now.args.self.old.literals);
+  unassign-measure = λ now. length now.self.literals;
+}
+
+abbrev pub trail-impl-Trail-renew {𝓁} : trail-impl-Trail-renew-given {𝓁, _}
+trail-impl-Trail-renew = record {
+  gone = λ now.
+    AllFree now.trail.values × (length now.trail.values ≡ length now.kernel.now.is_fixed)
+    × (now.trail.done ≤ length now.trail.literals);
+  gone-measure = λ now. length now.self.values - now.i;
+  known = λ now.
+    IsTrail now.trail × (length now.trail.values ≡ length now.kernel.now.is_fixed) × (now.trail.starts ≡ [])
+    × AllFixed now.kernel.now.is_fixed now.trail.values;
+  fixed = λ now.
+    IsTrail now.trail × (length now.trail.values ≡ length now.kernel.now.is_fixed) × (now.trail.starts ≡ [])
+    × AllFixed now.kernel.now.is_fixed now.trail.values × FixedTrue now.kernel.now.is_fixed now.trail.values now.literal;
+}
+
+abbrev pub trail-impl-Trail-for_worker {𝓁} : trail-impl-Trail-for_worker-given {𝓁, _}
+trail-impl-Trail-for_worker = record {
+  loop-value = λ now.
+    AllFree now.values × (length now.values + length now.value-iterator ≡ length now.self.now.values);
+}
+
+abbrev pub trail-impl-Trail-model {𝓁} : trail-impl-Trail-model-given {𝓁, _}
+trail-impl-Trail-model = record {
+  model = λ now.
+    (now.i ≡ 2 * length now.model) × (now.i ≤ length now.self.now.values) × Reads now.self.now.values now.model;
+  model-measure = λ now. length now.self.values - now.i;
+}
+
+abbrev pub propagate-impl-Watches-reset {𝓁} : propagate-impl-Watches-reset-given {𝓁, _}
+propagate-impl-Watches-reset = record {
+  clear = λ now. (length now.self.old.lists ≤ now.literals) × (now.i ≤ length now.self.old.lists)
+    × ((at : ℕ) → at < now.i → get_or now.self.old.lists at [] ≡ []);
+  clear-measure = λ now. length now.self.lists - now.i;
+  grow = λ now. (length now.self.old.lists ≤ now.literals)
+    × ((at : ℕ) → get_or now.self.old.lists at [] ≡ []);
+  grow-measure = λ now. now.literals - length now.self.lists;
+}
+
+abbrev pub propagate-attach_all {𝓁} : propagate-attach_all-given {𝓁, _}
+propagate-attach_all = record {
+  pairs = λ now. Fits now.kernel.old now.trail.old
+    × Watched now.kernel.old.memory (length now.kernel.old.is_fixed) now.watches.old.lists
+    × GoesOn now.args.kernel.old now.kernel.old now.args.trail.old now.trail.old;
+  pairs-measure = λ now. 2 ^ 32 - now.place;
+  others = λ now. Fits now.kernel.old now.trail.old
+    × Watched now.kernel.old.memory (length now.kernel.old.is_fixed) now.watches.old.lists
+    × GoesOn now.args.kernel.old now.kernel.old now.args.trail.old now.trail.old;
+  others-measure = λ now. 2 ^ 32 - now.place;
+}
+
+abbrev pub analyze-impl-Analyzer-try_derive {𝓁} : analyze-impl-Analyzer-try_derive-given {𝓁, _}
+analyze-impl-Analyzer-try_derive = record {
+  follow = λ now. length now.self.old.is_seen ≡ length now.args.self.old.is_seen;
+  remove = λ now.
+    (now.kernel.old.problem ≡ now.args.kernel.old.problem)
+    × (now.kernel.old.is_fixed ≡ now.args.kernel.old.is_fixed)
+    × (now.kernel.old.memory ≡ now.args.kernel.old.memory);
+  follow-measure = λ now. now.place;
+  remove-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub analyze-impl-Analyzer-shorten {𝓁} : analyze-impl-Analyzer-shorten-given {𝓁, _}
+analyze-impl-Analyzer-shorten = record {
+  remove = λ now.
+    (now.kernel.old.problem ≡ now.args.kernel.old.problem)
+    × (now.kernel.old.is_fixed ≡ now.args.kernel.old.is_fixed)
+    × (now.kernel.old.memory ≡ now.args.kernel.old.memory)
+    × (now.kernel.old.is_deriving ≡ true)
+    × Derives now.kernel.old.is_open now.trail.now now.last;
+  remove-measure = λ now. length now.self.gone;
+}
+
+abbrev pub analyze-impl-Analyzer-see {𝓁} : analyze-impl-Analyzer-see-given {𝓁, _}
+analyze-impl-Analyzer-see = record {
+  loop-literal = λ now.
+    Seeing now.trail.now now.clause.now now.literal-iterator now.args.self.old.is_seen now.self.old.is_seen
+      now.self.old.seen now.count;
+}
+
+abbrev pub analyze-impl-Analyzer-glue {𝓁} : analyze-impl-Analyzer-glue-given {𝓁, _}
+analyze-impl-Analyzer-glue = record {
+  loop-literal = λ now. below (length now.trail.now.values) now.literal-iterator ≡ true;
+}
+
+abbrev pub analyze-impl-Analyzer-find_gone {𝓁} : analyze-impl-Analyzer-find_gone-given {𝓁, _}
+analyze-impl-Analyzer-find_gone = record {
+  collect = λ now. length now.self.old.is_seen ≡ length now.args.self.old.is_seen;
+  collect-measure = λ now. 2 ^ 64 - now.i;
+  blocks = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen;
+  blocks-measure = λ now. now.end;
+  block = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen × (now.start < now.end);
+  block-measure = λ now. now.start;
+  minimize = λ now. (length now.self.old.is_seen ≡ length now.args.self.old.is_seen)
+    × Lists now.self.old.is_seen now.self.old.seen;
+  minimize-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub highest_level {𝓁} : highest_level-given {𝓁, _}
+highest_level = record {
+  loop-literal = λ now.
+    Passed now.clause.now now.literal-iterator
+      (λ literal. (origin now.trail.now.origins literal).level ≤ now.highest)
+    × Among now.literal-iterator now.clause.now
+    × ((now.highest ≡ 0)
+      ⊎ ((literal : ℕ) × Contains literal now.clause.now
+        × ((origin now.trail.now.origins literal).level ≡ now.highest)));
+}
+
+abbrev pub impl-Engine-a-count_kept {𝓁} : impl-Engine-a-count_kept-given {𝓁, _}
+impl-Engine-a-count_kept = record {
+  keep = λ _. ⊤;
+  keep-measure = λ now. length now.fields_of-self.trail.starts - now.level;
+}
+
+abbrev pub impl-Engine-a-finish {𝓁} : impl-Engine-a-finish-given {𝓁, _}
+impl-Engine-a-finish = record {
+  loop-literal = λ now.
+    Passed now.literal-iterator-initial now.literal-iterator
+      (λ literal. value now.fields_of-self.trail.values literal ≡ 2)
+    × Among now.literal-iterator now.literal-iterator-initial;
+}
+
+abbrev pub impl-Engine-a-accept {𝓁} : impl-Engine-a-accept-given {𝓁, _}
+impl-Engine-a-accept = record { loop-literal = λ _. ⊤; }
+
+abbrev pub phases-impl-Phases-fit {𝓁} : phases-impl-Phases-fit-given {𝓁, _}
+phases-impl-Phases-fit = record {
+  grow = λ _. ⊤;
+  grow-measure = λ now. now.variables - length now.self.last;
+}

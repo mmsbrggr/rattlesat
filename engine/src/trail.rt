@@ -1,0 +1,344 @@
+//! The assigned literals, in order, with the level and the reason of each.
+
+use crate::checked::{NONE, at, variable_of};
+use crate::order::Order;
+use crate::phases::Phases;
+use kernel::{Kernel, negated};
+
+ghost { from Rattle.kernel.specs use Contains, mark };
+ghost { from Rattle.formula.specs use Unsatisfiable, given_by, is_true };
+ghost { from native.List use get_elem?, get_or };
+
+pub const UNSET: u8 = 0;
+pub const TRUE: u8 = 1;
+pub const FALSE: u8 = 2;
+/// The variable is eliminated. No clause has it, and it is never decided.
+pub const GONE: u8 = 3;
+
+/// The most literals that there can be.
+const MOST: usize = 1 << 31;
+
+/// Where a variable was assigned.
+#[derive(Clone, Copy)]
+struct Origin {
+    level: u32,
+    /// The clause that implied it, or `NONE` for a decision.
+    reason: u32,
+    place: u32,
+}
+
+#[derive(Drop)]
+pub struct Trail {
+    /// By literal.
+    values: Vec<u8>,
+    /// By variable, and only right while it is assigned.
+    origins: Vec<Origin>,
+    literals: Vec<u32>,
+    /// Where each level above 0 starts.
+    starts: Vec<usize>,
+    /// How many literals are propagated.
+    done: usize,
+    ghost sized: { (length values ≡ 2 * length origins) × (length values ≤ mark) × (done ≤ length literals) },
+    ghost counted: { 2 * length literals + specs.unset values ≡ length values },
+    ghost placed: { specs.Placed values origins literals },
+    ghost on_trail: { specs.OnTrail values origins literals },
+    ghost levelled: { specs.Levelled origins literals starts },
+    ghost starting: { specs.Starting starts (length literals) },
+}
+
+impl Trail {
+    pub fn new(variables: u32) -> Trail
+        requires { variables ≤ 2 ^ 30 }
+        ensures { (length result.values ≡ 2 * variables) × (result.literals ≡ []) × (result.starts ≡ []) }
+    {
+        let count = variables as usize;
+        Trail {
+            values: Vec::zeroed(count.wrapping_mul(2)),
+            origins: vec![Origin { level: 0, reason: NONE, place: 0 }; count],
+            literals: Vec::new(),
+            starts: Vec::new(),
+            done: 0,
+        }
+    }
+
+    /// The fixed literals of the kernel, those that are here in the same order. The same variables are eliminated.
+    /// `None` if a literal and its negation are both fixed.
+    pub fn renew(&self, kernel: &Kernel<'_>) -> Option<Trail>
+        ensures none { result ≡ None → Unsatisfiable kernel.now.problem.clauses }
+        ensures {
+            (it : _) → result ≡ Some it
+              → (length it.values ≡ length kernel.now.is_fixed) × (it.starts ≡ [])
+                × specs.KnowsFixed kernel.now.is_fixed it
+        }
+    {
+        kernel.facts();
+        let literals = kernel.literals();
+        let mut trail = Trail::new((literals / 2) as u32);
+        let mut i = 0;
+        'gone: while i < trail.values.len() && i < self.values.len() {
+            if self.values[i] == GONE {
+                trail.values[i] = GONE;
+            }
+            i += 1;
+        }
+        'known: for &known in &self.literals {
+            if kernel.is_fixed(known) && trail.is_free(known) {
+                trail.assign(known, NONE);
+            }
+        }
+        'fixed: for literal in 0..literals as u32 {
+            if kernel.clashes(literal) {
+                return None;
+            }
+            if kernel.is_fixed(literal) && trail.is_free(literal) {
+                trail.assign(literal, NONE);
+            }
+        }
+        Some(trail)
+    }
+
+    /// For a worker that goes on with the simplified formula. Its variables are unassigned, or eliminated.
+    pub fn for_worker(&self) -> Trail {
+        let mut values = Vec::new();
+        for &value in &self.values {
+            values.push(if value == GONE { GONE } else { UNSET });
+        }
+        let origins = vec![Origin { level: 0, reason: NONE, place: 0 }; self.origins.len()];
+        Trail { values, origins, literals: Vec::new(), starts: Vec::new(), done: 0 }
+    }
+
+    /// `None` if there is no such literal.
+    #[inline]
+    pub fn value(&self, literal: u32) -> Option<u8> {
+        at(&self.values, literal as usize)
+    }
+
+    #[inline]
+    pub fn values(&self) -> &[u8]
+        ensures { result.now ≡ self.now.values }
+    {
+        &self.values
+    }
+
+    /// Whether there is such a literal, and it is neither true nor false.
+    #[inline]
+    pub fn is_free(&self, literal: u32) -> bool
+        ensures { result ≡ true → specs.Free self.now.values literal }
+        ensures not {
+            result ≡ false → literal < length self.now.values
+              → (specs.value self.now.values literal ≡ 1) ⊎ (specs.value self.now.values literal ≡ 2)
+        }
+    {
+        let index = literal as usize;
+        index < self.values.len() && self.values[index] != TRUE && self.values[index] != FALSE
+    }
+
+    /// Of an assigned literal, or its negation.
+    #[inline]
+    pub fn level_of(&self, literal: u32) -> u32
+        requires { literal < length self.now.values }
+        ensures { result ≡ (specs.origin self.now.origins literal).level }
+    {
+        self.origins[variable_of(literal)].level
+    }
+
+    /// Of an assigned literal, or its negation: the clause that implied it, or `NONE`.
+    #[inline]
+    pub fn reason_of(&self, literal: u32) -> u32
+        requires { literal < length self.now.values }
+        ensures { result ≡ (specs.origin self.now.origins literal).reason }
+    {
+        self.origins[variable_of(literal)].reason
+    }
+
+    /// Of an assigned literal, or its negation.
+    #[inline]
+    pub fn place_of(&self, literal: u32) -> u32
+        requires { literal < length self.now.values }
+        ensures { result ≡ (specs.origin self.now.origins literal).place }
+    {
+        self.origins[variable_of(literal)].place
+    }
+
+    // The same for hints, which don't know that the literal is assigned.
+
+    #[inline]
+    pub fn find_level(&self, literal: u32) -> Option<u32> {
+        Some(at(&self.origins, variable_of(literal))?.level)
+    }
+
+    /// `None` also if it is a decision.
+    #[inline]
+    pub fn find_reason(&self, literal: u32) -> Option<u32> {
+        let reason = at(&self.origins, variable_of(literal))?.reason;
+        if reason == NONE { None } else { Some(reason) }
+    }
+
+    #[inline]
+    pub fn find_place(&self, literal: u32) -> Option<u32> {
+        Some(at(&self.origins, variable_of(literal))?.place)
+    }
+
+    #[inline]
+    pub fn literal_at(&self, place: usize) -> Option<u32> {
+        at(&self.literals, place)
+    }
+
+    #[inline]
+    pub fn literals(&self) -> &[u32]
+        ensures { result.now ≡ self.now.literals }
+    {
+        &self.literals
+    }
+
+    #[inline]
+    pub fn level(&self) -> usize
+        ensures { result ≡ length self.now.starts }
+    {
+        self.starts.len()
+    }
+
+    /// Where the last level starts, or 0.
+    #[inline]
+    pub fn last_start(&self) -> usize
+        ensures { result ≡ get_or self.now.starts (length self.now.starts - 1) 0 }
+    {
+        match self.starts.last() {
+            Some(&start) => start,
+            None => 0,
+        }
+    }
+
+    /// How many literals are propagated.
+    #[inline]
+    pub fn done(&self) -> usize {
+        self.done
+    }
+
+    /// The next literal to propagate.
+    #[inline]
+    pub fn next(&mut self) -> Option<u32>
+        ensures { specs.SameTrail self.old self.new }
+        ensures found {
+            (literal : _) → result ≡ Some literal
+              → (get_elem? self.old.literals self.old.done ≡ Some literal) × (self.new.done ≡ self.old.done + 1)
+        }
+    {
+        if self.done >= self.literals.len() {
+            return None;
+        }
+        let literal = self.literals[self.done];
+        self.done += 1;
+        Some(literal)
+    }
+
+    /// Assigns a free literal.
+    #[inline]
+    pub(crate) fn assign(&mut self, literal: u32, reason: u32)
+        requires { specs.Free self.old.values literal }
+        ensures { specs.Assigned self.old literal reason (length self.old.starts) self.new }
+        ensures same { self.new.starts ≡ self.old.starts }
+        ensures fewer { specs.unset self.new.values + 2 ≡ specs.unset self.old.values }
+    {
+        let origin = Origin { level: self.starts.len() as u32, reason, place: self.literals.len() as u32 };
+        self.values[literal as usize] = TRUE;
+        self.values[negated(literal) as usize] = FALSE;
+        self.origins[variable_of(literal)] = origin;
+        self.literals.push(literal);
+    }
+
+    /// Assigns a literal that the kernel has fixed. Says whether it was free.
+    pub fn fix(&mut self, literal: u32) -> bool {
+        if !self.is_free(literal) {
+            return false;
+        }
+        self.assign(literal, NONE);
+        true
+    }
+
+    /// Opens a level with a free literal.
+    #[inline]
+    pub(crate) fn decide(&mut self, literal: u32)
+        requires { specs.Free self.old.values literal }
+        ensures { specs.Assigned self.old literal types.checked-NONE (length self.old.starts + 1) self.new }
+        ensures starts { self.new.starts ≡ self.old.starts ++ [ length self.old.literals ] }
+        ensures fewer { specs.unset self.new.values + 2 ≡ specs.unset self.old.values }
+    {
+        let place = self.literals.len();
+        let origin = Origin { level: self.starts.len() as u32 + 1, reason: NONE, place: place as u32 };
+        self.starts.push(place);
+        self.values[literal as usize] = TRUE;
+        self.values[negated(literal) as usize] = FALSE;
+        self.origins[variable_of(literal)] = origin;
+        self.literals.push(literal);
+    }
+
+    /// The literals below the last level. When all but the last level was propagated, they have no conflict.
+    pub fn below_last(&self) -> &[u32] {
+        &self.literals[..if self.starts.len() == 0 { self.literals.len() } else { self.last_start() }]
+    }
+
+    /// The literal that was decided to open this level, which isn't 0.
+    pub fn decision_of(&self, level: usize) -> Option<u32> {
+        at(&self.literals, at(&self.starts, level.checked_sub(1)?)?)
+    }
+
+    /// Makes room for one more variable.
+    pub fn grow(&mut self) {
+        if self.values.len() < MOST {
+            self.values.push(UNSET);
+            self.values.push(UNSET);
+            self.origins.push(Origin { level: 0, reason: NONE, place: 0 });
+        }
+    }
+
+    /// Marks a variable as eliminated, if it is unassigned.
+    pub fn eliminate(&mut self, variable: u32) {
+        let positive = variable.wrapping_mul(2);
+        if self.is_free(positive) {
+            self.values[positive as usize] = GONE;
+            self.values[negated(positive) as usize] = GONE;
+        }
+    }
+
+    pub fn is_eliminated(&self, literal: u32) -> Option<bool> {
+        Some(self.value(literal)? == GONE)
+    }
+
+    /// Goes back to the end of a level.
+    pub(crate) fn undo(&mut self, level: usize, order: &mut Order, phases: &mut Phases)
+        ensures { specs.Undone self.old level self.new }
+    {
+        if level >= self.starts.len() {
+            return;
+        }
+        let start = self.starts[level];
+        'unassign: while self.literals.len() > start {
+            let Some(literal) = self.literals.pop() else {
+                break;
+            };
+            self.values[literal as usize] = UNSET;
+            self.values[negated(literal) as usize] = UNSET;
+            phases.save(literal);
+            order.release(literal / 2);
+        }
+        self.starts.truncate(level);
+        self.done = start;
+    }
+
+    /// The value of each variable. Those without one get false.
+    pub fn model(&self) -> Vec<bool>
+        ensures { 2 * length result ≡ length self.now.values }
+        ensures agrees {
+            (literal : ℕ) → specs.value self.now.values literal ≡ 1 → is_true (given_by result) literal ≡ true
+        }
+    {
+        let mut model = Vec::new();
+        let mut i = 0;
+        'model: while i < self.values.len() {
+            model.push(self.values[i] == TRUE);
+            i += 2;
+        }
+        model
+    }
+}

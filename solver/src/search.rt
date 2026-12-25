@@ -1,0 +1,513 @@
+//! Conflict-driven clause learning (GRASP, Chaff, MiniSat).
+
+use crate::clauses::{clean, reduce};
+use crate::parity::solve_parities;
+use crate::probe::{Prober, try_simple};
+use crate::restarts::Restarts;
+use crate::simplify::Simplifier;
+use crate::symmetry::break_symmetries;
+use crate::vivify::{Kind, Vivifier};
+use engine::notes::is_original;
+use engine::{Engine, Finish, Lesson, Outcome, Parts};
+use kernel::{Full, Kernel};
+
+ghost { from Rattle.formula.specs use Unsatisfiable };
+ghost { from Rattle.engine.specs use IsFalse, State };
+ghost { from Rattle.engine.types use Full, Learned, Refuted };
+ghost { from Rattle.kernel.specs use IsFull };
+
+const FIRST_REDUCTION: u64 = 2000;
+const REDUCTION_STEP: u64 = 300;
+/// Looking for failed literals may take this share of the work since the last time, and some more.
+const PROBING_SHARE: u64 = 20;
+/// How much work goes into literals that symmetries may rule out.
+const DOUBTFUL_WORK: u64 = 50_000_000;
+const PROBING_WORK: u64 = 1_000_000;
+/// Learned clauses with at most this glue may be worth telling other workers. How many are told is up to them.
+const SHARED_GLUE: u32 = 10;
+/// The same for shortening learned clauses. Original ones get a quarter of that.
+const VIVIFYING_SHARE: u64 = 10;
+
+/// How far the search is.
+#[derive(Drop)]
+pub enum Progress<'a> {
+    /// A model of the formula.
+    Model(Vec<bool>),
+    /// The formula has no model.
+    Refuted,
+    /// The memory for clauses is full.
+    OutOfRoom(Full),
+    /// The steps are used up, or a worker has to trade.
+    Paused(Engine<'a>),
+}
+
+/// What the search has done so far.
+#[derive(Clone, Copy)]
+pub struct Counts {
+    pub conflicts: u64,
+    pub decisions: u64,
+    /// Literals whose watches were visited.
+    pub propagations: u64,
+    /// Roughly how many cache lines were read. It says how far the search is, whatever the machine does.
+    pub work: u64,
+    pub eliminated: u64,
+    /// Literals that were found by trying their negations.
+    pub failed: u64,
+    pub shortened: u64,
+    pub substituted: u64,
+    /// Gates that were found to equal another one.
+    pub merged: u64,
+    /// Variables that stand for several literals.
+    pub added: u64,
+    /// Symmetries, and the clauses that break them.
+    pub symmetries: u64,
+    pub breaking: u64,
+    /// Parity constraints, and what is short and follows from them.
+    pub parities: u64,
+    pub solved: u64,
+}
+
+#[derive(Drop)]
+pub struct Search {
+    /// How many variables there are, with those that we added.
+    variables: u32,
+    restarts: Restarts,
+    simplifier: Simplifier,
+    prober: Prober,
+    vivifier: Vivifier,
+    until_reduction: u64,
+    reduction: u64,
+    /// Whether there was a conflict since it last went back without one.
+    may_restart: bool,
+    /// The work that wasn't for the search itself. It doesn't count for the turns of the two modes.
+    tidied: u64,
+    /// The work when we last looked for failed literals, and when we last shortened clauses.
+    probed: u64,
+    vivified: u64,
+    /// How much work went into symmetries. That buys no other simplification.
+    broken: u64,
+    /// Whether it works with others on clauses that an earlier search has simplified.
+    is_worker: bool,
+    /// Learned clauses that may be worth telling, by `share_rank`, and how many of the fixed literals the others
+    /// know.
+    best: Vec<u64>,
+    told: usize,
+    pub counts: Counts,
+    ghost alone: { is_worker ≡ false → length best ≡ 0 },
+}
+
+impl Search {
+    /// For a kernel that has only the original clauses.
+    pub fn new(variables: u32) -> Search
+        ensures {
+            (result.reduction ≡ 1700) × (result.until_reduction ≡ 0) × (result.is_worker ≡ false)
+        }
+    {
+        Search {
+            variables,
+            restarts: Restarts::new(),
+            simplifier: Simplifier::new(variables),
+            prober: Prober::new(variables),
+            vivifier: Vivifier::new(variables),
+            until_reduction: 0,
+            reduction: FIRST_REDUCTION - REDUCTION_STEP,
+            may_restart: false,
+            tidied: 0,
+            probed: 0,
+            vivified: 0,
+            broken: 0,
+            is_worker: false,
+            best: Vec::new(),
+            told: 0,
+            counts: Counts { conflicts: 0, decisions: 0, propagations: 0, work: 0, eliminated: 0, failed: 0, shortened: 0, substituted: 0, merged: 0, added: 0, symmetries: 0, breaking: 0, parities: 0, solved: 0 },
+        }
+    }
+
+    /// The search of the worker with this number, which goes on from here. The numbers give different styles, and 0
+    /// the same as this one.
+    pub fn for_worker(&self, number: u32) -> Search
+        ensures { (result.reduction ≡ self.now.reduction) × (result.until_reduction ≡ self.now.until_reduction) }
+    {
+        let mut search = Search {
+            variables: self.variables,
+            restarts: self.restarts.clone(),
+            simplifier: self.simplifier.for_worker(self.variables),
+            prober: Prober::new(self.variables),
+            vivifier: Vivifier::new(self.variables),
+            until_reduction: self.until_reduction,
+            reduction: self.reduction,
+            may_restart: false,
+            tidied: self.tidied,
+            probed: self.probed,
+            vivified: self.vivified,
+            broken: self.broken,
+            is_worker: true,
+            best: Vec::new(),
+            told: 0,
+            counts: self.counts,
+        };
+        if let Some(is_calm) = mode_of(number) {
+            search.restarts.stay(is_calm);
+        }
+        search
+    }
+
+    /// Searches on for this many conflicts and decisions. A worker also stops when it has to trade. The potential
+    /// goes down until then, whatever `slack` the pace has.
+    pub fn advance<'a>(&mut self, mut engine: Engine<'a>, steps: u64) -> Progress<'a>
+        ensures { specs.IsOnTrack engine.problem result }
+        ensures worker { self.new.is_worker ≡ self.old.is_worker }
+        ensures goes_on {
+            (slack : ℕ) (next : State) → result ≡ types.Paused next → specs.Paced slack self.old engine
+              → specs.Paced slack self.new next
+                × (specs.potential slack self.new next ≤ specs.potential slack self.old engine)
+                × (0 < steps
+                    → (specs.potential slack self.new next < specs.potential slack self.old engine)
+                      ⊎ specs.HasToTrade self.new)
+        }
+    {
+        let mut left = steps;
+        'search: while left > 0 {
+            left -= 1;
+            let start = engine.trail().done();
+            let outcome = engine.propagate();
+            self.counts.work = engine.work();
+            let visited = engine.trail().done().wrapping_sub(start) as u64;
+            self.counts.propagations = self.counts.propagations.wrapping_add(visited);
+            let conflict = if let Outcome::Conflict(clause) = outcome {
+                clause
+            } else if self.until_reduction == 0 {
+                if self.has_to_trade() {
+                    break;
+                }
+                let before = engine.work();
+                engine.facts();
+                let Some(tidied) = self.tidy(engine) else {
+                    return Progress::Refuted;
+                };
+                engine = tidied;
+                engine.facts();
+                self.tidied = self.tidied.wrapping_add(engine.work().wrapping_sub(before));
+                continue;
+            } else {
+                self.restart(&mut engine);
+                self.counts.decisions = self.counts.decisions.wrapping_add(1);
+                if engine.decide_next() {
+                    continue;
+                }
+                match engine.finish() {
+                    Finish::Model(values) => return Progress::Model(values),
+                    Finish::Decided => continue,
+                    Finish::Missed(clause) => clause,
+                }
+            };
+            self.counts.conflicts = self.counts.conflicts.wrapping_add(1);
+            match self.learn(&mut engine, conflict) {
+                Lesson::Learned(_) => {}
+                Lesson::Refuted => return Progress::Refuted,
+                Lesson::Full(clause) => return Progress::OutOfRoom(engine.give_up(clause)),
+            }
+        }
+        Progress::Paused(engine)
+    }
+
+    /// Goes back if it is time for that.
+    #[inline]
+    fn restart(&mut self, engine: &mut Engine<'_>)
+        ensures { (engine.new.problem ≡ engine.old.problem) × (engine.new.memory ≡ engine.old.memory) }
+        ensures pace {
+            (self.new.reduction ≡ self.old.reduction) × (self.new.until_reduction ≡ self.old.until_reduction)
+              × (length self.new.best ≡ length self.old.best) × (self.new.is_worker ≡ self.old.is_worker)
+        }
+        ensures falls {
+            (slack : ℕ) → specs.potential slack self.new engine.new ≤ specs.potential slack self.old engine.old
+        }
+    {
+        engine.facts();
+        if !self.may_restart {
+            return;
+        }
+        if self.restarts.change_mode(engine.work().wrapping_sub(self.tidied)) {
+            self.may_restart = false;
+            engine.undo(0);
+            engine.change_mode();
+        } else if self.restarts.is_due() {
+            self.may_restart = false;
+            engine.restart();
+        }
+        engine.facts();
+    }
+
+    /// Learns a clause from the conflict, goes back, and assigns its literal.
+    pub fn learn(&mut self, engine: &mut Engine<'_>, conflict: u32) -> Lesson
+        requires { IsFalse engine.old.memory engine.old.values conflict }
+        ensures { engine.new.problem ≡ engine.old.problem }
+        ensures worker { self.new.is_worker ≡ self.old.is_worker }
+        ensures learned {
+            (slack : ℕ) (it : _) → result ≡ Learned it → specs.Paced slack self.old engine.old
+              → specs.Paced slack self.new engine.new
+                × (specs.potential slack self.new engine.new + 2 ^ 32 ≤ specs.potential slack self.old engine.old)
+        }
+        ensures refuted { result ≡ Refuted → Unsatisfiable engine.old.problem.clauses }
+        ensures full { (it : _) → result ≡ Full it → IsFull engine.new.memory it }
+    {
+        engine.facts();
+        engine.record();
+        let lesson = engine.learn(conflict);
+        let Lesson::Learned(learned) = lesson else {
+            return lesson;
+        };
+        self.may_restart = true;
+        self.restarts.count(learned.glue);
+        if self.is_worker && learned.level > 0 && learned.glue <= SHARED_GLUE {
+            let len = match engine.kernel().clause(learned.clause) {
+                Some(literals) => literals.len(),
+                None => 0,
+            };
+            self.best.push(share_rank(learned.glue, len, learned.clause));
+        }
+        engine.count_conflict();
+        engine.facts();
+        self.until_reduction = self.until_reduction.saturating_sub(1);
+        Lesson::Learned(learned)
+    }
+
+    /// Whether the clauses to tell are about to be moved or removed.
+    pub fn has_to_trade(&self) -> bool
+        ensures { result ≡ true → specs.HasToTrade self.now }
+        ensures not { result ≡ false → specs.HasToTrade self.now → ⊥ }
+    {
+        self.until_reduction == 0 && self.best.len() > 0
+    }
+
+    /// Whether it makes sense to trade now.
+    pub fn may_trade(&self) -> bool
+        ensures { result ≡ true → specs.MayTrade self.now }
+        ensures not { result ≡ false → specs.MayTrade self.now → ⊥ }
+    {
+        self.may_restart || self.best.len() > 0
+    }
+
+    /// The clauses that may be worth telling, with the best first. The lower half of each number is a place.
+    pub fn best_clauses(&mut self) -> &[u64]
+        ensures { specs.SamePace self.old self.new }
+    {
+        self.best.sort_unstable();
+        &self.best
+    }
+
+    /// After going back: the fixed literals that the others may not know.
+    pub fn new_literals<'b>(&self, engine: &'b Engine<'_>) -> &'b [u32] {
+        let literals = engine.trail().literals();
+        if self.told <= literals.len() { &literals[self.told..] } else { &[] }
+    }
+
+    /// Notes that it has told and heard all, for which it went back.
+    pub fn has_traded(&mut self, engine: &Engine<'_>)
+        ensures {
+            (self.new.reduction ≡ self.old.reduction) × (self.new.until_reduction ≡ self.old.until_reduction)
+              × (self.new.may_restart ≡ false) × (length self.new.best ≡ 0)
+              × (self.new.is_worker ≡ self.old.is_worker)
+        }
+    {
+        self.best.clear();
+        self.told = engine.trail().literals().len();
+        self.may_restart = false;
+    }
+
+    /// Removes and shortens clauses. `None` if the formula has no model.
+    fn tidy<'a>(&mut self, engine: Engine<'a>) -> Option<Engine<'a>>
+        ensures { (it : _) → result ≡ Some it → it.problem ≡ engine.problem }
+        ensures refuted { result ≡ None → Unsatisfiable engine.problem.clauses }
+        ensures rounds {
+            (self.old.reduction + 300 < 2 ^ 64 → self.new.reduction ≡ self.old.reduction + 300)
+              × (self.new.until_reduction ≡ self.new.reduction)
+              × (self.new.is_worker ≡ self.old.is_worker)
+        }
+    {
+        self.reduction = self.reduction.saturating_add(REDUCTION_STEP);
+        self.until_reduction = self.reduction;
+        let (mut kernel, mut parts) = engine.open();
+        // What fails here is left out, as the next engine relies on nothing.
+        reduce(&mut kernel);
+        clean(&mut kernel, self.variables);
+        if self.counts.work == 0 && !self.is_worker {
+            (kernel, parts) = self.break_symmetries(kernel, parts)?;
+        }
+        let is_simplified = self.simplifier.is_due(self.counts.conflicts);
+        if is_simplified {
+            (kernel, parts) = self.simplify(kernel, parts)?;
+        }
+        kernel.compact();
+        let mut engine = Engine::begin(kernel, parts)?;
+        if self.counts.conflicts == 0 && try_simple(&mut engine, self.variables) {
+            return Some(engine);
+        }
+        if is_simplified {
+            engine = self.probe(engine)?;
+        }
+        self.vivify(engine)
+    }
+
+    /// `None` if the formula has no model, as for all that follow.
+    fn simplify<'a>(&mut self, mut kernel: Kernel<'a>, mut parts: Parts) -> Option<(Kernel<'a>, Parts)>
+        ensures { (it : _) → result ≡ Some it → it.0.problem ≡ kernel.problem }
+        ensures refuted { result ≡ None → Unsatisfiable kernel.problem.clauses }
+        ensures pace { specs.SamePace self.old self.new }
+    {
+        let counted = parts.work().wrapping_sub(self.broken);
+        let simplified =
+            self.simplifier.run(&mut kernel, &mut parts.trail, self.variables, self.counts.conflicts, counted);
+        self.counts.eliminated = self.simplifier.eliminated();
+        self.counts.substituted = self.simplifier.substituted();
+        self.counts.merged = self.simplifier.merged;
+        self.counts.added = self.simplifier.added();
+        if let Some(simplified) = simplified {
+            parts.add_work(simplified.work);
+            if let Outcome::Conflict(clause) = simplified.outcome {
+                if kernel.refutes(clause) {
+                    return None;
+                }
+            }
+        }
+        kernel.facts();
+        self.variables = (kernel.literals() / 2) as u32;
+        self.prober.fit(self.variables);
+        self.vivifier.fit(self.variables);
+        clean(&mut kernel, self.variables);
+        Some((kernel, parts))
+    }
+
+    /// Looks for failed literals.
+    fn probe<'a>(&mut self, mut engine: Engine<'a>) -> Option<Engine<'a>>
+        ensures { (it : _) → result ≡ Some it → it.problem ≡ engine.problem }
+        ensures refuted { result ≡ None → Unsatisfiable engine.problem.clauses }
+        ensures pace { specs.SamePace self.old self.new }
+    {
+        let work = engine.work();
+        let limit = work.wrapping_add(work.wrapping_sub(self.probed) / PROBING_SHARE).wrapping_add(PROBING_WORK);
+        let outcome = self.prober.probe(&mut engine, self.variables, limit);
+        self.probed = engine.work();
+        self.counts.failed = self.prober.failed;
+        if let Some(Outcome::Conflict(clause)) = outcome {
+            return go_on(engine, clause);
+        }
+        Some(engine)
+    }
+
+    /// This only makes sense once, before the search learns clauses.
+    fn break_symmetries<'a>(&mut self, kernel: Kernel<'a>, parts: Parts) -> Option<(Kernel<'a>, Parts)>
+        ensures { (it : _) → result ≡ Some it → it.0.problem ≡ kernel.problem }
+        ensures refuted { result ≡ None → Unsatisfiable kernel.problem.clauses }
+        ensures pace { specs.SamePace self.old self.new }
+    {
+        // Units first, since they may take away what isn't symmetric.
+        let (mut kernel, mut parts) = Engine::begin(kernel, parts)?.open();
+        clean(&mut kernel, self.variables);
+        kernel.compact();
+        if let Some(broken) = break_symmetries(&mut kernel, self.variables) {
+            parts.add_work(broken.work);
+            self.counts.symmetries = broken.symmetries;
+            self.counts.breaking = broken.clauses;
+            if broken.clauses > 0 {
+                (kernel, parts) = self.try_doubtful(Engine::begin(kernel, parts)?, &broken.doubtful)?.open();
+                clean(&mut kernel, self.variables);
+                kernel.compact();
+            }
+            // Afterwards, since the new clauses may not be symmetric.
+            (kernel, parts) = self.solve_parities(kernel, parts)?;
+        }
+        Some((kernel, parts))
+    }
+
+    /// Adds what is short and follows from the parity constraints. The work so far buys no other simplification.
+    fn solve_parities<'a>(&mut self, mut kernel: Kernel<'a>, mut parts: Parts) -> Option<(Kernel<'a>, Parts)>
+        ensures { (it : _) → result ≡ Some it → it.0.problem ≡ kernel.problem }
+        ensures refuted { result ≡ None → Unsatisfiable kernel.problem.clauses }
+        ensures pace { specs.SamePace self.old self.new }
+    {
+        if let Some(solved) = solve_parities(&mut kernel, self.variables) {
+            parts.add_work(solved.work);
+            self.counts.parities = solved.constraints;
+            self.counts.solved = solved.short;
+            if solved.short > 0 {
+                (kernel, parts) = Engine::begin(kernel, parts)?.open();
+            }
+        }
+        self.broken = parts.work();
+        self.probed = parts.work();
+        self.vivified = parts.work();
+        clean(&mut kernel, self.variables);
+        Some((kernel, parts))
+    }
+
+    /// Tries literals that the new clauses may rule out, before other simplifications change those clauses.
+    fn try_doubtful<'a>(&mut self, mut engine: Engine<'a>, doubtful: &[u32]) -> Option<Engine<'a>>
+        ensures { (it : _) → result ≡ Some it → it.problem ≡ engine.problem }
+        ensures refuted { result ≡ None → Unsatisfiable engine.problem.clauses }
+        ensures pace { specs.SamePace self.old self.new }
+    {
+        let limit = engine.work().wrapping_add(DOUBTFUL_WORK);
+        'doubtful: for &literal in doubtful {
+            if engine.work() >= limit {
+                break;
+            }
+            if let Outcome::Conflict(clause) = self.prober.assume(&mut engine, literal) {
+                return go_on(engine, clause);
+            }
+        }
+        Some(engine)
+    }
+
+    fn vivify<'a>(&mut self, mut engine: Engine<'a>) -> Option<Engine<'a>>
+        ensures { (it : _) → result ≡ Some it → it.problem ≡ engine.problem }
+        ensures refuted { result ≡ None → Unsatisfiable engine.problem.clauses }
+        ensures pace { specs.SamePace self.old self.new }
+    {
+        let share = engine.work().wrapping_sub(self.vivified) / VIVIFYING_SHARE;
+        for kind in [Kind::Learned, Kind::Original] {
+            let limit = engine.work().wrapping_add(match kind {
+                Kind::Learned => share,
+                Kind::Original => share / 4,
+            });
+            if let Outcome::Conflict(clause) = self.vivifier.run(&mut engine, kind, limit) {
+                return go_on(engine, clause);
+            }
+        }
+        self.vivified = engine.work();
+        self.counts.shortened = self.vivifier.shortened;
+        Some(engine)
+    }
+}
+
+/// After a simplification had a conflict. That refutes the formula, and if not, the search goes on.
+fn go_on<'a>(engine: Engine<'a>, conflict: u32) -> Option<Engine<'a>>
+    ensures { (it : _) → result ≡ Some it → it ≡ engine }
+    ensures refuted { result ≡ None → Unsatisfiable engine.problem.clauses }
+{
+    if engine.kernel().refutes(conflict) { None } else { Some(engine) }
+}
+
+/// The mode that the worker with this number stays in, if it does.
+pub fn mode_of(worker: u32) -> Option<bool> {
+    if worker % 3 == 0 { None } else { Some(worker % 3 == 1) }
+}
+
+/// The places of the learned clauses.
+pub fn spare_places(kernel: &Kernel<'_>) -> Vec<u32> {
+    let mut places = Vec::new();
+    let mut place = 0;
+    'places: while let Some(entry) = kernel.entry(place) {
+        if entry.is_clause && is_original(kernel, place) == Some(false) {
+            places.push(place);
+        }
+        place = entry.next;
+    }
+    places
+}
+
+/// Less glue ranks first, then fewer literals.
+fn share_rank(glue: u32, len: usize, place: u32) -> u64 {
+    let len = if len < 0xffff { len as u64 } else { 0xffff };
+    ((glue as u64 & 0xffff) << 48) | (len << 32) | place as u64
+}

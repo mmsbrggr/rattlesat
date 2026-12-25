@@ -1,0 +1,121 @@
+//! How workers share clauses. Each writes a batch now and then to a place of its own, and the others read it from
+//! there. A place is written once and then stays as it is, so nobody ever waits for a lock.
+
+use core::sync::SetOnce;
+use std::marker::{Brand, PhantomData};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+ghost { from Rattle.kernel.specs use AllEntailed, Entails };
+
+/// How many batches a worker may write.
+const BATCHES: usize = 1 << 14;
+
+/// Stands for the formula that all workers have in common.
+pub trait Common: Send + Sync {
+    ghost clauses: { List (List ℕ) };
+}
+
+impl Common for Brand {
+    ghost clauses = { [] };
+}
+
+/// Clauses that follow from the common formula.
+#[keyed_by(Common)]
+pub struct Batch<K: Common> {
+    clauses: Vec<Vec<u32>>,
+    of: PhantomData<K>,
+    ghost entailed: { AllEntailed K-Common.clauses clauses },
+}
+
+// These are written out, since a derived one would ask how to drop a `K`. The fields are dropped all the same.
+impl<K: Common> Drop for Batch<K> {
+    fn drop(&mut self) {}
+}
+
+impl<K: Common> Batch<K> {
+    pub fn new() -> Batch<K> {
+        Batch { clauses: Vec::new(), of: PhantomData }
+    }
+
+    pub fn len(&self) -> usize {
+        self.clauses.len()
+    }
+
+    pub fn push(&mut self, clause: &[u32])
+        requires { Entails K-Common.clauses clause.now }
+    {
+        let mut copy = Vec::new();
+        copy.extend_from_copies(clause);
+        self.clauses.push(copy);
+    }
+
+    pub fn get(&self, index: usize) -> Option<&[u32]>
+        ensures { (it : _) → result ≡ Some it → Entails K-Common.clauses it.now }
+        ensures there { (it : _) → result ≡ Some it → index < length self.now.clauses }
+    {
+        if index < self.clauses.len() { Some(&self.clauses[index]) } else { None }
+    }
+}
+
+#[keyed_by(Common)]
+pub struct Exchange<K: Common> {
+    /// The places of the first worker, then those of the second one, and so on.
+    batches: Vec<SetOnce<Batch<K>>>,
+    workers: u32,
+    /// Whether some worker has an answer.
+    is_done: AtomicBool,
+}
+
+impl<K: Common> Drop for Exchange<K> {
+    fn drop(&mut self) {}
+}
+
+impl<K: Common> Exchange<K> {
+    pub fn new(workers: u32) -> Exchange<K> {
+        let mut batches = Vec::new();
+        for _ in 0..workers {
+            for _ in 0..BATCHES {
+                batches.push(SetOnce::new());
+            }
+        }
+        Exchange { batches, workers, is_done: AtomicBool::new(false) }
+    }
+
+    pub fn workers(&self) -> u32 {
+        self.workers
+    }
+
+    /// The batch with this number of a worker, if it is there yet.
+    pub fn read(&self, worker: u32, number: usize) -> Option<&Batch<K>>
+        ensures { (it : _) → result ≡ Some it → number < 2 ^ 14 }
+    {
+        self.place(worker, number)?.get()
+    }
+
+    /// Says whether there was a place for it.
+    pub fn write(&self, worker: u32, number: usize, batch: Batch<K>) -> bool {
+        match self.place(worker, number) {
+            Some(place) => place.set(batch).is_ok(),
+            None => false,
+        }
+    }
+
+    fn place(&self, worker: u32, number: usize) -> Option<&SetOnce<Batch<K>>>
+        ensures { (it : _) → result ≡ Some it → number < 2 ^ 14 }
+    {
+        if number >= BATCHES {
+            return None;
+        }
+        let index = (worker as usize).checked_mul(BATCHES)?.checked_add(number)?;
+        if index < self.batches.len() { Some(&self.batches[index]) } else { None }
+    }
+
+    /// Tells the others to stop.
+    pub fn finish(&self) {
+        self.is_done.store(true, Ordering::Release);
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.is_done.load(Ordering::Acquire)
+    }
+}

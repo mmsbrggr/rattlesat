@@ -1,0 +1,27 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.rattlesat.crate.given use model_text-given, read_input-given, write_all-given
+from Rattle.rattlesat.specs use model_text as text_of_model, value_lines
+from Rattle.rattlesat.crate.proofs.Events use Reading
+from Rattle.std.specs.System.Io use WritesOn
+from RattleOwnership.References use MutValue
+from RattleGenerated.Prelude use List, length, ℕ, ◌+◌, ◌++◌, ◌≡◌
+
+abbrev pub read_input {𝓁} : read_input-given {𝓁, _}
+read_input = record { loop-count = λ now. Reading now.io.now now.input }
+
+abbrev pub write_all {𝓁} : write_all-given {𝓁, _}
+write_all = record {
+  loop-rest = λ now. WritesOn now.args.file now.args.text.now now.io.old now.io.now now.rest.now;
+}
+
+abbrev pub model_text {𝓁} : model_text-given {𝓁, _}
+model_text = record {
+  loop-value = λ now.
+      (now.text ++ value_lines now.number now.value-iterator ≡ text_of_model now.values.now)
+      × (now.number + length now.value-iterator ≡ length now.values.now + 1);
+}
+
+abbrev pub push_decimal-size : MutValue (List ℕ) → ℕ → ℕ
+push_decimal-size _ n = n

@@ -1,0 +1,132 @@
+//! Reads the DIMACS format. `specs/Dimacs.antt` says what it is.
+
+use crate::text::{natural, next_word};
+
+ghost { from Rattle.formula.specs.Dimacs use clauses_after, item, parse, with_header, without_comments };
+ghost { from Rattle.formula.specs.Dimacs use Formula as FormulaOf };
+ghost { from Rattle.formula.specs.Text use words };
+
+#[derive(Drop)]
+pub struct Formula {
+    pub variables: u32,
+    pub clauses: Vec<Vec<u32>>,
+}
+
+/// So that each literal fits in a `u32`.
+const MOST_VARIABLES: u32 = 1 << 30;
+
+#[derive(Clone, Copy)]
+pub enum Place {
+    LineStart,
+    InLine,
+    InComment,
+}
+
+#[derive(Clone, Copy)]
+pub enum Item {
+    End,
+    Literal(u32),
+}
+
+/// `None` if the text isn't a formula, or is too large.
+#[total]
+pub fn read(text: &[u8]) -> Option<Formula>
+    ensures small { (it : types.dimacs-Formula) → result ≡ Some it → it.variables ≤ 2 ^ 30 }
+    ensures in_range { (it : types.dimacs-Formula) → result ≡ Some it → specs.InRange it.variables it.clauses }
+    ensures right {
+        (it : types.dimacs-Formula) → result ≡ Some it
+          → parse text.now ≡ Some (record { variables = it.variables; clauses = it.clauses })
+    }
+    ensures complete {
+        result ≡ None → (it : FormulaOf) → parse text.now ≡ Some it
+          → (2 ^ 30 < it.variables) ⊎ (2 ^ 32 ≤ length it.clauses)
+    }
+{
+    let text = uncommented(text);
+    let mut rest = text.as_slice();
+    if next_word(&mut rest) != b"p" {
+        return None;
+    }
+    if next_word(&mut rest) != b"cnf" {
+        return None;
+    }
+    let variables = natural(next_word(&mut rest))?;
+    let count = natural(next_word(&mut rest))?;
+    if variables > MOST_VARIABLES {
+        return None;
+    }
+    let clauses = clauses(variables, rest)?;
+    if clauses.len() != count as usize {
+        return None;
+    }
+    Some(Formula { variables, clauses })
+}
+
+#[total]
+fn uncommented(text: &[u8]) -> Vec<u8>
+    ensures { result ≡ without_comments types.LineStart text.now }
+{
+    let mut kept = Vec::new();
+    let mut place = Place::LineStart;
+    for &byte in text {
+        let is_kept = match place {
+            Place::LineStart => byte != b'c',
+            Place::InLine => true,
+            Place::InComment => false,
+        };
+        if is_kept {
+            kept.push(byte);
+        }
+        place = if byte == b'\n' {
+            Place::LineStart
+        } else if is_kept {
+            Place::InLine
+        } else {
+            Place::InComment
+        };
+    }
+    kept
+}
+
+#[total]
+fn clauses(variables: u32, mut text: &[u8]) -> Option<Vec<Vec<u32>>>
+    requires { variables ≤ 2 ^ 30 }
+    ensures {
+        clauses_after variables [] (words text.now) ≡ result
+    }
+{
+    let mut clauses = Vec::new();
+    let mut clause = Vec::new();
+    'words: loop {
+        let word = next_word(&mut text);
+        if word.len() == 0 {
+            return if clause.len() == 0 { Some(clauses) } else { None };
+        }
+        match read_item(variables, word)? {
+            Item::End => {
+                clauses.push(clause);
+                clause = Vec::new();
+            }
+            Item::Literal(literal) => clause.push(literal),
+        }
+    }
+}
+
+#[total]
+fn read_item(variables: u32, word: &[u8]) -> Option<Item>
+    requires { variables ≤ 2 ^ 30 }
+    ensures { item variables word.now ≡ result }
+{
+    let (sign, digits) = match word {
+        [b'-', rest @ ..] => (1, rest),
+        _ => (0, word),
+    };
+    let number = natural(digits)?;
+    if number == 0 {
+        return Some(Item::End);
+    }
+    if number > variables {
+        return None;
+    }
+    Some(Item::Literal(2 * (number - 1) + sign))
+}

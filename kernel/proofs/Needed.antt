@@ -1,0 +1,97 @@
+-- Which clauses are needed after a change of the memory. None of it cites a goal.
+
+from RattleGenerated.Prelude use bit_and, bit_or, ◌/◌, ◌^◌
+from native.Bits use
+    bit_and-div-two-pow, bit_and-two-pow-sub-one, bit_and-zero, bit_or-div-two-pow, bit_or-zero
+from Prim.Native.Nat use suc, zero
+from Rattle.kernel.crate.proofs.Memory use below_or, literals_length, literals_same
+from Rattle.kernel.specs use Contains, Everywhere, Shaped, end_of, literals_at, mark, word
+from Rattle.kernel.specs.Back use Extended, IsNeeded, block, spare
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌,
+    ◌≤◌, ◌⊎◌
+from native.List use
+    drop, drop_left, get_or, get_or-append, get_or-append_right, get_or-eq_default, length-append, take-length
+from std.List use append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Something new at the end
+
+pub same_word : (before rest : List ℕ) (at : ℕ) → at < length before → word (before ++ rest) at ≡ word before at
+same_word before rest at within = get_or-append before rest 0 at within
+
+-- A place with a mark is in the memory.
+pub marked_within : (memory : List ℕ) (at : ℕ) → mark ≤ word memory at → at < length memory
+marked_within memory at marked = elim (below_or at (length memory)) [
+  | inl within ↦ within
+  | inr past ↦ let none = get_or-eq_default memory 0 past in absurd (omega only (none, marked))
+]
+
+-- An old clause is still the same.
+pub same_literals : (before rest : List ℕ) (at : ℕ)
+    → Shaped before → Shaped (before ++ rest) → mark ≤ word before at
+    → literals_at (before ++ rest) at ≡ literals_at before at
+unfolding Shaped
+same_literals before rest at shaped shaped_after marked =
+    let within = marked_within before at marked in
+    let ends = (shaped at marked).0 in
+    sym (literals_same before (before ++ rest) at shaped shaped_after marked (sym (same_word before rest at within))
+      λ later above below. sym (same_word before rest later (omega only (below, ends))))
+
+pub still_needed : (before rest : List ℕ) (at : ℕ)
+    → Shaped before → IsNeeded before at → IsNeeded (before ++ rest) at
+unfolding Shaped
+still_needed before rest at shaped (marked, needed) =
+    let within = marked_within before at marked in
+    let ends = (shaped at marked).0 in
+    let first = same_word before rest at within in
+    let second = same_word before rest (at + 1) (omega only ends) in
+    (omega only (first, marked), omega only (second, needed))
+
+-- ---- The new clause itself
+
+pub block_first : (before : List ℕ) (note : ℕ) (clause : List ℕ)
+    → word (before ++ block note clause) (length before) ≡ mark + length clause
+block_first before note clause =
+    let none : length before - length before ≡ 0 = omega only in
+    get_or-append_right before (block note clause) 0 (length before) (omega only) ∙ ap (word (block note clause)) none
+
+pub block_second : (before : List ℕ) (note : ℕ) (clause : List ℕ)
+    → word (before ++ block note clause) (length before + 1) ≡ note * 65536
+block_second before note clause =
+    let one : length before + 1 - length before ≡ 1 = omega only in
+    get_or-append_right before (block note clause) 0 (length before + 1) (omega only) ∙ ap (word (block note clause)) one
+
+pub block_literals : (before : List ℕ) (note : ℕ) (clause : List ℕ)
+    → literals_at (before ++ block note clause) (length before) ≡ clause
+block_literals before note clause =
+    let head = [ mark + length clause, note * 65536 ] in
+    let split : before ++ block note clause ≡ (before ++ head) ++ clause = sym (append_assoc before head clause) in
+    let size : length (before ++ head) ≡ length before + 2 = length-append before head in
+    let count : word (before ++ block note clause) (length before) - mark ≡ length clause =
+      omega only (block_first before note clause) in
+    ap (λ it. take it (drop (length before + 2) (before ++ block note clause))) count
+    ∙ ap (λ it. take (length clause) (drop (length before + 2) it)) split
+    ∙ ap (λ it. take (length clause) (drop it ((before ++ head) ++ clause))) (sym size)
+    ∙ ap (take (length clause)) (drop_left (before ++ head) clause)
+    ∙ take-length clause
+
+pub block_needed : (before : List ℕ) (note : ℕ) (clause : List ℕ)
+    → note < 8 → IsNeeded (before ++ block note clause) (length before)
+block_needed before note clause small =
+    (omega only (block_first before note clause), omega only (block_second before note clause, small))
+
+-- Only the lower half of the second word changes when the search looks further on.
+pub kept_note : (word place : ℕ) → word < 2 ^ 32
+    → bit_or (bit_and word (2 ^ 32 - 1 - 65535)) (bit_and place 65535) / 65536 ≡ word / 65536
+kept_note word place small =
+    bit_or-div-two-pow 16 (bit_and word (2 ^ 32 - 1 - 65535)) (bit_and place 65535)
+    ∙ ap (λ it. bit_or it (bit_and place 65535 / 2 ^ 16)) upper
+    ∙ ap (bit_or (word / 2 ^ 16)) lower
+    ∙ bit_or-zero (word / 2 ^ 16)
+  where
+    upper : bit_and word (2 ^ 32 - 1 - 65535) / 2 ^ 16 ≡ word / 2 ^ 16
+    upper =
+      bit_and-div-two-pow 16 word (2 ^ 32 - 1 - 65535) ∙ bit_and-two-pow-sub-one 16 (word / 2 ^ 16) ∙ omega only small
+    lower : bit_and place 65535 / 2 ^ 16 ≡ 0
+    lower = bit_and-div-two-pow 16 place 65535 ∙ bit_and-zero (place / 2 ^ 16)

@@ -1,0 +1,486 @@
+-- A model of what is left after a variable was eliminated can be repaired into one of what was there before.
+-- None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.formula.specs use is_true, satisfies, satisfies_clause
+from Rattle.kernel.crate.proofs.Logic use negated_true, satisfied_by, true_literal
+from Rattle.kernel.crate.proofs.Needed use marked_within, same_literals, still_needed
+from Rattle.kernel.specs use Contains, Everywhere, Shaped, below, literals_at, negated
+from Rattle.kernel.specs.Back use
+    AllBelow, AreAll, Defines, Extended, FalseBut, Fits, FitsFrom, Fixes, IsNeeded, NoneEmpty, Resolved, Returns,
+    Thinned, TrueBut, rebuilt, repaired, saved, stacked, with_true
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, eqb, false, inl, inr, length, ltb, not, refl, true, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌∷◌,
+    ◌≡◌, ◌≢◌, ◌⊎◌
+from native.Bits use bit_xor-zero, bit_xor_step
+from native.List use get_elem?, get_or
+from std.Path use ap, subst, sym, ◌∙◌
+
+decided : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
+decided true = inl refl
+decided false = inr refl
+
+never_both : {it : Bool} → it ≡ true → it ≡ false → ⊥
+never_both one other = absurd (grind only (one, other))
+
+-- What holds for the first item and for the others.
+pub first_and : {A : Type 0} (Holds : A → Type 0) (first : A) (rest : List A)
+    → Holds first → ((it : A) → Contains it rest → Holds it) → (it : A) → Contains it (first ∷ rest) → Holds it
+first_and Holds first _ here _ it (zero, found) = let same : first ≡ it = cc in subst Holds same here
+first_and _ _ _ _ others it (suc at, found) = others it (at, found)
+
+-- ---- The literals of one variable
+
+negated_is : (literal : ℕ) → negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2
+negated_is literal = bit_xor_step literal 1 ∙ ap (λ it. it * 2 + (literal % 2 + 1) % 2) (bit_xor-zero (literal / 2))
+
+pub negated_half : (literal : ℕ) → negated literal / 2 ≡ literal / 2
+negated_half literal = omega only (negated_is literal)
+
+-- A variable has only two literals.
+pub same_variable : (one other : ℕ) → one / 2 ≡ other / 2 → (one ≡ other) ⊎ (one ≡ negated other)
+same_variable one other same = omega only (negated_is other, same)
+
+-- They differ at most in this variable.
+abbrev pub Near : (variable : ℕ) (one other : ℕ → Bool) → Type 0
+Near variable one other = (it : ℕ) → it ≢ variable → one it ≡ other it
+
+pub near_literal : (variable : ℕ) (one other : ℕ → Bool) (literal : ℕ)
+    → Near variable one other → literal / 2 ≢ variable → is_true one literal ≡ is_true other literal
+near_literal _ _ _ literal near differs =
+    ap (λ it. cond (eqb (literal % 2) 0) it (not it)) (near (literal / 2) differs)
+
+pub with_true_near : (literal : ℕ) (assignment : ℕ → Bool)
+    → Near (literal / 2) (with_true literal assignment) assignment
+with_true_near literal assignment it differs = grind only differs
+
+pub with_true_is : (literal : ℕ) (assignment : ℕ → Bool) → is_true (with_true literal assignment) literal ≡ true
+with_true_is literal assignment = let same : literal / 2 ≡ literal / 2 = refl in grind only same
+
+-- ---- Clauses without the variable
+
+pub true_but_near : (variable : ℕ) (one other : ℕ → Bool) (clause : List ℕ)
+    → Near variable one other → TrueBut other variable clause → TrueBut one variable clause
+true_but_near variable one other _ near (literal, within, differs, holds) =
+    (literal, within, differs, near_literal variable one other literal near differs ∙ holds)
+
+pub false_but_near : (variable : ℕ) (one other : ℕ → Bool) (clause : List ℕ)
+    → Near variable one other → FalseBut other variable clause → FalseBut one variable clause
+false_but_near variable one other _ near fails literal within differs =
+    near_literal variable one other literal near differs ∙ fails literal within differs
+
+pub true_but_satisfies : (assignment : ℕ → Bool) (variable : ℕ) (clause : List ℕ)
+    → TrueBut assignment variable clause → satisfies_clause assignment clause ≡ true
+true_but_satisfies assignment _ clause (literal, (at, is), _, holds) =
+    satisfied_by assignment clause at literal is holds
+
+pub not_both : (assignment : ℕ → Bool) (variable : ℕ) (clause : List ℕ)
+    → TrueBut assignment variable clause → FalseBut assignment variable clause → ⊥
+not_both _ _ _ (literal, within, differs, holds) fails = never_both holds (fails literal within differs)
+
+pub false_literal : (assignment : ℕ → Bool) (clause : List ℕ) (literal : ℕ)
+    → satisfies_clause assignment clause ≡ false → Contains literal clause → is_true assignment literal ≡ false
+false_literal assignment clause literal fails (at, is) = elim (decided (is_true assignment literal)) [
+  | inl holds ↦ absurd (never_both (satisfied_by assignment clause at literal is holds) fails)
+  | inr never ↦ never
+]
+
+-- A true literal of the clause is one of the variable's two, or another one.
+pub which_true : (assignment : ℕ → Bool) (literal : ℕ) (clause : List ℕ)
+    → satisfies_clause assignment clause ≡ true
+    → ((is_true assignment literal ≡ true) × Contains literal clause)
+      ⊎ Contains (negated literal) clause
+      ⊎ TrueBut assignment (literal / 2) clause
+which_true assignment literal clause holds =
+    let (it, within, so) = true_literal assignment clause holds in
+    elim (same_or_not (it / 2) (literal / 2)) [
+      | inr differs ↦ inr (inr (it, within, differs, so))
+      | inl same ↦ elim (same_variable it literal same) [
+        | inl is ↦ inl (ap (is_true assignment) (sym is) ∙ so, subst (λ one. Contains one clause) is within)
+        | inr is ↦ inr (inl (subst (λ one. Contains one clause) is within))
+      ]
+    ]
+
+-- ---- The repairs
+
+pub repaired_first : (first : ℕ) (rest : List ℕ) (assignment : ℕ → Bool)
+    → ((satisfies_clause assignment (first ∷ rest) ≡ true) × (repaired (first ∷ rest) assignment ≡ assignment))
+      ⊎ ((satisfies_clause assignment (first ∷ rest) ≡ false)
+        × (repaired (first ∷ rest) assignment ≡ with_true first assignment))
+repaired_first first rest assignment = go (satisfies_clause assignment (first ∷ rest))
+  where
+    go : (holds : Bool)
+        → ((holds ≡ true) × (cond holds assignment (with_true first assignment) ≡ assignment))
+          ⊎ ((holds ≡ false) × (cond holds assignment (with_true first assignment) ≡ with_true first assignment))
+    go true = inl (refl, refl)
+    go false = inr (refl, refl)
+
+-- The entry with only the negated literal makes the literal false.
+pub starts_false : (literal : ℕ) (assignment : ℕ → Bool)
+    → Near (literal / 2) (repaired [ negated literal ] assignment) assignment
+      × (is_true (repaired [ negated literal ] assignment) literal ≡ false)
+starts_false literal assignment = elim (repaired_first (negated literal) [] assignment) [
+  | inl (holds, is) ↦
+    subst Good (sym is) (λ _ _. refl, opposite assignment (grind only holds))
+  | inr (_, is) ↦
+    subst Good (sym is)
+      (subst (λ half. Near half (with_true (negated literal) assignment) assignment) (negated_half literal)
+          (with_true_near (negated literal) assignment),
+        opposite (with_true (negated literal) assignment) (with_true_is (negated literal) assignment))
+]
+  where
+    Good : (ℕ → Bool) → Type 0
+    Good after = Near (literal / 2) after assignment × (is_true after literal ≡ false)
+
+    opposite : (after : ℕ → Bool) → is_true after (negated literal) ≡ true → is_true after literal ≡ false
+    opposite after holds = grind only (negated_true after literal, holds)
+
+-- If the clause with the literal in front is true, but the literal is false, the clause is true without the variable.
+true_without : (assignment : ℕ → Bool) (literal : ℕ) (clause : List ℕ)
+    → is_true assignment literal ≡ false
+    → satisfies_clause assignment (literal ∷ clause) ≡ true
+    → (Contains (negated literal) clause → ⊥)
+    → TrueBut assignment (literal / 2) clause
+true_without assignment literal clause fails holds apart =
+    let rest : satisfies_clause assignment clause ≡ true = grind only (fails, holds) in
+    elim (which_true assignment literal clause rest) [
+      | inl (so, _) ↦ absurd (never_both so fails)
+      | inr (inl opposite) ↦ absurd (apart opposite)
+      | inr (inr other) ↦ other
+    ]
+
+-- The repairs of the clauses at these places, the last one first.
+abbrev pub mended : (memory : List ℕ) (literal : ℕ) (places : List ℕ) (assignment : ℕ → Bool) → ℕ → Bool
+mended _ _ [] assignment = assignment
+mended memory literal (place ∷ rest) assignment =
+    repaired (literal ∷ literals_at memory place) (mended memory literal rest assignment)
+
+pub rebuilt_saved : (memory : List ℕ) (literal : ℕ) (places : List ℕ) (older : List (List ℕ)) (assignment : ℕ → Bool)
+    → rebuilt (saved memory literal places older) assignment ≡ rebuilt older (mended memory literal places assignment)
+rebuilt_saved _ _ [] _ _ = refl
+rebuilt_saved memory literal (place ∷ rest) older assignment =
+    rebuilt_saved memory literal rest ((literal ∷ literals_at memory place) ∷ older) assignment
+
+-- Only the literal's variable changed. The literal is true exactly if one of the clauses is false without it.
+abbrev pub Mends :
+    (memory : List ℕ) (literal : ℕ) (places : List ℕ) (before after : ℕ → Bool) → Type 0
+Mends memory literal places before after =
+    Near (literal / 2) after before
+    × (((is_true after literal ≡ true)
+        × (place : ℕ) × Contains place places × FalseBut before (literal / 2) (literals_at memory place))
+      ⊎ ((is_true after literal ≡ false)
+        × ((place : ℕ) → Contains place places → TrueBut before (literal / 2) (literals_at memory place))))
+
+pub mends : (memory : List ℕ) (literal : ℕ) (places : List ℕ) (assignment : ℕ → Bool)
+    → is_true assignment literal ≡ false
+    → ((place : ℕ) → Contains place places → Contains (negated literal) (literals_at memory place) → ⊥)
+    → Mends memory literal places assignment (mended memory literal places assignment)
+mends _ _ [] assignment fails _ = (λ _ _. refl, inr (fails, λ _ (_, never). absurd (grind only never)))
+mends memory literal (place ∷ rest) assignment fails apart =
+    let clause = literals_at memory place in
+    let now = mended memory literal rest assignment in
+    let (near, state) = mends memory literal rest assignment fails (λ it (at, is). apart it (suc at, is)) in
+    elim (repaired_first literal clause now) [
+      | inl (holds, is) ↦ subst (Mends memory literal (place ∷ rest) assignment) (sym is) (near, elim state [
+        | inl (so, it, (at, found), false_one) ↦ inl (so, it, (suc at, found), false_one)
+        | inr (never, others) ↦ inr (never, λ it (at, found).
+          first_and (λ one. TrueBut assignment (literal / 2) (literals_at memory one)) place rest
+            (true_but_near (literal / 2) assignment now clause (λ one differs. sym (near one differs))
+              (true_without now literal clause never holds (apart place (0, refl))))
+            others it (at, found))
+      ])
+      | inr (never, is) ↦ subst (Mends memory literal (place ∷ rest) assignment) (sym is)
+        (λ it differs. with_true_near literal now it differs ∙ near it differs,
+          inl (with_true_is literal now, place, (0, refl), λ it (at, found) differs.
+            sym (near_literal (literal / 2) now assignment it near differs)
+            ∙ false_literal now (literal ∷ clause) it never (suc at, found)))
+    ]
+
+-- ---- The new entries
+
+-- An entry is new or an old one.
+in_saved : (memory : List ℕ) (literal : ℕ) (places : List ℕ) (older : List (List ℕ)) (entry : List ℕ)
+    → Contains entry (saved memory literal places older)
+    → ((place : ℕ) × Contains place places × ((literal ∷ literals_at memory place) ≡ entry)) ⊎ Contains entry older
+in_saved _ _ [] _ _ within = inr within
+in_saved memory literal (place ∷ rest) older entry within =
+    elim (in_saved memory literal rest ((literal ∷ literals_at memory place) ∷ older) entry within) [
+      | inl (it, (at, found), is) ↦ inl (it, (suc at, found), is)
+      | inr (at, found) ↦ first at found
+    ]
+  where
+    first : (at : ℕ) → get_elem? ((literal ∷ literals_at memory place) ∷ older) at ≡ Some entry
+        → ((it : ℕ) × Contains it (place ∷ rest) × ((literal ∷ literals_at memory it) ≡ entry)) ⊎ Contains entry older
+    first zero found = inl (place, (0, refl), some_same found)
+      where
+        some_same : {one two : List ℕ} → Some one ≡ Some two → one ≡ two
+        some_same same = cc
+    first (suc at) found = inr (at, found)
+
+pub saved_below : (limit : ℕ) (memory : List ℕ) (literal : ℕ) (places : List ℕ) (older : List (List ℕ))
+    → literal < limit
+    → ((place : ℕ) → Contains place places → below limit (literals_at memory place) ≡ true)
+    → AllBelow limit older
+    → AllBelow limit (saved memory literal places older)
+saved_below limit memory literal places older small all before entry within =
+    elim (in_saved memory literal places older entry within) [
+      | inl (place, listed, is) ↦
+        let first : ltb literal limit ≡ true = grind only small in
+        sym (ap (below limit) is) ∙ grind only (first, all place listed)
+      | inr old ↦ before entry old
+    ]
+
+pub saved_not_empty : (memory : List ℕ) (literal : ℕ) (places : List ℕ) (older : List (List ℕ))
+    → NoneEmpty older
+    → NoneEmpty (saved memory literal places older)
+saved_not_empty memory literal places older before entry within =
+    elim (in_saved memory literal places older entry within) [
+      | inl (place, _, is) ↦ subst (λ it. 0 < length it) is (omega only)
+      | inr old ↦ before entry old
+    ]
+
+-- ---- What is left
+
+-- An old clause is still in the memory after others were added.
+pub still_there : (before middle : List ℕ) (at : ℕ)
+    → Shaped before → Shaped middle → Extended before middle → IsNeeded before at
+    → IsNeeded middle at × (literals_at middle at ≡ literals_at before at)
+still_there before middle at shaped shaped_middle (rest, is, _) needed =
+    subst (λ it. IsNeeded it at × (literals_at it at ≡ literals_at before at)) (sym is)
+      (still_needed before rest at shaped needed,
+        same_literals before rest at shaped (subst Shaped is shaped_middle) needed.0)
+
+-- A needed clause was removed, or it is true.
+pub removed_or_true : (middle thinner after with against : List ℕ) (is_fixed : List Bool)
+    (assignment : ℕ → Bool) (at : ℕ)
+    → Thinned middle with thinner
+    → Thinned thinner against after
+    → Fits assignment after is_fixed
+    → IsNeeded middle at
+    → Contains at with ⊎ Contains at against ⊎ (satisfies_clause assignment (literals_at middle at) ≡ true)
+removed_or_true _ _ _ _ _ _ assignment at (_, _, first, _, _) (_, _, second, _, _) (model, _) needed =
+    elim (first at needed) [
+      | inl gone ↦ inl gone
+      | inr (still, same) ↦ elim (second at still) [
+        | inl gone ↦ inr (inl gone)
+        | inr (left, alike) ↦ inr (inr (ap (satisfies_clause assignment) (sym (alike ∙ same)) ∙ model at left))
+      ]
+    ]
+
+-- If a clause with the literal is false without it, then those with its negation are true without it.
+pub others_true : (before : List ℕ) (is_fixed : List Bool) (literal : ℕ) (with against gate : List ℕ) (has_gate : Bool)
+    (assignment : ℕ → Bool)
+    → Fixes assignment is_fixed
+    → (has_gate ≡ true → Defines before is_fixed gate (literal / 2))
+    → (has_gate ≡ true → (at : ℕ) → Contains at gate → IsNeeded before at)
+    → ((at : ℕ) → IsNeeded before at
+        → Contains at with ⊎ Contains at against ⊎ TrueBut assignment (literal / 2) (literals_at before at))
+    → Resolved assignment before (literal / 2) with against gate has_gate
+    → (one other : ℕ) → Contains one with → Contains other against
+    → FalseBut assignment (literal / 2) (literals_at before one)
+    → TrueBut assignment (literal / 2) (literals_at before other)
+others_true before _ literal with against gate has_gate assignment fixed defines needed which resolved
+    one other in_with in_against fails =
+    elim (decided has_gate) [
+      | inr none ↦ second one other fails (resolved one other in_with in_against (inl none))
+      | inl some ↦
+        let (place, in_gate, _, false_one) = defines some assignment fixed in
+        elim (which place (needed some place in_gate)) [
+          | inl with_it ↦ second place other false_one (resolved place other with_it in_against (inr (inl in_gate)))
+          | inr (inl against_it) ↦
+            absurd (clash place false_one
+              (second one place fails (resolved one place in_with against_it (inr (inr in_gate)))))
+          | inr (inr holds) ↦ absurd (clash place false_one holds)
+        ]
+    ]
+  where
+    clash : (at : ℕ) → FalseBut assignment (literal / 2) (literals_at before at)
+        → TrueBut assignment (literal / 2) (literals_at before at) → ⊥
+    clash at never holds = not_both assignment (literal / 2) (literals_at before at) holds never
+
+    second : (at more : ℕ) → FalseBut assignment (literal / 2) (literals_at before at)
+        → TrueBut assignment (literal / 2) (literals_at before at)
+          ⊎ TrueBut assignment (literal / 2) (literals_at before more)
+        → TrueBut assignment (literal / 2) (literals_at before more)
+    second at _ never either = elim either [ inl holds ↦ absurd (clash at never holds) | inr holds ↦ holds ]
+
+-- The repaired assignment satisfies everything that was there before.
+pub fits_again : (before middle : List ℕ) (is_fixed : List Bool) (literal : ℕ) (with against : List ℕ)
+    (assignment repairs : ℕ → Bool)
+    → Fixes assignment is_fixed
+    → get_or is_fixed literal false ≡ false
+    → get_or is_fixed (negated literal) false ≡ false
+    → AreAll before literal with
+    → AreAll before (negated literal) against
+    → ((at : ℕ) → IsNeeded before at → literals_at middle at ≡ literals_at before at)
+    → ((at : ℕ) → IsNeeded before at
+        → Contains at with ⊎ Contains at against ⊎ TrueBut assignment (literal / 2) (literals_at before at))
+    → ((one other : ℕ) → Contains one with → Contains other against
+        → FalseBut assignment (literal / 2) (literals_at before one)
+        → TrueBut assignment (literal / 2) (literals_at before other))
+    → Mends middle literal with assignment repairs
+    → Fits repairs before is_fixed
+fits_again before middle is_fixed literal with against assignment repairs fixed free free_other all_with all_against
+    same which others (near, state) = (model, fixes)
+  where
+    satisfied : (at : ℕ) → TrueBut assignment (literal / 2) (literals_at before at)
+        → satisfies_clause repairs (literals_at before at) ≡ true
+    satisfied at holds =
+        true_but_satisfies repairs (literal / 2) (literals_at before at)
+          (true_but_near (literal / 2) repairs assignment (literals_at before at) near holds)
+
+    model : (at : ℕ) → IsNeeded before at → satisfies_clause repairs (literals_at before at) ≡ true
+    model at needed = elim (which at needed) [
+      | inr (inr holds) ↦ satisfied at holds
+      | inl in_with ↦
+        let (_, (place, is), _) = all_with.1 at in_with in
+        elim state [
+          | inl (so, _, _, _) ↦ satisfied_by repairs (literals_at before at) place literal is so
+          | inr (_, all) ↦
+            satisfied at (subst (TrueBut assignment (literal / 2)) (same at needed) (all at in_with))
+        ]
+      | inr (inl in_against) ↦
+        let (_, (place, is), _) = all_against.1 at in_against in
+        elim state [
+          | inl (_, one, in_with, fails) ↦
+            let one_needed = (all_with.1 one in_with).0 in
+            satisfied at (others one at in_with in_against
+              (subst (FalseBut assignment (literal / 2)) (same one one_needed) fails))
+          | inr (never, _) ↦
+            satisfied_by repairs (literals_at before at) place (negated literal) is
+              (grind only (negated_true repairs literal, never))
+        ]
+    ]
+
+    fixes : Fixes repairs is_fixed
+    fixes it marked =
+        let differs : it / 2 ≢ literal / 2 = λ half. elim (same_variable it literal half) [
+          | inl is ↦ never_both (ap (λ one. get_or is_fixed one false) (sym is) ∙ marked) free
+          | inr is ↦ never_both (ap (λ one. get_or is_fixed one false) (sym is) ∙ marked) free_other
+        ] in
+        near_literal (literal / 2) repairs assignment it near differs ∙ fixed it marked
+
+-- A model of what is left after eliminating a variable can be repaired into one of what was there before.
+pub eliminated :
+    (original : List (List ℕ)) (before middle thinner after : List ℕ) (is_fixed : List Bool) (removed : List ℕ)
+    (literal : ℕ) (with against gate : List ℕ) (has_gate : Bool)
+    → Shaped before → Shaped middle → Extended before middle
+    → get_or is_fixed literal false ≡ false
+    → get_or is_fixed (negated literal) false ≡ false
+    → literal < length is_fixed
+    → negated literal < length is_fixed
+    → Everywhere (below (length is_fixed)) before
+    → AreAll before literal with
+    → AreAll before (negated literal) against
+    → (has_gate ≡ true → Defines before is_fixed gate (literal / 2))
+    → (has_gate ≡ true → (at : ℕ) → Contains at gate → IsNeeded before at)
+    → ((assignment : ℕ → Bool) → FitsFrom (length before) assignment middle is_fixed
+        → Resolved assignment before (literal / 2) with against gate has_gate)
+    → Thinned middle with thinner
+    → Thinned thinner against after
+    → Returns original before is_fixed removed
+    → (removed_after : List ℕ)
+    → ((older : List (List ℕ)) → removed ≡ stacked older
+        → removed_after ≡ stacked ([ negated literal ] ∷ saved middle literal with older))
+    → Returns original after is_fixed removed_after
+unfolding Everywhere
+eliminated original before middle thinner after is_fixed _ literal with against gate has_gate shaped shaped_middle
+    extended free free_other small small_other all_below all_with all_against defines gate_needed resolves thinned
+    thinned_again (older, is, older_below, older_full, returns) removed_after is_after =
+    ([ negated literal ] ∷ saved middle literal with older, is_after older is,
+      first_and (λ it. below limit it ≡ true) [ negated literal ] (saved middle literal with older)
+        (grind only small_other)
+        (saved_below limit middle literal with older small with_below older_below),
+      first_and (λ it. 0 < length it) [ negated literal ] (saved middle literal with older) (omega only)
+        (saved_not_empty middle literal with older older_full),
+      λ assignment fits.
+        ap (λ it. satisfies it original) (rebuilt_saved middle literal with older (start assignment))
+        ∙ returns (mended middle literal with (start assignment)) (again assignment fits))
+  where
+    limit : ℕ
+    limit = length is_fixed
+
+    start : (ℕ → Bool) → ℕ → Bool
+    start assignment = repaired [ negated literal ] assignment
+
+    same : (at : ℕ) → IsNeeded before at → literals_at middle at ≡ literals_at before at
+    same at needed = (still_there before middle at shaped shaped_middle extended needed).1
+
+    with_below : (place : ℕ) → Contains place with → below limit (literals_at middle place) ≡ true
+    with_below place in_with =
+        let needed = (all_with.1 place in_with).0 in
+        ap (below limit) (same place needed) ∙ all_below place needed.0
+
+    -- The new clauses are still there.
+    fits_new : (assignment : ℕ → Bool) → Fits assignment after is_fixed
+        → FitsFrom (length before) assignment middle is_fixed
+    fits_new assignment fits = (λ at above needed.
+        let old : IsNeeded before at → ⊥ = λ was. absurd (omega only (marked_within before at was.0, above)) in
+        elim (removed_or_true middle thinner after with against is_fixed assignment at thinned thinned_again
+            fits needed) [
+          | inl gone ↦ absurd (old (all_with.1 at gone).0)
+          | inr (inl gone) ↦ absurd (old (all_against.1 at gone).0)
+          | inr (inr holds) ↦ holds
+        ], fits.1)
+
+    which : (assignment : ℕ → Bool) → Fits assignment after is_fixed → (at : ℕ) → IsNeeded before at
+        → Contains at with ⊎ Contains at against ⊎ TrueBut assignment (literal / 2) (literals_at before at)
+    which assignment fits at needed =
+        let (still, alike) = still_there before middle at shaped shaped_middle extended needed in
+        elim (removed_or_true middle thinner after with against is_fixed assignment at thinned thinned_again
+            fits still) [
+          | inl gone ↦ inl gone
+          | inr (inl gone) ↦ inr (inl gone)
+          | inr (inr holds) ↦
+            elim (which_true assignment literal (literals_at before at)
+                (ap (satisfies_clause assignment) (sym alike) ∙ holds)) [
+              | inl (_, has) ↦ inl (all_with.0 at needed has)
+              | inr (inl has) ↦ inr (inl (all_against.0 at needed has))
+              | inr (inr other) ↦ inr (inr other)
+            ]
+        ]
+
+    apart : (place : ℕ) → Contains place with → Contains (negated literal) (literals_at middle place) → ⊥
+    apart place in_with has =
+        let (needed, _, never) = all_with.1 place in_with in
+        never (negated literal) (subst (Contains (negated literal)) (same place needed) has) refl
+
+    again : (assignment : ℕ → Bool) → Fits assignment after is_fixed
+        → Fits (mended middle literal with (start assignment)) before is_fixed
+    again assignment fits =
+        let (near, starts) = starts_false literal assignment in
+        let (close, state) = mends middle literal with (start assignment) starts apart in
+        let back : Near (literal / 2) assignment (start assignment) = λ it differs. sym (near it differs) in
+        let from_first : Mends middle literal with assignment (mended middle literal with (start assignment)) =
+          (λ it differs. close it differs ∙ near it differs, elim state [
+            | inl (so, place, in_with, fails) ↦
+              inl (so, place, in_with,
+                false_but_near (literal / 2) assignment (start assignment) (literals_at middle place) back fails)
+            | inr (never, all) ↦ inr (never, λ place in_with.
+              true_but_near (literal / 2) assignment (start assignment) (literals_at middle place) back
+                (all place in_with))
+          ]) in
+        fits_again before middle is_fixed literal with against assignment
+          (mended middle literal with (start assignment)) fits.1 free free_other all_with all_against same
+          (which assignment fits)
+          (others_true before is_fixed literal with against gate has_gate assignment fits.1 defines gate_needed
+            (which assignment fits) (resolves assignment (fits_new assignment fits)))
+          from_first
+
+-- The places of the one side aren't those of the other, so the other clauses are still there without the one side.
+pub other_side_stays : (before middle thinner : List ℕ) (literal : ℕ) (with against : List ℕ)
+    → Shaped before
+    → Shaped middle
+    → Extended before middle
+    → AreAll before literal with
+    → AreAll before (negated literal) against
+    → Thinned middle with thinner
+    → (at : ℕ) → Contains at against → IsNeeded thinner at
+other_side_stays before middle _ literal _ _ shaped shaped_middle extended all_with all_against thinned at within =
+    let (needed, has, _) = all_against.1 at within in
+    let (still, _) = still_there before middle at shaped shaped_middle extended needed in
+    elim (thinned.2 at still) [
+      | inr stays ↦ stays.0
+      | inl both ↦ absurd ((all_with.1 at both).2 (negated literal) has refl)
+    ]

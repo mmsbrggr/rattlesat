@@ -1,0 +1,2898 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Count
+pub mod Definitions
+pub mod Eliminated
+pub mod Eliminate
+pub mod Logic
+pub mod Memory
+pub mod Needed
+pub mod Parity
+pub mod Reason
+pub mod Returns
+pub mod Rebuild
+pub mod Symmetry
+pub mod Users
+
+from Prim.Native.Nat use suc
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.kernel.crate.needs use
+    impl-Kernel-a-clashes-returns-goal, impl-Kernel-a-facts-returns-goal, impl-Kernel-a-literals_of-returns-goal,
+    impl-Kernel-a-new-returns-then-is_none-clause-full-goal,
+    watch_other-returns-clause-kept-goal,
+    parity-add_short-returns-then-is_none-clause-extended-goal,
+    parity-add_short-returns-clause-extended-goal,
+    symmetry-add_groups-returns-then-is_none-clause-extended-goal,
+    symmetry-add_groups-returns-clause-extended-goal,
+    impl-Kernel-a-pour-returns-clause-refutes-goal,
+    impl-Kernel-a-pour-returns-clause-returns-goal, impl-Kernel-a-pour-returns-clause-below-goal,
+    impl-Kernel-a-add_parities-invariant_of-self-2-goal,
+    impl-Kernel-a-eliminate-invariant_of-self-then-not-add_resolvents-goal,
+    impl-Kernel-a-eliminate-save-requires-clause-marked-goal,
+    impl-Kernel-a-eliminate-invariant_of-self-2-goal,
+    impl-Kernel-a-pour-needed-init-goal, impl-Kernel-a-pour-needed-preserved-goal, impl-Kernel-a-pour-needed-preserved-2-goal, impl-Kernel-a-pour-fixed-init-goal, impl-Kernel-a-pour-loop-place-init-goal, impl-Kernel-a-new-loop-clause-preserved-goal,
+    impl-Kernel-a-compact-compact-init-goal, impl-Kernel-a-compact-compact-preserved-goal, impl-Kernel-a-compact-compact-preserved-2-goal, impl-Kernel-a-compact-invariant_of-self-goal, impl-Kernel-a-learn-invariant_of-self-2-goal,
+    count-are_all-loop-place-preserved-goal, count-are_all-returns-goal, count-count_all-count-preserved-2-goal,
+    count-count_in-loop-literal-preserved-goal, count-count_out-loop-literal-preserved-goal,
+    count-has-loop-it-preserved-goal, count-has-returns-clause-no-goal,
+    count-has-returns-then-it-number-clause-yes-goal,
+    back-untrue_clause-clauses-preserved-2-goal, back-rebuild-repair-init-goal, back-rebuild-repair-preserved-goal,
+    back-rebuild-returns-goal, back-untrue_clause-returns-then-not-satisfies_clause-clause-untrue-goal,
+    impl-Kernel-a-model-returns-in-Some-clause-untrue-goal, impl-Kernel-a-model-returns-clause-unnamed-2-goal,
+    eliminate-add_resolvents-loop-one-preserved-goal, eliminate-add_resolvents-loop-other-preserved-goal,
+    eliminate-add_resolvents-loop-other-preserved-2-goal, eliminate-collect-loop-literal-preserved-goal,
+    eliminate-collect-loop-literal-preserved-2-goal, eliminate-collect-loop-literal-preserved-3-goal,
+    eliminate-collect-returns-then-deref-goal, eliminate-resolve-loop-literal-preserved-goal,
+    eliminate-save-loop-place-preserved-goal, eliminate-take_away-loop-place-preserved-goal,
+    impl-Kernel-a-accept-invariant_of-self-2-goal, impl-Kernel-a-pour-fixed-preserved-goal,
+    impl-Kernel-a-pour-loop-place-preserved-2-goal,  impl-Kernel-a-share-returns-goal,
+    impl-Kernel-a-is_shared-returns-goal,
+    parity-add_short-loop-clause-preserved-goal, parity-add_short-loop-row-preserved-goal,
+    parity-add_short-returns-then-is_none-goal, parity-spell-returns-goal,
+    parity-add_up-loop-source-preserved-goal, parity-add_up-loop-sum-preserved-goal,
+    parity-merge-merge-preserved-goal, parity-merge-returns-goal, parity-says-returns-clause-said-goal,
+    parity-says-returns-clause-same-goal, parity-says-returns-then-len-eq0-clause-said-goal,
+    add-returns-goal, add_definition-loop-literal-preserved-goal, clause_at-returns-clause-lies-goal,
+    clause_at-returns-clause-small-goal,  impl-Kernel-a-define-invariant_of-self-2-goal,
+    impl-Kernel-a-fix-invariant_of-self-goal, impl-Kernel-a-learn-collect-preserved-goal,
+    impl-Kernel-a-new-loop-clause-init-goal, impl-Kernel-a-refutes-returns-goal,
+    impl-Kernel-a-remove-invariant_of-self-2-goal, impl-Kernel-a-resolve-invariant_of-self-2-goal,
+    impl-Kernel-a-set_note-invariant_of-self-goal, impl-Kernel-a-start-invariant_of-self-2-goal,
+    impl-Kernel-a-swap-invariant_of-self-goal, impl-Kernel-a-watch-invariant_of-self-goal,
+    impl-Kernel-a-break_symmetries-invariant_of-self-goal, open_all-loop-literal-preserved-2-goal,
+    symmetry-add_groups-loop-group-preserved-goal, symmetry-add_groups-loop-literal-preserved-goal,
+    symmetry-add_groups-returns-then-is_none-goal, symmetry-are_checked-loop-change-preserved-goal,
+    symmetry-check_pairs-loop-pair-preserved-goal, symmetry-choose-loop-round-init-goal,
+    symmetry-choose-loop-round-preserved-goal, symmetry-collect_uses-loop-at-preserved-goal,
+    symmetry-collect_uses-loop-literal-preserved-goal, symmetry-count_staying-loop-count-preserved-goal,
+    symmetry-count_symmetries-loop-count-preserved-goal, symmetry-identity-fill-preserved-goal,
+    symmetry-is_within_image-loop-literal-preserved-goal, symmetry-keeps_marks-loop-change-preserved-goal,
+    symmetry-mark_all-loop-literal-preserved-goal, symmetry-reach-loop-step-init-goal,
+    symmetry-reach-loop-step-preserved-goal, symmetry-reset_images-loop-change-preserved-goal,
+    symmetry-set_images-set-preserved-goal, symmetry-stays-loop-change-preserved-goal,
+    reason-clash-loop-place-preserved-goal, reason-clash-returns-in-Nothing-clause-clashes-goal,
+    reason-close_all-close-preserved-goal, reason-define-returns-clause-defines-goal,
+    reason-follows-loop-literal-preserved-goal, reason-follows-returns-clause-follows-goal,
+    reason-follows-returns-then-deref-clause-follows-goal, reason-left_of-loop-literal-preserved-goal,
+    reason-open-returns-clause-listed-goal
+from Rattle.kernel.crate.proofs.Count use
+    Has, adds_one, all_passed, has_counts, names_all, names_one, takes_one, tallied_clause, uses_needed, uses_spare
+from Rattle.kernel.crate.proofs.Needed use kept_note, marked_within
+from Rattle.kernel.specs.Back use stacked, saved,
+    AllBelow, AreAll, Appended, Defines, Fits, Follows as FollowsOthers, IsLeft, IsNeeded, Joined, Rebuilds, block, occurrences, spare, tally, total, uses
+from Rattle.kernel.crate.proofs.Definitions use defines_one, keeps_defined, listed_old, within_defined
+from Rattle.kernel.crate.proofs.Eliminate use
+    appended_is, below_pushed, collecting_pushed, collecting_skipped, counted_less, counted_more, extended_by, growing_more,
+    Matters, joined_never, listed_closed, listed_more, listed_past, marked_at, old_literals, removing_one, removing_skipped, saving_one,
+    settles_new, settles_none, settling_last, settling_one, skipped_again, skipped_never
+from Rattle.kernel.crate.proofs.Logic use
+    all_false, collects_one, entails_clause, keeps_learned, keeps_more, entails_fixed, keeps_accepted, none_clash, none_poured, poured_clause, poured_fixed, implied_fixed, implied_resolved, implied_same, implied_started, keeps_fixed, keeps_same,
+    listed_added, listed_cleared, listed_popped, marks_more, none_left, passed_marked, passed_one, still_marked
+from Rattle.kernel.crate.proofs.Memory use
+    Same, added, below_append, below_is, below_more, carries_first, carries_one, copies_one, copies_first, ends_within, everywhere_first,
+    literals_small, literals_swapped, literals_watched, noted, part_is, passes_at, removed, second_is_word, second_small, second_word_small, borrowed, literals_length, starts_at, within_end, word_is
+from Rattle.kernel.crate.proofs.Parity use
+    all_hold_more, marked_back, merge_one, merge_opposite, merge_other, merge_same, says_all, says_both, says_never,
+    splits_end, IsFirst, entails_one, entails_two, follow_more, follow_none, one_is, spelled_one, two_are
+from Rattle.kernel.crate.proofs.Reason use
+    clashes_now, closed_one, defines_both, follows_always, follows_clash, leaves_one, narrows_one,
+    passed_all, skipped, within_more
+from Rattle.kernel.types use One
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, is_nil
+from Rattle.kernel.crate.proofs.Eliminated use eliminated, other_side_stays, still_there
+from Rattle.kernel.crate.proofs.Returns use
+    needed_counted, removed_counted, removed_uncounted, poured_one, poured_skip, poured_spare,
+    alike_counted, alike_fits, spare_counted, all_below, all_poured, compacted_first, compacted_one, compacted_skip, extended_fits, extended_more,
+    extended_one, fixed_fits, fixed_one, fixed_skip, new_variable_fits, poured_more, removed_fits, returns_kept,
+    started_first, started_one,
+    below_poured, none_below,
+    FixedBelow, PouredBelow
+from Rattle.kernel.crate.proofs.Rebuild use
+    brought,
+    Repaired, fits_one, repaired_first, repaired_not, repaired_outside, repairs_all, repairs_first, repairs_one, returned
+from Rattle.kernel.crate.proofs.Symmetry use get_elem?-get_or,
+    Kept, Preserved, all_more, among_rest, choosable_first, choosable_more, get_elem?-get_or, image_reset, image_set,
+    keeps_ordering, listed_mark, mark_added, marks_one, nothing_left, ordering_one, pair_checked, preserved_first,
+    preserved_less, preserved_more, reachable_first, reachable_more, stamped_one, symmetric, take_shorter,
+    unmoved_more, use_added
+from Rattle.kernel.crate.needs use
+    impl-Kernel-a-accept-returns-clause-accepted-goal, impl-Kernel-a-learn-returns-clause-learned-goal,
+    impl-Kernel-a-learn-returns-else-add-clause-full-goal, impl-Kernel-a-remove-returns-clause-remains-goal,
+    impl-Kernel-a-remove-returns-then-deref-lt2147483648-clause-remains-goal,
+    impl-Kernel-a-remove-returns-then-not-is_fine-clause-remains-goal,
+    impl-Kernel-a-resolve-returns-clause-resolves-goal, impl-Kernel-a-set_note-returns-clause-remains-goal,
+    impl-Kernel-a-set_note-returns-then-deref-lt524288-clause-remains-goal,
+    impl-Kernel-a-set_note-returns-then-note-ge32768-clause-remains-goal,
+    impl-Kernel-a-start-returns-clause-starts-goal, impl-Kernel-a-swap-returns-clause-remains-goal,
+    impl-Kernel-a-swap-returns-then-deref-lt2147483648-clause-remains-goal,
+    impl-Kernel-a-swap-returns-then-other-len-clause-remains-goal, impl-Kernel-a-watch-returns-clause-remains-goal,
+    impl-Kernel-a-watch-returns-clause-watched-goal,
+    impl-Kernel-a-watch-returns-then-deref-lt2147483648-clause-remains-goal, is_refuted-loop-literal-preserved-goal,
+    is_refuted-returns-else-negation-len-clause-complete-goal, open_all-loop-literal-preserved-goal,
+    open_all-returns-then-literal-len-clause-all-goal, watch_other-returns-then-place-first-clause-watched-goal
+from Rattle.kernel.crate.proofs.Memory use below_or
+from Rattle.kernel.crate.proofs.Users use
+    after_second, collected_all, collected_one, forced, has_new, no_more_one, remains_alike, remains_all,
+    remains_others, remains_same, resolves_with, starts_with
+from Rattle.kernel.specs use Everywhere, HasNew, IsWatched, Resolves, Settled, Starts
+from Rattle.formula.specs use given_by, satisfies_clause
+from Rattle.kernel.specs use
+    AllHold, Spelled,
+    Added, Poured, AllMarked, AllReachable, AllStay, Checked, Choosable, ClauseAt, Complete, Contains, Covered, Defined,
+    Follows, Grows, KeepsClauses, KeepsFixed, KeepsMarks, Listed, Opened, Ordering, Rearranged, Refuted, Shaped, Small, Stays,
+    below, end_of, image, literals_at, mark, negated, word
+from Rattle.kernel.types use symmetry-Group as Group, symmetry-Move as Move
+from RattleGenerated.Prelude use Bool
+from RattleGenerated.Prelude use
+    List, None, Some, [], bit_xor, drop, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌,
+    ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use
+    get_elem?, get_elem?-eq-get_or, get_or, get_or-eq_default, get_or-set_same, length-append, length-set, lengths, set
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub ruleset default_tactic = (with_elements, append-nil, append_assoc, ends_within)
+
+-- ---- The clause memory
+
+pub clause_at-returns-clause-lies {𝓁} : clause_at-returns-clause-lies-goal {𝓁}
+clause_at-returns-clause-lies known it returned =
+    let memory = known.args.memory.now in
+    let at = known.args.at in
+    let value = word_is memory known.index.result known.element-memory.is in
+    let last = known.start.result + (known.element-memory.value - 2147483648) in
+    let place : word memory at ≡ known.element-memory.value = ap (word memory) (sym known.index.is) ∙ value in
+    let marked : mark ≤ word memory at = omega only (place, known.if-memory-lt2147483648.is) in
+    let end : last ≡ end_of memory at =
+      omega only (known.start.is, known.index.is, place) in
+    let start : known.start.result ≡ at + 2 = omega only (known.start.is, known.index.is) in
+    let part : it.now ≡ known.index-2.result.now = grind only returned in
+    (marked,
+      part ∙ known.index-2.ensures.value ∙ ap (λ i. drop i (take last memory)) start
+      ∙ ap (λ i. drop (at + 2) (take i memory)) end ∙ part_is memory at)
+
+pub clause_at-returns-clause-small {𝓁} : clause_at-returns-clause-small-goal {𝓁}
+clause_at-returns-clause-small known it returned =
+    literals_small known.args.memory.now it.now known.args.at known.requires
+      (clause_at-returns-clause-lies known it returned)
+
+pub add-returns {𝓁} : add-returns-goal {𝓁}
+add-returns known =
+    let before = known.args.memory.old in
+    let clause = known.args.clause.now in
+    let first = 2147483648 + known.len-2.result in
+    let second = (known.args.note * (2 ^ 16)) % (2 ^ 32) in
+    let is_first : first ≡ mark + length clause = omega only known.len-2.ensures.value in
+    let second_small : second < mark = grind_qf only known.if-note-ge32768.is in
+    let small : Small clause = λ at literal found.
+      below_is mark clause at literal
+        (sym known.are_below.ensures.value ∙ known.if-not-are_below.is) found in
+    let after : known.args.memory.new ≡ before ++ first ∷ second ∷ clause =
+      grind only (append_assoc, known.push.ensures.value, known.push-2.ensures.value,
+        known.extend_from_copies.ensures.value) in
+    rw after (added before clause first second is_first second_small small)
+
+-- ---- The methods of `Kernel`
+
+pub impl-Kernel-a-new-loop-clause-init {𝓁} : impl-Kernel-a-new-loop-clause-init-goal {𝓁}
+impl-Kernel-a-new-loop-clause-init known =
+    let empty : known.new-memory.result ≡ [] = known.new-memory.ensures.value in
+    let all : known.into_iter.result ≡ known.args.original.now = grind_qf in
+    rw (empty, all)
+      (copies_first known.args.original.now, omega, everywhere_first (below known.literals.result),
+        started_first known.literals.result known.args.original.now known.args.required
+          (subst (λ limit. AllBelow limit known.args.original.now) (sym known.literals.is) known.requires.below))
+
+
+pub impl-Kernel-a-new-loop-clause-preserved {𝓁} : impl-Kernel-a-new-loop-clause-preserved-goal {𝓁}
+impl-Kernel-a-new-loop-clause-preserved known =
+    let original = known.args.original.now in
+    let limit = known.literals.result in
+    let clause = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let before = known.loop-clause.memory in
+    let after = known.borrow-add.new in
+    let left = known.loop-clause.left in
+    let note = known.if-left-gt0.value in
+    let next : known.loop-clause.clause-iterator ≡ clause ∷ rest = grind_qf in
+    let (copies, _, all, started) = rw next at known.loop-clause.invariant in
+    let small : below limit clause ≡ true = started.0 clause (0, refl) in
+    let adds : Added before clause after = rw known.deref.ensures.value at known.add.ensures.value in
+    let appended : Appended before note clause known.add.result after =
+      rw known.deref.ensures.value at known.add.ensures.appended in
+    let (is, few) = appended_is before after clause note known.add.result appended
+      (sym known.is_none.ensures.value ∙ known.if-is_none.is) in
+    let shaped_after = (adds copies.0).0 in
+    let is_needed : 0 < left → note ≡ 0 = λ some. elim known.if-left-gt0.branch [
+      | inl way ↦ way.value-is
+      | inr way ↦ absurd (omega only (some, way.if-left-gt0.is))
+    ] in
+    (copies_one original before clause after rest copies adds,
+      omega only few,
+      (adds copies.0).1 (below limit) all small,
+      rw (is, known.saturating_sub-left.ensures.value)
+        (started_one limit original known.args.required before left note clause rest copies.0
+          (rw is at shaped_after) is_needed started))
+
+pub impl-Kernel-a-new-returns-then-is_none-clause-full {𝓁} : impl-Kernel-a-new-returns-then-is_none-clause-full-goal {𝓁}
+impl-Kernel-a-new-returns-then-is_none-clause-full known it is_err =
+    let clause = known.in-Some.field-0.now in
+    let before = known.loop-clause.memory in
+    let after = known.borrow-add.new in
+    let note = known.if-left-gt0.value in
+    let next : known.loop-clause.clause-iterator ≡ clause ∷ known.borrow-next.new = grind_qf in
+    let started = (rw next at known.loop-clause.invariant).3 in
+    let small : below mark clause ≡ true =
+      below_more known.literals.result mark clause (omega only (known.literals.is, known.requires.unnamed-1))
+        (started.0 clause (0, refl)) in
+    let none : known.add.result ≡ None = grind_qf only (known.is_none.ensures.value, known.if-is_none.is) in
+    let few : note < 32768 = elim known.if-left-gt0.branch [
+      | inl way ↦ omega only way.value-is
+      | inr way ↦ omega only way.value-is
+    ] in
+    let full = rw known.deref.ensures.value at (known.add.ensures.full none few) small in
+    let same : after ≡ before = rw none at known.add.ensures.appended in
+    let copied : known.borrow-extend_from_copies.new ≡ clause =
+      grind only (known.new-copy.ensures.value, known.extend_from_copies.ensures.value,
+        known.deref-then-is_none.ensures.value) in
+    let memory : after ≡ it.memory = grind only is_err in
+    let given : known.borrow-extend_from_copies.new ≡ it.clause = grind only is_err in
+    rw (sym memory, sym given, same, copied) full
+
+pub impl-Kernel-a-facts-returns {𝓁} : impl-Kernel-a-facts-returns-goal {𝓁}
+impl-Kernel-a-facts-returns known =
+    let invariant = known.invariant_of-self in
+    rw known.fields_of-self.is
+      (invariant.shaped, invariant.within, invariant.sized, invariant.limited, invariant.ranged.1, invariant.ranged.0)
+
+pub impl-Kernel-a-literals_of-returns {𝓁} : impl-Kernel-a-literals_of-returns-goal {𝓁}
+impl-Kernel-a-literals_of-returns known =
+    let memory = known.fields_of-self.memory in
+    let at = known.args.at in
+    let value = known.element-value.value in
+    let found : get_elem? memory at ≡ Some value = rw known.deref-2.ensures.value at known.element-value.is in
+    let marked : mark ≤ word memory at = rw known.fields_of-self.is at known.requires in
+    let large : mark ≤ value = omega only (word_is memory at found, marked) in
+    let part : known.index.result.now
+        ≡ drop known.start.result (take (known.start.result + (value - 2147483648)) memory) =
+      rw known.deref.ensures.value at known.index.ensures.value in
+    rw known.fields_of-self.is
+      (part ∙ borrowed memory at known.start.result (known.start.result + (value - 2147483648)) value found large
+        known.start.is (omega only known.start.is))
+
+pub impl-Kernel-a-set_note-invariant_of-self {𝓁} : impl-Kernel-a-set_note-invariant_of-self-goal {𝓁}
+impl-Kernel-a-set_note-invariant_of-self known =
+    let it = known.fields_of-self in
+    let after = known.borrow-deref_mut.new in
+    let at = known.index.result in
+    let note = (known.args.note * (2 ^ 16)) % (2 ^ 32) in
+    let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
+    let small : note < mark = grind_qf only known.if-note-ge32768.is in
+    let new : after ≡ set it.memory (at + 1) note = grind_qf in
+    let same : Same it.memory at after = rw new (noted it.memory at note known.invariant_of-self.shaped marked small) in
+    let alike = same.4 in
+    let second : word after (at + 1) ≡ note =
+      ap (λ it. word it (at + 1)) new ∙ get_or-set_same it.memory (at + 1) note 0
+        (within_end it.memory at known.invariant_of-self.shaped marked) in
+    let second_was : (value : ℕ) → get_elem? it.memory (at + 1) ≡ Some value → word it.memory (at + 1) ≡ value =
+      λ value found. word_is it.memory (at + 1) found in
+    record {
+      ranged = known.invariant_of-self.ranged;
+      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+        (omega only) (alike_fits it.memory after at it.is_fixed alike λ needed.
+          elim known.if-note-lt8.branch [
+            | inl way ↦ omega only (second, way.if-note-lt8.is)
+            | inr way ↦ absurd (omega only (needed, second_was way.element-value-2.value (grind_qf only
+              (way.element-value-2.is, way.deref-else-note-lt8.ensures.value)), way.if-deref-lt524288.is))
+          ]) known.invariant_of-self.returns;
+      numbered = known.invariant_of-self.numbered;
+      counted = λ is_counted. elim known.if-note-lt8.branch [
+        | inl way ↦ absurd (grind only (way.self-is_counted-is, is_counted))
+        | inr way ↦
+          let was = second_was way.element-value-2.value
+            (grind_qf only (way.element-value-2.is, way.deref-else-note-lt8.ensures.value)) in
+          let was_spare = way.if-deref-lt524288.is in
+          let note_large = way.if-note-lt8.is in
+          let note_small = known.if-note-ge32768.is in
+          alike_counted it.memory after at it.counts marked alike
+            (λ needed. absurd (omega only (needed, was, was_spare)))
+            (λ needed. absurd (omega only (needed, second, note_large, note_small)))
+            (known.invariant_of-self.counted (sym way.self-is_counted-is ∙ is_counted))
+      ];
+      limited = omega only (alike.0, known.invariant_of-self.limited);
+      shaped = same.0;
+      bounded = known.invariant_of-self.bounded;
+      sized = known.invariant_of-self.sized;
+      within = same.3 (length it.is_fixed) known.invariant_of-self.within;
+      sound = keeps_same it.shared it.original.now it.memory after it.is_fixed same.1 known.invariant_of-self.sound;
+      listed = known.invariant_of-self.listed;
+      implied = λ derives. implied_same it.memory after it.is_fixed it.is_open same.2
+        (known.invariant_of-self.implied derives);
+    }
+
+pub impl-Kernel-a-swap-invariant_of-self {𝓁} : impl-Kernel-a-swap-invariant_of-self-goal {𝓁}
+impl-Kernel-a-swap-invariant_of-self known =
+    let it = known.fields_of-self in
+    let after = known.borrow-deref_mut.new in
+    let at = known.index.result in
+    let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
+    let start = known.start.result in
+    let end = start + known.len-2.result in
+    let clause = known.index-2.result in
+    let is_end : end ≡ end_of it.memory at =
+      let value : get_elem? it.memory at ≡ Some known.element-value-2.value = grind_qf in
+      let is = word_is it.memory at value in
+      omega only (is, known.len-2.is, known.start.is) in
+    let (opens, closes) = known.index-2.ensures.value in
+    let old : clause.old ≡ drop start (take end it.memory) = rw (← known.deref_mut.ensures.before) opens in
+    let new : after ≡ (take start (take end it.memory) ++ clause.new) ++ drop end it.memory =
+      sym known.deref_mut.ensures.after ∙ rw (← known.deref_mut.ensures.before) closes in
+    let (x, y, at_one, at_other, is) = known.swap.ensures.value in
+    let swapped_old : Rearranged clause.old clause.new =
+      inr (known.args.one, known.args.other, x, y, at_one, at_other, is) in
+    let swaps : Rearranged (drop start (take end it.memory)) clause.new = rw old at swapped_old in
+    let (same, second_is) : Same it.memory at after × (word after (at + 1) ≡ word it.memory (at + 1)) =
+      rw new (literals_swapped it.memory clause.new at start end known.invariant_of-self.shaped marked known.start.is
+        is_end swaps) in
+    let alike = same.4 in
+    record {
+      ranged = known.invariant_of-self.ranged;
+      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+        (omega only) (alike_fits it.memory after at it.is_fixed alike (λ needed. omega only (second_is, needed)))
+        known.invariant_of-self.returns;
+      numbered = known.invariant_of-self.numbered;
+      counted = λ is_counted. alike_counted it.memory after at it.counts marked alike
+        (λ needed. omega only (second_is, needed)) (λ needed. omega only (second_is, needed))
+        (known.invariant_of-self.counted is_counted);
+      limited = omega only (alike.0, known.invariant_of-self.limited);
+      shaped = same.0;
+      bounded = known.invariant_of-self.bounded;
+      sized = known.invariant_of-self.sized;
+      within = same.3 (length it.is_fixed) known.invariant_of-self.within;
+      sound = keeps_same it.shared it.original.now it.memory after it.is_fixed same.1 known.invariant_of-self.sound;
+      listed = known.invariant_of-self.listed;
+      implied = λ derives. implied_same it.memory after it.is_fixed it.is_open same.2
+        (known.invariant_of-self.implied derives);
+    }
+
+
+pub impl-Kernel-a-watch-invariant_of-self {𝓁} : impl-Kernel-a-watch-invariant_of-self-goal {𝓁}
+impl-Kernel-a-watch-invariant_of-self known =
+    let it = known.fields_of-self in
+    let after = known.borrow-deref_mut.new in
+    let at = known.index.result in
+    let start = at + 1 in
+    let end = known.start.result + known.len-2.result in
+    let clause = known.borrow-watch_other-2.new in
+    let second = known.borrow-watch_other.new in
+    let value : get_elem? it.memory at ≡ Some known.element-value-2.value = grind_qf in
+    let is = word_is it.memory at value in
+    let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
+    let is_end : end ≡ end_of it.memory at = omega only (is, known.len-2.is, known.start.is) in
+    let borrowed = drop start (take end it.memory) in
+    let (opens, closes) = known.index-2.ensures.value in
+    let halves = known.split_at_mut-second.ensures in
+    let whole : known.index-2.result.old ≡ borrowed = rw (← known.deref_mut.ensures.before) opens in
+    let front : known.split_at_mut-second.result.0.old ≡ take 1 borrowed = halves.front ∙ ap (take 1) whole in
+    let rest : known.split_at_mut-second.result.1.old ≡ drop 1 borrowed = halves.rest ∙ ap (drop 1) whole in
+    let part : known.index-2.result.new ≡ set (take 1 borrowed) 0 second ++ clause =
+      halves.writes_back ∙ ap (λ it. it ++ known.split_at_mut-second.result.1.new)
+        (known.end-second ∙ ap (λ it. set it 0 second) front)
+      ∙ ap (λ it. set (take 1 borrowed) 0 second ++ it) known.end-clause in
+    let new : after
+        ≡ (take start (take end it.memory) ++ (set (take 1 borrowed) 0 second ++ clause)) ++ drop end it.memory =
+      sym known.deref_mut.ensures.after ∙ rw (← part, ← known.deref_mut.ensures.before) closes in
+    let was_small : known.element-second.value < mark =
+      second_small it.memory at start end known.element-second.value known.invariant_of-self.shaped marked refl is_end
+        (rw front at known.element-second.is) in
+    let (same, second_is) : Same it.memory at after × (word after (at + 1) ≡ second) =
+      rw new (literals_watched it.memory clause at start end second known.invariant_of-self.shaped marked refl is_end
+        (known.watch_other.ensures.small was_small) (rw rest at known.watch_other.ensures.swaps)) in
+    let alike = same.4 in
+    let second_was : known.element-second.value ≡ word it.memory (at + 1) =
+      second_is_word it.memory at start end known.element-second.value refl is_end (rw front at known.element-second.is) in
+    let kept : word after (at + 1) / 65536 ≡ word it.memory (at + 1) / 65536 =
+      grind only (second_is, second_was, known.watch_other.ensures.kept was_small) in
+    record {
+      ranged = known.invariant_of-self.ranged;
+      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+        (omega only) (alike_fits it.memory after at it.is_fixed alike (λ needed. omega only (kept, needed)))
+        known.invariant_of-self.returns;
+      numbered = known.invariant_of-self.numbered;
+      counted = λ is_counted. alike_counted it.memory after at it.counts marked alike
+        (λ needed. omega only (kept, needed)) (λ needed. omega only (kept, needed))
+        (known.invariant_of-self.counted is_counted);
+      limited = omega only (alike.0, known.invariant_of-self.limited);
+      shaped = same.0;
+      bounded = known.invariant_of-self.bounded;
+      sized = known.invariant_of-self.sized;
+      within = same.3 (length it.is_fixed) known.invariant_of-self.within;
+      sound = keeps_same it.shared it.original.now it.memory after it.is_fixed same.1 known.invariant_of-self.sound;
+      listed = known.invariant_of-self.listed;
+      implied = λ derives. implied_same it.memory after it.is_fixed it.is_open same.2
+        (known.invariant_of-self.implied derives);
+    }
+
+
+pub impl-Kernel-a-remove-invariant_of-self-2 {𝓁} : impl-Kernel-a-remove-invariant_of-self-2-goal {𝓁}
+impl-Kernel-a-remove-invariant_of-self-2 known =
+    let it = known.fields_of-self in
+    let after = known.borrow-deref_mut.new in
+    let at = known.index.result in
+    let value = known.element-value-3.value - 2147483648 in
+    let step = known.if-deref-lt524288 in
+    let invariant = known.invariant_of-self in
+    let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
+    let small : value < mark = omega only known.ranges-value-3.value in
+    let new : after ≡ set it.memory at value = grind_qf in
+    let (shaped, still) = removed it.memory at value invariant.shaped marked small in
+    let second : word it.memory (at + 1) ≡ known.element-value-2.value =
+      word_is it.memory (at + 1) (grind_qf only (known.element-value-2.is, known.deref-2.ensures.value)) in
+    let size_same : length step.self-is_open ≡ length it.is_open = elim step.branch [
+      | inl way ↦ ap length way.self-is_open-is ∙ way.close_all.ensures.sized ∙ way.follows-is_fine.ensures.sized
+      | inr way ↦ ap length way.self-is_open-is
+    ] in
+    let follows : word it.memory (at + 1) < 524288 → FollowsOthers it.memory it.is_fixed at = λ needed. elim step.branch [
+      | inl way ↦ rw (way.deref-then-deref-lt524288.ensures.value, way.deref-then-deref-lt524288-2.ensures.value,
+          ← known.index.is) at (way.follows-is_fine.ensures.follows way.if-not-is_fine.is)
+      | inr way ↦ absurd (omega only (needed, second, way.if-deref-lt524288.is))
+    ] in
+    record {
+      ranged = invariant.ranged;
+      returns = rw new (returns_kept (take it.required it.original.now) it.memory (set it.memory at value) it.is_fixed
+        it.is_fixed it.removed (omega only)
+        (removed_fits it.memory at value it.is_fixed invariant.shaped shaped marked small follows) invariant.returns);
+      numbered = elim step.branch [
+        | inl way ↦ ap length way.self-counts-is ∙ (elim way.if-is_counted.branch [
+          | inl one ↦ ap length one.self-counts-is ∙ one.count_out-is_counted.ensures.sized
+          | inr one ↦ ap length one.self-counts-is
+        ]) ∙ invariant.numbered
+        | inr way ↦ ap length way.self-counts-is ∙ invariant.numbered
+      ];
+      counted = λ is_counted. elim step.branch [
+        | inl way ↦
+          let needed : word it.memory (at + 1) < 524288 = omega only (second, way.if-deref-lt524288.is) in
+          let still_counted : way.if-is_counted.self-is_counted ≡ true = sym way.self-is_counted-is ∙ is_counted in
+          elim way.if-is_counted.branch [
+            | inr one ↦ absurd (grind only (one.self-is_counted-is, one.if-is_counted.is, still_counted))
+            | inl one ↦
+              let found : get_elem? it.memory at ≡ Some one.element-value-3.value =
+                rw one.deref-then-is_counted.ensures.value at one.element-value-3.is in
+              let clause_is : one.index-2.result.now ≡ literals_at it.memory at =
+                rw one.deref-then-is_counted-2.ensures.value at one.index-2.ensures.value
+                ∙ borrowed it.memory at (at + 2) one.end.result one.element-value-3.value found
+                  (omega only (word_is it.memory at found, marked)) refl one.end.is in
+              rw (new, way.self-counts-is, one.self-counts-is)
+                (removed_counted it.memory at value it.counts one.borrow-count_out.new invariant.shaped marked small needed
+                  (rw clause_is at (one.count_out-is_counted.ensures.value
+                    (sym one.self-is_counted-is ∙ still_counted)))
+                  (invariant.counted one.if-is_counted.is))
+          ]
+        | inr way ↦ rw (new, way.self-counts-is)
+          (removed_uncounted it.memory at value it.counts invariant.shaped marked small
+            (omega only (second, way.if-deref-lt524288.is))
+            (invariant.counted (sym way.self-is_counted-is ∙ is_counted)))
+      ];
+      limited = omega only (ap length new, length-set it.memory at value, invariant.limited);
+      shaped = rw new shaped;
+      bounded = invariant.bounded;
+      sized = size_same ∙ invariant.sized;
+      within = rw new (still (below (length it.is_fixed)) invariant.within);
+      sound = rw new (keeps_same it.shared it.original.now it.memory (set it.memory at value) it.is_fixed
+        (λ assignment. still (satisfies_clause assignment))
+        invariant.sound);
+      listed = elim step.branch [
+        | inl way ↦ rw (way.self-is_open-is, way.self-members-is) way.close_all.ensures.listed
+        | inr way ↦ rw (way.self-is_open-is, way.self-members-is) invariant.listed
+      ];
+      implied = λ never. absurd (grind only never);
+    }
+
+pub impl-Kernel-a-eliminate-invariant_of-self-then-not-add_resolvents {𝓁} :
+    impl-Kernel-a-eliminate-invariant_of-self-then-not-add_resolvents-goal {𝓁}
+impl-Kernel-a-eliminate-invariant_of-self-then-not-add_resolvents known =
+    let it = known.fields_of-self in
+    let invariant = known.invariant_of-self in
+    let adds = known.add_resolvents.ensures in
+    let after = known.borrow-add_resolvents.new in
+    let implied = rw known.deref-2.ensures.value at adds.implied in
+    record {
+      ranged = invariant.ranged;
+      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+        (omega only) (extended_fits it.memory after it.is_fixed invariant.shaped adds.shaped adds.extended)
+        invariant.returns;
+      numbered = adds.numbered ∙ invariant.numbered;
+      counted = adds.counted invariant.counted;
+      limited = adds.extended.2 invariant.limited;
+      shaped = adds.shaped;
+      sized = adds.sized ∙ known.close_all.ensures.sized ∙ elim known.after-if-len-gt0.branch [
+        | inl way ↦ ap length way.self-is_open-is ∙ way.define.ensures.sized ∙ invariant.sized
+        | inr way ↦ ap length way.self-is_open-is ∙ elim way.not-then-len-gt0.branch [
+            | inl one ↦ ap length one.self-is_open-is ∙ invariant.sized
+            | inr (inl one) ↦ ap length one.self-is_open-is ∙ invariant.sized
+            | inr (inr one) ↦ ap length one.self-is_open-is ∙ one.define.ensures.sized ∙ invariant.sized
+          ]
+      ];
+      within = adds.within (length it.is_fixed) invariant.within;
+      bounded = invariant.bounded;
+      sound = keeps_more it.shared it.original.now it.memory after it.is_fixed implied invariant.sound;
+      listed = λ literal marked. absurd (grind only (adds.closed literal, marked));
+      implied = λ never. absurd (grind only never);
+    }
+
+pub impl-Kernel-a-eliminate-save-requires-clause-marked {𝓁} : impl-Kernel-a-eliminate-save-requires-clause-marked-goal {𝓁}
+impl-Kernel-a-eliminate-save-requires-clause-marked known at within =
+    let it = known.fields_of-self in
+    let adds = known.add_resolvents.ensures in
+    let all_with : AreAll it.memory known.args.literal known.args.with.now =
+      rw known.deref-else-deref-2.ensures.value at known.are_all.ensures.value known.if-not-are_all.is in
+    let needed = (all_with.1 at within).0 in
+    rw known.deref-3.ensures.value
+      (still_there it.memory known.borrow-add_resolvents.new at known.invariant_of-self.shaped adds.shaped adds.extended needed).0.0
+
+pub impl-Kernel-a-eliminate-invariant_of-self-2 {𝓁} : impl-Kernel-a-eliminate-invariant_of-self-2-goal {𝓁}
+impl-Kernel-a-eliminate-invariant_of-self-2 known =
+    let it = known.fields_of-self in
+    let invariant = known.invariant_of-self in
+    let adds = known.add_resolvents.ensures in
+    let literal = known.args.literal in
+    let with = known.args.with.now in
+    let against = known.args.against.now in
+    let gate = known.args.gate.now in
+    let has_gate = known.after-if-len-gt0.has_gate in
+    let middle = known.borrow-add_resolvents.new in
+    let thinner = known.borrow-take_away.new in
+    let after = known.borrow-take_away-4.new in
+    let implied = rw known.deref-2.ensures.value at adds.implied in
+    let resolved = rw known.deref-2.ensures.value at (adds.resolved known.if-not-add_resolvents.is) in
+    let thins = known.take_away.ensures.thinned in
+    let thins_again = known.take_away-2.ensures.thinned in
+    let all_with : AreAll it.memory literal with =
+      rw known.deref-else-deref-2.ensures.value at known.are_all.ensures.value known.if-not-are_all.is in
+    let all_against : AreAll it.memory (negated literal) against =
+      rw (known.deref-else-not-are_all.ensures.value, known.negated-negation.ensures.value) at
+        known.are_all-else-not-are_all.ensures.value known.if-not-are_all-else-not-are_all.is in
+    let defines : has_gate ≡ true → Defines it.memory it.is_fixed gate (literal / 2) =
+      λ has. elim known.after-if-len-gt0.branch [
+        | inl way ↦ rw (way.deref-then-are_needed.ensures.value, way.deref-then-are_needed-2.ensures.value) at
+          way.define.ensures.defines way.if-define.is
+        | inr way ↦ absurd (grind only (way.has_gate-is, has))
+      ] in
+    let needed_gate : has_gate ≡ true → (at : ℕ) → Contains at gate → IsNeeded it.memory at =
+      λ has. elim known.after-if-len-gt0.branch [
+        | inl way ↦ rw way.deref-then-len-gt0.ensures.value at way.are_needed.ensures.value way.if-are_needed.is
+        | inr way ↦ absurd (grind only (way.has_gate-is, has))
+      ] in
+    let is_negation = known.negated-negation.ensures.value in
+    let count_is = known.len-count.ensures.value in
+    let first : get_elem? it.is_fixed literal ≡ Some known.element-value.value =
+      rw known.deref.ensures.value at known.element-value.is in
+    let other : get_elem? it.is_fixed (negated literal) ≡ Some known.element-value-2.value =
+      rw (known.deref-else-deref.ensures.value, is_negation) at known.element-value-2.is in
+    record {
+      ranged = invariant.ranged;
+      returns = eliminated (take it.required it.original.now) it.memory middle thinner after it.is_fixed it.removed literal
+        with against gate has_gate invariant.shaped adds.shaped adds.extended (get_elem?-get_or it.is_fixed literal false first ∙ known.if-deref.is)
+        (get_elem?-get_or it.is_fixed (negated literal) false other ∙ known.if-deref-else-deref.is)
+        (omega only (known.if-literal-count.is, count_is)) (omega only (known.if-negation-count.is, count_is, is_negation))
+        invariant.within all_with all_against defines needed_gate resolved thins thins_again invariant.returns
+        known.borrow-push-2.new
+        (λ older is. known.push-2.ensures.value ∙ ap (λ it. it ++ [ 1 ]) (known.push.ensures.value
+            ∙ ap (λ it. it ++ [ known.negated-negation.result ])
+              (rw known.deref-3.ensures.value at known.save.ensures.value older is))
+          ∙ rw is_negation (append_assoc (stacked (saved middle literal with older)) [ negated literal ] [ 1 ]));
+      numbered = known.take_away-2.ensures.numbered ∙ known.take_away.ensures.numbered ∙ adds.numbered
+        ∙ invariant.numbered;
+      counted = known.take_away-2.ensures.counted
+        (other_side_stays it.memory middle thinner literal with against invariant.shaped adds.shaped adds.extended all_with
+          all_against thins)
+        (known.take_away.ensures.counted
+          (λ at within. (still_there it.memory middle at invariant.shaped adds.shaped adds.extended
+            (all_with.1 at within).0).0)
+          (adds.counted invariant.counted));
+      limited = omega only (thins.4, thins_again.4, adds.extended.2 invariant.limited);
+      shaped = thins_again.0;
+      sized = adds.sized ∙ known.close_all.ensures.sized ∙ elim known.after-if-len-gt0.branch [
+        | inl way ↦ ap length way.self-is_open-is ∙ way.define.ensures.sized ∙ invariant.sized
+        | inr way ↦ ap length way.self-is_open-is ∙ elim way.not-then-len-gt0.branch [
+            | inl one ↦ ap length one.self-is_open-is ∙ invariant.sized
+            | inr (inl one) ↦ ap length one.self-is_open-is ∙ invariant.sized
+            | inr (inr one) ↦ ap length one.self-is_open-is ∙ one.define.ensures.sized ∙ invariant.sized
+          ]
+      ];
+      within = thins_again.1 (below (length it.is_fixed))
+        (thins.1 (below (length it.is_fixed)) (adds.within (length it.is_fixed) invariant.within));
+      bounded = invariant.bounded;
+      sound = keeps_same it.shared it.original.now middle after it.is_fixed
+        (λ assignment holds. thins_again.1 (satisfies_clause assignment) (thins.1 (satisfies_clause assignment) holds))
+        (keeps_more it.shared it.original.now it.memory middle it.is_fixed implied invariant.sound);
+      listed = λ it marked. absurd (grind only (adds.closed it, marked));
+      implied = λ never. absurd (grind only never);
+    }
+
+pub impl-Kernel-a-compact-compact-init {𝓁} : impl-Kernel-a-compact-compact-init-goal {𝓁}
+impl-Kernel-a-compact-compact-init known =
+    rw known.with_capacity-memory.ensures.value
+      (carries_first known.fields_of-self.memory, compacted_first known.fields_of-self.memory)
+
+pub impl-Kernel-a-compact-compact-preserved {𝓁} : impl-Kernel-a-compact-compact-preserved-goal {𝓁}
+impl-Kernel-a-compact-compact-preserved known =
+    let memory = known.fields_of-self.memory in
+    let at = known.compact.at in
+    let (carries, compacted) = known.compact.invariant in
+    let within : at < length memory = grind_qf only (known.compact-test.is, known.len-2.ensures.value) in
+    let is = word_is memory at (rw known.deref-word.ensures.value at known.element-value.is) in
+    rw known.at.is
+      (carries, compacted_skip memory known.compact.memory at within
+        (omega only (is, known.if-word-lt2147483648.is)) compacted)
+
+pub impl-Kernel-a-compact-compact-preserved-2 {𝓁} : impl-Kernel-a-compact-compact-preserved-2-goal {𝓁}
+impl-Kernel-a-compact-compact-preserved-2 known =
+    let memory = known.fields_of-self.memory in
+    let before = known.compact.memory in
+    let after = known.borrow-extend_from_copies.new in
+    let at = known.compact.at in
+    let first = known.element-value.value in
+    let note = known.element-value-2.value / 65536 in
+    let clause = literals_at memory at in
+    let shaped = known.invariant_of-self.shaped in
+    let (carries, compacted) = known.compact.invariant in
+    let found : get_elem? memory at ≡ Some first = rw known.deref-word.ensures.value at known.element-value.is in
+    let is = word_is memory at found in
+    let marked : mark ≤ word memory at = omega only (is, known.if-word-lt2147483648.is) in
+    let second = word_is memory (at + 1) (rw known.deref.ensures.value at known.element-value-2.is) in
+    let is_first : first ≡ mark + length clause = omega only (is, marked, literals_length memory at shaped marked) in
+    let clause_is : known.index.result.now ≡ clause =
+      rw known.deref-2.ensures.value at known.index.ensures.value
+      ∙ borrowed memory at (at + 2) known.end.result first found known.if-word-lt2147483648.is refl known.end.is in
+    let small : note * 65536 < mark =
+      omega only (second, second_word_small memory at shaped marked) in
+    let same_second : ((known.element-value-2.value / (2 ^ 16)) * (2 ^ 16)) % (2 ^ 32) ≡ note * 65536 =
+      omega only small in
+    let new : after ≡ before ++ first ∷ (note * 65536) ∷ clause =
+      grind only (append_assoc, known.push.ensures.value, known.push-2.ensures.value,
+        known.extend_from_copies.ensures.value, clause_is, same_second) in
+    let adds : Added before clause after = rw new (added before clause first (note * 65536) is_first small
+      (literals_small memory clause at shaped (marked, refl))) in
+    let new_block : after ≡ before ++ block note clause =
+      new ∙ ap (λ it. before ++ it ∷ (note * 65536) ∷ clause) is_first in
+    let shaped_after = (adds carries.0).0 in
+    let is_end : known.end.result ≡ end_of memory at = omega only (known.end.is, is) in
+    (carries_one memory before clause after at (marked, refl) carries adds,
+      rw (is_end, new_block) (compacted_one memory before at note shaped carries.0 (rw new_block at shaped_after) marked
+        (ap (λ it. it / 65536) (sym second)) compacted))
+
+pub impl-Kernel-a-compact-invariant_of-self {𝓁} : impl-Kernel-a-compact-invariant_of-self-goal {𝓁}
+impl-Kernel-a-compact-invariant_of-self known =
+    let it = known.fields_of-self in
+    let after = known.compact.memory in
+    let invariant = known.invariant_of-self in
+    let ((shaped, carries), (within, holds, counts, short)) = known.compact.invariant in
+    let whole : known.compact.at ≡ length it.memory =
+      omega only (within, known.compact-test.is, known.len-2.ensures.value) in
+    record {
+      ranged = invariant.ranged;
+      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+        (omega only)
+        (λ assignment (all, fixed).
+          (all_below assignment it.memory known.compact.at (omega only whole) (holds assignment all), fixed))
+        invariant.returns;
+      numbered = invariant.numbered;
+      counted = λ is_counted literal.
+        invariant.counted is_counted literal ∙ sym (counts literal ∙ ap (total (uses it.memory literal)) whole);
+      limited = omega only (short, whole, invariant.limited);
+      shaped = shaped;
+      sized = invariant.sized;
+      within = carries (below (length it.is_fixed)) invariant.within;
+      bounded = invariant.bounded;
+      sound = keeps_same it.shared it.original.now it.memory after it.is_fixed
+        (λ assignment. carries (satisfies_clause assignment)) invariant.sound;
+      listed = invariant.listed;
+      implied = λ never. absurd (grind only never);
+    }
+
+pub impl-Kernel-a-fix-invariant_of-self {𝓁} : impl-Kernel-a-fix-invariant_of-self-goal {𝓁}
+impl-Kernel-a-fix-invariant_of-self known =
+    let it = known.fields_of-self in
+    let clause = known.in-Some.field-0 in
+    let literal = known.args.literal in
+    let lies : ClauseAt it.memory known.args.at clause.now =
+      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in-Some.is) in
+    let refuted : Refuted clause.now it.is_fixed (Some literal) =
+      rw known.deref-else-literal-len.ensures.value at (known.is_refuted.ensures.value known.if-not-is_refuted.is) in
+    let within : literal < length it.is_fixed = grind_qf in
+    let new : known.borrow-deref_mut.new ≡ set it.is_fixed literal true = grind_qf in
+    let size : length known.borrow-deref_mut.new ≡ length it.is_fixed =
+      ap length new ∙ length-set it.is_fixed literal true in
+    record {
+      ranged = rw size known.invariant_of-self.ranged;
+      returns = rw new (returns_kept (take it.required it.original.now) it.memory it.memory it.is_fixed
+        (set it.is_fixed literal true) it.removed (omega only (length-set it.is_fixed literal true))
+        (fixed_fits it.memory it.is_fixed literal within) known.invariant_of-self.returns);
+      numbered = known.invariant_of-self.numbered ∙ sym size;
+      counted = known.invariant_of-self.counted;
+      limited = known.invariant_of-self.limited;
+      shaped = known.invariant_of-self.shaped;
+      bounded = rw size known.invariant_of-self.bounded;
+      sized = rw size known.invariant_of-self.sized;
+      within = rw size known.invariant_of-self.within;
+      sound = rw new (keeps_fixed it.shared it.original.now it.memory it.is_fixed known.args.at clause.now literal lies refuted
+        known.invariant_of-self.sound);
+      listed = known.invariant_of-self.listed;
+      implied = λ derives. rw new (implied_fixed it.memory it.is_fixed it.is_open literal within
+        (known.invariant_of-self.implied derives));
+    }
+
+pub impl-Kernel-a-refutes-returns {𝓁} : impl-Kernel-a-refutes-returns-goal {𝓁}
+impl-Kernel-a-refutes-returns known holds = elim known.match-clause_at.branch [
+  | inr way ↦ absurd (grind only (way.value-is, holds))
+  | inl way ↦
+    let it = known.fields_of-self in
+    let clause = way.in-Some.field-0 in
+    let lies : ClauseAt it.memory known.args.at clause.now =
+      rw known.deref.ensures.value at (known.clause_at.ensures.lies clause way.in-Some.is) in
+    let refuted : Refuted clause.now it.is_fixed None =
+      rw way.deref-in-Some.ensures.value at (way.is_refuted.ensures.value (sym way.value-is ∙ holds)) in
+    rw known.fields_of-self.is
+      (none_left it.shared it.original.now it.memory it.is_fixed known.args.at clause.now lies refuted
+        known.invariant_of-self.sound)
+]
+
+pub impl-Kernel-a-clashes-returns {𝓁} : impl-Kernel-a-clashes-returns-goal {𝓁}
+impl-Kernel-a-clashes-returns known holds = elim known.after-if-is_fixed.branch [
+  | inr way ↦ absurd (grind only (way.value-is, holds))
+  | inl way ↦
+    let it = known.fields_of-self in
+    let one : get_or it.is_fixed known.args.literal false ≡ true =
+      rw known.fields_of-self.is at (sym known.is_fixed.ensures.value ∙ way.if-is_fixed.is) in
+    let other : get_or it.is_fixed (negated known.args.literal) false ≡ true =
+      rw (known.fields_of-self.is, way.negated.ensures.value) at
+        (sym way.is_fixed-then-is_fixed.ensures.value ∙ way.if-is_fixed-then-is_fixed.is) in
+    rw known.fields_of-self.is
+      (none_clash it.shared it.original.now it.memory it.is_fixed known.args.literal one other known.invariant_of-self.sound)
+]
+
+pub impl-Kernel-a-start-invariant_of-self-2 {𝓁} : impl-Kernel-a-start-invariant_of-self-2-goal {𝓁}
+impl-Kernel-a-start-invariant_of-self-2 known =
+    let it = known.fields_of-self in
+    let clause = known.in-Some.field-0 in
+    let after = known.borrow-open_all.new in
+    let lies : ClauseAt it.memory known.args.at clause.now =
+      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in-Some.is) in
+    record {
+      ranged = known.invariant_of-self.ranged;
+      returns = known.invariant_of-self.returns;
+      numbered = known.invariant_of-self.numbered;
+      counted = known.invariant_of-self.counted;
+      limited = known.invariant_of-self.limited;
+      shaped = known.invariant_of-self.shaped;
+      bounded = known.invariant_of-self.bounded;
+      sized = known.open_all-is_deriving.ensures.sized ∙ known.close_all.ensures.sized ∙ known.invariant_of-self.sized;
+      within = known.invariant_of-self.within;
+      sound = known.invariant_of-self.sound;
+      listed = known.open_all-is_deriving.ensures.listed known.close_all.ensures.listed;
+      implied = λ derives.
+        let opened : Opened clause.now it.is_fixed None after =
+          rw known.deref-2.ensures.value at (known.open_all-is_deriving.ensures.opened derives) in
+        implied_started it.memory it.is_fixed after known.args.at clause.now lies opened;
+    }
+
+pub impl-Kernel-a-resolve-invariant_of-self-2 {𝓁} : impl-Kernel-a-resolve-invariant_of-self-2-goal {𝓁}
+impl-Kernel-a-resolve-invariant_of-self-2 known =
+    let it = known.fields_of-self in
+    let clause = known.in-Some.field-0 in
+    let literal = known.args.literal in
+    let after = known.borrow-open_all.new in
+    let lies : ClauseAt it.memory known.args.at clause.now =
+      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in-Some.is) in
+    let within : negated literal < length it.is_open = grind_qf in
+    let cleared : known.borrow-deref_mut.new ≡ set it.is_open (negated literal) false = grind_qf in
+    let grows : Grows (set it.is_open (negated literal) false) after =
+      rw cleared at known.open_all-is_deriving.ensures.grows in
+    let listed : Listed known.borrow-deref_mut.new it.members =
+      rw cleared (listed_cleared it.is_open it.members (negated literal) within known.invariant_of-self.listed) in
+    record {
+      ranged = known.invariant_of-self.ranged;
+      returns = known.invariant_of-self.returns;
+      numbered = known.invariant_of-self.numbered;
+      counted = known.invariant_of-self.counted;
+      limited = known.invariant_of-self.limited;
+      shaped = known.invariant_of-self.shaped;
+      bounded = known.invariant_of-self.bounded;
+      sized = known.open_all-is_deriving.ensures.sized ∙ ap length cleared
+        ∙ length-set it.is_open (negated literal) false ∙ known.invariant_of-self.sized;
+      within = known.invariant_of-self.within;
+      sound = known.invariant_of-self.sound;
+      listed = known.open_all-is_deriving.ensures.listed listed;
+      implied = λ derives.
+        let opened : Opened clause.now it.is_fixed (Some literal) after =
+          rw known.deref-2.ensures.value at (known.open_all-is_deriving.ensures.opened derives) in
+        implied_resolved it.memory it.is_fixed it.is_open after known.args.at clause.now literal lies opened grows
+          (known.invariant_of-self.implied known.if-not-is_deriving.is);
+    }
+
+
+pub impl-Kernel-a-define-invariant_of-self-2 {𝓁} : impl-Kernel-a-define-invariant_of-self-2-goal {𝓁}
+impl-Kernel-a-define-invariant_of-self-2 known =
+    let it = known.fields_of-self in
+    let literals = known.args.literals.now in
+    let after = known.borrow-add_definition.new in
+    let marks = known.borrow-push-2.new in
+    let opens = known.borrow-push-4.new in
+    let count : known.positive.result ≡ length it.is_fixed =
+      known.positive.is ∙ known.len-count.ensures.value in
+    let even : length it.is_fixed % 2 ≡ 0 = grind_qf in
+    let small : below (length it.is_fixed) literals ≡ true = grind_qf in
+    let defined : Defined it.memory (length it.is_fixed) literals after =
+      subst (λ positive. Defined it.memory positive literals after) count known.add_definition.ensures.value in
+    let marks_are : marks ≡ it.is_fixed ++ [ false, false ] =
+      grind only (append_assoc, known.push.ensures.value, known.push-2.ensures.value) in
+    let opens_are : opens ≡ it.is_open ++ [ false, false ] =
+      grind only (append_assoc, known.push-3.ensures.value, known.push-4.ensures.value) in
+    let size : length marks ≡ length it.is_fixed + 2 =
+      ap length marks_are ∙ length-append it.is_fixed [ false, false ] in
+    let invariant = known.invariant_of-self in
+    let shaped_after = (defined invariant.shaped).0 in
+    let counts_are : known.borrow-push-6.new ≡ it.counts ++ [ 0, 0 ] =
+      grind only (append_assoc, known.push-5.ensures.value, known.push-6.ensures.value) in
+    let (even_count, few, more, small_original) = invariant.ranged in
+    record {
+      ranged = (omega only (size, even_count), grind_qf, omega only (size, more), small_original);
+      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed marks it.removed
+        (omega only size)
+        (rw marks_are λ assignment fits. new_variable_fits it.memory it.is_fixed assignment
+          (extended_fits it.memory after (it.is_fixed ++ [ false, false ]) invariant.shaped shaped_after
+            known.add_definition.ensures.extended assignment fits))
+        invariant.returns;
+      numbered = ap length counts_are ∙ length-append it.counts [ 0, 0 ]
+        ∙ ap (λ size. size + 2) invariant.numbered ∙ sym size;
+      counted = λ never. absurd (grind only never);
+      limited = known.add_definition.ensures.extended.2 invariant.limited;
+      shaped = (defined invariant.shaped).0;
+      bounded = rw size (omega only invariant.bounded);
+      sized = ap length opens_are ∙ length-append it.is_open [ false, false ]
+        ∙ ap (λ size. size + 2) invariant.sized ∙ sym size;
+      within = rw size (within_defined it.memory (length it.is_fixed) literals after invariant.shaped small
+        invariant.within defined);
+      sound = rw marks_are (keeps_defined it.shared it.original.now it.memory after it.is_fixed literals invariant.shaped even
+        small invariant.within defined invariant.bounded invariant.sound);
+      listed = rw opens_are (listed_old it.is_open it.members invariant.listed);
+      implied = λ never. absurd (grind only never);
+    }
+
+pub add_definition-loop-literal-preserved {𝓁} : add_definition-loop-literal-preserved-goal {𝓁}
+add_definition-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let adds = rw known.negated-negative.ensures.value at known.add.ensures.value in
+    let pushed : known.borrow-push-2.new ≡ known.loop-literal.all ++ [ negated literal ] =
+      known.push-2.ensures.value ∙ ap (λ it. known.loop-literal.all ++ [ it ]) known.negated.ensures.value in
+    let (defines, extended) = rw next at known.loop-literal.invariant in
+    (rw pushed (defines_one known.args.memory.old known.args.positive known.args.literals.now known.loop-literal.memory
+        known.loop-literal.all left known.borrow-add.new literal defines adds),
+      extended_by known.args.memory.old known.loop-literal.memory known.borrow-add.new [ known.negated-negative.result, literal ]
+        0 known.add.result extended known.add.ensures.appended)
+
+pub impl-Kernel-a-learn-collect-preserved {𝓁} : impl-Kernel-a-learn-collect-preserved-goal {𝓁}
+impl-Kernel-a-learn-collect-preserved known =
+    let it = known.fields_of-self in
+    let members = known.collect.self-members in
+    let before = known.collect.self-is_open in
+    let after = known.after-if-at-len.self-is_open in
+    let literal = known.in-Some.field-0 in
+    let (listed, sized, small, collects, collected) = known.collect.invariant in
+    let last : get_elem? members (length members - 1) ≡ Some literal = grind_qf in
+    elim known.after-if-at-len.branch [
+      | inl way ↦
+        let within : literal < length before = grind_qf in
+        let cleared : after ≡ set before literal false = grind_qf in
+        let was_marked : get_or before literal false ≡ true = grind (get_elem?-eq-get_or before false {n = literal}) in
+        let added : known.after-if-at-len.clause ≡ known.collect.clause ++ [ literal ] = grind_qf in
+        (rw (known.pop.ensures.rest, cleared) (listed_popped before (set before literal false) members literal listed
+              last (λ other. still_marked before literal other within)),
+          rw cleared (length-set before literal false ∙ sized),
+          rw added
+            (below_append (length it.is_fixed) known.collect.clause [ literal ] ∙ grind only (small, sized, within)),
+          (λ derives. rw (cleared, added)
+            (collects_one it.memory it.is_fixed before known.collect.clause literal (collects derives))),
+          rw (cleared, added)
+            (collected_one known.args.self.old.is_open before known.collect.clause literal within was_marked collected))
+      | inr way ↦
+        let unmarked : get_or before literal false ≡ false = elim way.not-then-at-len.branch [
+          | inl outside ↦ grind (get_or-eq_default before false {n = literal})
+          | inr inside ↦ grind (get_elem?-eq-get_or before false {n = literal})
+        ] in
+        let differs : (other : ℕ) → get_or before other false ≡ true
+              → (literal ≢ other) × (get_or before other false ≡ true) =
+          λ other marked.
+            (λ same. absurd (grind only (ap (λ at. get_or before at false) same, unmarked, marked)), marked) in
+        (rw (known.pop.ensures.rest, way.self-is_open-is)
+            (listed_popped before before members literal listed last differs),
+          rw way.self-is_open-is sized,
+          rw way.clause-is small,
+          (λ derives. rw (way.self-is_open-is, way.clause-is) (collects derives)),
+          rw (way.self-is_open-is, way.clause-is) collected)
+    ]
+
+pub impl-Kernel-a-learn-invariant_of-self-2 {𝓁} : impl-Kernel-a-learn-invariant_of-self-2-goal {𝓁}
+impl-Kernel-a-learn-invariant_of-self-2 known =
+    let it = known.fields_of-self in
+    let invariant = known.invariant_of-self in
+    let clause = known.collect.clause in
+    let after = known.borrow-add.new in
+    let step = known.after-if-note-lt8 in
+    let (listed, sized, small, collects, _) = known.collect.invariant in
+    let adds : Added it.memory clause after = rw known.deref-2.ensures.value at known.add-place.ensures.value in
+    let appended : Appended it.memory known.args.note clause known.add-place.result after =
+      rw known.deref-2.ensures.value at known.add-place.ensures.appended in
+    let (_, is, few) = rw known.in-Some-add.is at appended in
+    let shaped_after = (adds invariant.shaped).0 in
+    let empty : known.borrow-pop.new ≡ known.collect.self-members = grind_qf in
+    let none : known.collect.self-members ≡ [] = grind_qf in
+    record {
+      ranged = invariant.ranged;
+      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+        (omega only)
+        (extended_fits it.memory after it.is_fixed invariant.shaped shaped_after
+          (block known.args.note clause, is, λ _. omega only few))
+        invariant.returns;
+      numbered = elim step.branch [
+        | inl way ↦ ap length way.self-counts-is ∙ way.count_in-is_counted.ensures.sized ∙ invariant.numbered
+        | inr way ↦ ap length way.self-counts-is ∙ invariant.numbered
+      ];
+      counted = λ is_counted. elim step.branch [
+        | inl way ↦ rw way.self-counts-is
+          (needed_counted it.memory known.args.note clause after it.counts way.borrow-count_in.new invariant.shaped
+            shaped_after way.if-note-lt8.is is
+            (rw way.deref-then-is_counted.ensures.value at
+              (way.count_in-is_counted.ensures.value (sym way.self-is_counted-is ∙ is_counted)))
+            (invariant.counted way.if-is_counted.is))
+        | inr way ↦
+          let was : it.is_counted ≡ true = sym way.self-is_counted-is ∙ is_counted in
+          elim way.not-then-note-lt8.branch [
+            | inr one ↦ absurd (grind only (one.if-is_counted.is, was))
+            | inl one ↦ rw way.self-counts-is
+              (spare_counted it.memory after known.args.note clause known.add-place.result it.counts invariant.shaped
+                shaped_after one.if-note-lt8.is appended (invariant.counted was))
+          ]
+      ];
+      limited = omega only few;
+      shaped = shaped_after;
+      sized = sized;
+      within = (adds invariant.shaped).1 (below (length it.is_fixed)) invariant.within small;
+      bounded = invariant.bounded;
+      sound = keeps_learned it.shared it.original.now it.memory clause after it.is_fixed known.collect.self-is_open
+        invariant.shaped (rw none at listed) (collects known.if-not-is_deriving.is) adds invariant.sound;
+      listed = rw empty listed;
+      implied = λ never. absurd (grind only never);
+    }
+
+pub open_all-loop-literal-preserved-2 {𝓁} : open_all-loop-literal-preserved-2-goal {𝓁}
+open_all-loop-literal-preserved-2 known =
+    let literal = known.in-Some.field-0.now in
+    let before = known.loop-literal.is_open in
+    let (passed, grows, listed, sized, among, no_more) = known.loop-literal.invariant in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
+    let within : literal < length before = grind_qf in
+    let clause = known.args.clause.now in
+    let is_fixed = known.args.is_fixed.now in
+    let left = known.borrow-next.new in
+    let passed_next = rw next at passed in
+    let among_next = rw next at among in
+    let within_clause : Contains literal clause = among_next 0 literal refl in
+    let still_among = among_rest literal left clause among_next in
+    let differs : known.args.except ≢ Some literal = grind_qf in
+    let free : get_or is_fixed (negated literal) false ≡ false = elim known.not-then-negation-len.branch [
+      | inl outside ↦ get_or-eq_default is_fixed false {n = negated literal} grind_qf
+      | inr inside ↦ grind (get_elem?-eq-get_or is_fixed false {n = negated literal})
+    ] in
+    elim known.if-not-deref.branch [
+      | inl way ↦
+        let after = set before literal true in
+        let opened : known.if-not-deref.is_open ≡ after = grind_qf in
+        let added : known.if-not-deref.members ≡ known.loop-literal.members ++ [ literal ] = grind_qf in
+        let more : Grows before after = marks_more before literal within in
+        let marked : get_or after literal false ≡ true = get_or-set_same before literal true false within in
+        (rw opened (passed_marked clause left is_fixed known.args.except before after literal passed_next more marked),
+          rw opened λ other was. more other (grows other was),
+          rw (opened, added) λ was. listed_added before known.loop-literal.members literal (listed was),
+          rw opened (length-set before literal true ∙ sized),
+          still_among,
+          rw opened (no_more_one clause is_fixed known.args.except known.args.is_open.old before literal no_more
+            within_clause differs free))
+      | inr way ↦
+        let marked : get_or before literal false ≡ true = grind (get_elem?-eq-get_or before false {n = literal}) in
+        (rw way.is_open-is
+            (passed_marked clause left is_fixed known.args.except before before literal passed_next (λ _ was. was)
+              marked),
+          rw way.is_open-is grows,
+          rw (way.is_open-is, way.members-is) listed,
+          rw way.is_open-is sized,
+          still_among,
+          rw way.is_open-is no_more)
+    ]
+
+-- ---- What kernels exchange
+
+pub impl-Kernel-a-share-returns {𝓁} : impl-Kernel-a-share-returns-goal {𝓁}
+impl-Kernel-a-share-returns known clause returned =
+    let it = known.fields_of-self in
+    let own = known.in_ok-clause.field-0.now in
+    let lies : ClauseAt it.memory known.args.at own =
+      rw known.deref.ensures.value at
+        (known.clause_at-clause.ensures.lies known.in_ok-clause.field-0 known.in_ok-clause.is) in
+    let small : below (2 * it.shared) own ≡ true =
+      sym known.are_below.ensures.value ∙ known.if-not-are_below.is in
+    let same : clause.now ≡ own = grind only returned in
+    rw (same, known.fields_of-self.is)
+      (entails_clause it.shared it.original.now it.memory it.is_fixed known.args.at own lies small
+        known.invariant_of-self.sound)
+
+
+pub impl-Kernel-a-accept-invariant_of-self-2 {𝓁} : impl-Kernel-a-accept-invariant_of-self-2-goal {𝓁}
+impl-Kernel-a-accept-invariant_of-self-2 known =
+    let it = known.fields_of-self in
+    let clause = known.args.clause.now in
+    let after = known.borrow-add.new in
+    let invariant = known.invariant_of-self in
+    let small : below (2 * it.shared) clause ≡ true =
+      sym known.are_below.ensures.value ∙ known.if-not-are_below.is in
+    let adds = known.add.ensures.value in
+    let shaped_after = (adds invariant.shaped).0 in
+    let extended = extended_one it.memory after known.args.note clause known.add.result known.add.ensures.appended in
+    record {
+      ranged = invariant.ranged;
+      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+        (omega only)
+        (extended_fits it.memory after it.is_fixed invariant.shaped shaped_after extended)
+        invariant.returns;
+      numbered = invariant.numbered;
+      counted = λ is_counted literal. elim known.if-note-lt8.branch [
+        | inl way ↦ absurd (grind only (way.self-is_counted-is, is_counted))
+        | inr way ↦ spare_counted it.memory after known.args.note clause known.add.result it.counts invariant.shaped
+          shaped_after way.if-note-lt8.is known.add.ensures.appended
+          (invariant.counted (sym way.self-is_counted-is ∙ is_counted)) literal
+      ];
+      limited = extended.2 invariant.limited;
+      shaped = (adds invariant.shaped).0;
+      sized = invariant.sized;
+      within = (adds invariant.shaped).1 (below (length it.is_fixed)) invariant.within
+        (below_more (2 * it.shared) (length it.is_fixed) clause invariant.bounded small);
+      bounded = invariant.bounded;
+      sound = keeps_accepted it.shared it.original.now it.memory clause after it.is_fixed invariant.shaped
+        (rw known.fields_of-self.is at known.requires) small adds invariant.sound;
+      listed = invariant.listed;
+      implied = λ never. absurd (grind only never);
+    }
+
+pub impl-Kernel-a-pour-needed-init {𝓁} : impl-Kernel-a-pour-needed-init-goal {𝓁}
+impl-Kernel-a-pour-needed-init known =
+    rw known.new-clauses.ensures.value
+      (omega, (λ _ _. refl), (λ _ _ _ within. absurd (omega only within)),
+        none_below (length known.fields_of-self.is_fixed))
+
+pub impl-Kernel-a-pour-needed-preserved {𝓁} : impl-Kernel-a-pour-needed-preserved-goal {𝓁}
+impl-Kernel-a-pour-needed-preserved known =
+    let memory = known.fields_of-self.memory in
+    let at = known.needed.at in
+    let (_, poured, back, small) = known.needed.invariant in
+    let is = word_is memory at (rw known.deref-word.ensures.value at known.element-value.is) in
+    rw known.at.is
+      (omega only (known.needed-test.is, known.len.ensures.value), poured,
+        poured_skip memory at known.needed.clauses (omega only (is, known.if-word-lt2147483648.is)) back, small)
+
+pub impl-Kernel-a-pour-needed-preserved-2 {𝓁} : impl-Kernel-a-pour-needed-preserved-2-goal {𝓁}
+impl-Kernel-a-pour-needed-preserved-2 known =
+    let it = known.fields_of-self in
+    let memory = it.memory in
+    let at = known.needed.at in
+    let first = known.element-value.value in
+    let shaped = known.invariant_of-self.shaped in
+    let (_, poured, back, small) = known.needed.invariant in
+    let found : get_elem? memory at ≡ Some first = rw known.deref-word.ensures.value at known.element-value.is in
+    let is = word_is memory at found in
+    let marked : mark ≤ word memory at = omega only (is, known.if-word-lt2147483648.is) in
+    let second = word_is memory (at + 1) (rw known.deref.ensures.value at known.element-value-2.is) in
+    let is_end : known.end.result ≡ end_of memory at = omega only (known.end.is, is) in
+    let ends = ends_within memory at shaped found known.if-word-lt2147483648.is in
+    let all : Poured memory it.is_fixed known.if-deref-lt524288.clauses
+        × PouredBelow memory (end_of memory at) known.if-deref-lt524288.clauses
+        × AllBelow (length it.is_fixed) known.if-deref-lt524288.clauses = elim known.if-deref-lt524288.branch [
+      | inl way ↦
+        let clause_is : way.index.result.now ≡ literals_at memory at =
+          rw way.deref-then-deref-lt524288.ensures.value at way.index.ensures.value
+          ∙ borrowed memory at (at + 2) known.end.result first found known.if-word-lt2147483648.is refl known.end.is in
+        let new : known.if-deref-lt524288.clauses ≡ known.needed.clauses ++ [ literals_at memory at ] =
+          grind_qf only (way.clauses-is, way.push.ensures.value, way.extend_from_copies.ensures.value,
+            way.new-copy.ensures.value, clause_is) in
+        rw new
+          (poured_clause memory it.is_fixed known.needed.clauses at (literals_at memory at) (marked, refl) poured,
+            poured_one memory at known.needed.clauses shaped marked back,
+            below_poured (length it.is_fixed) known.needed.clauses (literals_at memory at) small
+              (passes_at (below (length it.is_fixed)) memory at (literals_at memory at) (marked, refl)
+                known.invariant_of-self.within))
+      | inr way ↦ rw way.clauses-is
+        (poured, poured_spare memory at known.needed.clauses shaped marked
+          (omega only (second, way.if-deref-lt524288.is)) back, small)
+    ] in
+    rw is_end (omega only (ends, is), all.0, all.1, all.2)
+
+pub impl-Kernel-a-pour-fixed-init {𝓁} : impl-Kernel-a-pour-fixed-init-goal {𝓁}
+impl-Kernel-a-pour-fixed-init known =
+    let (within, poured, back, small) = known.needed.invariant in
+    (poured, (λ assignment holds.
+      (all_below assignment known.fields_of-self.memory known.needed.at
+          (omega only (known.needed-test.is, known.len.ensures.value)) (back assignment holds),
+        λ _ never. absurd (omega only never))), small)
+
+pub impl-Kernel-a-pour-fixed-preserved {𝓁} : impl-Kernel-a-pour-fixed-preserved-goal {𝓁}
+impl-Kernel-a-pour-fixed-preserved known =
+    let it = known.fields_of-self in
+    let literal = known.fixed.literal in
+    let (poured, back, small) = known.fixed.invariant in
+    let found : get_elem? it.is_fixed literal ≡ Some known.element-value.value =
+      rw known.deref-then-literal.ensures.value at known.element-value.is in
+    let is : get_or it.is_fixed literal false ≡ known.element-value.value =
+      get_elem?-get_or it.is_fixed literal false found in
+    rw known.literal.is (elim known.if-deref.branch [
+      | inl way ↦
+        let new : known.if-deref.clauses ≡ known.fixed.clauses ++ [ [ literal ] ] =
+          grind_qf only (way.clauses-is, way.push-then-deref.ensures.value, way.vec!from_array.ensures.value) in
+        rw new
+          (poured_fixed it.memory it.is_fixed known.fixed.clauses literal (is ∙ way.if-deref.is) poured,
+            fixed_one it.memory it.is_fixed literal known.fixed.clauses back,
+            below_poured (length it.is_fixed) known.fixed.clauses [ literal ] small
+              (grind only (known.if-literal-len.is, known.len-2.ensures.value)))
+      | inr way ↦ rw way.clauses-is
+        (poured, fixed_skip it.memory it.is_fixed literal known.fixed.clauses (is ∙ way.if-deref.is) back, small)
+    ])
+
+pub impl-Kernel-a-pour-loop-place-init {𝓁} : impl-Kernel-a-pour-loop-place-init-goal {𝓁}
+impl-Kernel-a-pour-loop-place-init known =
+    let it = known.fields_of-self in
+    let (poured, back, small) = known.fixed.invariant in
+    let few = known.invariant_of-self.ranged.1 in
+    let past : length it.is_fixed ≤ known.fixed.literal = elim known.not-then-literal-len.branch [
+      | inl way ↦ omega only (way.if-literal-len.is, known.len-2.ensures.value)
+      | inr way ↦ omega only (way.if-literal.is, few)
+    ] in
+    rw known.len-required.ensures.value
+      (poured, all_poured it.memory it.is_fixed known.fixed.literal known.fixed.clauses past back, small)
+
+pub impl-Kernel-a-pour-loop-place-preserved-2 {𝓁} : impl-Kernel-a-pour-loop-place-preserved-2-goal {𝓁}
+impl-Kernel-a-pour-loop-place-preserved-2 known =
+    let it = known.fields_of-self in
+    let own = known.in-Some-clause_at.field-0.now in
+    let place = known.in-Some.field-0.now in
+    let (poured, back, small) = known.loop-place.invariant in
+    let lies : ClauseAt it.memory place own =
+      rw known.deref-2.ensures.value at
+        (known.clause_at-clause.ensures.lies known.in-Some-clause_at.field-0 known.in-Some-clause_at.is) in
+    let new : known.borrow-push-2.new ≡ known.loop-place.clauses ++ [ own ] =
+      grind_qf only (known.push-2.ensures.value, known.extend_from_copies-2.ensures.value,
+        known.new-copy-2.ensures.value) in
+    rw new
+      (poured_clause it.memory it.is_fixed known.loop-place.clauses place own lies poured,
+        poured_more it.memory it.is_fixed known.len-required.result known.loop-place.clauses own back,
+        below_poured (length it.is_fixed) known.loop-place.clauses own small
+          (passes_at (below (length it.is_fixed)) it.memory place own lies known.invariant_of-self.within))
+
+pub impl-Kernel-a-pour-returns-clause-refutes {𝓁} : impl-Kernel-a-pour-returns-clause-refutes-goal {𝓁}
+impl-Kernel-a-pour-returns-clause-refutes known none =
+    let it = known.fields_of-self in
+    rw known.fields_of-self.is
+      (none_poured it.shared it.original.now it.memory it.is_fixed known.loop-place.clauses known.invariant_of-self.sound
+        known.loop-place.invariant.0 none)
+
+pub impl-Kernel-a-pour-returns-clause-returns {𝓁} : impl-Kernel-a-pour-returns-clause-returns-goal {𝓁}
+impl-Kernel-a-pour-returns-clause-returns known =
+    let it = known.fields_of-self in
+    let (even, _, more, small) = known.invariant_of-self.ranged in
+    let size : length it.is_fixed ≡ 2 * known.count.result =
+      omega only (even, known.count.is, known.len-3.ensures.value) in
+    rw known.fields_of-self.is
+      (brought it.original.now it.variables it.required known.count.result it.memory it.is_fixed it.removed
+        known.loop-place.clauses known.len-required.result small more size known.invariant_of-self.returns
+        known.loop-place.invariant.1.1)
+
+pub impl-Kernel-a-pour-returns-clause-below {𝓁} : impl-Kernel-a-pour-returns-clause-below-goal {𝓁}
+impl-Kernel-a-pour-returns-clause-below known =
+    let it = known.fields_of-self in
+    let size : length it.is_fixed ≡ 2 * known.count.result =
+      omega only (known.invariant_of-self.ranged.0, known.count.is, known.len-3.ensures.value) in
+    subst (λ limit. AllBelow limit known.loop-place.clauses) size known.loop-place.invariant.2
+
+-- ---- Constraints modulo 2
+
+pub impl-Kernel-a-add_parities-invariant_of-self-2 {𝓁} : impl-Kernel-a-add_parities-invariant_of-self-2-goal {𝓁}
+impl-Kernel-a-add_parities-invariant_of-self-2 known =
+    let it = known.fields_of-self in
+    let after = known.borrow-add_short.new in
+    let rows = known.in-Some.field-0 in
+    let invariant = known.invariant_of-self in
+    let hold : AllHold it.memory rows =
+      rw known.deref.ensures.value at (known.add_up-rows.ensures.value rows known.in-Some.is) in
+    let spelled : Spelled it.memory (length it.is_fixed) rows after =
+      rw (known.deref-2.ensures.value, known.len-2.ensures.value) at known.add_short.ensures.value in
+    let (shaped_after, all) = spelled invariant.shaped in
+    record {
+      ranged = invariant.ranged;
+      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+        (omega only)
+        (extended_fits it.memory after it.is_fixed invariant.shaped shaped_after known.add_short.ensures.extended)
+        invariant.returns;
+      numbered = invariant.numbered;
+      counted = λ never. absurd (grind only never);
+      limited = known.add_short.ensures.extended.2 invariant.limited;
+      shaped = shaped_after;
+      bounded = invariant.bounded;
+      sized = invariant.sized;
+      within = all (below (length it.is_fixed)) invariant.within λ _ _ _ _ small. small;
+      sound = keeps_same it.shared it.original.now it.memory after it.is_fixed
+        (λ assignment holds. all (satisfies_clause assignment) holds
+          λ row _ within follows _. follows assignment (hold assignment holds row within))
+        invariant.sound;
+      listed = invariant.listed;
+      implied = λ never. absurd (grind only never);
+    }
+
+pub watch_other-returns-clause-kept {𝓁} : watch_other-returns-clause-kept-goal {𝓁}
+watch_other-returns-clause-kept known _ =
+    rw known.end-second (kept_note known.args.second.old known.if-place-len.place known.ranges.second)
+
+-- ---- Symmetries
+
+pub impl-Kernel-a-break_symmetries-invariant_of-self {𝓁} : impl-Kernel-a-break_symmetries-invariant_of-self-goal {𝓁}
+impl-Kernel-a-break_symmetries-invariant_of-self known =
+    let it = known.fields_of-self in
+    let after = known.borrow-add_groups.new in
+    let groups = known.choose-groups.result in
+    let limit = known.len.result in
+    let invariant = known.invariant_of-self in
+    let choosable : Choosable it.memory it.is_fixed groups =
+      rw (known.deref.ensures.value, known.deref-2.ensures.value) at known.choose-groups.ensures.value in
+    let ordering : Ordering it.memory (length it.is_fixed) groups after =
+      rw (known.deref-3.ensures.value, known.len.ensures.value) at known.add_groups.ensures.value in
+    let shaped_after = (ordering invariant.shaped).0 in
+    record {
+      ranged = invariant.ranged;
+      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+        (omega only)
+        (extended_fits it.memory after it.is_fixed invariant.shaped shaped_after known.add_groups.ensures.extended)
+        invariant.returns;
+      numbered = invariant.numbered;
+      counted = λ never. absurd (grind only never);
+      limited = known.add_groups.ensures.extended.2 invariant.limited;
+      shaped = shaped_after;
+      bounded = omega;
+      sized = invariant.sized;
+      within = (ordering invariant.shaped).1 (below (length it.is_fixed)) invariant.within λ _ _ _ _ _ small. small;
+      sound = keeps_ordering it.shared it.original.now it.memory after it.is_fixed (length it.is_fixed) groups invariant.shaped
+        choosable ordering invariant.sound;
+      listed = invariant.listed;
+      implied = λ never. absurd (grind only never);
+    }
+
+pub symmetry-choose-loop-round-init {𝓁} : symmetry-choose-loop-round-init-goal {𝓁}
+symmetry-choose-loop-round-init known =
+    let count = known.count_symmetries-valid in
+    let memory = known.args.memory.now in
+    let is_fixed = known.args.is_fixed.now in
+    rw known.new-groups.ensures.value
+      (count.ensures.few,
+        preserved_first (take count.result known.args.symmetries.now) memory is_fixed count.ensures.valid,
+        choosable_first memory is_fixed)
+
+pub symmetry-add_groups-returns-then-is_none {𝓁} : symmetry-add_groups-returns-then-is_none-goal {𝓁}
+symmetry-add_groups-returns-then-is_none known =
+    let group = known.in-Some.field-0.now in
+    let literal = known.in-Some-next.field-0.now in
+    let groups = known.args.groups.now in
+    let next : known.loop-group.group-iterator ≡ group ∷ known.borrow-next.new = grind_qf in
+    let next_literal : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next-2.new = grind_qf in
+    let (place, there) = known.loop-group.invariant.1 0 group (rw next refl) in
+    let within = known.loop-literal.invariant.1 0 literal (rw next_literal refl) in
+    let small = rw known.negated.ensures.value at (sym known.are_below.ensures.value ∙ known.if-are_below.is) in
+    let adds : Added known.loop-literal.memory [ group.leader, negated literal ] known.borrow-add.new =
+      rw known.negated.ensures.value at known.add.ensures.value in
+    rw known.end-memory
+      (ordering_one known.args.memory.old known.args.limit groups known.loop-literal.memory known.borrow-add.new place
+        group literal there within small known.loop-literal.invariant.0 adds)
+
+pub symmetry-add_groups-loop-literal-preserved {𝓁} : symmetry-add_groups-loop-literal-preserved-goal {𝓁}
+symmetry-add_groups-loop-literal-preserved known =
+    let group = known.in-Some.field-0.now in
+    let literal = known.in-Some-next.field-0.now in
+    let groups = known.args.groups.now in
+    let left = known.borrow-next-2.new in
+    let next : known.loop-group.group-iterator ≡ group ∷ known.borrow-next.new = grind_qf in
+    let next_literal : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let among = rw next_literal at known.loop-literal.invariant.1 in
+    (elim known.not-then-literal-leader.branch [
+        | inl way ↦ rw way.memory-is known.loop-literal.invariant.0
+        | inr (inl way) ↦ rw way.memory-is known.loop-literal.invariant.0
+        | inr (inr way) ↦
+          let (place, there) = known.loop-group.invariant.1 0 group (rw next refl) in
+          let small = rw known.negated.ensures.value at (sym way.are_below.ensures.value ∙ way.if-are_below.is) in
+          let adds : Added known.loop-literal.memory [ group.leader, negated literal ] way.borrow-add.new =
+            rw known.negated.ensures.value at way.add.ensures.value in
+          rw way.memory-is
+            (ordering_one known.args.memory.old known.args.limit groups known.loop-literal.memory way.borrow-add.new
+              place group literal there (among 0 literal refl) small known.loop-literal.invariant.0 adds)
+      ],
+      among_rest literal left group.others among,
+      elim known.not-then-literal-leader.branch [
+        | inl way ↦ rw way.memory-is known.loop-literal.invariant.2
+        | inr (inl way) ↦ rw way.memory-is known.loop-literal.invariant.2
+        | inr (inr way) ↦ rw way.memory-is
+          (extended_by known.args.memory.old known.loop-literal.memory way.borrow-add.new
+            [ group.leader, known.negated.result ] 0 way.add.result known.loop-literal.invariant.2
+            way.add.ensures.appended)
+      ])
+
+pub symmetry-add_groups-loop-group-preserved {𝓁} : symmetry-add_groups-loop-group-preserved-goal {𝓁}
+symmetry-add_groups-loop-group-preserved known =
+    let group = known.in-Some.field-0.now in
+    let next : known.loop-group.group-iterator ≡ group ∷ known.borrow-next.new = grind_qf in
+    (known.loop-literal.invariant.0,
+      among_rest group known.borrow-next.new known.args.groups.now (rw next at known.loop-group.invariant.1),
+      known.loop-literal.invariant.2)
+
+pub symmetry-add_groups-returns-then-is_none-clause-extended {𝓁} :
+    symmetry-add_groups-returns-then-is_none-clause-extended-goal {𝓁}
+symmetry-add_groups-returns-then-is_none-clause-extended known =
+    rw known.end-memory
+      (extended_by known.args.memory.old known.loop-literal.memory known.borrow-add.new
+        [ known.in-Some.field-0.now.leader, known.negated.result ] 0 known.add.result known.loop-literal.invariant.2
+        known.add.ensures.appended)
+
+pub symmetry-add_groups-returns-clause-extended {𝓁} : symmetry-add_groups-returns-clause-extended-goal {𝓁}
+symmetry-add_groups-returns-clause-extended known = rw known.end-memory known.loop-group.invariant.2
+
+pub symmetry-reach-loop-step-init {𝓁} : symmetry-reach-loop-step-init-goal {𝓁}
+symmetry-reach-loop-step-init known =
+    let first : known.borrow-push.new ≡ [ known.args.leader ] = grind_qf in
+    rw first (reachable_first known.args.symmetries.now known.args.leader)
+
+
+pub symmetry-choose-loop-round-preserved {𝓁} : symmetry-choose-loop-round-preserved-goal {𝓁}
+symmetry-choose-loop-round-preserved known =
+    let memory = known.args.memory.now in
+    let is_fixed = known.args.is_fixed.now in
+    let symmetries = known.args.symmetries.now in
+    let valid = known.loop-round.valid in
+    let groups = known.loop-round.groups in
+    let leader = known.in-Some.field-0.now.leader in
+    let others = known.in-Some-reach.field-0 in
+    let marks = known.in-Some-mark_all.field-0 in
+    let stays = known.count_staying-valid.result in
+    let (within, preserved, choosable) = known.loop-round.invariant in
+    let reached : AllReachable (take valid symmetries) leader others =
+      rw known.index.ensures.value at (known.reach-others.ensures.value others known.in-Some-reach.is) in
+    let listed : Listed marks others =
+      rw known.deref-2.ensures.value at (known.mark_all-marks.ensures.only marks known.in-Some-mark_all.is) in
+    let marked : AllMarked marks others =
+      rw known.deref-2.ensures.value at (known.mark_all-marks.ensures.all marks known.in-Some-mark_all.is) in
+    let less : stays ≤ length (take valid symmetries) =
+      rw known.index-2.ensures.value at known.count_staying-valid.ensures.few in
+    let fewer : stays ≤ valid = grind only (lengths, less, within) in
+    let parts : take stays (take valid symmetries) ≡ take stays symmetries = take_shorter stays valid symmetries fewer in
+    let stay : AllStay (take stays symmetries) leader marks =
+      rw (known.index-2.ensures.value, known.deref-3.ensures.value, parts) at known.count_staying-valid.ensures.stay in
+    let group : Group = record { leader = leader; others = others; } in
+    rw known.push.ensures.value
+      (omega only (fewer, within),
+        preserved_more (take stays symmetries) memory is_fixed groups group marks
+          (preserved_less symmetries stays valid memory is_fixed groups fewer preserved) stay listed marked,
+        choosable_more (take valid symmetries) memory is_fixed groups group preserved reached choosable)
+
+pub symmetry-count_symmetries-loop-count-preserved {𝓁} : symmetry-count_symmetries-loop-count-preserved-goal {𝓁}
+symmetry-count_symmetries-loop-count-preserved known =
+    let it = known.element-symmetries.value in
+    let symmetries = known.args.symmetries.now in
+    let memory = known.args.memory.now in
+    let is_fixed = known.args.is_fixed.now in
+    let images = known.borrow-set_images.new in
+    let uses = known.in-Some.field-0 in
+    let checks = known.borrow-check_pairs-2.new in
+    let start = known.loop-count.clock in
+    let end = known.in-Some-check_pairs.field-0 in
+    let ends = known.in-Some-check_pairs.is in
+    let follows : Follows images it.moves =
+      rw known.deref.ensures.value at (known.set_images.ensures.value known.if-not-set_images.is) in
+    let keeps : KeepsMarks it.moves is_fixed =
+      rw known.deref-else-not-set_images.ensures.value at
+        (known.keeps_marks.ensures.value known.if-not-keeps_marks.is) in
+    let complete : Complete uses memory = known.collect_uses-uses.ensures.value uses known.in-Some.is in
+    let checked : Checked uses it.moves checks start =
+      rw (known.deref-4.ensures.value, known.deref-5.ensures.value, known.deref-6.ensures.value) at
+        (known.are_checked.ensures.value known.if-not-are_checked.is) in
+    let covered : (at : ℕ) → start < get_or checks at 0 → Covered images memory at =
+      rw known.deref-2.ensures.value at (known.check_pairs-end.ensures.covered end ends) in
+    let here = symmetric images it.moves memory is_fixed uses checks start follows keeps complete checked covered in
+    rw known.count.is
+      (omega only (known.loop-count-test.is, known.len-4.ensures.value),
+        all_more
+          (λ it. (images : List ℕ) × Follows images it.moves × KeepsFixed images is_fixed × KeepsClauses images memory)
+          symmetries known.loop-count.count it known.element-symmetries.is known.loop-count.invariant.1 here,
+        known.reset_images.ensures.value known.if-not-reset_images.is,
+        known.check_pairs-end.ensures.stamps end ends,
+        known.check_pairs-end.ensures.checks end ends)
+
+pub symmetry-collect_uses-loop-literal-preserved {𝓁} : symmetry-collect_uses-loop-literal-preserved-goal {𝓁}
+symmetry-collect_uses-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let at = known.loop-at.at in
+    let before = known.element-value.value in
+    let uses = known.loop-literal.uses in
+    let clause = known.in_ok-clause.field-0.now in
+    let left = known.borrow-next.new in
+    let (earlier, passed) = known.loop-literal.invariant in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let there : get_elem? uses (literal / 2) ≡ Some before = grind_qf in
+    let after : known.borrow-deref_mut.new ≡ set uses (literal / 2) (before ++ [ at ]) = grind_qf in
+    let (grows, here) = use_added uses (literal / 2) at before there in
+    rw after
+      (λ place less starts other within. grows (other / 2) place (earlier place less starts other within),
+        passed_one clause left literal (λ it. Contains at (get_or uses (it / 2) []))
+          (λ it. Contains at (get_or (set uses (literal / 2) (before ++ [ at ])) (it / 2) [])) (rw next at passed)
+          (λ other. grows (other / 2) at) here)
+
+pub symmetry-collect_uses-loop-at-preserved {𝓁} : symmetry-collect_uses-loop-at-preserved-goal {𝓁}
+symmetry-collect_uses-loop-at-preserved known place less starts literal within =
+    let memory = known.args.memory.now in
+    let at = known.loop-at.at in
+    let value = word_is memory at known.element-memory.is in
+    let cases : (place < at) ⊎ (at ≡ place) = omega only (less, known.at.is) in
+    elim known.if-memory-ge2147483648.branch [
+      | inl way ↦
+        let (earlier, passed) = way.loop-literal.invariant in
+        let clause = way.in_ok-clause.field-0 in
+        let none : way.loop-literal.literal-iterator ≡ [] = grind_qf in
+        rw way.uses-is
+          (elim cases [
+              | inl before ↦ earlier place before starts literal within
+              | inr same ↦
+                let lies : ClauseAt memory at clause.now =
+                  way.clause_at-clause.ensures.lies clause way.in_ok-clause.is in
+                let there : Contains literal clause.now =
+                  rw lies.1 (subst (λ it. Contains literal (literals_at memory it)) (sym same) within) in
+                elim (passed literal there) [
+                  | inl left ↦ absurd (nothing_left literal (rw none at left))
+                  | inr here ↦ subst (λ it. Contains it (get_or way.loop-literal.uses (literal / 2) [])) same here
+                ]
+            ])
+      | inr way ↦
+        rw way.uses-is
+          (elim cases [
+              | inl before ↦ known.loop-at.invariant place before starts literal within
+              | inr same ↦
+                let none : word memory place ≡ known.element-memory.value = sym (ap (word memory) same) ∙ value in
+                absurd (omega only (none, starts, way.if-memory-ge2147483648.is))
+            ])
+    ]
+
+pub symmetry-identity-fill-preserved {𝓁} : symmetry-identity-fill-preserved-goal {𝓁}
+symmetry-identity-fill-preserved known =
+    let images = known.fill.images in
+    let after : known.borrow-push.new ≡ images ++ [ length images * 2 ] =
+      known.push.ensures.value ∙ ap (λ it. images ++ [ it * 2 ]) known.len-2.ensures.value in
+    let more : length (images ++ [ length images * 2 ]) ≡ length images + 1 =
+      length-append images [ length images * 2 ] in
+    rw after
+      (omega only (more, known.fill-test.is, known.len.ensures.value), unmoved_more images known.fill.invariant.1)
+
+pub symmetry-set_images-set-preserved {𝓁} : symmetry-set_images-set-preserved-goal {𝓁}
+symmetry-set_images-set-preserved known =
+    let move = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let moves = known.args.moves.now in
+    let next : known.set.set-iterator ≡ move ∷ left = grind_qf in
+    let among = rw next at known.set.invariant.1 in
+    let after : known.borrow-deref_mut.new ≡ set known.set.images move.variable move.image = grind_qf in
+    rw after
+      (image_set known.set.images moves move (among 0 move refl) known.set.invariant.0,
+        among_rest move left moves among)
+
+pub symmetry-reset_images-loop-change-preserved {𝓁} : symmetry-reset_images-loop-change-preserved-goal {𝓁}
+symmetry-reset_images-loop-change-preserved known =
+    let move = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let images = known.loop-change.images in
+    let next : known.loop-change.change-iterator ≡ move ∷ left = grind_qf in
+    let within : move.variable < length images = omega only (known.if-variable-len.is, known.len.ensures.value) in
+    let after : known.borrow-deref_mut.new ≡ set images move.variable (move.variable * 2) = grind_qf in
+    rw after (image_reset images left move within (rw next at known.loop-change.invariant))
+
+pub symmetry-keeps_marks-loop-change-preserved {𝓁} : symmetry-keeps_marks-loop-change-preserved-goal {𝓁}
+symmetry-keeps_marks-loop-change-preserved known =
+    let move = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let marks = known.args.marks.now in
+    let next : known.loop-change.change-iterator ≡ move ∷ left = grind_qf in
+    let here = known.is_marked.ensures.value ∙ ap (λ it. get_or marks it false) known.positive.is in
+    let other = known.is_marked-2.ensures.value ∙ ap (λ it. get_or marks (it + 1) false) known.positive.is in
+    let positive : get_or marks (move.variable * 2) false ≡ true → get_or marks move.image false ≡ true =
+      λ marked. elim known.not-then-is_marked.branch [
+        | inl way ↦ absurd (grind only (here, marked, way.if-is_marked.is))
+        | inr way ↦ sym way.is_marked-then-is_marked.ensures.value ∙ way.if-not-is_marked.is
+      ] in
+    let negative : get_or marks (move.variable * 2 + 1) false ≡ true → get_or marks (negated move.image) false ≡ true =
+      λ marked. elim known.not-then-is_marked-2.branch [
+        | inl way ↦ absurd (grind only (other, marked, way.if-is_marked-2.is))
+        | inr way ↦
+          sym (ap (λ it. get_or marks it false) way.negated.ensures.value)
+          ∙ sym way.is_marked-then-is_marked-2.ensures.value ∙ way.if-not-is_marked-then-is_marked.is
+      ] in
+    passed_one known.args.moves.now left move (Kept marks) (Kept marks) (rw next at known.loop-change.invariant)
+      (λ _ kept. kept) (marks_one marks move positive negative)
+
+pub symmetry-check_pairs-loop-pair-preserved {𝓁} : symmetry-check_pairs-loop-pair-preserved-goal {𝓁}
+symmetry-check_pairs-loop-pair-preserved known =
+    let pair = known.in-Some.field-0.now in
+    let memory = known.args.memory.now in
+    let images = known.args.images.now in
+    let checks = known.loop-pair.checks in
+    let clock = known.loop-pair.clock in
+    let start = known.args.start in
+    let clause = known.in_ok-clause.field-0 in
+    let partner = known.in_ok-partner.field-0 in
+    let (started, _, most, covered) = known.loop-pair.invariant in
+    let lies : ClauseAt memory pair.clause clause.now =
+      known.clause_at-clause.ensures.lies clause known.in_ok-clause.is in
+    let lies_too : ClauseAt memory pair.partner partner.now =
+      known.clause_at-partner.ensures.lies partner known.in_ok-partner.is in
+    let covers = known.is_within_image.ensures.covers known.if-not-is_within_image.is in
+    let here : Covered images memory pair.clause = (pair.partner, lies_too.0, rw (lies.1, lies_too.1) at covers) in
+    let within : pair.clause < length checks = omega only (known.if-clause-len.is, known.len.ensures.value) in
+    let after : known.borrow-deref_mut.new ≡ set checks pair.clause (clock + 1) = grind_qf in
+    let (most_after, covered_after) =
+      pair_checked images memory checks start clock pair.clause within here most covered in
+    rw (after, known.clock.is)
+      (omega only started, rw known.clock.is at known.is_within_image.ensures.stamped, most_after, covered_after)
+
+pub symmetry-is_within_image-loop-literal-preserved {𝓁} : symmetry-is_within_image-loop-literal-preserved-goal {𝓁}
+symmetry-is_within_image-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let stamps = known.loop-literal.stamps in
+    let images = known.args.images.now in
+    let it = known.image.result in
+    let clause = known.args.clause.now in
+    let left = known.borrow-next.new in
+    let (most, covers, among) = known.loop-literal.invariant in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let among_next = rw next at among in
+    let there : get_elem? images (literal / 2) ≡ Some known.element-images.value =
+      rw known.variable.is at known.element-images.is in
+    let is : it ≡ image images literal =
+      known.image.is
+      ∙ ap (λ it. bit_xor it (literal % 2)) (sym (get_elem?-get_or images (literal / 2) (literal / 2 * 2) there)) in
+    let within : it < length stamps = omega only (known.if-image-len.is, known.len-2.ensures.value) in
+    let after : known.borrow-deref_mut.new ≡ set stamps it known.args.stamp = grind_qf in
+    let (most_after, covers_after) =
+      stamped_one images clause stamps literal it known.args.stamp within is (among_next 0 literal refl) (most, covers) in
+    rw after (most_after, covers_after, among_rest literal left clause among_next)
+
+pub symmetry-are_checked-loop-change-preserved {𝓁} : symmetry-are_checked-loop-change-preserved-goal {𝓁}
+symmetry-are_checked-loop-change-preserved known =
+    let move = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let uses = known.args.uses.now in
+    let checks = known.args.checks.now in
+    let start = known.args.start in
+    let next : known.loop-change.change-iterator ≡ move ∷ left = grind_qf in
+    let none : known.loop-at.at-iterator ≡ [] = grind_qf in
+    let here : (at : ℕ) → Contains at (get_or uses move.variable []) → start < get_or checks at 0 =
+      λ at within. elim (known.loop-at.invariant at within) [
+        | inl left ↦ absurd (nothing_left at (rw none at left))
+        | inr after ↦ after
+      ] in
+    let Before : Move → Type 0 =
+      λ move. (at : ℕ) → Contains at (get_or uses move.variable []) → start < get_or checks at 0 in
+    passed_one known.args.moves.now left move Before Before (rw next at known.loop-change.invariant) (λ _ was. was) here
+
+pub symmetry-reach-loop-step-preserved {𝓁} : symmetry-reach-loop-step-preserved-goal {𝓁}
+symmetry-reach-loop-step-preserved known =
+    let it = known.element-symmetries.value in
+    let move = known.element-value.value in
+    let literal = known.element-value-2.value in
+    let step = known.in-Some.field-0.now in
+    let reached = known.loop-step.reached in
+    let there : get_elem? reached step.place ≡ Some literal =
+      rw known.deref-literal.ensures.value at known.element-value-2.is in
+    let contains : get_elem? it.moves step.number ≡ Some move =
+      rw known.deref-change.ensures.value at known.element-value.is in
+    rw known.push-2.ensures.value
+      (reachable_more known.args.symmetries.now known.args.leader reached step.symmetry step.place literal it move
+        known.element-symmetries.is (step.number, contains) known.if-variable-literal.is there
+        known.loop-step.invariant)
+
+pub symmetry-mark_all-loop-literal-preserved {𝓁} : symmetry-mark_all-loop-literal-preserved-goal {𝓁}
+symmetry-mark_all-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let marks = known.loop-literal.marks in
+    let others = known.args.others.now in
+    let left = known.borrow-next.new in
+    let (size, listed, among, passed) = known.loop-literal.invariant in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let among_next = rw next at among in
+    let within : literal < length marks = omega only (known.if-literal-literals.is, size) in
+    let after : known.borrow-deref_mut.new ≡ set marks literal true = grind_qf in
+    rw after
+      (length-set marks literal true ∙ size,
+        listed_mark marks others literal within (among_next 0 literal refl) listed,
+        among_rest literal left others among_next,
+        mark_added marks others left literal within (rw next at passed))
+
+pub symmetry-count_staying-loop-count-preserved {𝓁} : symmetry-count_staying-loop-count-preserved-goal {𝓁}
+symmetry-count_staying-loop-count-preserved known =
+    let it = known.element-symmetries.value in
+    let leader = known.args.leader in
+    let marks = known.args.marks.now in
+    let stays : Stays it.moves (leader / 2) =
+      rw known.deref.ensures.value at (known.stays.ensures.value known.if-stays.is) in
+    let keeps : KeepsMarks it.moves marks =
+      rw known.deref-then-stays.ensures.value at (known.keeps_marks.ensures.value known.if-keeps_marks.is) in
+    rw known.count.is
+      (omega only (known.if-count-len.is, known.len.ensures.value),
+        all_more (λ it. Stays it.moves (leader / 2) × KeepsMarks it.moves marks) known.args.symmetries.now
+          known.loop-count.count it known.element-symmetries.is known.loop-count.invariant.1 (stays, keeps))
+
+pub symmetry-stays-loop-change-preserved {𝓁} : symmetry-stays-loop-change-preserved-goal {𝓁}
+symmetry-stays-loop-change-preserved known =
+    let move = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-change.change-iterator ≡ move ∷ left = grind_qf in
+    let Before : Move → Type 0 = λ move. move.variable ≢ known.args.variable in
+    passed_one known.args.moves.now left move Before Before (rw next at known.loop-change.invariant) (λ _ was. was)
+      known.if-variable-variable.is
+
+-- ---- Parity constraints
+
+pub parity-merge-merge-preserved {𝓁} : parity-merge-merge-preserved-goal {𝓁}
+parity-merge-merge-preserved known =
+    let one = known.args.one.now.literals in
+    let other = known.args.other.now.literals in
+    let i = known.merge.i in
+    let j = known.merge.j in
+    let x = known.element-value.value in
+    let y = known.element-value-2.value in
+    let at_one : get_elem? one i ≡ Some x = grind_qf in
+    let at_other : get_elem? other j ≡ Some y = grind_qf in
+    let less_one : i + 1 ≤ length one = grind only (known.if-i-len.is, known.len.ensures.value) in
+    let less_other : j + 1 ≤ length other = grind only (known.if-j-len.is, known.len-then-i-len.ensures.value) in
+    let (within_one, within_other, splits) = known.merge.invariant in
+    elim known.if-x-y.branch [
+      | inl way ↦
+        rw (way.literals-is, way.is_odd-is, way.i-is, way.j-is, way.i.is, way.j.is)
+          (less_one, less_other, λ assignment first second.
+            merge_same assignment known.merge.literals known.merge.is_odd one other i j x y at_one at_other way.if-x-y.is
+              (splits assignment first second))
+      | inr way ↦
+        rw (way.literals-is, way.is_odd-is, way.i-is, way.j-is) (elim way.if-x-negated.branch [
+            | inl opposite ↦
+              rw (opposite.literals-is, opposite.is_odd-is, opposite.i-is, opposite.j-is, opposite.is_odd-2.is,
+                  opposite.i.is, opposite.j.is)
+                (less_one, less_other, λ assignment first second.
+                  merge_opposite assignment known.merge.literals known.merge.is_odd one other i j x y at_one at_other
+                    (opposite.if-x-negated.is ∙ way.negated.ensures.value) (splits assignment first second))
+            | inr rest ↦
+              rw (rest.literals-is, rest.is_odd-is, rest.i-is, rest.j-is) (elim rest.if-x-y-else-x-negated.branch [
+                  | inl less ↦
+                    rw (less.literals-is, less.i-is, less.j-is, less.push.ensures.value, less.i.is)
+                      (less_one, within_other, λ assignment first second.
+                        merge_one assignment known.merge.literals known.merge.is_odd one (drop j other) i x at_one
+                          (splits assignment first second))
+                  | inr more ↦
+                    rw (more.literals-is, more.i-is, more.j-is, more.push-else-x-y.ensures.value, more.j.is)
+                      (within_one, less_other, λ assignment first second.
+                        merge_other assignment known.merge.literals known.merge.is_odd (drop i one) other j y at_other
+                          (splits assignment first second))
+                ])
+          ])
+    ]
+
+pub parity-merge-returns {𝓁} : parity-merge-returns-goal {𝓁}
+parity-merge-returns known assignment one other =
+    let whole : known.borrow-extend_from_copies-2.new
+        ≡ (known.merge.literals ++ drop known.merge.i known.args.one.now.literals)
+          ++ drop known.merge.j known.args.other.now.literals = grind_qf in
+    rw whole
+      (splits_end assignment known.merge.literals known.merge.is_odd (drop known.merge.i known.args.one.now.literals)
+        (drop known.merge.j known.args.other.now.literals) (known.merge.invariant.2 assignment one other))
+
+pub parity-says-returns-then-len-eq0-clause-said {𝓁} : parity-says-returns-then-len-eq0-clause-said-goal {𝓁}
+parity-says-returns-then-len-eq0-clause-said known it is =
+    let empty : known.args.literals.now ≡ [] = is_nil known.args.literals.now
+      (sym known.len.ensures.value ∙ known.if-len-eq0.is) in
+    let marks_are : known.deref.result.now ≡ known.args.marks.old = grind_qf in
+    elim known.if-all_marked.branch [
+      | inl way ↦
+        let marked = rw marks_are at known.all_marked.ensures.value way.if-all_marked.is in
+        rw (empty, known.if-not-is_odd.is)
+          (says_never known.args.memory.now known.args.marks.old known.element-clauses.value
+            known.in_ok-clause.field-0.now
+            (known.clause_at-clause.ensures.lies known.in_ok-clause.field-0 known.in_ok-clause.is) marked)
+      | inr way ↦ absurd (grind only (way.value-is, is))
+    ]
+
+pub parity-says-returns-clause-said {𝓁} : parity-says-returns-clause-said-goal {𝓁}
+parity-says-returns-clause-said known _ _ =
+    let marks = known.args.marks.old in
+    let literal = known.element-literals.value in
+    let rest = known.index-rest.result.now in
+    let list : known.args.literals.now ≡ literal ∷ rest = grind_qf only
+      (drop_next known.args.literals.now 0 known.element-literals.is, known.index-rest.ensures.value) in
+    let free : get_elem? marks literal ≡ Some false = grind_qf in
+    let first : known.borrow-deref_mut.new ≡ set marks literal true = grind_qf in
+    let kept : known.borrow-says.new ≡ known.borrow-deref_mut.new =
+      known.says-next.ensures.same known.in_ok-next.field-0 known.in_ok-next.is in
+    let back : known.borrow-deref_mut-2.new ≡ set known.borrow-says.new literal false = grind_qf in
+    let restored : known.borrow-deref_mut-2.new ≡ marks =
+      back ∙ ap (λ m. set m literal false) (kept ∙ first) ∙ marked_back marks literal free in
+    let second : known.borrow-deref_mut-3.new ≡ set known.borrow-deref_mut-2.new (negated literal) true = grind_qf in
+    let one = rw first at known.says-next.ensures.said known.in_ok-next.field-0 known.in_ok-next.is in
+    let other = rw (second, restored) at
+      known.says-next-2.ensures.said known.in_ok-next-2.field-0 known.in_ok-next-2.is in
+    rw list (says_both known.args.memory.now marks literal rest known.args.is_odd one other)
+
+pub parity-says-returns-clause-same {𝓁} : parity-says-returns-clause-same-goal {𝓁}
+parity-says-returns-clause-same known _ _ =
+    let marks = known.args.marks.old in
+    let literal = known.element-literals.value in
+    let free : get_elem? marks literal ≡ Some false = grind_qf in
+    let free_too : get_elem? marks (negated literal) ≡ Some false = grind_qf in
+    let first : known.borrow-deref_mut.new ≡ set marks literal true = grind_qf in
+    let kept : known.borrow-says.new ≡ known.borrow-deref_mut.new =
+      known.says-next.ensures.same known.in_ok-next.field-0 known.in_ok-next.is in
+    let back : known.borrow-deref_mut-2.new ≡ set known.borrow-says.new literal false = grind_qf in
+    let restored : known.borrow-deref_mut-2.new ≡ marks =
+      back ∙ ap (λ m. set m literal false) (kept ∙ first) ∙ marked_back marks literal free in
+    let second : known.borrow-deref_mut-3.new ≡ set known.borrow-deref_mut-2.new (negated literal) true = grind_qf in
+    let kept_too : known.borrow-says-2.new ≡ known.borrow-deref_mut-3.new =
+      known.says-next-2.ensures.same known.in_ok-next-2.field-0 known.in_ok-next-2.is in
+    let last : known.args.marks.new ≡ set known.borrow-says-2.new (negated literal) false = grind_qf in
+    last ∙ ap (λ m. set m (negated literal) false)
+        (kept_too ∙ second ∙ ap (λ m. set m (negated literal) true) restored)
+      ∙ marked_back marks (negated literal) free_too
+
+pub parity-add_up-loop-source-preserved {𝓁} : parity-add_up-loop-source-preserved-goal {𝓁}
+parity-add_up-loop-source-preserved known =
+    let row = known.in-Some.field-0.now.parity in
+    let (hold, unmarked) = known.loop-source.invariant in
+    let copy : known.borrow-extend_from_copies.new ≡ row.literals = grind_qf in
+    let same = known.says.ensures.same known.in_ok-says.field-0 known.in_ok-says.is in
+    let list : known.deref.result.now ≡ row.literals = grind_qf in
+    let said = rw list at known.says.ensures.said known.in_ok-says.field-0 known.in_ok-says.is in
+    (rw (known.push.ensures.value, copy)
+        (all_hold_more known.args.memory.now known.loop-source.rows row hold
+          (says_all known.args.memory.now known.loop-source.marks row unmarked said)),
+      rw same unmarked)
+
+pub parity-add_up-loop-sum-preserved {𝓁} : parity-add_up-loop-sum-preserved-goal {𝓁}
+parity-add_up-loop-sum-preserved known =
+    let rows = known.loop-sum.rows in
+    let first : get_elem? rows known.one.result ≡ Some known.element-value.value = grind_qf in
+    let second : get_elem? rows known.other.result ≡ Some known.element-value-2.value = grind_qf in
+    rw known.push-2.ensures.value
+      (all_hold_more known.args.memory.now rows known.merge-row.result known.loop-sum.invariant
+        λ assignment satisfied.
+          known.merge-row.ensures.value assignment
+            (known.loop-sum.invariant assignment satisfied known.element-value.value (known.one.result, first))
+            (known.loop-sum.invariant assignment satisfied known.element-value-2.value (known.other.result, second)))
+
+pub parity-spell-returns {𝓁} : parity-spell-returns-goal {𝓁}
+parity-spell-returns known =
+    let row = known.args.row.now in
+    let first = known.if-is_odd-2.first in
+    let empty : known.new-clauses.result ≡ [] = known.new-clauses.ensures.value in
+    let (x, at_x, is_first) = find in
+    elim known.if-len-eq1.branch [
+      | inl way ↦
+        let list = one_is row.literals x (sym known.len-2.ensures.value ∙ way.if-len-eq1.is) at_x in
+        rw (way.clauses-is, way.push-then-len-eq1.ensures.value, way.vec!from_array.ensures.value, empty)
+          (follow_more row [] [ first ] (follow_none row) (entails_one row x first list is_first))
+      | inr way ↦ rw way.clauses-is (elim way.if-len-eq2.branch [
+          | inl two ↦
+            let y = two.element-value.value in
+            let at_y : get_elem? row.literals 1 ≡ Some y = grind_qf in
+            let list = two_are row.literals x y (sym way.len-else-len-eq1.ensures.value ∙ two.if-len-eq2.is) at_x at_y in
+            let (either, not_both) = entails_two row x y first list is_first in
+            let whole : way.if-len-eq2.clauses ≡ ([] ++ [ [ first, y ] ]) ++ [ [ negated first, negated y ] ] = grind_qf in
+            rw whole
+              (follow_more row ([] ++ [ [ first, y ] ]) [ negated first, negated y ]
+                (follow_more row [] [ first, y ] (follow_none row) either) not_both)
+          | inr more ↦ rw (more.clauses-is, empty) (follow_none row)
+        ])
+    ]
+  where
+    find : (x : ℕ) × (get_elem? known.args.row.now.literals 0 ≡ Some x)
+        × IsFirst known.args.row.now.is_odd x known.if-is_odd-2.first
+    find = elim known.if-is_odd-2.branch [
+      | inl way ↦ (way.element-value.value, grind_qf, inl (way.if-is_odd-2.is, way.first-is))
+      | inr way ↦
+        (way.element-value.value, grind_qf,
+          inr (way.if-is_odd-2.is, way.first-is ∙ way.negated-first.ensures.value))
+    ]
+
+pub parity-add_short-returns-then-is_none {𝓁} : parity-add_short-returns-then-is_none-goal {𝓁}
+parity-add_short-returns-then-is_none known =
+    let row = known.in-Some.field-0.now in
+    let clause = known.in-Some-next.field-0.now in
+    let next : known.loop-row.row-iterator ≡ row ∷ known.borrow-next.new = grind_qf in
+    let next_clause : known.loop-clause.clause-iterator ≡ clause ∷ known.borrow-next-2.new = grind_qf in
+    let within = known.loop-row.invariant.1 0 row (rw next refl) in
+    let follows = known.spell-clauses.ensures.value clause (known.loop-clause.invariant.1 0 clause (rw next_clause refl)) in
+    let small : below known.args.limit clause ≡ true = grind_qf in
+    let adds : Added known.loop-clause.memory clause known.borrow-add.new = rw same at known.add.ensures.value in
+    rw known.end-memory
+      (spelled_one known.args.memory.old known.args.limit known.args.rows.now known.loop-clause.memory clause
+        known.borrow-add.new row within follows small known.loop-clause.invariant.0 adds)
+  where
+    same : known.deref-then-are_below.result.now ≡ known.in-Some-next.field-0.now
+    same = grind_qf
+
+pub parity-add_short-loop-clause-preserved {𝓁} : parity-add_short-loop-clause-preserved-goal {𝓁}
+parity-add_short-loop-clause-preserved known =
+    let row = known.in-Some.field-0.now in
+    let clause = known.in-Some-next.field-0.now in
+    let next : known.loop-row.row-iterator ≡ row ∷ known.borrow-next.new = grind_qf in
+    let next_clause : known.loop-clause.clause-iterator ≡ clause ∷ known.borrow-next-2.new = grind_qf in
+    let among = rw next_clause at known.loop-clause.invariant.1 in
+    let within = known.loop-row.invariant.1 0 row (rw next refl) in
+    let follows = known.spell-clauses.ensures.value clause (among 0 clause refl) in
+    (elim known.not-then-are_below.branch [
+        | inl way ↦ rw way.memory-is known.loop-clause.invariant.0
+        | inr way ↦
+          let same : way.deref-then-are_below.result.now ≡ clause = grind_qf in
+          let small : below known.args.limit clause ≡ true = grind_qf in
+          rw way.memory-is
+            (spelled_one known.args.memory.old known.args.limit known.args.rows.now known.loop-clause.memory clause
+              way.borrow-add.new row within follows small known.loop-clause.invariant.0
+              (rw same at way.add.ensures.value))
+      ],
+      among_rest clause known.borrow-next-2.new known.spell-clauses.result among,
+      elim known.not-then-are_below.branch [
+        | inl way ↦ rw way.memory-is known.loop-clause.invariant.2
+        | inr way ↦ rw way.memory-is
+          (extended_by known.args.memory.old known.loop-clause.memory way.borrow-add.new way.deref-then-are_below.result.now 0
+            way.add.result known.loop-clause.invariant.2 way.add.ensures.appended)
+      ])
+
+pub parity-add_short-loop-row-preserved {𝓁} : parity-add_short-loop-row-preserved-goal {𝓁}
+parity-add_short-loop-row-preserved known =
+    let row = known.in-Some.field-0.now in
+    let next : known.loop-row.row-iterator ≡ row ∷ known.borrow-next.new = grind_qf in
+    (known.loop-clause.invariant.0,
+      among_rest row known.borrow-next.new known.args.rows.now (rw next at known.loop-row.invariant.1),
+      known.loop-clause.invariant.2)
+
+pub parity-add_short-returns-then-is_none-clause-extended {𝓁} : parity-add_short-returns-then-is_none-clause-extended-goal {𝓁}
+parity-add_short-returns-then-is_none-clause-extended known =
+    rw known.end-memory
+      (extended_by known.args.memory.old known.loop-clause.memory known.borrow-add.new known.deref-then-are_below.result.now 0
+        known.add.result known.loop-clause.invariant.2 known.add.ensures.appended)
+
+pub parity-add_short-returns-clause-extended {𝓁} : parity-add_short-returns-clause-extended-goal {𝓁}
+parity-add_short-returns-clause-extended known = rw known.end-memory known.loop-row.invariant.2
+
+-- ---- Reasons to remove a needed clause
+
+pub reason-open-returns-clause-listed {𝓁} : reason-open-returns-clause-listed-goal {𝓁}
+reason-open-returns-clause-listed known listed =
+    let before = known.args.is_open.old in
+    let literal = known.args.literal in
+    let opened : known.args.is_open.new ≡ set before literal true = grind_qf in
+    let added : known.args.members.new ≡ known.args.members.old ++ [ literal ] = known.push.ensures.value in
+    rw (opened, added) (listed_added before known.args.members.old literal listed)
+
+pub reason-close_all-close-preserved {𝓁} : reason-close_all-close-preserved-goal {𝓁}
+reason-close_all-close-preserved known =
+    let before = known.close.is_open in
+    let members = known.close.members in
+    let literal = known.in-Some.field-0 in
+    let (listed, sized) = known.close.invariant in
+    let last : get_elem? members (length members - 1) ≡ Some literal =
+      sym known.pop.ensures.last ∙ known.in-Some.is in
+    let cases : (literal < length before × known.if-literal-len.is_open ≡ set before literal false)
+        ⊎ (length before ≤ literal × known.if-literal-len.is_open ≡ before) =
+      elim known.if-literal-len.branch [
+        | inl way ↦ inl (grind_qf, grind_qf)
+        | inr way ↦ inr (grind_qf, way.is_open-is)
+      ] in
+    (rw known.pop.ensures.rest (closed_one before known.if-literal-len.is_open members literal listed last cases),
+      elim cases [
+        | inl (_, is) ↦ ap length is ∙ length-set before literal false ∙ sized
+        | inr (_, is) ↦ ap length is ∙ sized
+      ])
+
+pub reason-left_of-loop-literal-preserved {𝓁} : reason-left_of-loop-literal-preserved-goal {𝓁}
+reason-left_of-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let left = known.loop-literal.left in
+    let clause = known.args.clause.now in
+    let is_fixed = known.args.is_fixed.now in
+    let is_open = known.args.is_open.now in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
+    let way : (literal / 2 ≡ known.args.variable) ⊎ (get_or is_fixed (negated literal) false ≡ true)
+        ⊎ (get_or is_open literal false ≡ true) =
+      elim known.after-if-literal-variable-2.branch [
+        | inl early ↦ elim early.after-if-literal-variable-3.branch [
+          | inl same ↦ inl same.if-literal-variable.is
+          | inr fixed ↦
+            let same : known.negation.result ≡ negated literal = known.negation.is ∙ known.negated.ensures.value in
+            let marked : get_or is_fixed known.negation.result false ≡ true =
+              get_elem?-get_or is_fixed known.negation.result false fixed.element-is_fixed.is ∙ fixed.if-is_fixed.is in
+            inr (inl (rw same at marked))
+        ]
+        | inr late ↦ inr (inr (get_elem?-get_or is_open literal false late.element-is_open.is ∙ late.if-is_open.is))
+      ] in
+    leaves_one clause known.borrow-next.new is_fixed known.args.variable is_open left left literal
+      (rw next at known.loop-literal.invariant) (λ _ rest. rest)
+      (λ assignment fixes closed _. skipped is_fixed known.args.variable is_open literal way assignment fixes closed)
+
+pub reason-clash-returns-in-Nothing-clause-clashes {𝓁} : reason-clash-returns-in-Nothing-clause-clashes-goal {𝓁}
+reason-clash-returns-in-Nothing-clause-clashes known _ =
+    let place = known.in-Some.field-0.now in
+    let clause = known.in-Some-clause_at.field-0 in
+    let next : known.loop-place.place-iterator ≡ place ∷ known.borrow-next.new = grind_qf in
+    let (narrows, among, _, _) = known.loop-place.invariant in
+    clashes_now known.args.memory.now known.args.is_fixed.now known.args.places.now known.args.variable
+      known.args.is_open.old known.loop-place.is_open place clause.now (among 0 place (rw next refl))
+      (known.clause_at-clause.ensures.lies clause known.in-Some-clause_at.is)
+      (rw (known.deref.ensures.value, known.in-Nothing.is) at known.left_of.ensures.value)
+      narrows
+
+pub reason-clash-loop-place-preserved {𝓁} : reason-clash-loop-place-preserved-goal {𝓁}
+reason-clash-loop-place-preserved known =
+    let place = known.in-Some.field-0.now in
+    let clause = known.in-Some-clause_at.field-0 in
+    let memory = known.args.memory.now in
+    let is_fixed = known.args.is_fixed.now in
+    let places = known.args.places.now in
+    let first = known.args.is_open.old in
+    let before = known.loop-place.is_open in
+    let next : known.loop-place.place-iterator ≡ place ∷ known.borrow-next.new = grind_qf in
+    let (narrows, among, listed, sized) = known.loop-place.invariant in
+    let later = among_rest place known.borrow-next.new places (rw next at among) in
+    elim known.match-left_of.branch [
+      | inr way ↦ rw (way.is_open-is, way.members-is) (narrows, later, listed, sized)
+      | inl way ↦
+        let literal = way.in-One.field-0 in
+        let left : IsLeft clause.now is_fixed known.args.variable before (One literal) =
+          rw (known.deref.ensures.value, way.in-One.is) at known.left_of.ensures.value in
+        let opened : way.borrow-open-in-One.new ≡ set before (negated literal) true =
+          (way.open.ensures.opened way.if-not-open.is).0 ∙ ap (λ it. set before it true) way.negated.ensures.value in
+        let lies = known.clause_at-clause.ensures.lies clause known.in-Some-clause_at.is in
+        (rw (way.is_open-is, opened)
+            (narrows_one memory is_fixed places known.args.variable first before place literal clause.now
+              (among 0 place (rw next refl)) lies left narrows),
+          later,
+          rw (way.is_open-is, way.members-is) λ was. way.open.ensures.listed (listed was),
+          rw way.is_open-is (way.open.ensures.sized ∙ sized))
+    ]
+
+pub reason-define-returns-clause-defines {𝓁} : reason-define-returns-clause-defines-goal {𝓁}
+reason-define-returns-clause-defines known returned = elim known.after-if-open.branch [
+  | inr way ↦ absurd (grind only (way.value-is, returned))
+  | inl way ↦
+    let test = known.args.test in
+    let one = known.borrow-close_all-2.new in
+    let other = known.borrow-close_all-4.new in
+    let opened = (known.open.ensures.opened known.if-not-open.is).0 in
+    let opened_other : known.borrow-open-4.new ≡ set other (negated test) true =
+      (known.open-2.ensures.opened way.if-open.is).0 ∙ ap (λ it. set other it true) known.negated.ensures.value in
+    defines_both known.args.memory.now known.args.is_fixed.now known.args.places.now known.args.variable test one other
+      known.close_all.ensures.closed known.close_all-2.ensures.closed
+      (rw opened at (known.clash.ensures.clashes known.if-not-clash.is))
+      (rw opened_other at (way.clash-then-open.ensures.clashes way.if-clash.is))
+]
+
+pub reason-follows-loop-literal-preserved {𝓁} : reason-follows-loop-literal-preserved-goal {𝓁}
+reason-follows-loop-literal-preserved known =
+    let literal = known.in-Some-next.field-0.now in
+    let before = known.loop-literal.is_open in
+    let clause = known.in-Some.field-0.now in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
+    let (within, among, listed, sized) = known.loop-literal.invariant in
+    let opened = (known.open.ensures.opened known.if-not-open.is).0 in
+    (rw opened (within_more before clause literal (among 0 literal (rw next refl)) within),
+      among_rest literal known.borrow-next.new clause (rw next at among),
+      known.open.ensures.listed listed,
+      known.open.ensures.sized ∙ sized)
+
+pub reason-follows-returns-then-deref-clause-follows {𝓁} : reason-follows-returns-then-deref-clause-follows-goal {𝓁}
+reason-follows-returns-then-deref-clause-follows known _ =
+    let literal = known.in-Some-next.field-0.now in
+    let clause = known.in-Some.field-0 in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
+    let (within, among, _, _) = known.loop-literal.invariant in
+    let way : (get_or known.args.is_fixed.now literal false ≡ true) ⊎ Contains (negated literal) clause.now =
+      elim known.after-if-literal-len-2.branch [
+        | inl fixed ↦ inl
+          (get_elem?-get_or known.args.is_fixed.now literal false fixed.element-is_fixed.is ∙ fixed.if-is_fixed.is)
+        | inr against ↦
+          let same : known.negation.result ≡ negated literal = known.negation.is ∙ known.negated.ensures.value in
+          let marked : get_or known.loop-literal.is_open known.negation.result false ≡ true =
+            get_elem?-get_or known.loop-literal.is_open known.negation.result false
+              (rw against.deref.ensures.value at against.element-value.is)
+            ∙ against.if-deref.is in
+          inr (within (negated literal) (rw same at marked))
+      ] in
+    follows_always known.args.memory.now known.args.is_fixed.now known.args.at clause.now literal
+      (known.clause_at-clause.ensures.lies clause known.in-Some.is) (among 0 literal (rw next refl)) way
+
+pub reason-follows-returns-clause-follows {𝓁} : reason-follows-returns-clause-follows-goal {𝓁}
+reason-follows-returns-clause-follows known returned =
+    let clause = known.in-Some.field-0 in
+    let memory = known.args.memory.now in
+    let none : known.loop-hint.hint-iterator ≡ [] = grind_qf in
+    -- The variable is `NOWHERE`.
+    follows_clash memory known.args.is_fixed.now known.args.at clause.now known.args.hints.now 4294967295
+      known.loop-literal.is_open omega
+      (λ place marked. literals_small memory (literals_at memory place) place known.requires.unnamed-1 (marked, refl))
+      (known.clause_at-clause.ensures.lies clause known.in-Some.is)
+      known.loop-literal.invariant.0
+      (passed_all known.args.hints.now (rw none at known.loop-hint.invariant))
+      (known.clash.ensures.clashes returned)
+-- ---- Counts
+
+pub count-count_in-loop-literal-preserved {𝓁} : count-count_in-loop-literal-preserved-goal {𝓁}
+count-count_in-loop-literal-preserved known =
+    let first = known.in-Some.field-0.now in
+    let counts = known.loop-literal.counts in
+    let value = known.element-value-2.value in
+    let next : known.loop-literal.literal-iterator ≡ first ∷ known.borrow-next.new = grind_qf in
+    let found : get_elem? counts first ≡ Some value = grind_qf in
+    let after : known.borrow-deref_mut.new ≡ set counts first (value + 1) = grind_qf in
+    rw after (adds_one known.args.counts.old counts known.args.clause.now known.borrow-next.new first value found
+      (rw next at known.loop-literal.invariant))
+
+pub count-count_out-loop-literal-preserved {𝓁} : count-count_out-loop-literal-preserved-goal {𝓁}
+count-count_out-loop-literal-preserved known =
+    let first = known.in-Some.field-0.now in
+    let counts = known.loop-literal.counts in
+    let value = known.element-value-2.value in
+    let next : known.loop-literal.literal-iterator ≡ first ∷ known.borrow-next.new = grind_qf in
+    let found : get_elem? counts first ≡ Some value = grind_qf in
+    let some : value ≢ 0 = grind_qf in
+    let after : known.borrow-deref_mut.new ≡ set counts first (value - 1) = grind_qf in
+    rw after (takes_one known.args.counts.old counts known.args.clause.now known.borrow-next.new first value found some
+      (rw next at known.loop-literal.invariant))
+
+pub count-count_all-count-preserved-2 {𝓁} : count-count_all-count-preserved-2-goal {𝓁}
+unfolding Shaped
+count-count_all-count-preserved-2 known =
+    let memory = known.args.memory.now in
+    let at = known.count.at in
+    let counts = known.count.counts in
+    let after = known.not-then-memory-lt524288.counts in
+    let shaped = known.requires.unnamed-1 in
+    let (_, sized, tallied) = known.count.invariant in
+    let is : word memory at ≡ known.element-memory.value = word_is memory at known.element-memory.is in
+    let second : word memory (at + 1) ≡ known.element-memory-2.value =
+      word_is memory (at + 1) known.element-memory-2.is in
+    let marked : mark ≤ word memory at = omega only (is, known.if-word-lt2147483648.is) in
+    let end : known.end.result ≡ end_of memory at = omega only (is, known.end.is) in
+    let (same_size, new) : (length after ≡ length counts)
+        × ((literal : ℕ) → get_or after literal 0 ≡ get_or counts literal 0 + uses memory literal at) =
+      elim known.not-then-memory-lt524288.branch [
+        | inl way ↦ (ap length way.counts-is, λ literal.
+          let none = uses_spare memory literal at (omega only (second, way.if-memory-lt524288.is)) in
+          let same = ap (λ it. get_or it literal 0) way.counts-is in
+          omega only (none, same))
+        | inr way ↦ (ap length way.counts-is ∙ way.count_in.ensures.sized, λ literal.
+          let clause : way.index.result.now ≡ literals_at memory at =
+            way.index.ensures.value ∙ ap (λ i. drop (at + 2) (take i memory)) end ∙ part_is memory at in
+          let some = uses_needed memory literal at (marked, omega only (second, way.if-memory-lt524288.is)) in
+          let same = ap (λ it. get_or it literal 0) way.counts-is in
+          let adds = way.count_in.ensures.value way.if-not-count_in.is literal in
+          let more = ap (occurrences literal) clause in
+          omega only (some, same, adds, more))
+      ] in
+    rw end ((shaped at marked).0, same_size ∙ sized, tallied_clause counts after memory at shaped marked new tallied)
+
+pub count-are_all-loop-place-preserved {𝓁} : count-are_all-loop-place-preserved-goal {𝓁}
+count-are_all-loop-place-preserved known =
+    let memory = known.args.memory.now in
+    let places = known.args.places.now in
+    let literal = known.args.literal in
+    let place = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let clause = known.in-Some-clause_at.field-0 in
+    let (_, among, passed, names) = known.loop-place.invariant in
+    let next : known.loop-place.place-iterator ≡ place ∷ left = grind_qf in
+    let among_next = rw next at among in
+    let least : known.least.result ≡ suc place = omega only known.least.is in
+    let needed : IsNeeded memory place = known.is_needed.ensures.value known.if-not-is_needed.is in
+    let (_, is) = known.clause_at-clause.ensures.lies clause known.in-Some-clause_at.is in
+    let within : Contains literal (literals_at memory place) = rw is at (known.has.ensures.yes known.if-not-has.is) in
+    let has : Has memory literal place = (needed, within, λ it there same.
+      known.has-else-not-has.ensures.no known.if-has.is
+        (rw (is, known.negated.ensures.value, ← same) there)) in
+    rw least
+      (marked_within memory place needed.0,
+        among_rest place left places among_next,
+        passed_one places left place (Has memory literal) (Has memory literal) (rw next at passed) (λ _ was. was) has,
+        names_one memory literal places left known.loop-place.least place known.if-place-least.is
+          (among_next 0 place refl) (has_counts memory literal place needed within) (rw next at names))
+
+pub count-are_all-returns {𝓁} : count-are_all-returns-goal {𝓁}
+count-are_all-returns known _ =
+    let memory = known.args.memory.now in
+    let places = known.args.places.now in
+    let literal = known.args.literal in
+    let (ends, _, passed, names) = known.loop-place.invariant in
+    let none : known.loop-place.place-iterator ≡ [] = grind_qf in
+    let size : length places ≡ tally memory literal =
+      omega only (known.len.ensures.value, known.if-len-count.is, known.requires.unnamed-2) in
+    (names_all memory literal places known.loop-place.least ends size (rw none at names),
+      all_passed places (Has memory literal) (rw none at passed))
+
+pub count-has-returns-then-it-number-clause-yes {𝓁} : count-has-returns-then-it-number-clause-yes-goal {𝓁}
+count-has-returns-then-it-number-clause-yes known _ =
+    let it = known.in-Some.field-0.now in
+    let next : known.loop-it.it-iterator ≡ it ∷ known.borrow-next.new = grind_qf in
+    let there : Contains it known.args.list.now = (rw next at known.loop-it.invariant.0) 0 it refl in
+    rw known.if-it-number.is at there
+
+pub count-has-loop-it-preserved {𝓁} : count-has-loop-it-preserved-goal {𝓁}
+count-has-loop-it-preserved known =
+    let it = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let list = known.args.list.now in
+    let (among, passed) = known.loop-it.invariant in
+    let next : known.loop-it.it-iterator ≡ it ∷ left = grind_qf in
+    let Other : ℕ → Type 0 = λ it. it ≢ known.args.number in
+    (among_rest it left list (rw next at among),
+      passed_one list left it Other Other (rw next at passed) (λ _ was. was) known.if-it-number.is)
+
+pub count-has-returns-clause-no {𝓁} : count-has-returns-clause-no-goal {𝓁}
+count-has-returns-clause-no known _ there =
+    let none : known.loop-it.it-iterator ≡ [] = grind_qf in
+    let Other : ℕ → Type 0 = λ it. it ≢ known.args.number in
+    all_passed known.args.list.now Other (rw none at known.loop-it.invariant.1) known.args.number there refl
+-- ---- The way back from a model
+
+pub back-rebuild-repair-init {𝓁} : back-rebuild-repair-init-goal {𝓁}
+back-rebuild-repair-init known =
+    repairs_first known.args.words.now known.args.values.old known.len-end.result known.len-end.ensures.value
+
+pub back-rebuild-repair-preserved {𝓁} : back-rebuild-repair-preserved-goal {𝓁}
+back-rebuild-repair-preserved known =
+    let words = known.args.words.now in
+    let end = known.repair.end in
+    let values = known.repair.values in
+    let clause = known.index-clause.result.now in
+    let count = word_is words (end - 1) known.element-words.is in
+    let start : known.start.result ≡ end - 1 - word words (end - 1) =
+      omega only (known.start.is, known.len.is, count) in
+    let same : known.deref.result.now ≡ values = grind_qf only known.deref.ensures.value in
+    let checked : satisfies_clause (given_by values) clause ≡ known.satisfies_clause.result =
+      ap (λ it. satisfies_clause (given_by it) clause) (sym same) ∙ sym known.satisfies_clause.ensures.value in
+    let repairs : Repaired clause values known.if-not-satisfies_clause.values =
+      elim known.if-not-satisfies_clause.branch [
+        | inr way ↦ rw way.values-is (repaired_not clause values (checked ∙ way.if-not-satisfies_clause.is))
+        | inl way ↦
+          let first = way.element-clause.value in
+          elim way.if-variable-len.branch [
+            | inl inner ↦
+              let new : inner.borrow-deref_mut.new ≡ set values (first / 2) (eqb (first % 2) 0) = grind_qf in
+              let within : first / 2 < length values =
+                omega only (inner.if-variable-len.is, way.variable.is, way.len-2.ensures.value) in
+              rw (way.values-is, inner.values-is, new)
+                (repaired_first clause values first way.element-clause.is
+                  (checked ∙ way.if-not-satisfies_clause.is) within)
+            | inr inner ↦
+              let outside : length values ≤ first / 2 =
+                omega only (inner.if-variable-len.is, way.variable.is, way.len-2.ensures.value) in
+              rw (way.values-is, inner.values-is)
+                (repaired_outside clause values first way.element-clause.is outside)
+          ]
+      ] in
+    repairs_one words known.args.values.old values known.if-not-satisfies_clause.values end known.start.result clause
+      known.repair-test.is start known.index-clause.ensures.value repairs known.repair.invariant
+
+pub back-rebuild-returns {𝓁} : back-rebuild-returns-goal {𝓁}
+back-rebuild-returns known =
+    let words = known.args.words.now in
+    let end = known.repair.end in
+    let stops : (end ≡ 0) ⊎ (0 < end × ((word words (end - 1) ≡ 0) ⊎ (end ≤ word words (end - 1)))) =
+      elim known.after-repair.branch [
+        | inr way ↦ inl (omega only way.repair-test.is)
+        | inl way ↦
+          let count = word_is words (end - 1) way.element-words.is in
+          inr (way.repair-test.is, elim way.after-if-len-eq0-2.branch [
+            | inl inner ↦ inl (omega only (count, way.len.is, inner.if-len-eq0.is))
+            | inr inner ↦ inr (omega only (count, way.len.is, inner.if-len-end.is))
+          ])
+      ] in
+    repairs_all words known.args.variables known.args.values.old known.repair.values known.args.values.new end stops
+      known.truncate.ensures.keeps known.repair.invariant
+
+pub back-untrue_clause-returns-then-not-satisfies_clause-clause-untrue {𝓁} :
+    back-untrue_clause-returns-then-not-satisfies_clause-clause-untrue-goal {𝓁}
+back-untrue_clause-returns-then-not-satisfies_clause-clause-untrue known it returned =
+    let memory = known.args.memory.now in
+    let at = known.clauses.at in
+    let same : at ≡ it = grind only returned in
+    let marked = starts_at memory at known.element-memory.value known.element-memory.is known.if-word-lt2147483648.is in
+    let part : known.index.result.now ≡ literals_at memory at =
+      known.index.ensures.value ∙ borrowed memory at (at + 2) known.end.result known.element-memory.value
+        known.element-memory.is known.if-word-lt2147483648.is refl known.end.is in
+    rw (← same)
+      (marked, ap (satisfies_clause (given_by known.args.values.now)) (sym part) ∙ sym known.satisfies_clause.ensures.value
+        ∙ known.if-not-satisfies_clause.is)
+
+pub back-untrue_clause-clauses-preserved-2 {𝓁} : back-untrue_clause-clauses-preserved-2-goal {𝓁}
+back-untrue_clause-clauses-preserved-2 known =
+    let memory = known.args.memory.now in
+    let at = known.clauses.at in
+    let values = given_by known.args.values.now in
+    let first = word_is memory at known.element-memory.is in
+    let second = word_is memory (at + 1) known.element-memory-2.is in
+    let marked : mark ≤ word memory at = omega only (first, known.if-word-lt2147483648.is) in
+    let end : known.end.result ≡ end_of memory at = omega only (known.end.is, first) in
+    let holds : word memory (at + 1) < spare → satisfies_clause values (literals_at memory at) ≡ true =
+      λ needed. elim known.not-then-memory-lt524288.branch [
+        | inl way ↦ absurd (omega only (needed, second, way.if-memory-lt524288.is))
+        | inr way ↦
+          let part : way.index.result.now ≡ literals_at memory at =
+            way.index.ensures.value ∙ ap (λ i. drop (at + 2) (take i memory)) end ∙ part_is memory at in
+          ap (satisfies_clause values) (sym part) ∙ sym way.satisfies_clause.ensures.value
+          ∙ way.if-not-satisfies_clause.is
+      ] in
+    rw end (fits_one values memory at known.requires.0 marked holds known.clauses.invariant)
+
+pub impl-Kernel-a-model-returns-in-Some-clause-untrue {𝓁} : impl-Kernel-a-model-returns-in-Some-clause-untrue-goal {𝓁}
+impl-Kernel-a-model-returns-in-Some-clause-untrue known it is_err =
+    let kernel = known.fields_of-self in
+    let at = known.in-Some.field-0 in
+    let same : at ≡ it = grind only is_err in
+    let (marked, fails) = rw (known.deref.ensures.value, known.deref-2.ensures.value) at
+      (known.untrue_clause.ensures.untrue at known.in-Some.is) in
+    rw (known.fields_of-self.is, ← same)
+      (marked, all_false (given_by known.args.values) (literals_at kernel.memory at) fails)
+
+pub impl-Kernel-a-model-returns-clause-unnamed-2 {𝓁} : impl-Kernel-a-model-returns-clause-unnamed-2-goal {𝓁}
+impl-Kernel-a-model-returns-clause-unnamed-2 known it is_ok =
+    let kernel = known.fields_of-self in
+    let invariant = known.invariant_of-self in
+    let before = known.args.values in
+    let after = known.borrow-rebuild.new in
+    let requires = rw known.fields_of-self.is at known.requires in
+    let size : length kernel.is_fixed ≡ 2 * length before = sym requires.unnamed-1 in
+    let fits : Fits (given_by before) kernel.memory kernel.is_fixed =
+      (rw (known.deref.ensures.value, known.deref-2.ensures.value) at
+        (known.untrue_clause.ensures.all_true known.in-None.is), requires.fixed) in
+    let rebuilds : Rebuilds kernel.removed kernel.variables before after =
+      rw known.deref-3.ensures.value at known.rebuild.ensures.value in
+    let same : after ≡ it = grind only is_ok in
+    rw (known.fields_of-self.is, ← same)
+      (returned kernel.original.now kernel.variables kernel.required kernel.memory kernel.is_fixed kernel.removed
+        invariant.ranged.3 invariant.ranged.2 invariant.returns before after size fits rebuilds)
+
+-- ---- Eliminating a variable
+
+pub eliminate-collect-loop-literal-preserved {𝓁} : eliminate-collect-loop-literal-preserved-goal {𝓁}
+eliminate-collect-loop-literal-preserved known =
+    let source = known.args.source.now in
+    let is_fixed = known.args.is_fixed.now in
+    let variable = known.args.variable in
+    let collected = known.loop-literal.collected in
+    let literal = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let (collecting, among, listed, sized, within) = rw next at known.loop-literal.invariant in
+    let negation : known.negation.result ≡ negated literal = known.negation.is ∙ known.negated.ensures.value in
+    let which : (literal / 2 ≡ variable) ⊎ (get_or is_fixed (negated literal) false ≡ true) =
+      elim known.after-if-literal-variable-2.branch [
+        | inl way ↦ inl way.if-literal-variable.is
+        | inr way ↦ inr (marked_at is_fixed known.negation.result (negated literal) way.element-is_fixed.is
+          way.if-is_fixed.is negation)
+      ] in
+    (collecting_skipped source left variable is_fixed known.args.collected.old collected literal collecting
+        (skipped_never is_fixed variable literal collected which),
+      among_rest literal left source among, listed, sized, within)
+
+pub eliminate-collect-returns-then-deref {𝓁} : eliminate-collect-returns-then-deref-goal {𝓁}
+eliminate-collect-returns-then-deref known =
+    let source = known.args.source.now in
+    let is_fixed = known.args.is_fixed.now in
+    let is_open = known.loop-literal.is_open in
+    let collected = known.loop-literal.collected in
+    let literal = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let (collecting, among, listed, _, _) = rw next at known.loop-literal.invariant in
+    let negation : known.negation.result ≡ negated literal = known.negation.is ∙ known.negated.ensures.value in
+    let which : (get_or is_fixed literal false ≡ true) ⊎ Contains (negated literal) collected =
+      elim known.after-if-index-len-2.branch [
+        | inl way ↦ inl (marked_at is_fixed known.index.result literal way.element-is_fixed.is
+          way.if-is_fixed-then-index-len.is known.index.is)
+        | inr way ↦ inr (listed (negated literal) (marked_at is_open known.negation.result (negated literal)
+          (rw way.deref.ensures.value at way.element-value.is) way.if-deref.is negation))
+      ] in
+    subst (λ it. Joined source known.args.variable is_fixed known.args.collected.old it false) (sym known.end-collected)
+      (joined_never source known.args.variable is_fixed (literal ∷ left) known.args.collected.old collected literal
+        collecting (among 0 literal refl) known.if-literal-variable.is which)
+
+pub eliminate-collect-loop-literal-preserved-2 {𝓁} : eliminate-collect-loop-literal-preserved-2-goal {𝓁}
+eliminate-collect-loop-literal-preserved-2 known =
+    let source = known.args.source.now in
+    let is_fixed = known.args.is_fixed.now in
+    let variable = known.args.variable in
+    let collected = known.loop-literal.collected in
+    let literal = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let (collecting, among, listed, sized, within) = rw next at known.loop-literal.invariant in
+    let marked : get_or known.loop-literal.is_open literal false ≡ true =
+      marked_at known.loop-literal.is_open known.index.result literal
+        (rw known.deref-then-index-len.ensures.value at known.element-value.is) known.if-deref-then-index-len.is
+        known.index.is in
+    (collecting_skipped source left variable is_fixed known.args.collected.old collected literal collecting
+        (skipped_again is_fixed variable literal collected (listed literal marked)),
+      among_rest literal left source among, listed, sized, within)
+
+pub eliminate-collect-loop-literal-preserved-3 {𝓁} : eliminate-collect-loop-literal-preserved-3-goal {𝓁}
+eliminate-collect-loop-literal-preserved-3 known =
+    let source = known.args.source.now in
+    let is_open = known.loop-literal.is_open in
+    let after = known.if-index-len-2.is_open in
+    let collected = known.loop-literal.collected in
+    let literal = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let (collecting, among, listed, sized, within) = rw next at known.loop-literal.invariant in
+    let here : Contains literal source = among 0 literal refl in
+    let opened : Listed after (collected ++ [ literal ]) × (length after ≡ length is_open) =
+      elim known.if-index-len-2.branch [
+        | inl way ↦
+          let new : after ≡ set is_open literal true = grind_qf in
+          (rw new (listed_added is_open collected literal listed), ap length new ∙ length-set is_open literal true)
+        | inr way ↦ (rw way.is_open-is (listed_more is_open collected literal listed), ap length way.is_open-is)
+      ] in
+    rw known.push.ensures.value
+      (collecting_pushed source left known.args.variable known.args.is_fixed.now known.args.collected.old collected literal
+          collecting here known.if-literal-variable.is,
+        among_rest literal left source among, opened.0, opened.1 ∙ sized,
+        λ limit old small. below_pushed limit source collected literal here small (within limit old small))
+
+pub eliminate-resolve-loop-literal-preserved {𝓁} : eliminate-resolve-loop-literal-preserved-goal {𝓁}
+eliminate-resolve-loop-literal-preserved known =
+    let is_open = known.loop-literal.is_open in
+    let literal = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let (listed, sized) = rw next at known.loop-literal.invariant in
+    let size = known.len.ensures.value in
+    elim known.if-literal-len.branch [
+      | inl way ↦
+        let within : literal < length is_open = grind only (way.if-literal-len.is, size) in
+        let new : known.if-literal-len.is_open ≡ set is_open literal false = grind_qf in
+        rw new (listed_closed is_open literal left within listed, length-set is_open literal false ∙ sized)
+      | inr way ↦
+        let past : length is_open ≤ literal = grind only (way.if-literal-len.is, size) in
+        rw way.is_open-is (listed_past is_open literal left past listed, sized)
+    ]
+
+pub eliminate-save-loop-place-preserved {𝓁} : eliminate-save-loop-place-preserved-goal {𝓁}
+eliminate-save-loop-place-preserved known =
+    let memory = known.args.memory.now in
+    let places = known.args.places.now in
+    let literal = known.args.literal in
+    let removed = known.loop-place.removed in
+    let place = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-place.place-iterator ≡ place ∷ left = grind_qf in
+    let (saving, among) = rw next at known.loop-place.invariant in
+    elim known.after-match-clause_at.branch [
+      | inl way ↦
+        let clause = way.in-Some-clause_at.field-0.now in
+        let lies : ClauseAt memory place clause =
+          known.clause_at.ensures.lies way.in-Some-clause_at.field-0 way.in-Some-clause_at.is in
+        let new : known.after-match-clause_at.removed ≡ ((removed ++ [ literal ]) ++ clause) ++ [ length clause + 1 ] =
+          way.removed-is ∙ way.push-in-Some.ensures.value
+          ∙ ap (λ it. it ++ [ way.len.result + 1 ])
+            (way.extend_from_copies.ensures.value ∙ ap (λ it. it ++ clause) way.push.ensures.value)
+          ∙ ap (λ it. ((removed ++ [ literal ]) ++ clause) ++ [ it + 1 ]) way.len.ensures.value in
+        (saving_one memory literal places left known.args.removed.old removed clause known.after-match-clause_at.removed
+            place saving lies.1 new,
+          among_rest place left places among)
+      | inr way ↦
+        let missing = known.clause_at.ensures.missing way.in-None.is in
+        absurd (omega only (missing, known.requires.marked place (among 0 place refl)))
+    ]
+
+pub eliminate-take_away-loop-place-preserved {𝓁} : eliminate-take_away-loop-place-preserved-goal {𝓁}
+eliminate-take_away-loop-place-preserved known =
+    let before = known.args.memory.old in
+    let memory = known.loop-place.memory in
+    let places = known.args.places.now in
+    let place = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-place.place-iterator ≡ place ∷ left = grind_qf in
+    let (removing, sized, still) = rw next at known.loop-place.invariant in
+    let (shaped, _, others, stays, among, _) = removing in
+    let same = known.deref.ensures.value in
+    elim known.after-match-clause_at.branch [
+      | inr way ↦
+        let missing : word memory place < mark =
+          rw same at (known.clause_at.ensures.missing way.in-None.is) in
+        rw (way.memory-is, way.counts-is, way.is_counted-is)
+          (removing_skipped before places left memory place removing missing, sized, still)
+      | inl way ↦
+        let clause = way.in-Some-clause_at.field-0.now in
+        let lies : ClauseAt memory place clause =
+          rw same at (known.clause_at.ensures.lies way.in-Some-clause_at.field-0 way.in-Some-clause_at.is) in
+        let value = way.element-value.value - 2147483648 in
+        let small : value < mark = omega only way.ranges-value.value in
+        let new : known.after-match-clause_at.memory ≡ set memory place value = grind_qf in
+        rw (new, way.counts-is, way.is_counted-is)
+          (removing_one before places left memory place value removing lies.0 small,
+            elim way.after-if-is_counted.branch [
+              | inl it ↦ ap length it.counts-is ∙ it.count_out.ensures.sized ∙ sized
+              | inr it ↦ ap length it.counts-is ∙ elim it.not-then-is_counted.branch [
+                | inl none ↦ ap length none.counts-is ∙ sized
+                | inr none ↦ ap length none.counts-is ∙ none.count_out.ensures.sized ∙ sized
+              ]
+            ],
+            λ all_needed right is. elim way.after-if-is_counted.branch [
+              | inr it ↦ absurd (grind only (it.value-is, is))
+              | inl it ↦
+                let needed : IsNeeded memory place =
+                  let (_, second, _) = stays place lies.0 in
+                  let (_, needed) = all_needed place (among 0 place refl) in
+                  (lies.0, omega only (second, needed)) in
+                rw it.counts-is
+                  (counted_less known.loop-place.counts it.borrow-count_out.new memory clause place value shaped needed small
+                    lies.1 (it.count_out.ensures.value it.if-count_out.is)
+                    (still all_needed right it.if-is_counted.is))
+            ])
+    ]
+
+pub eliminate-add_resolvents-loop-other-preserved {𝓁} : eliminate-add_resolvents-loop-other-preserved-goal {𝓁}
+eliminate-add_resolvents-loop-other-preserved known =
+    let before = known.args.memory.old in
+    let memory = known.loop-other.memory in
+    let against = known.args.against.now in
+    let one = known.in-Some.field-0.now in
+    let other = known.in-Some-next.field-0.now in
+    let left = known.borrow-next-2.new in
+    let next : known.loop-other.other-iterator ≡ other ∷ left = grind_qf in
+    let (growing, closed, sized, numbered, still, among, settling) = rw next at known.loop-other.invariant in
+    let never : Matters known.args.gate.now known.args.has_gate one other → ⊥ =
+      elim known.after-if-has_gate.branch [
+        | inr way ↦ absurd (grind only (way.is_free-is, known.if-is_free.is))
+        | inl way ↦ elim [
+          | inl none ↦ absurd (grind only (none, way.if-has_gate.is))
+          | inr (inl here) ↦ way.has.ensures.no way.if-not-has.is here
+          | inr (inr here) ↦ known.has-then-is_free.ensures.no known.if-not-has-then-is_free.is here
+        ]
+      ] in
+    (growing, closed, sized, numbered, still, among_rest other left against among,
+      settling_one before memory known.args.is_fixed.now (known.args.literal / 2) known.args.with.now known.borrow-next.new
+        against left known.args.gate.now known.args.has_gate one other [] memory settling growing.1 growing.1
+        (sym (append-nil memory)) (λ matters. absurd (never matters)))
+
+pub eliminate-add_resolvents-loop-other-preserved-2 {𝓁} : eliminate-add_resolvents-loop-other-preserved-2-goal {𝓁}
+eliminate-add_resolvents-loop-other-preserved-2 known =
+    let before = known.args.memory.old in
+    let memory = known.loop-other.memory in
+    let after = known.after-match-resolvent.memory in
+    let is_fixed = known.args.is_fixed.now in
+    let literal = known.args.literal in
+    let variable = literal / 2 in
+    let with = known.args.with.now in
+    let against = known.args.against.now in
+    let gate = known.args.gate.now in
+    let one = known.in-Some.field-0.now in
+    let left_with = known.borrow-next.new in
+    let other = known.in-Some-next.field-0.now in
+    let left = known.borrow-next-2.new in
+    let next_one : known.loop-one.one-iterator ≡ one ∷ left_with = grind_qf in
+    let next : known.loop-other.other-iterator ≡ other ∷ left = grind_qf in
+    let (_, _, _, _, _, among_with, _) = rw next_one at known.loop-one.invariant in
+    let (growing, _, sized, numbered, still, among, settling) = rw next at known.loop-other.invariant in
+    let here : Contains one with = among_with 0 one refl in
+    let here_other : Contains other against = among 0 other refl in
+    let is_one : known.in-Some-2.field-0.now ≡ literals_at before one =
+      (rw known.deref.ensures.value at (known.clause_at.ensures.lies known.in-Some-2.field-0 known.in-Some-2.is)).1
+      ∙ old_literals before memory is_fixed one growing (known.requires.with.1 one here).0.0 in
+    let is_other : known.in-Some-3.field-0.now ≡ literals_at before other =
+      (rw known.deref-2.ensures.value at (known.clause_at-2.ensures.lies known.in-Some-3.field-0 known.in-Some-3.is)).1
+      ∙ old_literals before memory is_fixed other growing (known.requires.against.1 other here_other).0.0 in
+    let resolvent = rw (is_one, is_other) at known.resolve-resolvent.ensures.value in
+    let among_left = among_rest other left against among in
+    let sized_after = known.resolve-resolvent.ensures.sized ∙ sized in
+    elim known.after-match-resolvent.branch [
+      | inr way ↦
+        let none = rw way.in-None-resolvent.is at resolvent in
+        rw (way.memory-is, way.counts-is, way.is_counted-is)
+          (growing, known.resolve-resolvent.ensures.closed, sized_after, numbered, still, among_left,
+            settling_one before memory is_fixed variable with left_with against left gate known.args.has_gate one other []
+              memory settling growing.1 growing.1 (sym (append-nil memory))
+              (λ _. settles_none before memory is_fixed variable one other none))
+      | inl way ↦
+        let clause = way.in-Some-resolvent.field-0 in
+        let is = way.in-Some-resolvent.is in
+        let some = rw is at resolvent in
+        let small = rw (is_one, is_other) at (known.resolve-resolvent.ensures.within clause is) in
+        let adds = rw way.deref-in-Some.ensures.value at way.add.ensures.value in
+        let (new, few) : (way.borrow-add.new ≡ memory ++ block 0 clause) × (length way.borrow-add.new < mark) =
+          appended_is memory way.borrow-add.new clause 0 way.add.result
+            (rw way.deref-in-Some.ensures.value at way.add.ensures.appended)
+            (sym way.is_none.ensures.value ∙ way.if-is_none.is) in
+        let grown = growing_more before memory is_fixed with against literal one other clause way.borrow-add.new growing
+          known.requires.with known.requires.against here here_other some small adds new
+          few in
+        rw (way.memory-is, way.counts-is, way.is_counted-is)
+          (grown, known.resolve-resolvent.ensures.closed, sized_after,
+            elim way.after-if-is_counted.branch [
+              | inl it ↦ ap length it.counts-is ∙ it.count_in.ensures.sized ∙ numbered
+              | inr it ↦ ap length it.counts-is ∙ elim it.not-then-is_counted.branch [
+                | inl none ↦ ap length none.counts-is ∙ numbered
+                | inr none ↦ ap length none.counts-is ∙ none.count_in.ensures.sized ∙ numbered
+              ]
+            ],
+            (λ right counted. elim way.after-if-is_counted.branch [
+              | inr it ↦ absurd (grind only (it.value-is, counted))
+              | inl it ↦ rw it.counts-is
+                (counted_more known.loop-other.counts it.borrow-count_in.new memory clause way.borrow-add.new growing.1
+                  grown.1 new (rw it.deref-then-is_counted.ensures.value at (it.count_in.ensures.value it.if-count_in.is))
+                  (still right it.if-is_counted.is))
+            ]),
+            among_left,
+            settling_one before memory is_fixed variable with left_with against left gate known.args.has_gate one other
+              (block 0 clause) way.borrow-add.new settling growing.1 grown.1 new
+              (λ _. settles_new before memory is_fixed variable one other clause way.borrow-add.new growing.2 some new))
+    ]
+
+pub eliminate-add_resolvents-loop-one-preserved {𝓁} : eliminate-add_resolvents-loop-one-preserved-goal {𝓁}
+eliminate-add_resolvents-loop-one-preserved known =
+    let with = known.args.with.now in
+    let one = known.in-Some.field-0.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-one.one-iterator ≡ one ∷ left = grind_qf in
+    let done : known.loop-other.other-iterator ≡ [] = grind_qf in
+    let (_, _, _, _, _, among, _) = rw next at known.loop-one.invariant in
+    let (growing, closed, sized, numbered, still, _, settling) = rw done at known.loop-other.invariant in
+    (growing, closed, sized, numbered, still, among_rest one left with among,
+      settling_last known.args.memory.old known.loop-other.memory known.args.is_fixed.now (known.args.literal / 2) with left
+        known.args.against.now known.args.gate.now known.args.has_gate one settling)
+
+-- ---- For those who use the kernel
+
+pub impl-Kernel-a-set_note-returns-then-note-ge32768-clause-remains {𝓁} :
+    impl-Kernel-a-set_note-returns-then-note-ge32768-clause-remains-goal {𝓁}
+impl-Kernel-a-set_note-returns-then-note-ge32768-clause-remains known =
+    rw known.end-self (remains_same known.args.self.old.memory)
+
+pub impl-Kernel-a-set_note-returns-then-deref-lt524288-clause-remains {𝓁} :
+    impl-Kernel-a-set_note-returns-then-deref-lt524288-clause-remains-goal {𝓁}
+impl-Kernel-a-set_note-returns-then-deref-lt524288-clause-remains known =
+    rw known.end-self (remains_same known.args.self.old.memory)
+
+pub impl-Kernel-a-set_note-returns-clause-remains {𝓁} : impl-Kernel-a-set_note-returns-clause-remains-goal {𝓁}
+impl-Kernel-a-set_note-returns-clause-remains known =
+    let it = known.fields_of-self in
+    let after = known.borrow-deref_mut.new in
+    let at = known.index.result in
+    let note = (known.args.note * (2 ^ 16)) % (2 ^ 32) in
+    let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
+    let small : note < mark = grind_qf only known.if-note-ge32768.is in
+    let new : after ≡ set it.memory (at + 1) note = grind_qf in
+    let same : Same it.memory at after = rw new (noted it.memory at note known.invariant_of-self.shaped marked small) in
+    rw (known.end-self, it.is) (remains_alike it.memory after at same.4)
+
+pub impl-Kernel-a-swap-returns-then-deref-lt2147483648-clause-remains {𝓁} :
+    impl-Kernel-a-swap-returns-then-deref-lt2147483648-clause-remains-goal {𝓁}
+impl-Kernel-a-swap-returns-then-deref-lt2147483648-clause-remains known =
+    rw known.end-self (remains_same known.args.self.old.memory)
+
+pub impl-Kernel-a-swap-returns-then-other-len-clause-remains {𝓁} :
+    impl-Kernel-a-swap-returns-then-other-len-clause-remains-goal {𝓁}
+impl-Kernel-a-swap-returns-then-other-len-clause-remains known =
+    rw known.end-self (remains_same known.args.self.old.memory)
+
+pub impl-Kernel-a-swap-returns-clause-remains {𝓁} : impl-Kernel-a-swap-returns-clause-remains-goal {𝓁}
+impl-Kernel-a-swap-returns-clause-remains known =
+    let it = known.fields_of-self in
+    let at = known.index.result in
+    let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
+    let start = known.start.result in
+    let end = start + known.len-2.result in
+    let clause = known.index-2.result in
+    let is_end : end ≡ end_of it.memory at =
+      let value : get_elem? it.memory at ≡ Some known.element-value-2.value = grind_qf in
+      let is = word_is it.memory at value in
+      omega only (is, known.len-2.is, known.start.is) in
+    let (opens, closes) = known.index-2.ensures.value in
+    let old : clause.old ≡ drop start (take end it.memory) = rw (← known.deref_mut.ensures.before) opens in
+    let new : known.borrow-deref_mut.new ≡ (take start (take end it.memory) ++ clause.new) ++ drop end it.memory =
+      sym known.deref_mut.ensures.after ∙ rw (← known.deref_mut.ensures.before) closes in
+    let (x, y, at_one, at_other, is) = known.swap.ensures.value in
+    let swapped_old : Rearranged clause.old clause.new =
+      inr (known.args.one, known.args.other, x, y, at_one, at_other, is) in
+    let (same, _) = literals_swapped it.memory clause.new at start end known.invariant_of-self.shaped marked
+      known.start.is is_end (rw old at swapped_old) in
+    rw (known.end-self, it.is, new)
+      (remains_alike it.memory ((take start (take end it.memory) ++ clause.new) ++ drop end it.memory) at same.4)
+
+pub impl-Kernel-a-watch-returns-then-deref-lt2147483648-clause-remains {𝓁} :
+    impl-Kernel-a-watch-returns-then-deref-lt2147483648-clause-remains-goal {𝓁}
+impl-Kernel-a-watch-returns-then-deref-lt2147483648-clause-remains known =
+    rw known.end-self (remains_same known.args.self.old.memory)
+
+pub impl-Kernel-a-watch-returns-clause-remains {𝓁} : impl-Kernel-a-watch-returns-clause-remains-goal {𝓁}
+impl-Kernel-a-watch-returns-clause-remains known =
+    let it = known.fields_of-self in
+    let after = known.borrow-deref_mut.new in
+    let at = known.index.result in
+    let start = at + 1 in
+    let end = known.start.result + known.len-2.result in
+    let clause = known.borrow-watch_other-2.new in
+    let second = known.borrow-watch_other.new in
+    let value : get_elem? it.memory at ≡ Some known.element-value-2.value = grind_qf in
+    let is = word_is it.memory at value in
+    let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
+    let is_end : end ≡ end_of it.memory at = omega only (is, known.len-2.is, known.start.is) in
+    let borrowed = drop start (take end it.memory) in
+    let (opens, closes) = known.index-2.ensures.value in
+    let halves = known.split_at_mut-second.ensures in
+    let whole : known.index-2.result.old ≡ borrowed = rw (← known.deref_mut.ensures.before) opens in
+    let front : known.split_at_mut-second.result.0.old ≡ take 1 borrowed = halves.front ∙ ap (take 1) whole in
+    let rest : known.split_at_mut-second.result.1.old ≡ drop 1 borrowed = halves.rest ∙ ap (drop 1) whole in
+    let part : known.index-2.result.new ≡ set (take 1 borrowed) 0 second ++ clause =
+      halves.writes_back ∙ ap (λ it. it ++ known.split_at_mut-second.result.1.new)
+        (known.end-second ∙ ap (λ it. set it 0 second) front)
+      ∙ ap (λ it. set (take 1 borrowed) 0 second ++ it) known.end-clause in
+    let new : after
+        ≡ (take start (take end it.memory) ++ (set (take 1 borrowed) 0 second ++ clause)) ++ drop end it.memory =
+      sym known.deref_mut.ensures.after ∙ rw (← part, ← known.deref_mut.ensures.before) closes in
+    let was_small : known.element-second.value < mark =
+      second_small it.memory at start end known.element-second.value known.invariant_of-self.shaped marked refl is_end
+        (rw front at known.element-second.is) in
+    let (same, _) : Same it.memory at after × (word after (at + 1) ≡ second) =
+      rw new (literals_watched it.memory clause at start end second known.invariant_of-self.shaped marked refl is_end
+        (known.watch_other.ensures.small was_small) (rw rest at known.watch_other.ensures.swaps)) in
+    rw (known.end-self, it.is) (remains_alike it.memory after at same.4)
+
+pub impl-Kernel-a-watch-returns-clause-watched {𝓁} : impl-Kernel-a-watch-returns-clause-watched-goal {𝓁}
+impl-Kernel-a-watch-returns-clause-watched known found returned =
+    let it = known.fields_of-self in
+    let at = known.index.result in
+    let start = at + 1 in
+    let end = known.start.result + known.len-2.result in
+    let value : get_elem? it.memory at ≡ Some known.element-value-2.value = grind_qf in
+    let is = word_is it.memory at value in
+    let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
+    let is_end : end ≡ end_of it.memory at = omega only (is, known.len-2.is, known.start.is) in
+    let (opens, _) = known.index-2.ensures.value in
+    let whole : known.index-2.result.old ≡ drop start (take end it.memory) =
+      rw (← known.deref_mut.ensures.before) opens in
+    let clause : known.split_at_mut-second.result.1.old ≡ literals_at it.memory at =
+      known.split_at_mut-second.ensures.rest ∙ ap (drop 1) whole ∙ after_second it.memory at start end refl is_end in
+    rw (it.is, ← known.index.is) (marked, rw clause at (known.watch_other.ensures.watched found returned))
+
+pub impl-Kernel-a-remove-returns-then-deref-lt2147483648-clause-remains {𝓁} :
+    impl-Kernel-a-remove-returns-then-deref-lt2147483648-clause-remains-goal {𝓁}
+impl-Kernel-a-remove-returns-then-deref-lt2147483648-clause-remains known =
+    rw known.end-self (remains_all known.args.at known.args.self.old.memory)
+
+pub impl-Kernel-a-remove-returns-then-not-is_fine-clause-remains {𝓁} :
+    impl-Kernel-a-remove-returns-then-not-is_fine-clause-remains-goal {𝓁}
+impl-Kernel-a-remove-returns-then-not-is_fine-clause-remains known =
+    rw (known.end-self, known.fields_of-self.is) (remains_all known.args.at known.fields_of-self.memory)
+
+pub impl-Kernel-a-remove-returns-clause-remains {𝓁} : impl-Kernel-a-remove-returns-clause-remains-goal {𝓁}
+impl-Kernel-a-remove-returns-clause-remains known =
+    let it = known.fields_of-self in
+    let at = known.index.result in
+    let value = known.element-value-3.value - 2147483648 in
+    let shaped = known.invariant_of-self.shaped in
+    let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
+    let small : value < mark = omega only known.ranges-value-3.value in
+    let new : known.borrow-deref_mut.new ≡ set it.memory at value = grind_qf in
+    rw (known.end-self, it.is, new, ← known.index.is)
+      (remains_others it.memory at value shaped (removed it.memory at value shaped marked small).0 marked)
+
+pub impl-Kernel-a-start-returns-clause-starts {𝓁} : impl-Kernel-a-start-returns-clause-starts-goal {𝓁}
+unfolding Everywhere
+impl-Kernel-a-start-returns-clause-starts known =
+    let it = known.fields_of-self in
+    let invariant = known.invariant_of-self in
+    let clause = known.in-Some.field-0 in
+    let opens = known.open_all-is_deriving.ensures in
+    let before = known.borrow-close_all.new in
+    let after = known.borrow-open_all.new in
+    let (marked, is) : ClauseAt it.memory known.args.at clause.now =
+      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in-Some.is) in
+    let small : below (length before) clause.now ≡ true =
+      rw (known.close_all.ensures.sized ∙ invariant.sized, is) (invariant.within known.args.at marked) in
+    let derives = opens.all small in
+    let starts : Starts clause.now it.is_fixed after =
+      starts_with clause.now it.is_fixed before after known.close_all.ensures.closed
+        (rw known.deref-2.ensures.value at opens.no_more) (rw known.deref-2.ensures.value at (opens.opened derives)) in
+    rw (known.end-self, it.is) λ _. (derives, derives, rw is at starts)
+
+pub impl-Kernel-a-resolve-returns-clause-resolves {𝓁} : impl-Kernel-a-resolve-returns-clause-resolves-goal {𝓁}
+unfolding Everywhere
+impl-Kernel-a-resolve-returns-clause-resolves known =
+    let it = known.fields_of-self in
+    let invariant = known.invariant_of-self in
+    let clause = known.in-Some.field-0 in
+    let literal = known.args.literal in
+    let opens = known.open_all-is_deriving.ensures in
+    let after = known.borrow-open_all.new in
+    let (marked, is) : ClauseAt it.memory known.args.at clause.now =
+      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in-Some.is) in
+    let within : negated literal < length it.is_open = grind_qf in
+    let cleared : known.borrow-deref_mut.new ≡ set it.is_open (negated literal) false = grind_qf in
+    let size : length known.borrow-deref_mut.new ≡ length it.is_fixed =
+      ap length cleared ∙ length-set it.is_open (negated literal) false ∙ invariant.sized in
+    let small : below (length known.borrow-deref_mut.new) clause.now ≡ true =
+      rw (size, is) (invariant.within known.args.at marked) in
+    let derives = opens.all small in
+    let resolves : Resolves clause.now literal it.is_fixed it.is_open after =
+      resolves_with clause.now literal it.is_fixed it.is_open after within
+        (rw (known.deref-2.ensures.value, cleared) at opens.no_more) (rw cleared at opens.grows)
+        (rw known.deref-2.ensures.value at (opens.opened derives)) in
+    rw (known.end-self, it.is) λ _ _ _. (derives, derives, rw is at resolves)
+
+pub impl-Kernel-a-learn-returns-else-add-clause-full {𝓁} : impl-Kernel-a-learn-returns-else-add-clause-full-goal {𝓁}
+impl-Kernel-a-learn-returns-else-add-clause-full known clause returned =
+    let it = known.fields_of-self in
+    let invariant = known.invariant_of-self in
+    let own = known.collect.clause in
+    let same : own ≡ clause = grind only returned in
+    let (_, _, small, _, _) = known.collect.invariant in
+    let adds = known.add-place.ensures in
+    let still : known.borrow-add.new ≡ it.memory = rw known.in-None-add.is at adds.appended in
+    let (_, few, _, _) = invariant.ranged in
+    let small_word : below mark own ≡ true = below_more (length it.is_fixed) mark own few small in
+    rw (known.end-self, it.is, ← same) (still, λ _ noted.
+      rw known.deref-2.ensures.value at
+        (adds.full known.in-None-add.is noted (rw known.deref-2.ensures.value small_word)))
+
+pub impl-Kernel-a-learn-returns-clause-learned {𝓁} : impl-Kernel-a-learn-returns-clause-learned-goal {𝓁}
+impl-Kernel-a-learn-returns-clause-learned known place returned =
+    let it = known.fields_of-self in
+    let invariant = known.invariant_of-self in
+    let clause = known.collect.clause in
+    let after = known.borrow-add.new in
+    let (listed, _, _, _, collected) = known.collect.invariant in
+    let adds : Added it.memory clause after = rw known.deref-2.ensures.value at known.add-place.ensures.value in
+    let appended : Appended it.memory known.args.note clause known.add-place.result after =
+      rw known.deref-2.ensures.value at known.add-place.ensures.appended in
+    let (at_end, is, few) = rw known.in-Some-add.is at appended in
+    let same : known.in-Some-add.field-0 ≡ place = grind only returned in
+    let none : known.collect.self-members ≡ [] = grind_qf in
+    let marks =
+      collected_all known.args.self.old.is_open known.collect.self-is_open clause (rw none at listed) collected in
+    let new : HasNew it.memory (length it.memory) clause after =
+      has_new it.memory after clause known.args.note invariant.shaped (adds invariant.shaped).0 is few in
+    (clause, marks, rw (known.end-self, it.is, ← same, at_end) new)
+
+pub impl-Kernel-a-accept-returns-clause-accepted {𝓁} : impl-Kernel-a-accept-returns-clause-accepted-goal {𝓁}
+impl-Kernel-a-accept-returns-clause-accepted known place returned =
+    let it = known.fields_of-self in
+    let shaped = known.invariant_of-self.shaped in
+    let clause = known.args.clause.now in
+    let after = known.borrow-add.new in
+    let adds = known.add.ensures in
+    let (at_end, is, few) = rw returned at adds.appended in
+    let new : HasNew it.memory (length it.memory) clause after =
+      has_new it.memory after clause known.args.note shaped (adds.value shaped).0 is few in
+    rw (known.end-self, it.is, at_end) new
+
+pub is_refuted-loop-literal-preserved {𝓁} : is_refuted-loop-literal-preserved-goal {𝓁}
+is_refuted-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let clause = known.args.clause.now in
+    let is_fixed = known.args.is_fixed.now in
+    let left = known.borrow-next.new in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let (passed, among) = rw next at known.loop-literal.invariant in
+    let refuted : (known.args.except ≡ Some literal) ⊎ (get_or is_fixed (negated literal) false ≡ true) =
+      elim known.not-then-not-eq.branch [
+        | inl way ↦ inl grind_qf
+        | inr way ↦ inr (grind (get_elem?-eq-get_or is_fixed false {n = negated literal}))
+      ] in
+    let Holds : ℕ → Type 0 = λ it. (known.args.except ≡ Some it) ⊎ (get_or is_fixed (negated it) false ≡ true) in
+    (passed_one clause left literal Holds Holds passed (λ _ was. was) refuted, among_rest literal left clause among)
+
+pub is_refuted-returns-else-negation-len-clause-complete {𝓁} :
+    is_refuted-returns-else-negation-len-clause-complete-goal {𝓁}
+is_refuted-returns-else-negation-len-clause-complete known refuted =
+    let literal = known.in-Some.field-0.now in
+    let is_fixed = known.args.is_fixed.now in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
+    let (_, among) = rw next at known.loop-literal.invariant in
+    elim (refuted literal (among 0 literal refl)) [
+      | inl excepted ↦ absurd grind_qf
+      | inr fixed ↦ elim known.not-then-negation-len.branch [
+        | inl way ↦
+          let free : get_or is_fixed (negated literal) false ≡ false =
+            get_or-eq_default is_fixed false {n = negated literal} grind_qf in
+          absurd (grind only (free, fixed))
+        | inr way ↦ absurd (grind (get_elem?-eq-get_or is_fixed false {n = negated literal}, fixed))
+      ]
+    ]
+
+pub open_all-loop-literal-preserved {𝓁} : open_all-loop-literal-preserved-goal {𝓁}
+open_all-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let clause = known.args.clause.now in
+    let is_fixed = known.args.is_fixed.now in
+    let except = known.args.except in
+    let marks = known.loop-literal.is_open in
+    let left = known.borrow-next.new in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let (passed, grows, listed, sized, among, no_more) = rw next at known.loop-literal.invariant in
+    let settled : Settled is_fixed except marks literal = elim known.after-if-eq-2.branch [
+      | inl way ↦ inl grind_qf
+      | inr way ↦ inr (inl (grind (get_elem?-eq-get_or is_fixed false {n = negated literal})))
+    ] in
+    (passed_one clause left literal (Settled is_fixed except marks) (Settled is_fixed except marks) passed
+        (λ _ was. was) settled,
+      grows, listed, sized, among_rest literal left clause among, no_more)
+
+pub open_all-returns-then-literal-len-clause-all {𝓁} : open_all-returns-then-literal-len-clause-all-goal {𝓁}
+open_all-returns-then-literal-len-clause-all known small =
+    let literal = known.in-Some.field-0.now in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
+    let (_, _, _, sized, among, _) = rw next at known.loop-literal.invariant in
+    let (at, found) = among 0 literal refl in
+    let within = below_is (length known.args.is_open.old) known.args.clause.now at literal small found in
+    absurd (omega only (within, sized, known.len-2.ensures.value, known.if-literal-len.is))
+
+pub watch_other-returns-then-place-first-clause-watched {𝓁} :
+    watch_other-returns-then-place-first-clause-watched-goal {𝓁}
+watch_other-returns-then-place-first-clause-watched known found returned =
+    let clause = known.args.clause.old in
+    let values = known.args.values.now in
+    let x = known.element-clause.value in
+    let y = known.element-clause-2.value in
+    let other = known.other.result in
+    let which : (other ≡ x) ⊎ (other ≡ y) = grind_qf only known.if-other-other.is in
+    let size : length clause ≡ known.len-len.result = grind_qf in
+    let small : other < length values = grind_qf in
+    let last = known.in_ok-place in
+    let middle = known.in_ok-place-2 in
+    let rest : (at : ℕ) → 2 ≤ at → at < length clause → get_or values (get_or clause at 0) 0 ≡ 2 = λ at above below.
+      elim (below_or at known.after-if-last-lt2.first) [
+        | inl before ↦ known.find-place-then-place-len.ensures.passed middle.field-0 middle.is at above
+          (omega only (before, known.if-place-first.is))
+        | inr later ↦ known.find-place.ensures.passed last.field-0 last.is at later
+          (omega only (below, size, known.if-place-len.is))
+      ] in
+    subst (IsWatched clause values known.args.gone) (some_same returned)
+      (forced clause values known.args.gone other x y known.element-clause.is known.element-clause-2.is known.other.is
+        which small rest)
+  where
+    some_same : {A : Type 0} {one two : A} → Some one ≡ Some two → one ≡ two
+    some_same same = cc

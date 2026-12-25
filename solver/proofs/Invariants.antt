@@ -1,0 +1,845 @@
+-- The search keeps the kernel's formula. The loops need to say nothing else, but for a few bounds.
+-- A measure goes down with each turn, so each loop ends. Most are what is left of a list, or up to 2 ^ 64.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+use Rattle.solver.crate.given as given
+
+from Rattle.solver.crate.given use
+    clauses-clean-given,
+    clauses-reduce-given,
+    congruence-close-given,
+    congruence-impl-Closure-arrange_and-given,
+    congruence-impl-Closure-enter-given,
+    congruence-impl-Closure-equate-given,
+    congruence-impl-Closure-imply_and-given,
+    congruence-impl-Closure-is_same-given,
+    congruence-impl-Closure-leader_of-given,
+    congruence-impl-Closure-leave-given,
+    congruence-impl-Closure-merge-given,
+    congruence-impl-Closure-rewrite-given,
+    congruence-impl-Closure-slot_of-given,
+    congruence-imply_choice-given,
+    eliminate-choose_pair-given,
+    eliminate-collect_triples-given,
+    eliminate-find_and-given,
+    eliminate-impl-Eliminator-eliminate-given,
+    eliminate-impl-Eliminator-find_pairs-given,
+    eliminate-impl-Finder-find_choice-given,
+    eliminate-impl-Side-add_gate-given,
+    eliminate-impl-Side-choose_place-given,
+    eliminate-mark_inputs-given,
+    factor-impl-Factorer-best-given,
+    factor-impl-Factorer-find-given,
+    factor-impl-Factorer-find_match-given,
+    factor-impl-Factorer-forget_paths-given,
+    factor-impl-Factorer-keep_columns-given,
+    factor-impl-Factorer-replace-given,
+    factor-impl-Factorer-run-given,
+    factor-impl-Schedule-add-given,
+    factor-impl-Schedule-pop-given,
+    graph-impl-Graph-look_up-given,
+    graph-impl-Graph-new-given,
+    leaders-impl-Leaders-next-given,
+    leaders-impl-Leaders-propagate-given,
+    leaders-impl-Leaders-undo-given,
+    occurrences-impl-Occurrences-collect-given,
+    occurrences-impl-Occurrences-settle-given,
+    occurrences-impl-Occurrences-touch_all-given,
+    parity-find-given,
+    parity-impl-System-eliminate-given,
+    parity-impl-System-keep_needed-given,
+    parity-impl-System-replace-given,
+    parity-impl-System-substitute-given,
+    parity-implied-given,
+    parity-merge-given,
+    parity-place_of_pair-given,
+    partition-impl-Partition-undo-given,
+    partition-impl-Refiner-refine-given,
+    partition-impl-Refiner-split-given,
+    partition-impl-Refiner-split_by-given,
+    partition-impl-Refiner-start-given,
+    probe-impl-Prober-fit-given,
+    probe-impl-Prober-probe-given,
+    probe-try_simple-given,
+    search-impl-Search-advance-given,
+    search-impl-Search-try_doubtful-given,
+    search-impl-Search-vivify-given,
+    search-spare_places-given,
+    simplify-impl-Simplifier-eliminate-given,
+    simplify-impl-Simplifier-run-given,
+    simplify-impl-Simplifier-substitute-given,
+    simplify-remove_eliminated-given,
+    solve-given,
+    substitute-impl-Graph-new-given,
+    substitute-impl-Substituter-close-given,
+    substitute-impl-Substituter-find_circles-given,
+    substitute-impl-Substituter-imply_negation-given,
+    substitute-impl-Substituter-link-given,
+    substitute-impl-Substituter-replace-given,
+    substitute-impl-Substituter-run-given,
+    subsume-subsume-given,
+    symmetry-descend-given,
+    symmetry-find-given,
+    symmetry-impl-Finder-add_round-given,
+    symmetry-impl-Finder-choose-given,
+    symmetry-impl-Finder-guess-given,
+    symmetry-impl-Finder-match_up-given,
+    symmetry-impl-Finder-moves-given,
+    symmetry-impl-Finder-pair_up-given,
+    symmetry-impl-Finder-root-given,
+    vivify-impl-Vivifier-fit-given,
+    vivify-impl-Vivifier-plan-given,
+    vivify-impl-Vivifier-run-given,
+    vivify-impl-Vivifier-shorten-given,
+    worker-begin-given,
+    worker-run-given,
+    worker-run_alone-given,
+    worker-search_together-given,
+    worker-trade-given
+from Rattle.solver.specs use HasStarted, Paced, SamePace, potential
+from RattleGenerated.Prelude use false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
+
+abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
+clauses-clean = record {
+  clean = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  clean-measure = λ now. 2 ^ 64 - now.place;
+}
+
+abbrev pub clauses-reduce {𝓁} : clauses-reduce-given {𝓁, _}
+clauses-reduce = record {
+  rank = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  remove = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  rank-measure = λ now. 2 ^ 64 - now.place;
+  remove-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub search-impl-Search-advance {𝓁} : search-impl-Search-advance-given {𝓁, _}
+search-impl-Search-advance = record {
+  search = λ now.
+    (now.engine.problem ≡ now.args.engine.problem)
+    × (now.self.old.is_worker ≡ now.args.self.old.is_worker)
+    × (now.left ≤ now.args.steps)
+    × (now.self.old.is_worker ≡ false → length now.self.old.best ≡ 0)
+    × ((slack : ℕ) → Paced slack now.args.self.old now.args.engine
+        → Paced slack now.self.old now.engine
+          × (potential slack now.self.old now.engine ≤ potential slack now.args.self.old now.args.engine)
+          × (now.left < now.args.steps
+              → potential slack now.self.old now.engine < potential slack now.args.self.old now.args.engine));
+  search-measure = λ now. now.left;
+}
+
+abbrev pub eliminate-impl-Eliminator-eliminate {𝓁} : eliminate-impl-Eliminator-eliminate-given {𝓁, _}
+eliminate-impl-Eliminator-eliminate = record {
+  resolvents = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  resolvents-measure = λ now. 2 ^ 64 - now.place;
+}
+
+abbrev pub eliminate-impl-Side-add_gate {𝓁} : eliminate-impl-Side-add_gate-given {𝓁, _}
+eliminate-impl-Side-add_gate = record {
+  gate = λ _. ⊤;
+  gate-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub occurrences-impl-Occurrences-settle {𝓁} : occurrences-impl-Occurrences-settle-given {𝓁, _}
+occurrences-impl-Occurrences-settle = record {
+  settle = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  satisfied = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  shortened = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  satisfied-measure = λ now. 2 ^ 64 - now.i;
+  settle-measure = λ now. now.steps_left;
+  shortened-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub probe-try_simple {𝓁} : probe-try_simple-given {𝓁, _}
+probe-try_simple = record {
+  attempts = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
+  decide = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
+  attempts-measure = λ now. 2 ^ 64 - now.attempt;
+  decide-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub probe-impl-Prober-probe {𝓁} : probe-impl-Prober-probe-given {𝓁, _}
+probe-impl-Prober-probe = record {
+  probe = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
+  probe-measure = λ now. now.left;
+}
+
+abbrev pub search-impl-Search-vivify {𝓁} : search-impl-Search-vivify-given {𝓁, _}
+search-impl-Search-vivify = record {
+  loop-kind = λ now. (now.engine.problem ≡ now.args.engine.problem) × SamePace now.args.self.old now.self.old;
+}
+
+abbrev pub simplify-impl-Simplifier-eliminate {𝓁} : simplify-impl-Simplifier-eliminate-given {𝓁, _}
+simplify-impl-Simplifier-eliminate = record {
+  rounds = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  loop-variable = λ _. ⊤;
+  variables = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  rounds-measure = λ now. now.steps_left;
+  variables-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub simplify-remove_eliminated {𝓁} : simplify-remove_eliminated-given {𝓁, _}
+simplify-remove_eliminated = record {
+  sweep = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  loop-literal = λ _. ⊤;
+  sweep-measure = λ now. 2 ^ 64 - now.place;
+}
+
+abbrev pub subsume-subsume {𝓁} : subsume-subsume-given {𝓁, _}
+subsume-subsume = record {
+  fresh = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  found = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  found-measure = λ now. 2 ^ 64 - now.i;
+  fresh-measure = λ now. now.steps_left;
+}
+
+abbrev pub substitute-impl-Substituter-run {𝓁} : substitute-impl-Substituter-run-given {𝓁, _}
+substitute-impl-Substituter-run = record {
+  loop-variable = λ _. ⊤;
+  loop-literal = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  loop-link = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  loop-variable-in-Settled = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+}
+
+abbrev pub substitute-impl-Substituter-link {𝓁} : substitute-impl-Substituter-link-given {𝓁, _}
+substitute-impl-Substituter-link = record {
+  queue = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  arrows = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  arrows-measure = λ now. 2 ^ 64 - now.next;
+  queue-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub substitute-impl-Substituter-replace {𝓁} : substitute-impl-Substituter-replace-given {𝓁, _}
+substitute-impl-Substituter-replace = record {
+  clauses = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  loop-literal = λ _. ⊤;
+  literals = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  clauses-measure = λ now. 2 ^ 64 - now.place;
+  literals-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub substitute-impl-Substituter-imply_negation {𝓁} : substitute-impl-Substituter-imply_negation-given {𝓁, _}
+substitute-impl-Substituter-imply_negation = record {
+  search = λ _. ⊤;
+  arrows = λ _. ⊤;
+  back = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  arrows-measure = λ now. 2 ^ 64 - now.next;
+  back-measure = λ now. now.steps_left;
+  search-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub vivify-impl-Vivifier-run {𝓁} : vivify-impl-Vivifier-run-given {𝓁, _}
+vivify-impl-Vivifier-run = record {
+  clauses = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
+  clauses-measure = λ now. length now.self.schedule;
+}
+
+abbrev pub vivify-impl-Vivifier-plan {𝓁} : vivify-impl-Vivifier-plan-given {𝓁, _}
+vivify-impl-Vivifier-plan = record {
+  clear = λ _. ⊤;
+  count = λ _. ⊤;
+  loop-literal = λ _. ⊤;
+  collect = λ _. ⊤;
+  again = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
+  again-measure = λ now. 2 ^ 64 - now.place;
+  clear-measure = λ now. 2 ^ 64 - now.i;
+  collect-measure = λ now. 2 ^ 64 - now.place;
+  count-measure = λ now. 2 ^ 64 - now.place;
+}
+
+abbrev pub vivify-impl-Vivifier-shorten {𝓁} : vivify-impl-Vivifier-shorten-given {𝓁, _}
+vivify-impl-Vivifier-shorten = record {
+  loop-literal = λ _. ⊤;
+  keep = λ _. ⊤;
+  decide = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
+  decide-measure = λ now. 2 ^ 64 - now.i;
+  keep-measure = λ now. 2 ^ 64 - now.kept;
+}
+
+abbrev pub simplify-impl-Simplifier-run {𝓁} : simplify-impl-Simplifier-run-given {𝓁, _}
+simplify-impl-Simplifier-run = record {
+  equal = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  equal-measure = λ now. now.rounds;
+}
+
+abbrev pub simplify-impl-Simplifier-substitute {𝓁} : simplify-impl-Simplifier-substitute-given {𝓁, _}
+simplify-impl-Simplifier-substitute = record {
+  substitute = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  substitute-measure = λ now. now.rounds;
+}
+
+abbrev pub congruence-close {𝓁} : congruence-close-given {𝓁, _}
+congruence-close = record {
+  loop-literal = λ _. ⊤;
+  loop-closure = λ _. ⊤;
+  size = λ now. 1 ≤ now.slots;
+  enter = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  merge = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  enter-measure = λ now. 2 ^ 64 - now.number;
+  merge-measure = λ now. now.steps_left;
+  size-measure = λ now. 2 ^ 31 - now.slots;
+}
+
+abbrev pub congruence-impl-Closure-leader_of {𝓁} : congruence-impl-Closure-leader_of-given {𝓁, _}
+congruence-impl-Closure-leader_of = record {
+  climb = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  climb-measure = λ now. now.steps_left;
+}
+
+abbrev pub congruence-impl-Closure-enter {𝓁} : congruence-impl-Closure-enter-given {𝓁, _}
+congruence-impl-Closure-enter = record {
+  leaders = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  store = λ _. ⊤;
+  chain = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  uses = λ _. ⊤;
+  chain-measure = λ now. now.steps_left;
+  leaders-measure = λ now. 2 ^ 64 - now.i;
+  store-measure = λ now. 2 ^ 64 - now.i;
+  uses-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub congruence-impl-Closure-equate {𝓁} : congruence-impl-Closure-equate-given {𝓁, _}
+congruence-impl-Closure-equate = record {
+  links = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  links-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub congruence-impl-Closure-imply_and {𝓁} : congruence-impl-Closure-imply_and-given {𝓁, _}
+congruence-impl-Closure-imply_and = record {
+  inputs = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  same = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  inputs-measure = λ now. 2 ^ 64 - now.i;
+  same-measure = λ now. 2 ^ 64 - now.j;
+}
+
+abbrev pub congruence-impl-Closure-rewrite {𝓁} : congruence-impl-Closure-rewrite-given {𝓁, _}
+congruence-impl-Closure-rewrite = record {
+  clauses = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  inputs = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  loop-literal = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  clauses-measure = λ now. 2 ^ 64 - now.i;
+  inputs-measure = λ now. 2 ^ 64 - now.j;
+}
+
+abbrev pub congruence-impl-Closure-merge {𝓁} : congruence-impl-Closure-merge-given {𝓁, _}
+congruence-impl-Closure-merge = record {
+  again = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  again-measure = λ now. length now.changed;
+}
+
+abbrev pub congruence-imply_choice {𝓁} : congruence-imply_choice-given {𝓁, _}
+congruence-imply_choice = record {
+  halves = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  loop-its = λ _. ⊤;
+  halves-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub factor-impl-Factorer-run {𝓁} : factor-impl-Factorer-run-given {𝓁, _}
+factor-impl-Factorer-run = record {
+  room = λ _. ⊤;
+  schedule = λ _. ⊤;
+  literals = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  literals-measure = λ now. now.steps_left;
+  room-measure = λ now. now.variables - length now.self.reach;
+  schedule-measure = λ now. now.literal;
+}
+
+abbrev pub factor-impl-Factorer-replace {𝓁} : factor-impl-Factorer-replace-given {𝓁, _}
+factor-impl-Factorer-replace = record {
+  chosen = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  columns = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  definition = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  loop-start = λ _. ⊤;
+  loop-other = λ _. ⊤;
+  reasons = λ _. ⊤;
+  reasons-measure = λ now. 2 ^ 64 - now.i;
+  touched = λ _. ⊤;
+  remove-2 = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  chosen-measure = λ now. 2 ^ 64 - now.i;
+  columns-measure = λ now. 2 ^ 64 - now.column;
+  definition-measure = λ now. 2 ^ 64 - now.i;
+  remove-2-measure = λ now. length now.gone;
+  touched-measure = λ now. length now.touched;
+}
+
+abbrev pub search-impl-Search-try_doubtful {𝓁} : search-impl-Search-try_doubtful-given {𝓁, _}
+search-impl-Search-try_doubtful = record {
+  doubtful = λ now. (now.engine.problem ≡ now.args.engine.problem) × SamePace now.args.self.old now.self.old;
+}
+
+abbrev pub congruence-impl-Closure-arrange_and {𝓁} : congruence-impl-Closure-arrange_and-given {𝓁, _}
+congruence-impl-Closure-arrange_and = record {
+  unique = λ _. ⊤;
+  unique-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub congruence-impl-Closure-is_same {𝓁} : congruence-impl-Closure-is_same-given {𝓁, _}
+congruence-impl-Closure-is_same = record {
+  compare = λ _. ⊤;
+  compare-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub congruence-impl-Closure-leave {𝓁} : congruence-impl-Closure-leave-given {𝓁, _}
+congruence-impl-Closure-leave = record {
+  find = λ _. ⊤;
+  find-measure = λ now. now.steps_left;
+}
+
+abbrev pub congruence-impl-Closure-slot_of {𝓁} : congruence-impl-Closure-slot_of-given {𝓁, _}
+congruence-impl-Closure-slot_of = record {
+  hash = λ _. ⊤;
+  hash-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub eliminate-choose_pair {𝓁} : eliminate-choose_pair-given {𝓁, _}
+eliminate-choose_pair = record {
+  find = λ _. ⊤;
+  find-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub eliminate-collect_triples {𝓁} : eliminate-collect_triples-given {𝓁, _}
+eliminate-collect_triples = record {
+  clauses = λ _. ⊤;
+  clauses-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub eliminate-find_and {𝓁} : eliminate-find_and-given {𝓁, _}
+eliminate-find_and = record {
+  inputs = λ _. ⊤;
+  inputs-measure = λ now. 2 ^ 64 - now.j;
+  look = λ _. ⊤;
+  look-measure = λ now. 2 ^ 64 - now.i;
+  loop-literal = λ _. ⊤;
+}
+
+abbrev pub eliminate-impl-Eliminator-find_pairs {𝓁} : eliminate-impl-Eliminator-find_pairs-given {𝓁, _}
+eliminate-impl-Eliminator-find_pairs = record {
+  one = λ _. ⊤;
+  one-measure = λ now. 2 ^ 64 - now.i;
+  other = λ _. ⊤;
+  other-measure = λ now. 2 ^ 64 - now.j;
+  loop-literal = λ _. ⊤;
+  loop-literal-then-i-len = λ _. ⊤;
+}
+
+abbrev pub eliminate-impl-Finder-find_choice {𝓁} : eliminate-impl-Finder-find_choice-given {𝓁, _}
+eliminate-impl-Finder-find_choice = record {
+  first = λ _. ⊤;
+  first-measure = λ now. 2 ^ 64 - now.i;
+  second = λ _. ⊤;
+  second-measure = λ now. 2 ^ 64 - now.j;
+  loop-test = λ _. ⊤;
+}
+
+abbrev pub eliminate-impl-Side-choose_place {𝓁} : eliminate-impl-Side-choose_place-given {𝓁, _}
+eliminate-impl-Side-choose_place = record {
+  find = λ _. ⊤;
+  find-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub eliminate-mark_inputs {𝓁} : eliminate-mark_inputs-given {𝓁, _}
+eliminate-mark_inputs = record {
+  pairs = λ _. ⊤;
+  pairs-measure = λ now. 2 ^ 64 - now.i;
+  loop-literal = λ _. ⊤;
+}
+
+abbrev pub factor-impl-Factorer-best {𝓁} : factor-impl-Factorer-best-given {𝓁, _}
+factor-impl-Factorer-best = record {
+  group = λ _. ⊤;
+  group-measure = λ now. 2 ^ 64 - now.end;
+  groups = λ _. ⊤;
+  groups-measure = λ now. 2 ^ 64 - now.start;
+  ties = λ _. ⊤;
+  ties-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub factor-impl-Factorer-find {𝓁} : factor-impl-Factorer-find-given {𝓁, _}
+factor-impl-Factorer-find = record {
+  choose = λ _. ⊤;
+  choose-measure = λ now. now.steps_left;
+  columns = λ _. ⊤;
+  columns-measure = λ now. 2 ^ 64 - now.column;
+  keep = λ _. ⊤;
+  keep-measure = λ now. 2 ^ 64 - now.i;
+  reset = λ _. ⊤;
+  reset-measure = λ now. 2 ^ 64 - now.column;
+  loop-key = λ _. ⊤;
+  loop-number = λ _. ⊤;
+}
+
+abbrev pub factor-impl-Factorer-find_match {𝓁} : factor-impl-Factorer-find_match-given {𝓁, _}
+factor-impl-Factorer-find_match = record {
+  find = λ _. ⊤;
+  find-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub factor-impl-Factorer-forget_paths {𝓁} : factor-impl-Factorer-forget_paths-given {𝓁, _}
+factor-impl-Factorer-forget_paths = record {
+  forget = λ _. ⊤;
+  forget-measure = λ now. length now.self.reached;
+}
+
+abbrev pub factor-impl-Factorer-keep_columns {𝓁} : factor-impl-Factorer-keep_columns-given {𝓁, _}
+factor-impl-Factorer-keep_columns = record {
+  columns = λ _. ⊤;
+  columns-measure = λ now. 2 ^ 64 - now.column;
+  matches = λ _. ⊤;
+  matches-measure = λ now. 2 ^ 64 - now.next;
+}
+
+abbrev pub factor-impl-Schedule-add {𝓁} : factor-impl-Schedule-add-given {𝓁, _}
+factor-impl-Schedule-add = record {
+  known = λ _. ⊤;
+  known-measure = λ now. now.literal + 1 - length now.self.is_waiting;
+  numbers = λ _. ⊤;
+  numbers-measure = λ now. now.clauses + 1 - length now.self.literals;
+}
+
+abbrev pub factor-impl-Schedule-pop {𝓁} : factor-impl-Schedule-pop-given {𝓁, _}
+factor-impl-Schedule-pop = record {
+  numbers = λ _. ⊤;
+  numbers-measure = λ now. now.self.most;
+}
+
+abbrev pub graph-impl-Graph-look_up {𝓁} : graph-impl-Graph-look_up-given {𝓁, _}
+graph-impl-Graph-look_up = record {
+  look = λ _. ⊤;
+  look-measure = λ now. now.steps_left;
+}
+
+abbrev pub graph-impl-Graph-new {𝓁} : graph-impl-Graph-new-given {𝓁, _}
+graph-impl-Graph-new = record {
+  count = λ _. ⊤;
+  count-measure = λ now. 2 ^ 64 - now.place;
+  fill = λ _. ⊤;
+  fill-measure = λ now. 2 ^ 64 - now.i;
+  loop-count = λ _. ⊤;
+  loop-literal-2 = λ _. ⊤;
+  loop-place = λ _. ⊤;
+  loop-literal = λ _. ⊤;
+  loop-literal-3 = λ _. ⊤;
+}
+
+abbrev pub leaders-impl-Leaders-next {𝓁} : leaders-impl-Leaders-next-given {𝓁, _}
+leaders-impl-Leaders-next = record {
+  candidates = λ _. ⊤;
+  candidates-measure = λ now. now.steps_left;
+  loop-key = λ _. ⊤;
+  loop-key-2 = λ _. ⊤;
+}
+
+abbrev pub leaders-impl-Leaders-propagate {𝓁} : leaders-impl-Leaders-propagate-given {𝓁, _}
+leaders-impl-Leaders-propagate = record {
+  propagate = λ _. ⊤;
+  propagate-measure = λ now. now.steps_left;
+  clauses-in-Some = λ _. ⊤;
+  literals = λ _. ⊤;
+}
+
+abbrev pub leaders-impl-Leaders-undo {𝓁} : leaders-impl-Leaders-undo-given {𝓁, _}
+leaders-impl-Leaders-undo = record {
+  undo = λ _. ⊤;
+  undo-measure = λ now. length now.self.assigned;
+}
+
+abbrev pub occurrences-impl-Occurrences-collect {𝓁} : occurrences-impl-Occurrences-collect-given {𝓁, _}
+occurrences-impl-Occurrences-collect = record {
+  collect = λ _. ⊤;
+  collect-measure = λ now. 2 ^ 64 - now.place;
+  loop-self = λ _. ⊤;
+}
+
+abbrev pub occurrences-impl-Occurrences-touch_all {𝓁} : occurrences-impl-Occurrences-touch_all-given {𝓁, _}
+occurrences-impl-Occurrences-touch_all = record {
+  touch = λ _. ⊤;
+  touch-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub partition-impl-Partition-undo {𝓁} : partition-impl-Partition-undo-given {𝓁, _}
+partition-impl-Partition-undo = record {
+  undo = λ _. ⊤;
+  undo-measure = λ now. length now.self.splits;
+  relabel = λ _. ⊤;
+}
+
+abbrev pub partition-impl-Refiner-refine {𝓁} : partition-impl-Refiner-refine-given {𝓁, _}
+partition-impl-Refiner-refine = record {
+  refine = λ _. ⊤;
+  refine-measure = λ now. now.steps_left;
+}
+
+abbrev pub partition-impl-Refiner-split {𝓁} : partition-impl-Refiner-split-given {𝓁, _}
+partition-impl-Refiner-split = record {
+  cut = λ _. ⊤;
+  cut-measure = λ now. 2 ^ 64 - now.i;
+  enqueue = λ _. ⊤;
+  enqueue-measure = λ now. 2 ^ 64 - now.i;
+  collect = λ _. ⊤;
+  arrange = λ _. ⊤;
+}
+
+abbrev pub partition-impl-Refiner-split_by {𝓁} : partition-impl-Refiner-split_by-given {𝓁, _}
+partition-impl-Refiner-split_by = record {
+  split = λ _. ⊤;
+  split-measure = λ now. 2 ^ 64 - now.i;
+  count = λ _. ⊤;
+  loop-other = λ _. ⊤;
+}
+
+abbrev pub partition-impl-Refiner-start {𝓁} : partition-impl-Refiner-start-given {𝓁, _}
+partition-impl-Refiner-start = record {
+  cells = λ _. ⊤;
+  cells-measure = λ now. 2 ^ 64 - now.cell;
+}
+
+abbrev pub substitute-impl-Graph-new {𝓁} : substitute-impl-Graph-new-given {𝓁, _}
+substitute-impl-Graph-new = record {
+  count = λ _. ⊤;
+  count-measure = λ now. 2 ^ 64 - now.place;
+  fill = λ _. ⊤;
+  fill-measure = λ now. 2 ^ 64 - now.place;
+  sum = λ _. ⊤;
+  sum-measure = λ now. 2 ^ 64 - now.i;
+  loop-literal = λ _. ⊤;
+}
+
+abbrev pub substitute-impl-Substituter-close {𝓁} : substitute-impl-Substituter-close-given {𝓁, _}
+substitute-impl-Substituter-close = record {
+  close = λ _. ⊤;
+  close-measure = λ now. length now.open;
+  least = λ _. ⊤;
+  least-measure = λ now. now.start;
+}
+
+abbrev pub substitute-impl-Substituter-find_circles {𝓁} : substitute-impl-Substituter-find_circles-given {𝓁, _}
+substitute-impl-Substituter-find_circles = record {
+  visit = λ _. ⊤;
+  visit-measure = λ now. now.steps_left;
+  loop-root = λ _. ⊤;
+}
+
+abbrev pub symmetry-descend {𝓁} : symmetry-descend-given {𝓁, _}
+symmetry-descend = record {
+  cells = λ _. ⊤;
+  cells-measure = λ now. 2 ^ 64 - now.i;
+  descend = λ _. ⊤;
+  descend-measure = λ now. now.steps_left;
+}
+
+abbrev pub symmetry-find {𝓁} : symmetry-find-given {𝓁, _}
+symmetry-find = record {
+  ascend = λ _. ⊤;
+  ascend-measure = λ now. now.steps_left;
+  cells = λ _. ⊤;
+  cells-measure = λ now. 2 ^ 64 - now.cell;
+  loop-literal = λ _. ⊤;
+}
+
+abbrev pub symmetry-impl-Finder-add_round {𝓁} : symmetry-impl-Finder-add_round-given {𝓁, _}
+symmetry-impl-Finder-add_round = record {
+  reach = λ _. ⊤;
+  reach-measure = λ now. 2 ^ 64 - now.place;
+  loop-symmetry = λ _. ⊤;
+}
+
+abbrev pub symmetry-impl-Finder-choose {𝓁} : symmetry-impl-Finder-choose-given {𝓁, _}
+symmetry-impl-Finder-choose = record {
+  «open» = λ _. ⊤;
+  open-measure = λ now. length now.self.«open»;
+}
+
+abbrev pub symmetry-impl-Finder-guess {𝓁} : symmetry-impl-Finder-guess-given {𝓁, _}
+symmetry-impl-Finder-guess = record {
+  pair = λ _. ⊤;
+  pair-measure = λ now. 2 ^ 64 - now.i;
+  splits = λ _. ⊤;
+  splits-measure = λ now. 2 ^ 64 - now.i;
+  loop-partition = λ _. ⊤;
+  loop-literal = λ _. ⊤;
+}
+
+abbrev pub symmetry-impl-Finder-match_up {𝓁} : symmetry-impl-Finder-match_up-given {𝓁, _}
+symmetry-impl-Finder-match_up = record {
+  choose = λ _. ⊤;
+  choose-measure = λ now. 2 ^ 64 - now.choices;
+  clear = λ _. ⊤;
+  clear-measure = λ now. length now.self.open;
+  splits = λ _. ⊤;
+  splits-measure = λ now. 2 ^ 64 - now.seen;
+}
+
+abbrev pub symmetry-impl-Finder-moves {𝓁} : symmetry-impl-Finder-moves-given {𝓁, _}
+symmetry-impl-Finder-moves = record {
+  moves = λ _. ⊤;
+  moves-measure = λ now. 2 ^ 64 - now.i;
+  loop-cell = λ _. ⊤;
+}
+
+abbrev pub symmetry-impl-Finder-pair_up {𝓁} : symmetry-impl-Finder-pair_up-given {𝓁, _}
+symmetry-impl-Finder-pair_up = record {
+  clauses = λ _. ⊤;
+  clauses-measure = λ now. 2 ^ 64 - now.i;
+  loop-literal = λ _. ⊤;
+  loop-change = λ _. ⊤;
+}
+
+abbrev pub symmetry-impl-Finder-root {𝓁} : symmetry-impl-Finder-root-given {𝓁, _}
+symmetry-impl-Finder-root = record {
+  root = λ _. ⊤;
+  root-measure = λ now. now.steps_left;
+}
+
+abbrev pub parity-find {𝓁} : parity-find-given {𝓁, _}
+parity-find = record {
+  collect = λ _. ⊤;
+  collect-measure = λ now. 2 ^ 64 - now.place;
+  count = λ _. ⊤;
+  count-measure = λ now. 2 ^ 64 - now.place;
+  loop-hash = λ _. ⊤;
+  loop-system = λ _. ⊤;
+}
+
+abbrev pub parity-impl-System-eliminate {𝓁} : parity-impl-System-eliminate-given {𝓁, _}
+parity-impl-System-eliminate = record {
+  variables = λ _. ⊤;
+  variables-measure = λ now. now.steps_left;
+  loop-other = λ _. ⊤;
+  loop-row-in-Some = λ _. ⊤;
+  loop-count = λ _. ⊤;
+  loop-row = λ _. ⊤;
+}
+
+abbrev pub parity-impl-System-keep_needed {𝓁} : parity-impl-System-keep_needed-given {𝓁, _}
+parity-impl-System-keep_needed = record {
+  mark = λ _. ⊤;
+  mark-measure = λ now. now.i;
+  sources = λ _. ⊤;
+  sources-measure = λ now. length now.self.sources;
+  loop-number = λ _. ⊤;
+  loop-sum = λ _. ⊤;
+}
+
+abbrev pub parity-impl-System-replace {𝓁} : parity-impl-System-replace-given {𝓁, _}
+parity-impl-System-replace = record {
+  loop-variable = λ _. ⊤;
+  skip = λ _. ⊤;
+  skip-measure = λ now. length now.names - now.i;
+}
+
+abbrev pub parity-impl-System-substitute {𝓁} : parity-impl-System-substitute-given {𝓁, _}
+parity-impl-System-substitute = record {
+  back = λ _. ⊤;
+  back-measure = λ now. length now.pivots;
+  loop-hash = λ _. ⊤;
+  loop-name = λ _. ⊤;
+}
+
+abbrev pub parity-implied {𝓁} : parity-implied-given {𝓁, _}
+parity-implied = record {
+  values = λ _. ⊤;
+  values-measure = λ now. now.i;
+  loop-other = λ _. ⊤;
+  loop-one = λ _. ⊤;
+}
+
+abbrev pub parity-merge {𝓁} : parity-merge-given {𝓁, _}
+parity-merge = record {
+  merge = λ _. ⊤;
+  merge-measure = λ now. length now.one + length now.other - now.i - now.j;
+  one = λ _. ⊤;
+  one-measure = λ now. 2 ^ 64 - now.i;
+  other = λ _. ⊤;
+  other-measure = λ now. 2 ^ 64 - now.j;
+}
+
+abbrev pub parity-place_of_pair {𝓁} : parity-place_of_pair-given {𝓁, _}
+parity-place_of_pair = record {
+  halve = λ _. ⊤;
+  halve-measure = λ now. now.high - now.low;
+}
+
+abbrev pub solve {𝓁} : solve-given {𝓁, _}
+solve = record {
+  alone = λ now.
+    (now.engine.problem ≡ record {
+      variables = now.args.variables;
+      clauses = now.args.clauses.now;
+      required = length now.args.clauses.now;
+    })
+    × Paced 2000 now.search now.engine
+    × (now.search.is_worker ≡ false);
+  alone-measure = λ now. potential 2000 now.search now.engine;
+}
+
+abbrev pub search-spare_places {𝓁} : search-spare_places-given {𝓁, _}
+search-spare_places = record {
+  places = λ _. ⊤;
+  places-measure = λ now. 2 ^ 64 - now.place;
+}
+
+abbrev pub worker-search_together {𝓁} : worker-search_together-given {𝓁}
+worker-search_together = record { Brand-Common = λ args. record { clauses = args.clauses; is-large = tt } }
+
+abbrev pub worker-run {𝓁} : (generics : _) → worker-run-given {𝓁, _} generics
+worker-run _ = record {
+  work = λ now. HasStarted now.args.start now.search now.engine;
+  work-measure = λ now. potential now.args.start.first.now.reduction now.search now.engine;
+}
+
+abbrev pub worker-run_alone {𝓁} : (generics : _) → worker-run_alone-given {𝓁, _} generics
+worker-run_alone _ = record {
+  alone = λ now. HasStarted now.args.start now.search now.engine;
+  alone-measure = λ now. potential now.args.start.first.now.reduction now.search now.engine;
+}
+
+abbrev pub worker-begin {𝓁} : (generics : _) → worker-begin-given {𝓁, _} generics
+worker-begin _ = record {
+  notes = λ now. now.kernel.problem ≡ record {
+      variables = now.args.start.variables;
+      clauses = now.args.start.clauses.now;
+      required = now.args.start.required;
+    };
+}
+
+abbrev pub worker-trade {𝓁} : (generics : _) → worker-trade-given {𝓁, _} generics
+worker-trade _ = record {
+  learned = λ _. ⊤;
+  fixed = λ _. ⊤;
+  loop-other = λ now.
+    (now.engine.old.problem ≡ now.args.engine.old.problem)
+    × (length now.args.engine.old.memory ≤ length now.engine.old.memory)
+    × SamePace now.args.search.old now.search.old;
+  batches = λ now.
+    (now.engine.old.problem ≡ now.args.engine.old.problem)
+    × (length now.args.engine.old.memory ≤ length now.engine.old.memory)
+    × SamePace now.args.search.old now.search.old;
+  batches-measure = λ now. 2 ^ 14 - now.number;
+  clauses = λ now.
+    (now.engine.old.problem ≡ now.args.engine.old.problem)
+    × (length now.args.engine.old.memory ≤ length now.engine.old.memory)
+    × SamePace now.args.search.old now.search.old
+    × (now.number ≤ 2 ^ 14);
+  clauses-measure = λ now. length now.batch.clauses - now.i;
+}
+
+abbrev pub worker-run_all-size {𝓁} : given.worker-run_all-size-type {𝓁}
+worker-run_all-size _ _ _ _ worker = 2 * worker + 1
+
+abbrev pub worker-run_all-closure-2-FnOnce-call_once-size {𝓁} :
+    given.worker-run_all-closure-2-FnOnce-call_once-size-type {𝓁}
+worker-run_all-closure-2-FnOnce-call_once-size _ _ _ self _ = 2 * self.worker.now
+
+abbrev pub probe-impl-Prober-fit {𝓁} : probe-impl-Prober-fit-given {𝓁, _}
+probe-impl-Prober-fit = record {
+  grow = λ _. ⊤;
+  grow-measure = λ now. 2 * now.variables % 2 ^ 64 - length now.self.tried;
+}
+
+abbrev pub vivify-impl-Vivifier-fit {𝓁} : vivify-impl-Vivifier-fit-given {𝓁, _}
+vivify-impl-Vivifier-fit = record {
+  grow = λ _. ⊤;
+  grow-measure = λ now. 2 * now.variables % 2 ^ 64 - length now.self.counts;
+}

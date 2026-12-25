@@ -1,0 +1,465 @@
+-- What the kernel's steps mean. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take, same_or_not
+from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
+from Rattle.kernel.specs use
+    Added, Agree, ClauseAt, Contains, Entails, Grows, Implied, Keeps, Listed, Models, Opened, Poured, Refuted, Satisfied,
+    Settled, Shaped, below, negated
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, not, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
+    ◌/◌, ◌&&◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from Rattle.kernel.crate.proofs.Memory use below_first, passes_at
+from native.Bits use bit_xor-zero, bit_xor_step
+from native.List use get_elem?, get_or, get_or-set-ne, get_or-set_same, set
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Literals
+
+negated_is : (literal : ℕ) → negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2
+negated_is literal = bit_xor_step literal 1 ∙ ap (λ it. it * 2 + (literal % 2 + 1) % 2) (bit_xor-zero (literal / 2))
+
+pub negated_near : (literal : ℕ) → negated literal ≤ literal + 1
+negated_near literal = omega only (negated_is literal)
+
+pub negated_true : (assignment : ℕ → Bool) (literal : ℕ)
+    → is_true assignment (negated literal) ≡ not (is_true assignment literal)
+negated_true assignment literal =
+    let half : negated literal / 2 ≡ literal / 2 = omega only (negated_is literal) in
+    let parity : negated literal % 2 ≡ (literal % 2 + 1) % 2 = omega only (negated_is literal) in
+    let cases : (literal % 2 ≡ 0) ⊎ (literal % 2 ≡ 1) = omega in
+    elim cases [
+      | inl even ↦ let odd : negated literal % 2 ≡ 1 = omega only (parity, even) in
+        grind_qf only (half, even, odd)
+      | inr odd ↦ let even : negated literal % 2 ≡ 0 = omega only (parity, odd) in
+        grind_qf only (half, even, odd)
+    ]
+
+clash : (assignment : ℕ → Bool) (literal : ℕ)
+    → is_true assignment literal ≡ true
+    → is_true assignment (negated literal) ≡ true
+    → ⊥
+clash assignment literal one other = absurd (grind_qf only (negated_true assignment literal, one, other))
+
+-- ---- Clauses
+
+decide : (it : Bool) → (it ≡ true → ⊥) → it ≡ false
+decide true never = absurd (never refl)
+decide false _ = refl
+
+either : (one other : Bool) → (one || other) ≡ true → (one ≡ true) ⊎ (other ≡ true)
+either true _ _ = inl refl
+either false _ holds = inr holds
+
+pub true_literal : (assignment : ℕ → Bool) (clause : List ℕ)
+    → satisfies_clause assignment clause ≡ true
+    → (literal : ℕ) × Contains literal clause × (is_true assignment literal ≡ true)
+true_literal _ [] holds = absurd (grind only holds)
+true_literal assignment (first ∷ rest) holds =
+    elim (either (is_true assignment first) (satisfies_clause assignment rest) holds) [
+      | inl here ↦ (first, (0, refl), here)
+      | inr later ↦
+        let (literal, (at, is), so) = true_literal assignment rest later in (literal, (suc at, is), so)
+    ]
+
+pub satisfied_by : (assignment : ℕ → Bool) (clause : List ℕ) (at literal : ℕ)
+    → get_elem? clause at ≡ Some literal
+    → is_true assignment literal ≡ true
+    → satisfies_clause assignment clause ≡ true
+satisfied_by _ [] _ _ found _ = absurd (grind only found)
+satisfied_by assignment (first ∷ rest) zero literal found holds =
+    let same : first ≡ literal = grind only found in
+    let here : is_true assignment first ≡ true = ap (is_true assignment) same ∙ holds in
+    ap (λ it. it || satisfies_clause assignment rest) here
+satisfied_by assignment (first ∷ rest) (suc at) literal found holds =
+    or_true (is_true assignment first) (satisfied_by assignment rest at literal found holds)
+  where
+    or_true : (one : Bool) {other : Bool} → other ≡ true → (one || other) ≡ true
+    or_true true _ = refl
+    or_true false holds = holds
+
+-- All literals of a false clause are false.
+pub all_false : (assignment : ℕ → Bool) (clause : List ℕ)
+    → satisfies_clause assignment clause ≡ false
+    → (literal : ℕ) → Contains literal clause → is_true assignment literal ≡ false
+all_false assignment clause fails literal (at, found) =
+    decide (is_true assignment literal) λ holds.
+      let so = satisfied_by assignment clause at literal found holds in absurd (grind only (so, fails))
+
+-- ---- Marks
+
+pub marks_more : (marks : List Bool) (literal : ℕ) → literal < length marks → Grows marks (set marks literal true)
+marks_more marks literal within other marked = elim (same_or_not literal other) [
+  | inl same ↦
+    ap (λ it. get_or (set marks literal true) it false) (sym same) ∙ get_or-set_same marks literal true false within
+  | inr differs ↦ get_or-set-ne marks literal other true false differs ∙ marked
+]
+
+pub marked_before : (marks : List Bool) (literal other : ℕ)
+    → get_or (set marks literal true) other false ≡ true
+    → (literal ≡ other) ⊎ (get_or marks other false ≡ true)
+marked_before marks literal other marked = elim (same_or_not literal other) [
+  | inl same ↦ inl same
+  | inr differs ↦ inr (sym (get_or-set-ne marks literal other true false differs) ∙ marked)
+]
+
+pub still_marked : (marks : List Bool) (literal other : ℕ)
+    → literal < length marks
+    → get_or (set marks literal false) other false ≡ true
+    → (literal ≢ other) × (get_or marks other false ≡ true)
+still_marked marks literal other within marked = elim (same_or_not literal other) [
+  | inl same ↦
+    let cleared : get_or (set marks literal false) other false ≡ false =
+      ap (λ it. get_or (set marks literal false) it false) (sym same)
+      ∙ get_or-set_same marks literal false false within in
+    absurd (grind only (cleared, marked))
+  | inr differs ↦ (differs, sym (get_or-set-ne marks literal other false false differs) ∙ marked)
+]
+
+-- ---- Members
+
+pub listed_added : (marks : List Bool) (members : List ℕ) (literal : ℕ)
+    → Listed marks members
+    → Listed (set marks literal true) (members ++ [ literal ])
+listed_added marks members literal listed other marked =
+    elim (marked_before marks literal other marked) [
+      | inl same ↦ (length members, at_end members literal ∙ ap Some same)
+      | inr before ↦
+        let (at, is) = listed other before in (at, at_front members [ literal ] at (at_bound members at is) ∙ is)
+    ]
+
+pub listed_cleared : (marks : List Bool) (members : List ℕ) (literal : ℕ)
+    → literal < length marks
+    → Listed marks members
+    → Listed (set marks literal false) members
+listed_cleared marks _ literal within listed other marked =
+    listed other (still_marked marks literal other within marked).1
+
+-- After a `pop`, if the literal isn't marked any more.
+pub listed_popped : (before after : List Bool) (members : List ℕ) (literal : ℕ)
+    → Listed before members
+    → get_elem? members (length members - 1) ≡ Some literal
+    → ((other : ℕ) → get_or after other false ≡ true → (literal ≢ other) × (get_or before other false ≡ true))
+    → Listed after (take (length members - 1) members)
+listed_popped before after members literal listed last cleared other marked =
+    let (differs, was) = cleared other marked in
+    let (at, is) = listed other was in
+    let within : at < length members = at_bound members at is in
+    let cases : (at ≡ length members - 1) ⊎ (at < length members - 1) = omega only within in
+    elim cases [
+      | inl same ↦ absurd (differs (some_same (sym last ∙ ap (get_elem? members) (sym same) ∙ is)))
+      | inr below ↦ (at, at_take members (length members - 1) at below ∙ is)
+    ]
+  where
+    some_same : {one two : ℕ} → Some one ≡ Some two → one ≡ two
+    some_same same = cc
+
+-- ---- Loops over a clause
+
+-- `Holds` is true of each literal that the loop has passed.
+abbrev pub Passed : {A : Type 0} (all left : List A) (Holds : A → Type 0) → Type 0
+Passed {A} all left Holds = (item : A) → Contains item all → Contains item left ⊎ Holds item
+
+pub passed_one : {A : Type 0} (clause left : List A) (literal : A) (Before After : A → Type 0)
+    → Passed clause (literal ∷ left) Before
+    → ((other : A) → Before other → After other)
+    → After literal
+    → Passed clause left After
+passed_one _ left literal Before After passed keeps now other within =
+    elim (passed other within) [
+      | inl (at, is) ↦ here at is
+      | inr before ↦ inr (keeps other before)
+    ]
+  where
+    here : (at : ℕ) → get_elem? (literal ∷ left) at ≡ Some other → Contains other left ⊎ After other
+    here zero is = let same : literal ≡ other = cc in inr (subst After same now)
+    here (suc at) is = inl (at, is)
+
+pub passed_marked : (clause left : List ℕ) (is_fixed : List Bool) (except : Option ℕ) (before after : List Bool)
+    (literal : ℕ)
+    → Passed clause (literal ∷ left) (Settled is_fixed except before)
+    → Grows before after
+    → get_or after literal false ≡ true
+    → Passed clause left (Settled is_fixed except after)
+passed_marked clause left is_fixed except before after literal passed grows marked =
+    passed_one clause left literal (Settled is_fixed except before) (Settled is_fixed except after) passed
+      (λ other settled. elim settled [
+        | inl excepted ↦ inl excepted
+        | inr (inl fixed) ↦ inr (inl fixed)
+        | inr (inr was) ↦ inr (inr (grows other was))
+      ])
+      (inr (inr marked))
+
+-- ---- The kernel's steps
+
+pub keeps_same : (shared : ℕ) (original : List (List ℕ)) (before after : List ℕ) (is_fixed : List Bool)
+    → ((assignment : ℕ → Bool) → Satisfied assignment before → Satisfied assignment after)
+    → Keeps shared original before is_fixed
+    → Keeps shared original after is_fixed
+keeps_same _ _ _ _ _ still keeps assignment holds =
+    let (other, agree, (model, fixed)) = keeps assignment holds in (other, agree, (still other model, fixed))
+
+-- The same if the new clauses follow from all that is known.
+pub keeps_more : (shared : ℕ) (original : List (List ℕ)) (before after : List ℕ) (is_fixed : List Bool)
+    → ((assignment : ℕ → Bool) → Models assignment before is_fixed → Satisfied assignment after)
+    → Keeps shared original before is_fixed
+    → Keeps shared original after is_fixed
+keeps_more _ _ _ _ _ still keeps assignment holds =
+    let (other, agree, (model, fixed)) = keeps assignment holds in (other, agree, (still other (model, fixed), fixed))
+
+pub implied_same : (before after : List ℕ) (is_fixed is_open : List Bool)
+    → ((assignment : ℕ → Bool) → Satisfied assignment after → Satisfied assignment before)
+    → Implied before is_fixed is_open
+    → Implied after is_fixed is_open
+implied_same _ _ _ _ still implied assignment (model, fixed) = implied assignment (still assignment model, fixed)
+
+-- In a model, the clause has a true literal. It isn't fixed to false.
+true_exception : (assignment : ℕ → Bool) (memory : List ℕ) (is_fixed : List Bool) (at : ℕ)
+    (clause : List ℕ) (except : Option ℕ)
+    → ClauseAt memory at clause
+    → Refuted clause is_fixed except
+    → Models assignment memory is_fixed
+    → (literal : ℕ) × (except ≡ Some literal) × (is_true assignment literal ≡ true)
+true_exception assignment memory _ at clause _ lies refuted (model, fixed) =
+    let satisfied = passes_at (satisfies_clause assignment) memory at clause lies model in
+    let (literal, within, holds) = true_literal assignment clause satisfied in
+    elim (refuted literal within) [
+      | inl excepted ↦ (literal, excepted, holds)
+      | inr marked ↦ absurd (clash assignment literal holds (fixed (negated literal) marked))
+    ]
+
+pub keeps_fixed : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (at : ℕ)
+    (clause : List ℕ) (literal : ℕ)
+    → ClauseAt memory at clause
+    → Refuted clause is_fixed (Some literal)
+    → Keeps shared original memory is_fixed
+    → Keeps shared original memory (set is_fixed literal true)
+keeps_fixed _ _ memory is_fixed at clause literal lies refuted keeps assignment holds =
+    let (other, agree, (model, fixed)) = keeps assignment holds in
+    let (true_one, is, so) =
+      true_exception other memory is_fixed at clause (Some literal) lies refuted (model, fixed) in
+    let same : literal ≡ true_one = cc in
+    (other, agree, (model, λ it marked. elim (marked_before is_fixed literal it marked) [
+      | inl here ↦ ap (is_true other) (sym here ∙ same) ∙ so
+      | inr before ↦ fixed it before
+    ]))
+
+pub implied_fixed : (memory : List ℕ) (is_fixed is_open : List Bool) (literal : ℕ)
+    → literal < length is_fixed
+    → Implied memory is_fixed is_open
+    → Implied memory (set is_fixed literal true) is_open
+implied_fixed _ is_fixed _ literal within implied assignment (model, fixed) =
+    implied assignment (model, λ it marked. fixed it (marks_more is_fixed literal within it marked))
+
+pub none_left : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (at : ℕ) (clause : List ℕ)
+    → ClauseAt memory at clause
+    → Refuted clause is_fixed None
+    → Keeps shared original memory is_fixed
+    → Unsatisfiable original
+none_left _ original memory is_fixed at clause lies refuted keeps assignment =
+    decide (satisfies assignment original) λ holds.
+      let (other, _, model) = keeps assignment holds in
+      let (_, never, _) = true_exception other memory is_fixed at clause None lies refuted model in
+      absurd (grind only never)
+
+-- So is there none if a literal and its negation are fixed.
+pub none_clash : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (literal : ℕ)
+    → get_or is_fixed literal false ≡ true
+    → get_or is_fixed (negated literal) false ≡ true
+    → Keeps shared original memory is_fixed
+    → Unsatisfiable original
+none_clash _ original _ _ literal one other keeps assignment =
+    decide (satisfies assignment original) λ holds.
+      let (model, _, (_, fixed)) = keeps assignment holds in
+      clash model literal (fixed literal one) (fixed (negated literal) other)
+
+-- ---- What kernels exchange
+
+-- With the same values for the first variables, a clause on them has the same value.
+same_literal : (shared : ℕ) (one other : ℕ → Bool) (literal : ℕ)
+    → Agree shared one other → literal < 2 * shared → is_true one literal ≡ is_true other literal
+same_literal shared one other literal agree small =
+    let within : literal / 2 < shared = omega only small in
+    ap (λ it. cond (eqb (literal % 2) 0) it (not it)) (agree (literal / 2) within)
+
+pub same_clause : (shared : ℕ) (one other : ℕ → Bool) (clause : List ℕ)
+    → Agree shared one other → below (2 * shared) clause ≡ true
+    → satisfies_clause one clause ≡ satisfies_clause other clause
+same_clause _ _ _ [] _ _ = refl
+same_clause shared one other (literal ∷ rest) agree small =
+    let (first, later) = below_first (2 * shared) literal rest small in
+    λ i. same_literal shared one other literal agree first i || same_clause shared one other rest agree later i
+
+pub entails_clause : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (at : ℕ)
+    (clause : List ℕ)
+    → ClauseAt memory at clause
+    → below (2 * shared) clause ≡ true
+    → Keeps shared original memory is_fixed
+    → Entails original clause
+entails_clause shared _ memory _ at clause lies small keeps assignment holds =
+    let (other, agree, (model, _)) = keeps assignment holds in
+    same_clause shared assignment other clause agree small
+      ∙ passes_at (satisfies_clause other) memory at clause lies model
+
+pub entails_fixed : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (literal : ℕ)
+    → get_or is_fixed literal false ≡ true
+    → literal < 2 * shared
+    → Keeps shared original memory is_fixed
+    → Entails original [ literal ]
+entails_fixed shared _ _ _ literal marked small keeps assignment holds =
+    let (other, agree, (_, fixed)) = keeps assignment holds in
+    ap (λ it. it || false) (same_literal shared assignment other literal agree small ∙ fixed literal marked)
+
+pub keeps_accepted : (shared : ℕ) (original : List (List ℕ)) (before : List ℕ) (clause : List ℕ) (after : List ℕ)
+    (is_fixed : List Bool)
+    → Shaped before
+    → Entails original clause
+    → below (2 * shared) clause ≡ true
+    → Added before clause after
+    → Keeps shared original before is_fixed
+    → Keeps shared original after is_fixed
+keeps_accepted shared _ _ clause _ _ shaped entails small added keeps assignment holds =
+    let (other, agree, (model, fixed)) = keeps assignment holds in
+    (other, agree,
+      ((added shaped).1 (satisfies_clause other) model
+          (sym (same_clause shared assignment other clause agree small) ∙ entails assignment holds),
+        fixed))
+
+both : (one other : Bool) → one ≡ true → other ≡ true → (one && other) ≡ true
+both true _ _ holds = holds
+both false _ never _ = absurd (grind only never)
+
+pub satisfies_more : (assignment : ℕ → Bool) (clauses : List (List ℕ)) (clause : List ℕ)
+    → satisfies assignment clauses ≡ true
+    → satisfies_clause assignment clause ≡ true
+    → satisfies assignment (clauses ++ [ clause ]) ≡ true
+satisfies_more assignment [] clause _ holds = both (satisfies_clause assignment clause) true holds refl
+satisfies_more assignment (first ∷ rest) clause all holds =
+    let (here, later) = split_and (satisfies_clause assignment first) (satisfies assignment rest) all in
+    both (satisfies_clause assignment first) (satisfies assignment (rest ++ [ clause ])) here
+      (satisfies_more assignment rest clause later holds)
+  where
+    split_and : (one other : Bool) → (one && other) ≡ true → (one ≡ true) × (other ≡ true)
+    split_and true _ holds = (refl, holds)
+    split_and false _ never = absurd (grind only never)
+
+pub poured_clause : (memory : List ℕ) (is_fixed : List Bool) (clauses : List (List ℕ)) (at : ℕ) (clause : List ℕ)
+    → ClauseAt memory at clause
+    → Poured memory is_fixed clauses
+    → Poured memory is_fixed (clauses ++ [ clause ])
+poured_clause memory _ clauses at clause lies poured assignment (model, fixed) =
+    satisfies_more assignment clauses clause (poured assignment (model, fixed))
+      (passes_at (satisfies_clause assignment) memory at clause lies model)
+
+pub poured_fixed : (memory : List ℕ) (is_fixed : List Bool) (clauses : List (List ℕ)) (literal : ℕ)
+    → get_or is_fixed literal false ≡ true
+    → Poured memory is_fixed clauses
+    → Poured memory is_fixed (clauses ++ [ [ literal ] ])
+poured_fixed _ _ clauses literal marked poured assignment (model, fixed) =
+    satisfies_more assignment clauses [ literal ] (poured assignment (model, fixed))
+      (ap (λ it. it || false) (fixed literal marked))
+
+pub none_poured : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool)
+    (clauses : List (List ℕ))
+    → Keeps shared original memory is_fixed
+    → Poured memory is_fixed clauses
+    → Unsatisfiable clauses
+    → Unsatisfiable original
+none_poured _ original _ _ clauses keeps poured none assignment =
+    decide (satisfies assignment original) λ holds.
+      let (other, _, model) = keeps assignment holds in
+      absurd (grind only (poured other model, none other))
+
+-- In a model, the clause has a true literal, so it was marked or it is the exception.
+true_opened : (assignment : ℕ → Bool) (memory : List ℕ) (is_fixed is_open : List Bool) (at : ℕ)
+    (clause : List ℕ) (except : Option ℕ)
+    → ClauseAt memory at clause
+    → Opened clause is_fixed except is_open
+    → Models assignment memory is_fixed
+    → (literal : ℕ) × (is_true assignment literal ≡ true)
+      × ((except ≡ Some literal) ⊎ (get_or is_open literal false ≡ true))
+true_opened assignment memory _ _ at clause _ lies opened (model, fixed) =
+    let satisfied = passes_at (satisfies_clause assignment) memory at clause lies model in
+    let (literal, within, holds) = true_literal assignment clause satisfied in
+    (literal, holds, elim (opened literal within) [
+      | inl excepted ↦ inl excepted
+      | inr (inl marked) ↦ absurd (clash assignment literal holds (fixed (negated literal) marked))
+      | inr (inr marked) ↦ inr marked
+    ])
+
+pub implied_started : (memory : List ℕ) (is_fixed is_open : List Bool) (at : ℕ) (clause : List ℕ)
+    → ClauseAt memory at clause
+    → Opened clause is_fixed None is_open
+    → Implied memory is_fixed is_open
+implied_started memory is_fixed is_open at clause lies opened assignment model =
+    let (literal, holds, which) =
+      true_opened assignment memory is_fixed is_open at clause None lies opened model in
+    elim which [
+      | inl never ↦ absurd (grind only never)
+      | inr marked ↦ (literal, holds, marked)
+    ]
+
+pub implied_resolved : (memory : List ℕ) (is_fixed before after : List Bool) (at : ℕ) (clause : List ℕ)
+    (literal : ℕ)
+    → ClauseAt memory at clause
+    → Opened clause is_fixed (Some literal) after
+    → Grows (set before (negated literal) false) after
+    → Implied memory is_fixed before
+    → Implied memory is_fixed after
+implied_resolved memory is_fixed before after at clause literal lies opened grows implied assignment model =
+    let (one, holds, marked) = implied assignment model in
+    elim (same_or_not (negated literal) one) [
+      | inr differs ↦
+        (one, holds, grows one (get_or-set-ne before (negated literal) one false false differs ∙ marked))
+      | inl same ↦
+        let (other, so, which) =
+          true_opened assignment memory is_fixed after at clause (Some literal) lies opened model in
+        elim which [
+          | inr stays ↦ (other, so, stays)
+          | inl is ↦
+            let resolved : literal ≡ other = cc in
+            absurd (clash assignment literal (ap (is_true assignment) resolved ∙ so)
+              (ap (is_true assignment) same ∙ holds))
+        ]
+    ]
+
+-- ---- Collecting the derived clause
+
+-- Every model makes a marked literal or the collected clause true.
+abbrev pub Collects : (memory : List ℕ) (is_fixed is_open : List Bool) (clause : List ℕ) → Type 0
+Collects memory is_fixed is_open clause =
+    (assignment : ℕ → Bool) → Models assignment memory is_fixed
+      → ((literal : ℕ) × (is_true assignment literal ≡ true) × (get_or is_open literal false ≡ true))
+        ⊎ (satisfies_clause assignment clause ≡ true)
+
+pub collects_one : (memory : List ℕ) (is_fixed is_open : List Bool) (clause : List ℕ) (literal : ℕ)
+    → Collects memory is_fixed is_open clause
+    → Collects memory is_fixed (set is_open literal false) (clause ++ [ literal ])
+collects_one _ _ is_open clause literal collects assignment model =
+    elim (collects assignment model) [
+      | inr holds ↦
+        let (it, (at, is), so) = true_literal assignment clause holds in
+        inr (satisfied_by assignment (clause ++ [ literal ]) at it
+          (at_front clause [ literal ] at (at_bound clause at is) ∙ is) so)
+      | inl (it, so, marked) ↦ elim (same_or_not literal it) [
+        | inl same ↦
+          inr (satisfied_by assignment (clause ++ [ literal ]) (length clause) literal (at_end clause literal)
+            (ap (is_true assignment) same ∙ so))
+        | inr differs ↦ inl (it, so, get_or-set-ne is_open literal it false false differs ∙ marked)
+      ]
+    ]
+
+pub keeps_learned : (shared : ℕ) (original : List (List ℕ)) (before clause after : List ℕ) (is_fixed is_open : List Bool)
+    → Shaped before
+    → Listed is_open []
+    → Collects before is_fixed is_open clause
+    → Added before clause after
+    → Keeps shared original before is_fixed
+    → Keeps shared original after is_fixed
+keeps_learned _ _ _ clause _ _ _ shaped listed collects adds keeps assignment holds =
+    let (other, agree, (model, fixed)) = keeps assignment holds in
+    let so : satisfies_clause other clause ≡ true = elim (collects other (model, fixed)) [
+      | inl (literal, _, marked) ↦ let (at, found) = listed literal marked in absurd (omega only (at_bound [] at found))
+      | inr it ↦ it
+    ] in
+    (other, agree, ((adds shaped).1 (satisfies_clause other) model so, fixed))

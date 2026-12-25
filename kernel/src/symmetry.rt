@@ -1,0 +1,375 @@
+//! Symmetry breaking. A symmetry maps the literals so that each clause's image contains a clause. It turns a
+//! model into another one: a variable gets the value that its image had. So if symmetries lead from the leader
+//! to a literal, and some model makes that literal true, then another model makes the leader true. We only look
+//! for those, and say "the leader, or not the literal".
+//!
+//! That goes for all these literals at once, and afterwards for another leader, with the symmetries that keep
+//! the new clauses. This is a chain of stabilisers (Schreier and Sims), used as in BreakID and Satsuma. The
+//! caller finds the symmetries and picks the leaders. All of it is checked here, in time for the clauses that
+//! change, since there may be thousands of symmetries that move little.
+
+use crate::{MARK, add, are_below, clause_at, negated};
+
+ghost { from Rattle.kernel.specs.Back use Extended };
+ghost { from native.List use get_or };
+
+/// What a symmetry does to a variable.
+#[derive(Clone, Copy)]
+pub struct Move {
+    pub variable: u32,
+    /// The image of its positive literal.
+    pub image: u32,
+}
+
+/// The places of a clause, and of one that lies within its image.
+#[derive(Clone, Copy)]
+pub struct Pair {
+    pub clause: u32,
+    pub partner: u32,
+}
+
+#[derive(Drop)]
+pub struct Symmetry {
+    /// Every other variable stays.
+    pub moves: Vec<Move>,
+    /// For each clause with such a variable.
+    pub pairs: Vec<Pair>,
+}
+
+/// Applies a symmetry to a literal that was reached already.
+#[derive(Clone, Copy)]
+pub struct Step {
+    pub symmetry: u32,
+    /// Which of its moves it is.
+    pub number: u32,
+    /// How many literals were reached before that one. The leader is the first.
+    pub place: u32,
+}
+
+#[derive(Drop)]
+pub struct Round {
+    pub leader: u32,
+    pub steps: Vec<Step>,
+}
+
+/// If one of these literals is true, so is the leader, in the models that we look for.
+#[derive(Drop)]
+pub struct Group {
+    pub leader: u32,
+    pub others: Vec<u32>,
+}
+
+/// Goes through the rounds as long as they make sense. Each uses the first symmetries, up to one that doesn't
+/// keep what the rounds before have said.
+pub fn choose(memory: &[u32], is_fixed: &[bool], symmetries: &[Symmetry], rounds: &[Round]) -> Vec<Group>
+    requires { specs.Shaped memory.now }
+    ensures { specs.Choosable memory.now is_fixed.now result }
+{
+    let mut groups = Vec::new();
+    let mut valid = count_symmetries(memory, is_fixed, symmetries);
+    for round in rounds {
+        let Some(others) = reach(&symmetries[..valid], round.leader, &round.steps) else {
+            break;
+        };
+        let Some(marks) = mark_all(&others, is_fixed.len()) else {
+            break;
+        };
+        valid = count_staying(&symmetries[..valid], round.leader, &marks);
+        groups.push(Group { leader: round.leader, others });
+    }
+    groups
+}
+
+/// Adds the clauses for these groups, or some of them if there is no room.
+pub fn add_groups(memory: &mut Vec<u32>, groups: &[Group], limit: usize)
+    ensures { specs.Ordering memory.old limit groups.now memory.new }
+    ensures extended { Extended memory.old memory.new }
+{
+    for group in groups {
+        for &literal in &group.others {
+            let clause = [group.leader, negated(literal)];
+            if literal != group.leader && are_below(&clause, limit) && add(memory, &clause, 0).is_none() {
+                return;
+            }
+        }
+    }
+}
+
+/// How many of them are symmetries, up to the first that isn't.
+fn count_symmetries(memory: &[u32], is_fixed: &[bool], symmetries: &[Symmetry]) -> usize
+    requires { specs.Shaped memory.now }
+    ensures few { result ≤ length symmetries.now }
+    ensures valid { specs.AllSymmetric (take result symmetries.now) memory.now is_fixed.now }
+{
+    let variables = is_fixed.len() / 2;
+    let Some(uses) = collect_uses(memory, variables) else {
+        return 0;
+    };
+    let Some(mut images) = identity(variables) else {
+        return 0;
+    };
+    let mut stamps = Vec::zeroed(is_fixed.len());
+    let mut checks = Vec::zeroed(memory.len());
+    let mut clock = 0;
+    let mut count = 0;
+    while count < symmetries.len() {
+        let symmetry = &symmetries[count];
+        if !set_images(&mut images, &symmetry.moves) || !keeps_marks(is_fixed, &symmetry.moves) {
+            break;
+        }
+        let Some(end) = check_pairs(memory, &images, &symmetry.pairs, &mut stamps, &mut checks, clock) else {
+            break;
+        };
+        if !are_checked(&uses, &symmetry.moves, &checks, clock) || !reset_images(&mut images, &symmetry.moves) {
+            break;
+        }
+        clock = end;
+        count += 1;
+    }
+    count
+}
+
+/// By variable: the places of the clauses that have it.
+fn collect_uses(memory: &[u32], variables: usize) -> Option<Vec<Vec<u32>>>
+    requires { specs.Shaped memory.now }
+    ensures { (it : _) → result ≡ Some it → specs.Complete it memory.now }
+{
+    if memory.len() > MARK as usize {
+        return None;
+    }
+    let mut uses = Vec::new();
+    'fill: while uses.len() < variables {
+        uses.push(Vec::new());
+    }
+    let mut at = 0;
+    while at < memory.len() {
+        if memory[at] >= MARK {
+            let clause = clause_at(memory, at as u32)?;
+            for &literal in clause {
+                let variable = (literal / 2) as usize;
+                if variable >= uses.len() {
+                    return None;
+                }
+                uses[variable].push(at as u32);
+            }
+        }
+        at += 1;
+    }
+    Some(uses)
+}
+
+/// Each variable's image is its positive literal.
+fn identity(variables: usize) -> Option<Vec<u32>>
+    ensures { (it : _) → result ≡ Some it → specs.Unmoved it }
+{
+    if variables >= MARK as usize {
+        return None;
+    }
+    let mut images = Vec::new();
+    'fill: while images.len() < variables {
+        images.push(images.len() as u32 * 2);
+    }
+    Some(images)
+}
+
+/// Says whether each move is in there afterwards.
+fn set_images(images: &mut Vec<u32>, moves: &[Move]) -> bool
+    requires { specs.Unmoved images.old }
+    ensures { result ≡ true → specs.Follows images.new moves.now }
+{
+    'set: for &change in moves {
+        if change.variable as usize >= images.len() {
+            return false;
+        }
+        images[change.variable as usize] = change.image;
+    }
+    // A variable may have two moves.
+    'compare: for &change in moves {
+        if change.variable as usize >= images.len() || images[change.variable as usize] != change.image {
+            return false;
+        }
+    }
+    true
+}
+
+fn reset_images(images: &mut Vec<u32>, moves: &[Move]) -> bool
+    requires { specs.Follows images.old moves.now }
+    ensures { result ≡ true → specs.Unmoved images.new }
+{
+    for &change in moves {
+        if change.variable as usize >= images.len() || change.variable >= MARK {
+            return false;
+        }
+        images[change.variable as usize] = change.variable * 2;
+    }
+    true
+}
+
+/// Whether the image of each marked literal is marked.
+fn keeps_marks(marks: &[bool], moves: &[Move]) -> bool
+    ensures { result ≡ true → specs.KeepsMarks moves.now marks.now }
+{
+    for &change in moves {
+        if change.variable >= MARK {
+            return false;
+        }
+        let positive = change.variable * 2;
+        if is_marked(marks, positive) && !is_marked(marks, change.image) {
+            return false;
+        }
+        if is_marked(marks, positive + 1) && !is_marked(marks, negated(change.image)) {
+            return false;
+        }
+    }
+    true
+}
+
+#[inline]
+fn is_marked(marks: &[bool], literal: u32) -> bool
+    ensures { result ≡ get_or marks.now literal false }
+{
+    (literal as usize) < marks.len() && marks[literal as usize]
+}
+
+/// Checks the pairs. Each one gets a number, from this one on. Gives the last number.
+fn check_pairs(
+    memory: &[u32],
+    images: &[u32],
+    pairs: &[Pair],
+    stamps: &mut Vec<u32>,
+    checks: &mut Vec<u32>,
+    start: u32,
+) -> Option<u32>
+    requires shaped { specs.Shaped memory.now }
+    requires stamps { (literal : ℕ) → get_or stamps.old literal 0 ≤ start }
+    requires checks { (at : ℕ) → get_or checks.old at 0 ≤ start }
+    ensures stamps { (end : ℕ) → result ≡ Some end → (literal : ℕ) → get_or stamps.new literal 0 ≤ end }
+    ensures checks { (end : ℕ) → result ≡ Some end → (at : ℕ) → get_or checks.new at 0 ≤ end }
+    ensures covered {
+        (end : ℕ) → result ≡ Some end → (at : ℕ) → start < get_or checks.new at 0
+          → specs.Covered images.now memory.now at
+    }
+{
+    let mut clock = start;
+    for &pair in pairs {
+        if clock == u32::MAX || pair.clause as usize >= checks.len() {
+            return None;
+        }
+        clock += 1;
+        let clause = clause_at(memory, pair.clause)?;
+        let partner = clause_at(memory, pair.partner)?;
+        if !is_within_image(partner, clause, images, stamps, clock) {
+            return None;
+        }
+        checks[pair.clause as usize] = clock;
+    }
+    Some(clock)
+}
+
+/// Whether each literal of the partner is the image of one of the clause. No literal may have the stamp yet.
+fn is_within_image(partner: &[u32], clause: &[u32], images: &[u32], stamps: &mut Vec<u32>, stamp: u32) -> bool
+    requires { (literal : ℕ) → get_or stamps.old literal 0 < stamp }
+    ensures covers { result ≡ true → specs.Covers images.now clause.now partner.now }
+    ensures stamped { (literal : ℕ) → get_or stamps.new literal 0 ≤ stamp }
+{
+    for &literal in clause {
+        let variable = (literal / 2) as usize;
+        if variable >= images.len() {
+            return false;
+        }
+        let image = images[variable] ^ (literal % 2);
+        if image as usize >= stamps.len() {
+            return false;
+        }
+        stamps[image as usize] = stamp;
+    }
+    for &other in partner {
+        if other as usize >= stamps.len() || stamps[other as usize] != stamp {
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether all clauses of these variables have a number after this one.
+fn are_checked(uses: &[Vec<u32>], moves: &[Move], checks: &[u32], start: u32) -> bool
+    ensures { result ≡ true → specs.Checked uses.now moves.now checks.now start }
+{
+    for &change in moves {
+        if change.variable as usize >= uses.len() {
+            return false;
+        }
+        for &at in &uses[change.variable as usize] {
+            if at as usize >= checks.len() || checks[at as usize] <= start {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// The literals that the steps reach from the leader.
+fn reach(symmetries: &[Symmetry], leader: u32, steps: &[Step]) -> Option<Vec<u32>>
+    ensures { (it : List ℕ) → result ≡ Some it → specs.AllReachable symmetries.now leader it }
+{
+    let mut reached = Vec::new();
+    reached.push(leader);
+    for &step in steps {
+        if step.symmetry as usize >= symmetries.len() || step.place as usize >= reached.len() {
+            return None;
+        }
+        let moves = &symmetries[step.symmetry as usize].moves;
+        if step.number as usize >= moves.len() {
+            return None;
+        }
+        let change = moves[step.number as usize];
+        let literal = reached[step.place as usize];
+        if change.variable != literal / 2 {
+            return None;
+        }
+        reached.push(change.image ^ (literal % 2));
+    }
+    Some(reached)
+}
+
+/// By literal: whether it is one of these.
+fn mark_all(others: &[u32], literals: usize) -> Option<Vec<bool>>
+    ensures only { (it : List Bool) → result ≡ Some it → specs.Listed it others.now }
+    ensures all { (it : List Bool) → result ≡ Some it → specs.AllMarked it others.now }
+{
+    let mut marks = Vec::zeroed(literals);
+    for &literal in others {
+        if literal as usize >= literals {
+            return None;
+        }
+        marks[literal as usize] = true;
+    }
+    Some(marks)
+}
+
+/// How many of the symmetries keep the clauses for this group, up to the first that doesn't. The leader has to
+/// stay, and the others may only change places.
+fn count_staying(symmetries: &[Symmetry], leader: u32, marks: &[bool]) -> usize
+    ensures few { result ≤ length symmetries.now }
+    ensures stay { specs.AllStay (take result symmetries.now) leader marks.now }
+{
+    let mut count = 0;
+    while count < symmetries.len()
+        && stays(&symmetries[count].moves, leader / 2)
+        && keeps_marks(marks, &symmetries[count].moves)
+    {
+        count += 1;
+    }
+    count
+}
+
+fn stays(moves: &[Move], variable: u32) -> bool
+    ensures { result ≡ true → specs.Stays moves.now variable }
+{
+    for &change in moves {
+        if change.variable == variable {
+            return false;
+        }
+    }
+    true
+}

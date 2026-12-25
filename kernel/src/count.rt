@@ -1,0 +1,105 @@
+//! How often the needed clauses have each literal. So the kernel knows whether the caller has named all clauses with a
+//! literal, without going through the others.
+
+use crate::{HEAD, MARK, SPARE, clause_at, is_needed, negated};
+
+ghost { from Rattle.kernel.specs.Back use AreAll, Counted, occurrences, tally };
+ghost { from native.List use get_or };
+
+/// Adds what all needed clauses have. Says whether the numbers are right, which they are unless one gets too large.
+pub fn count_all(memory: &[u32], counts: &mut Vec<u32>) -> bool
+    requires { specs.Shaped memory.now }
+    requires { (literal : ℕ) → get_or counts.old literal 0 ≡ 0 }
+    requires { specs.Everywhere (specs.below (length counts.old)) memory.now }
+    ensures { result ≡ true → Counted counts.new memory.now }
+    ensures sized { length counts.new ≡ length counts.old }
+{
+    let mut at = 0;
+    'count: while at < memory.len() {
+        let word = memory[at];
+        if word < MARK {
+            at += 1;
+            continue;
+        }
+        let end = at + HEAD + (word - MARK) as usize;
+        if memory[at + 1] < SPARE && !count_in(&memory[at + HEAD..end], counts) {
+            return false;
+        }
+        at = end;
+    }
+    true
+}
+
+/// Adds what one clause has. Says whether the numbers are right.
+pub fn count_in(clause: &[u32], counts: &mut Vec<u32>) -> bool
+    ensures {
+        result ≡ true → (literal : ℕ)
+          → get_or counts.new literal 0 ≡ get_or counts.old literal 0 + occurrences literal clause.now
+    }
+    ensures sized { length counts.new ≡ length counts.old }
+{
+    for &literal in clause {
+        let index = literal as usize;
+        if index >= counts.len() || counts[index] == u32::MAX {
+            return false;
+        }
+        counts[index] += 1;
+    }
+    true
+}
+
+/// Takes away what one clause has. Says whether the numbers are right.
+pub fn count_out(clause: &[u32], counts: &mut Vec<u32>) -> bool
+    ensures {
+        result ≡ true → (literal : ℕ)
+          → get_or counts.old literal 0 ≡ get_or counts.new literal 0 + occurrences literal clause.now
+    }
+    ensures sized { length counts.new ≡ length counts.old }
+{
+    for &literal in clause {
+        let index = literal as usize;
+        if index >= counts.len() || counts[index] == 0 {
+            return false;
+        }
+        counts[index] -= 1;
+    }
+    true
+}
+
+/// Whether these are the places of all needed clauses with this literal, in ascending order, and none has its negation.
+pub fn are_all(memory: &[u32], places: &[u32], literal: u32, count: u32) -> bool
+    requires { specs.Shaped memory.now }
+    requires { count ≡ tally memory.now literal }
+    ensures { result ≡ true → AreAll memory.now literal places.now }
+{
+    if places.len() != count as usize {
+        return false;
+    }
+    let mut least = 0;
+    for &place in places {
+        if (place as usize) < least || !is_needed(memory, place) {
+            return false;
+        }
+        let Some(clause) = clause_at(memory, place) else {
+            return false;
+        };
+        if !has(clause, literal) || has(clause, negated(literal)) {
+            return false;
+        }
+        least = place as usize + 1;
+    }
+    true
+}
+
+/// Whether the number is in the list.
+pub fn has(list: &[u32], number: u32) -> bool
+    ensures yes { result ≡ true → specs.Contains number list.now }
+    ensures no { result ≡ false → specs.Contains number list.now → ⊥ }
+{
+    for &it in list {
+        if it == number {
+            return true;
+        }
+    }
+    false
+}

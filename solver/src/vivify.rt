@@ -1,0 +1,204 @@
+//! Shortens clauses by propagation (vivification, by Piette, Hamadi and Saïs, as in Li et al. and CaDiCaL).
+//! It assigns the negations of a clause's literals one by one. If some of them already lead to a conflict, or
+//! imply another literal, then the clause doesn't need the rest. Always starts and ends at level 0.
+
+use engine::checked::{NONE, at, put};
+use engine::notes::{can_vivify, is_original, vivified};
+use engine::trail::{FALSE, TRUE};
+use engine::{Engine, Outcome};
+use kernel::{Kernel, negated};
+
+#[derive(Drop)]
+pub struct Vivifier {
+    /// By literal: how many of the clauses have it.
+    counts: Vec<u32>,
+    /// The clauses to shorten: a rank, and the place.
+    schedule: Vec<(u64, u32)>,
+    /// The literals of the current clause, those in the most clauses first.
+    literals: Vec<u64>,
+    pub shortened: u64,
+}
+
+/// Which clauses to shorten.
+#[derive(Clone, Copy)]
+pub enum Kind {
+    Original,
+    Learned,
+}
+
+impl Vivifier {
+    pub fn new(variables: u32) -> Vivifier {
+        Vivifier {
+            counts: Vec::zeroed((variables as usize).wrapping_mul(2)),
+            schedule: Vec::new(),
+            literals: Vec::new(),
+            shortened: 0,
+        }
+    }
+
+    /// Makes room for so many variables.
+    pub fn fit(&mut self, variables: u32) {
+        'grow: while self.counts.len() < (variables as usize).wrapping_mul(2) {
+            self.counts.push(0);
+        }
+    }
+
+    /// Tries clauses of one kind until the work reaches the limit. If something doesn't work, it stops.
+    pub fn run(&mut self, engine: &mut Engine<'_>, kind: Kind, limit: u64) -> Outcome
+        ensures { engine.new.problem ≡ engine.old.problem }
+    {
+        if !self.plan(engine, kind).unwrap_or(false) {
+            // All were tried, so start again.
+            return Outcome::Settled;
+        }
+        'clauses: while engine.work() < limit {
+            let Some((_, place)) = self.schedule.pop() else {
+                break;
+            };
+            match self.shorten(engine, place) {
+                Some(Outcome::Settled) => {}
+                Some(Outcome::Conflict(clause)) => return Outcome::Conflict(clause),
+                None => break,
+            }
+        }
+        engine.undo(0);
+        Outcome::Settled
+    }
+
+    /// Collects the clauses that weren't tried yet. If there are none, all may be tried again next time.
+    fn plan(&mut self, engine: &mut Engine<'_>, kind: Kind) -> Option<bool>
+        ensures { engine.new.problem ≡ engine.old.problem }
+    {
+        let mut i = 0;
+        'clear: while i < self.counts.len() {
+            self.counts[i] = 0;
+            i += 1;
+        }
+        self.schedule.clear();
+        let mut place = 0;
+        'count: while let Some(entry) = engine.kernel().entry(place) {
+            if entry.is_clause {
+                let clause = engine.kernel().clause(place)?;
+                for &literal in clause {
+                    let count = at(&self.counts, literal as usize)?;
+                    put(&mut self.counts, literal as usize, count.wrapping_add(1))?;
+                }
+            }
+            place = entry.next;
+        }
+        let mut place = 0;
+        'collect: while let Some(entry) = engine.kernel().entry(place) {
+            if entry.is_clause && is_kind(engine.kernel(), place, kind)? && can_vivify(engine.kernel(), place)? {
+                let clause = engine.kernel().clause(place)?;
+                if clause.len() > 2 {
+                    self.schedule.push((self.rank(clause)?, place));
+                }
+            }
+            place = entry.next;
+        }
+        self.schedule.sort_unstable();
+        if self.schedule.len() > 0 {
+            return Some(true);
+        }
+        let mut place = 0;
+        'again: while let Some(entry) = engine.kernel().entry(place) {
+            if entry.is_clause && is_kind(engine.kernel(), place, kind)? {
+                set_vivified(engine, place, false)?;
+            }
+            place = entry.next;
+        }
+        Some(false)
+    }
+
+    /// Clauses with frequent literals have a high rank, and those with the same most frequent ones are close.
+    fn rank(&self, clause: &[u32]) -> Option<u64> {
+        let mut first = 0u64;
+        let mut second = 0u64;
+        for &literal in clause {
+            let key = self.key(literal)?;
+            if key > first {
+                second = first;
+                first = key;
+            } else if key > second {
+                second = key;
+            }
+        }
+        // Few bits of the count are enough, but the literal has to be there.
+        Some((first << 32) ^ (second & 0xffff_ffff) ^ (second >> 32))
+    }
+
+    #[inline]
+    fn key(&self, literal: u32) -> Option<u64> {
+        Some((at(&self.counts, literal as usize)? as u64) << 32 | literal as u64)
+    }
+
+    fn shorten(&mut self, engine: &mut Engine<'_>, place: u32) -> Option<Outcome>
+        ensures { engine.new.problem ≡ engine.old.problem }
+        ensures same { self.new.schedule ≡ self.old.schedule }
+    {
+        set_vivified(engine, place, true)?;
+        self.literals.clear();
+        let mut is_satisfied = false;
+        for &literal in engine.kernel().clause(place)? {
+            self.literals.push(self.key(literal)?);
+            is_satisfied = is_satisfied || engine.kernel().is_fixed(literal);
+        }
+        if is_satisfied {
+            return Some(Outcome::Settled);
+        }
+        self.literals.sort_unstable();
+        let len = self.literals.len();
+        // Keep the decisions that the last clause has in common with this one.
+        let mut kept = 0;
+        'keep: while kept < engine.trail().level() && kept < len {
+            let literal = (at(&self.literals, len - 1 - kept)? & 0xffff_ffff) as u32;
+            if engine.trail().decision_of(kept + 1)? != negated(literal) {
+                break;
+            }
+            kept += 1;
+        }
+        engine.undo(kept);
+        let mut i = kept;
+        // The clause to derive the shorter one from, and the literal that it implies, if any.
+        let mut found = None;
+        'decide: while found.is_none() && i < len {
+            let literal = (at(&self.literals, len - 1 - i)? & 0xffff_ffff) as u32;
+            i += 1;
+            let value = engine.trail().value(literal)?;
+            if value == TRUE {
+                found = Some((engine.trail().find_reason(literal)?, literal));
+            } else if value != FALSE {
+                engine.decide(negated(literal));
+                if let Outcome::Conflict(conflict) = engine.propagate() {
+                    found = Some((conflict, NONE));
+                }
+            }
+        }
+        // The clause itself has a true literal or a conflict once all others are false.
+        let (from, literal) = found?;
+        if !engine.derive_from_decisions(from, literal, len)? {
+            if literal == NONE {
+                engine.undo(engine.trail().level().saturating_sub(1));
+            }
+            return Some(Outcome::Settled);
+        }
+        self.shortened = self.shortened.wrapping_add(1);
+        engine.replace(place)
+    }
+}
+
+/// Notes whether the clause was tried.
+fn set_vivified(engine: &mut Engine<'_>, clause: u32, is_vivified: bool) -> Option<()>
+    ensures { engine.new.problem ≡ engine.old.problem }
+{
+    let note = vivified(engine.kernel(), clause, is_vivified)?;
+    if engine.set_note(clause, note) { Some(()) } else { None }
+}
+
+fn is_kind(kernel: &Kernel<'_>, clause: u32, kind: Kind) -> Option<bool> {
+    let is_original = is_original(kernel, clause)?;
+    Some(match kind {
+        Kind::Original => is_original,
+        Kind::Learned => !is_original,
+    })
+}

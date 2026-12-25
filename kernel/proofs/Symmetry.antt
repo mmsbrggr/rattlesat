@@ -1,0 +1,604 @@
+-- Why the clauses that break symmetries keep a model. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take, same_or_not
+from Rattle.formula.specs use is_true, satisfies_clause
+from Rattle.kernel.crate.proofs.Logic use Passed, negated_true, passed_one, satisfied_by, true_literal
+from Rattle.kernel.crate.proofs.Memory use Same
+from Rattle.kernel.specs use
+    Added, AllMarked, AllReachable, AllStay, AllSymmetric, Checked, Choosable, Complete, Contains, Covered, Covers,
+    Everywhere, Follows, Keeps, KeepsClauses, KeepsFixed, KeepsMarks, Listed, Models, Ordered, Ordering, Reachable,
+    Shaped, Stays, Unmoved, below, image, itself, literals_at, mark, moved, negated, onward,
+    word
+from Rattle.kernel.types use
+    symmetry-Group as Group, symmetry-Move as Move, symmetry-Pair as Pair, symmetry-Symmetry as Symmetry
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], bit_xor, cond, eqb, false, inl, inr, length, not, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌,
+    ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.Bits use bit_xor-zero, bit_xor_step
+from native.List use
+    get_elem?, get_elem?-eq-get_or, get_or, get_or-append, get_or-eq_default, get_or-set-ne, get_or-set_same,
+    length-append, set
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Lists
+
+pub get_elem?-get_or : {A : Type 0} (list : List A) (at : ℕ) (default : A) {it : A}
+    → get_elem? list at ≡ Some it
+    → get_or list at default ≡ it
+get_elem?-get_or list at default found =
+    let is : Some (get_or list at default) ≡ Some _ =
+      sym (get_elem?-eq-get_or list default (at_bound list at found)) ∙ found in
+    grind only is
+
+-- What a list has after adding one at the end.
+pub at_push : {A : Type 0} (front : List A) (last : A) (at : ℕ) {it : A}
+    → get_elem? (front ++ [ last ]) at ≡ Some it
+    → (get_elem? front at ≡ Some it) ⊎ (last ≡ it)
+at_push [] _ zero found = inr (some_same found)
+  where
+    some_same : {A : Type 0} {one two : A} → Some one ≡ Some two → one ≡ two
+    some_same same = cc
+at_push [] _ (suc _) found = absurd (grind only found)
+at_push (_ ∷ _) _ zero found = inl found
+at_push (_ ∷ rest) last (suc at) found = at_push rest last at found
+
+pub from_take : {A : Type 0} (list : List A) (count at : ℕ) {it : A}
+    → get_elem? (take count list) at ≡ Some it
+    → (at < count) × (get_elem? list at ≡ Some it)
+from_take _ zero _ found = absurd (grind only found)
+from_take [] (suc _) _ found = absurd (grind only found)
+from_take (_ ∷ _) (suc _) zero found = (omega, found)
+from_take (_ ∷ rest) (suc count) (suc at) found =
+    let (within, is) = from_take rest count at found in (omega only within, is)
+
+pub take_shorter : {A : Type 0} (count more : ℕ) (list : List A)
+    → count ≤ more
+    → take count (take more list) ≡ take count list
+take_shorter zero _ _ _ = refl
+take_shorter (suc _) zero _ less = absurd (omega only less)
+take_shorter (suc _) (suc _) [] _ = refl
+take_shorter (suc count) (suc more) (first ∷ rest) less =
+    ap (λ it. first ∷ it) (take_shorter count more rest (omega only less))
+
+pub nothing_left : {A : Type 0} (it : A) → Contains it [] → ⊥
+nothing_left _ (_, found) = absurd (grind only found)
+
+-- What is left of a list that a loop goes through.
+abbrev pub Among : {A : Type 0} (left all : List A) → Type 0
+Among {A} left all = (at : ℕ) (it : A) → get_elem? left at ≡ Some it → (place : ℕ) × (get_elem? all place ≡ Some it)
+
+pub among_all : {A : Type 0} (all : List A) → Among all all
+among_all _ at _ found = (at, found)
+
+pub among_rest : {A : Type 0} (first : A) (left all : List A) → Among (first ∷ left) all → Among left all
+among_rest _ _ _ among at it found = among (suc at) it found
+
+-- The same for a shorter part.
+pub take_less : {A : Type 0} (list : List A) (count more at : ℕ) {it : A}
+    → count ≤ more
+    → get_elem? (take count list) at ≡ Some it
+    → get_elem? (take more list) at ≡ Some it
+take_less list count more at less found =
+    let (within, is) = from_take list count at found in at_take list more at (omega only (within, less)) ∙ is
+
+-- ---- What the moves say about the images
+
+-- A variable that stays has literals that stay.
+image_same : (images : List ℕ) (literal : ℕ)
+    → get_or images (literal / 2) (literal / 2 * 2) ≡ literal / 2 * 2
+    → image images literal ≡ literal
+image_same images literal stays =
+    let half : literal / 2 * 2 / 2 ≡ literal / 2 = omega in
+    let none : literal % 2 / 2 ≡ 0 = omega in
+    let whole : bit_xor (literal / 2 * 2) (literal % 2) ≡ literal =
+      bit_xor_step (literal / 2 * 2) (literal % 2)
+      ∙ ap (λ it. it * 2 + (literal / 2 * 2 % 2 + literal % 2 % 2) % 2)
+        (ap (λ it. bit_xor it (literal % 2 / 2)) half ∙ ap (bit_xor (literal / 2)) none ∙ bit_xor-zero (literal / 2))
+      ∙ omega in
+    ap (λ it. bit_xor it (literal % 2)) stays ∙ whole
+
+image_moved : (images : List ℕ) (moves : List Move) (move : Move) (literal : ℕ)
+    → Follows images moves
+    → Contains move moves
+    → move.variable ≡ literal / 2
+    → image images literal ≡ bit_xor move.image (literal % 2)
+image_moved images _ move literal (follows, _) contains is =
+    ap (λ it. bit_xor it (literal % 2))
+      (subst (λ variable. get_or images variable (variable * 2) ≡ move.image) is (follows move contains))
+
+marks_kept : (images : List ℕ) (moves : List Move) (marks : List Bool)
+    → Follows images moves
+    → KeepsMarks moves marks
+    → (literal : ℕ) → get_or marks literal false ≡ true → get_or marks (image images literal) false ≡ true
+marks_kept images moves marks follows keeps literal marked = elim (follows.1 (literal / 2)) [
+  | inl stays ↦ ap (λ it. get_or marks it false) (image_same images literal stays) ∙ marked
+  | inr (move, contains, is) ↦
+    ap (λ it. get_or marks it false) (image_moved images moves move literal follows contains is)
+    ∙ keeps move contains literal (sym is) marked
+]
+
+-- Either every literal of the clause stays, or one belongs to a move.
+stays_or_moves : (images : List ℕ) (moves : List Move)
+    → Follows images moves
+    → (clause : List ℕ)
+    → ((literal : ℕ) → Contains literal clause → image images literal ≡ literal)
+      ⊎ ((literal : ℕ) × Contains literal clause × (move : Move) × Contains move moves
+        × (move.variable ≡ literal / 2))
+stays_or_moves _ _ _ [] = inl λ _ (_, found). absurd (grind only found)
+stays_or_moves images moves follows (first ∷ rest) = elim (follows.1 (first / 2)) [
+  | inr (move, contains, is) ↦ inr (first, (0, refl), move, contains, is)
+  | inl stays ↦ elim (stays_or_moves images moves follows rest) [
+    | inr (literal, (at, found), move, contains, is) ↦ inr (literal, (suc at, found), move, contains, is)
+    | inl all ↦ inl λ literal (at, found). either literal at found (image_same images first stays) all
+  ]
+]
+  where
+    either : (literal at : ℕ) → get_elem? (first ∷ rest) at ≡ Some literal
+        → image images first ≡ first
+        → ((literal : ℕ) → Contains literal rest → image images literal ≡ literal)
+        → image images literal ≡ literal
+    either literal zero found same _ =
+        let is : first ≡ literal = cc in subst (λ it. image images it ≡ it) is same
+    either literal (suc at) found _ all = all literal (at, found)
+
+clauses_kept : (images : List ℕ) (moves : List Move) (memory : List ℕ) (uses : List (List ℕ)) (checks : List ℕ)
+    (start : ℕ)
+    → Follows images moves
+    → Complete uses memory
+    → Checked uses moves checks start
+    → ((at : ℕ) → start < get_or checks at 0 → Covered images memory at)
+    → KeepsClauses images memory
+clauses_kept images moves memory uses checks start follows complete checked covered at starts =
+    elim (stays_or_moves images moves follows (literals_at memory at)) [
+      | inl all ↦ (at, starts, λ other within. (other, within, all other within))
+      | inr (literal, within, move, contains, is) ↦
+        covered at (checked move contains at
+            (subst (λ variable. Contains at (get_or uses variable [])) (sym is) (complete at starts literal within)))
+    ]
+
+pub symmetric : (images : List ℕ) (moves : List Move) (memory : List ℕ) (is_fixed : List Bool)
+    (uses : List (List ℕ)) (checks : List ℕ) (start : ℕ)
+    → Follows images moves
+    → KeepsMarks moves is_fixed
+    → Complete uses memory
+    → Checked uses moves checks start
+    → ((at : ℕ) → start < get_or checks at 0 → Covered images memory at)
+    → (images : List ℕ) × Follows images moves × KeepsFixed images is_fixed × KeepsClauses images memory
+symmetric images moves memory is_fixed uses checks start follows keeps complete checked covered =
+    (images, follows, marks_kept images moves is_fixed follows keeps,
+      clauses_kept images moves memory uses checks start follows complete checked covered)
+
+-- ---- What a symmetry does to an assignment
+
+pub image_true : (images : List ℕ) (assignment : ℕ → Bool) (literal : ℕ)
+    → is_true (moved images assignment) literal ≡ is_true assignment (image images literal)
+image_true images assignment literal =
+    let it = get_or images (literal / 2) (literal / 2 * 2) in
+    let cases : (literal % 2 ≡ 0) ⊎ (literal % 2 ≡ 1) = omega in
+    elim cases [
+      | inl even ↦
+        ap (λ bit. cond (eqb bit 0) (is_true assignment it) (not (is_true assignment it))) even
+        ∙ sym (ap (is_true assignment) (ap (λ bit. bit_xor it bit) even ∙ bit_xor-zero it))
+      | inr odd ↦
+        ap (λ bit. cond (eqb bit 0) (is_true assignment it) (not (is_true assignment it))) odd
+        ∙ sym (negated_true assignment it)
+        ∙ sym (ap (is_true assignment) (ap (λ bit. bit_xor it bit) odd))
+    ]
+
+-- It turns models into models.
+moved_model : (images memory : List ℕ) (is_fixed : List Bool) (assignment : ℕ → Bool)
+    → KeepsFixed images is_fixed
+    → KeepsClauses images memory
+    → Models assignment memory is_fixed
+    → Models (moved images assignment) memory is_fixed
+unfolding Everywhere
+moved_model images memory is_fixed assignment keeps_fixed keeps_clauses (model, fixed) =
+    (λ at starts.
+        let (place, marked, covers) = keeps_clauses at starts in
+        let (other, within, holds) = true_literal assignment (literals_at memory place) (model place marked) in
+        let (literal, (there, is), same) = covers other within in
+        satisfied_by (moved images assignment) (literals_at memory at) there literal is
+          (image_true images assignment literal ∙ ap (is_true assignment) same ∙ holds),
+      λ literal marked.
+        image_true images assignment literal ∙ fixed (image images literal) (keeps_fixed literal marked))
+
+-- ---- The rounds
+
+-- What the symmetries that still count keep.
+abbrev pub Preserved : (symmetries : List Symmetry) (memory : List ℕ) (is_fixed : List Bool) (groups : List Group)
+    → Type 0
+Preserved symmetries memory is_fixed groups =
+    (at : ℕ) (it : Symmetry) → get_elem? symmetries at ≡ Some it
+      → (images : List ℕ) × Follows images it.moves
+        × ((assignment : ℕ → Bool) → Models assignment memory is_fixed × Ordered assignment groups
+          → Models (moved images assignment) memory is_fixed × Ordered (moved images assignment) groups)
+
+nothing_ordered : (assignment : ℕ → Bool) → Ordered assignment []
+nothing_ordered _ _ _ found = absurd (grind only found)
+
+pub preserved_first : (symmetries : List Symmetry) (memory : List ℕ) (is_fixed : List Bool)
+    → AllSymmetric symmetries memory is_fixed
+    → Preserved symmetries memory is_fixed []
+preserved_first _ memory is_fixed all at it found =
+    let (images, follows, keeps_fixed, keeps_clauses) = all at it found in
+    (images, follows, λ assignment (model, _).
+      (moved_model images memory is_fixed assignment keeps_fixed keeps_clauses model,
+        nothing_ordered (moved images assignment)))
+
+pub choosable_first : (memory : List ℕ) (is_fixed : List Bool) → Choosable memory is_fixed []
+choosable_first _ _ assignment model = (assignment, model, nothing_ordered assignment)
+
+-- If a reachable literal is true in some model, the leader is in another one.
+reaches : (symmetries : List Symmetry) (leader literal : ℕ) (memory : List ℕ) (is_fixed : List Bool)
+    (groups : List Group)
+    → Preserved symmetries memory is_fixed groups
+    → Reachable symmetries leader literal
+    → (assignment : ℕ → Bool)
+    → Models assignment memory is_fixed × Ordered assignment groups
+    → is_true assignment literal ≡ true
+    → (other : ℕ → Bool) × (Models other memory is_fixed × Ordered other groups) × (is_true other leader ≡ true)
+reaches _ _ _ _ _ _ _ itself assignment model holds = (assignment, model, holds)
+reaches symmetries leader _ memory is_fixed groups preserved (onward at it move before found contains is reachable)
+    assignment model holds =
+    let (images, follows, keeps) = preserved at it found in
+    reaches symmetries leader before memory is_fixed groups preserved reachable (moved images assignment)
+      (keeps assignment model)
+      (image_true images assignment before
+        ∙ ap (is_true assignment) (image_moved images it.moves move before follows contains is) ∙ holds)
+
+ordered_more : (assignment : ℕ → Bool) (groups : List Group) (group : Group)
+    → Ordered assignment groups
+    → ((literal : ℕ) → Contains literal group.others → is_true assignment literal ≡ true
+        → is_true assignment group.leader ≡ true)
+    → Ordered assignment (groups ++ [ group ])
+ordered_more assignment groups group ordered here at it found = elim (at_push groups group at found) [
+  | inl before ↦ ordered at it before
+  | inr same ↦
+    subst
+      (λ it. (literal : ℕ) → Contains literal it.others → is_true assignment literal ≡ true
+        → is_true assignment it.leader ≡ true)
+      same here
+]
+
+ordered_before : (assignment : ℕ → Bool) (groups : List Group) (group : Group)
+    → Ordered assignment (groups ++ [ group ])
+    → Ordered assignment groups
+      × ((literal : ℕ) → Contains literal group.others → is_true assignment literal ≡ true
+        → is_true assignment group.leader ≡ true)
+ordered_before _ groups group ordered =
+    (λ at it found. ordered at it (at_front groups [ group ] at (at_bound groups at found) ∙ found),
+      ordered (length groups) group (at_end groups group))
+
+decided : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
+decided true = inl refl
+decided false = inr refl
+
+pub choosable_more : (symmetries : List Symmetry) (memory : List ℕ) (is_fixed : List Bool) (groups : List Group)
+    (group : Group)
+    → Preserved symmetries memory is_fixed groups
+    → AllReachable symmetries group.leader group.others
+    → Choosable memory is_fixed groups
+    → Choosable memory is_fixed (groups ++ [ group ])
+choosable_more symmetries memory is_fixed groups group preserved reachable choosable assignment model =
+    let (one, models, ordered) = choosable assignment model in
+    elim (decided (satisfies_clause one group.others)) [
+      | inl some ↦
+        let (literal, within, holds) = true_literal one group.others some in
+        let (other, (models_other, ordered_other), leads) =
+          reaches symmetries group.leader literal memory is_fixed groups preserved (reachable literal within) one
+            (models, ordered) holds in
+        (other, models_other, ordered_more other groups group ordered_other (λ _ _ _. leads))
+      | inr none ↦
+        (one, models, ordered_more one groups group ordered λ literal (at, is) holds.
+          absurd (grind only (satisfied_by one group.others at literal is holds, none)))
+    ]
+
+-- The symmetries that keep the new group, too.
+pub preserved_more : (symmetries : List Symmetry) (memory : List ℕ) (is_fixed : List Bool) (groups : List Group)
+    (group : Group) (marks : List Bool)
+    → Preserved symmetries memory is_fixed groups
+    → AllStay symmetries group.leader marks
+    → Listed marks group.others
+    → AllMarked marks group.others
+    → Preserved symmetries memory is_fixed (groups ++ [ group ])
+preserved_more _ _ _ groups group marks preserved stay listed marked at it found =
+    let (images, follows, keeps) = preserved at it found in
+    let (leader_stays, others_stay) = stay at it found in
+    let leads_itself : image images group.leader ≡ group.leader = elim (follows.1 (group.leader / 2)) [
+      | inl stays ↦ image_same images group.leader stays
+      | inr (move, contains, is) ↦ absurd (leader_stays move contains is)
+    ] in
+    (images, follows, λ assignment (model, ordered).
+      let (before, here) = ordered_before assignment groups group ordered in
+      let (models, still) = keeps assignment (model, before) in
+      (models, ordered_more (moved images assignment) groups group still λ literal within holds.
+        let image_holds = sym (image_true images assignment literal) ∙ holds in
+        let image_marked = marks_kept images it.moves marks follows others_stay literal (marked literal within) in
+        let leads = here (image images literal) (listed (image images literal) image_marked) image_holds in
+        image_true images assignment group.leader ∙ ap (is_true assignment) leads_itself ∙ leads))
+
+-- Fewer symmetries.
+pub preserved_less : (symmetries : List Symmetry) (count more : ℕ) (memory : List ℕ) (is_fixed : List Bool)
+    (groups : List Group)
+    → count ≤ more
+    → Preserved (take more symmetries) memory is_fixed groups
+    → Preserved (take count symmetries) memory is_fixed groups
+preserved_less symmetries count more _ _ _ less preserved at it found =
+    preserved at it (take_less symmetries count more at less found)
+
+-- ---- The new clauses
+
+pub ordering_first : (memory : List ℕ) (limit : ℕ) (groups : List Group) → Ordering memory limit groups memory
+ordering_first _ _ _ shaped = (shaped, λ _ all _. all)
+
+pub ordering_one : (before : List ℕ) (limit : ℕ) (groups : List Group) (memory after : List ℕ) (at : ℕ)
+    (group : Group) (literal : ℕ)
+    → get_elem? groups at ≡ Some group
+    → Contains literal group.others
+    → below limit [ group.leader, negated literal ] ≡ true
+    → Ordering before limit groups memory
+    → Added memory [ group.leader, negated literal ] after
+    → Ordering before limit groups after
+ordering_one _ _ _ _ _ at group literal is within small ordering adds shaped =
+    let (shaped_now, all_now) = ordering shaped in
+    let (shaped_after, all_after) = adds shaped_now in
+    (shaped_after, λ test all new. all_after test (all_now test all new) (new at group literal is within small))
+
+ordered_satisfied : (assignment : ℕ → Bool) (leader literal : ℕ)
+    → (is_true assignment literal ≡ true → is_true assignment leader ≡ true)
+    → satisfies_clause assignment [ leader, negated literal ] ≡ true
+ordered_satisfied assignment leader literal leads =
+    split (is_true assignment literal) (negated_true assignment literal) leads
+  where
+    split : (it : Bool) {other first : Bool}
+        → other ≡ not it → (it ≡ true → first ≡ true) → (first || (other || false)) ≡ true
+    split true _ leads = let so = leads refl in grind_qf
+    split false same _ = grind_qf
+
+pub keeps_ordering : (shared : ℕ) (original : List (List ℕ)) (before after : List ℕ) (is_fixed : List Bool) (limit : ℕ)
+    (groups : List Group)
+    → Shaped before
+    → Choosable before is_fixed groups
+    → Ordering before limit groups after
+    → Keeps shared original before is_fixed
+    → Keeps 0 original after is_fixed
+keeps_ordering _ _ _ _ _ _ _ shaped choosable ordering keeps assignment holds =
+    let (one, _, model) = keeps assignment holds in
+    let (other, (satisfied, fixed), ordered) = choosable one model in
+    (other, λ _ never. absurd (omega only never),
+      ((ordering shaped).1 (satisfies_clause other) satisfied
+          (λ at group literal found within _.
+            ordered_satisfied other group.leader literal (ordered at group found literal within)),
+        fixed))
+
+-- ---- What the loops collect
+
+pub reachable_first : (symmetries : List Symmetry) (leader : ℕ) → AllReachable symmetries leader [ leader ]
+reachable_first symmetries leader literal (at, found) = elim (at_push [] leader at found) [
+  | inl nothing ↦ absurd (grind only nothing)
+  | inr same ↦ subst (Reachable symmetries leader) same itself
+]
+
+pub reachable_more : (symmetries : List Symmetry) (leader : ℕ) (reached : List ℕ) (at place literal : ℕ)
+    (it : Symmetry) (move : Move)
+    → get_elem? symmetries at ≡ Some it
+    → Contains move it.moves
+    → move.variable ≡ literal / 2
+    → get_elem? reached place ≡ Some literal
+    → AllReachable symmetries leader reached
+    → AllReachable symmetries leader (reached ++ [ bit_xor move.image (literal % 2) ])
+reachable_more symmetries leader reached at place literal it move is contains same_variable there all other
+    (where_, found) =
+    elim (at_push reached (bit_xor move.image (literal % 2)) where_ found) [
+      | inl before ↦ all other (where_, before)
+      | inr same ↦
+        subst (Reachable symmetries leader) same
+          (onward at it move literal is contains same_variable (all literal (place, there)))
+    ]
+
+-- One more that has a property, at the end of the first ones.
+pub all_more : {A : Type 0} (P : A → Type 0) (list : List A) (count : ℕ) (last : A)
+    → get_elem? list count ≡ Some last
+    → ((at : ℕ) (it : A) → get_elem? (take count list) at ≡ Some it → P it)
+    → P last
+    → (at : ℕ) (it : A) → get_elem? (take (count + 1) list) at ≡ Some it → P it
+all_more P list count last is all here at it found =
+    let (within, there) = from_take list (count + 1) at found in
+    let cases : (at < count) ⊎ (at ≡ count) = omega only within in
+    elim cases [
+      | inl before ↦ all at it (at_take list count at before ∙ there)
+      | inr same ↦
+        let one : last ≡ it = grind only (is, there, same) in
+        subst P one here
+    ]
+
+pub listed_first : (literals : ℕ) (others : List ℕ) (marks : List Bool)
+    → ((other : ℕ) → get_or marks other false ≡ false)
+    → Listed marks others
+listed_first _ _ _ none other marked = absurd (grind only (none other, marked))
+
+pub listed_mark : (marks : List Bool) (others : List ℕ) (literal : ℕ)
+    → literal < length marks
+    → Contains literal others
+    → Listed marks others
+    → Listed (set marks literal true) others
+listed_mark marks others literal within contains listed other marked = elim (same_or_not literal other) [
+  | inl same ↦ subst (λ it. Contains it others) same contains
+  | inr differs ↦ listed other (sym (get_or-set-ne marks literal other true false differs) ∙ marked)
+]
+
+-- A stamp for the image of one more literal.
+pub stamped_one : (images clause stamps : List ℕ) (literal it stamp : ℕ)
+    → it < length stamps
+    → it ≡ image images literal
+    → Contains literal clause
+    → ((other : ℕ) → get_or stamps other 0 ≤ stamp)
+      × ((other : ℕ) → get_or stamps other 0 ≡ stamp
+        → (literal : ℕ) × Contains literal clause × (image images literal ≡ other))
+    → ((other : ℕ) → get_or (set stamps it stamp) other 0 ≤ stamp)
+      × ((other : ℕ) → get_or (set stamps it stamp) other 0 ≡ stamp
+        → (literal : ℕ) × Contains literal clause × (image images literal ≡ other))
+stamped_one images clause stamps literal it stamp within is contains (most, covers) =
+    (λ other. elim (same_or_not it other) [
+        | inl same ↦
+          let value = get_or-set_same stamps it stamp 0 within in
+          let there : get_or (set stamps it stamp) other 0 ≡ stamp =
+            sym (ap (λ at. get_or (set stamps it stamp) at 0) same) ∙ value in
+          omega only there
+        | inr differs ↦
+          let still = get_or-set-ne stamps it other stamp 0 differs in omega only (still, most other)
+      ],
+      λ other stamped. elim (same_or_not it other) [
+        | inl same ↦ (literal, contains, sym is ∙ same)
+        | inr differs ↦ covers other (sym (get_or-set-ne stamps it other stamp 0 differs) ∙ stamped)
+      ])
+
+pub mark_added : (marks : List Bool) (others left : List ℕ) (literal : ℕ)
+    → literal < length marks
+    → Passed others (literal ∷ left) (λ it. get_or marks it false ≡ true)
+    → Passed others left (λ it. get_or (set marks literal true) it false ≡ true)
+mark_added marks others left literal within passed =
+    passed_one others left literal (λ it. get_or marks it false ≡ true)
+      (λ it. get_or (set marks literal true) it false ≡ true) passed
+      (λ other marked. elim (same_or_not literal other) [
+        | inl same ↦
+          subst (λ it. get_or (set marks literal true) it false ≡ true) same
+            (get_or-set_same marks literal true false within)
+        | inr differs ↦ get_or-set-ne marks literal other true false differs ∙ marked
+      ])
+      (get_or-set_same marks literal true false within)
+
+-- ---- The images, one move after the other
+
+pub unmoved_more : (images : List ℕ) → Unmoved images → Unmoved (images ++ [ length images * 2 ])
+unmoved_more images unmoved variable =
+    let cases : (variable < length images) ⊎ (variable ≡ length images) ⊎ (length images < variable) = omega in
+    let more : length (images ++ [ length images * 2 ]) ≡ length images + 1 =
+      length-append images [ length images * 2 ] in
+    elim cases [
+      | inl before ↦ get_or-append images [ length images * 2 ] (variable * 2) variable before ∙ unmoved variable
+      | inr (inl same) ↦
+        subst (λ it. get_or (images ++ [ length images * 2 ]) it (it * 2) ≡ it * 2) (sym same)
+          (get_elem?-get_or (images ++ [ length images * 2 ]) (length images) (length images * 2)
+            (at_end images (length images * 2)))
+      | inr (inr after) ↦
+        get_or-eq_default (images ++ [ length images * 2 ]) (variable * 2) {n = variable} (omega only (more, after))
+    ]
+
+get_or-other : (images : List ℕ) (variable other value : ℕ)
+    → variable ≢ other
+    → get_or (set images variable value) other (other * 2) ≡ get_or images other (other * 2)
+get_or-other images variable other value differs = get_or-set-ne images variable other value (other * 2) differs
+
+-- Either a variable stays, or it is in one of these moves.
+abbrev pub StaysOrMoves : (images : List ℕ) (moves : List Move) (variable : ℕ) → Type 0
+StaysOrMoves images moves variable =
+    (get_or images variable (variable * 2) ≡ variable * 2)
+    ⊎ ((move : Move) × Contains move moves × (move.variable ≡ variable))
+
+pub image_set : (images : List ℕ) (moves : List Move) (move : Move)
+    → Contains move moves
+    → ((variable : ℕ) → StaysOrMoves images moves variable)
+    → (variable : ℕ) → StaysOrMoves (set images move.variable move.image) moves variable
+image_set images moves move contains all variable = elim (same_or_not move.variable variable) [
+  | inl same ↦ inr (move, contains, same)
+  | inr differs ↦ elim (all variable) [
+    | inl stays ↦ inl (get_or-other images move.variable variable move.image differs ∙ stays)
+    | inr moves ↦ inr moves
+  ]
+]
+
+pub image_reset : (images : List ℕ) (left : List Move) (move : Move)
+    → move.variable < length images
+    → ((variable : ℕ) → StaysOrMoves images (move ∷ left) variable)
+    → (variable : ℕ) → StaysOrMoves (set images move.variable (move.variable * 2)) left variable
+image_reset images left move within all variable = elim (same_or_not move.variable variable) [
+  | inl same ↦
+    inl (subst (λ it. get_or (set images move.variable (move.variable * 2)) it (it * 2) ≡ it * 2) same
+        (get_or-set_same images move.variable (move.variable * 2) (move.variable * 2) within))
+  | inr differs ↦ elim (all variable) [
+    | inl stays ↦ inl (get_or-other images move.variable variable (move.variable * 2) differs ∙ stays)
+    | inr (other, (at, found), is) ↦ later other at found is
+  ]
+]
+  where
+    later : (other : Move) (at : ℕ) → get_elem? (move ∷ left) at ≡ Some other → other.variable ≡ variable
+        → StaysOrMoves (set images move.variable (move.variable * 2)) left variable
+    later other zero found is =
+        let one : move ≡ other = cc in
+        let same : move.variable ≡ variable = ap (λ it. it.variable) one ∙ is in
+        inl (subst (λ it. get_or (set images move.variable (move.variable * 2)) it (it * 2) ≡ it * 2) same
+            (get_or-set_same images move.variable (move.variable * 2) (move.variable * 2) within))
+    later other (suc at) found is = inr (other, (at, found), is)
+
+-- What one move of `KeepsMarks` says.
+abbrev pub Kept : (marks : List Bool) (move : Move) → Type 0
+Kept marks move =
+    (literal : ℕ) → literal / 2 ≡ move.variable
+      → get_or marks literal false ≡ true → get_or marks (bit_xor move.image (literal % 2)) false ≡ true
+
+pub marks_one : (marks : List Bool) (move : Move)
+    → (get_or marks (move.variable * 2) false ≡ true → get_or marks move.image false ≡ true)
+    → (get_or marks (move.variable * 2 + 1) false ≡ true → get_or marks (negated move.image) false ≡ true)
+    → (literal : ℕ) → literal / 2 ≡ move.variable
+    → get_or marks literal false ≡ true → get_or marks (bit_xor move.image (literal % 2)) false ≡ true
+marks_one marks move positive negative literal is marked =
+    let cases : (literal % 2 ≡ 0) ⊎ (literal % 2 ≡ 1) = omega in
+    elim cases [
+      | inl even ↦
+        let whole : literal ≡ move.variable * 2 = omega only (even, is) in
+        ap (λ it. get_or marks it false) (ap (bit_xor move.image) even ∙ bit_xor-zero move.image)
+        ∙ positive (sym (ap (λ it. get_or marks it false) whole) ∙ marked)
+      | inr odd ↦
+        let whole : literal ≡ move.variable * 2 + 1 = omega only (odd, is) in
+        ap (λ it. get_or marks it false) (ap (bit_xor move.image) odd)
+        ∙ negative (sym (ap (λ it. get_or marks it false) whole) ∙ marked)
+    ]
+
+-- ---- The lists of clauses, and the checks
+
+pub use_added : (uses : List (List ℕ)) (variable at : ℕ) (before : List ℕ)
+    → get_elem? uses variable ≡ Some before
+    → ((other place : ℕ) → Contains place (get_or uses other [])
+        → Contains place (get_or (set uses variable (before ++ [ at ])) other []))
+      × Contains at (get_or (set uses variable (before ++ [ at ])) variable [])
+use_added uses variable at before is =
+    let here = get_or-set_same uses variable (before ++ [ at ]) [] (at_bound uses variable is) in
+    (λ other place (index, found). elim (same_or_not variable other) [
+        | inl same ↦
+          let old : get_or uses other [] ≡ before =
+            sym (ap (λ it. get_or uses it []) same) ∙ get_elem?-get_or uses variable [] is in
+          let found_before : get_elem? before index ≡ Some place = sym (ap (λ it. get_elem? it index) old) ∙ found in
+          subst (λ it. Contains place (get_or (set uses variable (before ++ [ at ])) it [])) same
+            (index,
+              ap (λ it. get_elem? it index) here
+              ∙ at_front before [ at ] index (at_bound before index found_before) ∙ found_before)
+        | inr differs ↦
+          (index,
+            ap (λ it. get_elem? it index) (get_or-set-ne uses variable other (before ++ [ at ]) [] differs) ∙ found)
+      ],
+      (length before, ap (λ it. get_elem? it (length before)) here ∙ at_end before at))
+
+-- One more pair is checked.
+pub pair_checked : (images memory checks : List ℕ) (start clock place : ℕ)
+    → place < length checks
+    → Covered images memory place
+    → ((at : ℕ) → get_or checks at 0 ≤ clock)
+    → ((at : ℕ) → start < get_or checks at 0 → Covered images memory at)
+    → ((at : ℕ) → get_or (set checks place (clock + 1)) at 0 ≤ clock + 1)
+      × ((at : ℕ) → start < get_or (set checks place (clock + 1)) at 0 → Covered images memory at)
+pair_checked images memory checks start clock place within here most covered =
+    (λ at. elim (same_or_not place at) [
+        | inl same ↦
+          let value : get_or (set checks place (clock + 1)) at 0 ≡ clock + 1 =
+            sym (ap (λ it. get_or (set checks place (clock + 1)) it 0) same)
+            ∙ get_or-set_same checks place (clock + 1) 0 within in
+          omega only value
+        | inr differs ↦
+          let still = get_or-set-ne checks place at (clock + 1) 0 differs in omega only (still, most at)
+      ],
+      λ at after. elim (same_or_not place at) [
+        | inl same ↦ subst (Covered images memory) same here
+        | inr differs ↦ covered at (subst (λ it. start < it) (get_or-set-ne checks place at (clock + 1) 0 differs) after)
+      ])

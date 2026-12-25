@@ -1,0 +1,64 @@
+# What is proved, and what you have to trust
+
+## The theorem
+
+These are the answers that RattleSAT may give for a formula, from [`rattlesat/specs/Lib.antt`](../rattlesat/specs/Lib.antt). The first number is the exit status.
+
+```agda
+data Answers (formula : Formula) : (status : ℕ) (text : List ℕ) → Type 0 where
+  satisfiable : (values : List Bool)
+      → length values ≡ formula.variables
+      → satisfies (given_by values) formula.clauses ≡ true
+      → Answers formula 10 (model_text values)
+  unsatisfiable : Unsatisfiable formula.clauses → Answers formula 20 unsatisfiable_line
+  unknown : Answers formula 0 unknown_line
+```
+
+The contract of `main` says that the program reads standard input to its end, parses it as a formula, and prints one of these texts. If it exits with status 1, a system call failed or the input was refused. Input is refused if it isn't in the DIMACS format, has more than 2^30 variables, or has at least 2^32 clauses. The contract also holds at every moment while the program runs, so whatever it has printed so far is the start of a right answer.
+
+By itself, this would allow a program that always prints `s UNKNOWN`. The contract of `solve` in [`solver/src/lib.rt`](../solver/src/lib.rt) rules that out:
+
+```agda
+elim result [
+  | Satisfiable values ↦
+      (length values ≡ variables) × (satisfies (given_by values) clauses.now ≡ true)
+  | Unsatisfiable ↦ HasNoModel clauses.now
+  | Full full ↦ 2 ^ 31 ≤ length full.memory + 2 + length full.clause
+]
+```
+
+If `solve` gives up, it returns its clause memory and the clause that didn't fit, and together they need all 2^31 words, which is 8 GB. It is also proved that `solve` terminates. Both facts hold for any number of threads and however they are scheduled.
+
+The program also has no undefined behaviour and never panics. The proofs use no axioms, and there is no foreign code and no part that is left unproved.
+
+## Checking the statement yourself
+
+You don't have to read the code or the proofs to know what was proved, but you do have to read the specification. It is about 250 lines long:
+
+- [`formula/specs/Lib.antt`](../formula/specs/Lib.antt) defines formulas and when an assignment satisfies them.
+- [`formula/specs/Dimacs.antt`](../formula/specs/Dimacs.antt) and [`Text.antt`](../formula/specs/Text.antt) define which formula a file describes.
+- [`rattlesat/specs/Lib.antt`](../rattlesat/specs/Lib.antt) defines what the program may read and print.
+
+## What is not proved
+
+Termination is proved for `solve`, not for the whole program. The operating system can block a read or a write forever, so Rattle can't prove that a program with input and output ends. The contract of `main` also doesn't say that `s UNKNOWN` means a full memory. That is only in the contract of `solve`.
+
+The proof assumes that the machine doesn't run out of memory or stack. If it does, the program aborts without an answer. For termination with several threads, it also assumes that no thread is starved.
+
+Nothing is proved about speed. Some loops in the heuristics have a counter that stops them after 2^64 steps, which makes their termination easy to prove. If that ever happened, the solver would carry on and still give a right answer.
+
+## What you have to trust
+
+Every proof is checked by the kernel of AnTT, the proof checker that comes with Rattle. This is the same approach as in Lean or Rocq, but AnTT is much younger. According to its documentation, the kernel was written by AI agents and no person has read it line by line. It has accepted false proofs in the past, and those bugs were fixed. AnTT has a second kernel, but RattleSAT hasn't been checked with it yet.
+
+Rattle's front end translates the source code into the form that the proofs are about. It has known bugs, and some of them could make it compile something other than what the source says.
+
+The last step connects the proofs to a real computer. Rattle has models of x86-64 and of the Linux system calls, and these models are tested against the real thing but not proved.
+
+Rattle's [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) describes all of this in detail.
+
+## Testing
+
+Because of these gaps, the finished executable is tested as well. `bench/fuzz.py` runs it on random formulas and compares the answers with CaDiCaL's. Each assignment is checked against the formula. For each unsatisfiable formula, CaDiCaL writes a proof, which is then checked by [cake_lpr](https://github.com/tanyongkiam/cake_lpr), a checker that was verified with other tools.
+
+To test the proofs themselves, 68 bugs were planted in the source on purpose, one at a time. The proofs failed for all of them, although for some only because a name in the proof no longer matched.

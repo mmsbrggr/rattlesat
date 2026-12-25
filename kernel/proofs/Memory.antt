@@ -1,0 +1,769 @@
+-- How the clauses lie in the memory, and what each change of it keeps. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set, same_or_not, swap_moves
+from Rattle.formula.specs use is_true, satisfies, satisfies_clause
+from Rattle.kernel.specs use
+    Added, ClauseAt, Everywhere, Rearranged, Satisfied, Shaped, Small, below, end_of, literals_at, mark, word
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], false, inl, inr, length, ltb, refl, take, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌∷◌,
+    ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use
+    drop, drop-drop, drop-take, ext_get_or, get_elem?, get_elem?-eq-get_or, get_or-append, get_or-append_right,
+    get_or-drop, get_or-eq_default, get_or-set-ne, get_or-set_same, get_or-take, length-append, length-drop,
+    length-set, length-take, length-take_of_le, set
+from std.List use Permᴰ
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub word_is : (memory : List ℕ) (at : ℕ) {value : ℕ} → get_elem? memory at ≡ Some value → word memory at ≡ value
+word_is [] _ found = absurd (grind only found)
+word_is (_ ∷ _) zero found = cc
+word_is (_ ∷ rest) (suc at) found = word_is rest at found
+
+pub word_at : (memory : List ℕ) (at : ℕ) → at < length memory → get_elem? memory at ≡ Some (word memory at)
+word_at memory _ within = get_elem?-eq-get_or memory 0 within
+
+pub word_set : (memory : List ℕ) (at other value : ℕ) → at ≢ other → word (set memory at value) other ≡ word memory other
+word_set memory at other value differs = get_or-set-ne memory at other value 0 differs
+
+pub starts_at : (memory : List ℕ) (at value : ℕ)
+    → get_elem? memory at ≡ Some value
+    → mark ≤ value
+    → mark ≤ word memory at
+starts_at memory at _ found marked = let is = word_is memory at found in omega only (is, marked)
+
+-- In the default tactic, for the bounds of an index.
+pub ends_within : (memory : List ℕ) (at : ℕ) {value : ℕ}
+    → Shaped memory
+    → get_elem? memory at ≡ Some value
+    → mark ≤ value
+    → at + 2 + (value - mark) ≤ length memory
+unfolding Shaped
+ends_within memory at {value} shaped found marked =
+    let is = word_is memory at found in
+    let marked_word : mark ≤ word memory at = omega only (is, marked) in
+    let ends = (shaped at marked_word).0 in
+    omega only (is, ends)
+
+pub within_end : (memory : List ℕ) (at : ℕ) → Shaped memory → mark ≤ word memory at → at + 1 < length memory
+unfolding Shaped
+within_end memory at shaped marked = omega only (shaped at marked).0
+
+pub literals_length : (memory : List ℕ) (at : ℕ)
+    → Shaped memory
+    → mark ≤ word memory at
+    → length (literals_at memory at) ≡ word memory at - mark
+unfolding Shaped
+literals_length memory at shaped marked =
+    let ends = (shaped at marked).0 in
+    let left : length (drop (at + 2) memory) ≡ length memory - (at + 2) = length-drop (at + 2) memory in
+    length-take_of_le (word memory at - mark) (drop (at + 2) memory) (omega only (ends, left))
+
+pub literal_is : (memory : List ℕ) (at place : ℕ)
+    → place < word memory at - mark
+    → word (literals_at memory at) place ≡ word memory (at + 2 + place)
+literal_is memory at place below =
+    get_or-take (word memory at - mark) (drop (at + 2) memory) place 0 below ∙ get_or-drop (at + 2) memory place 0
+
+-- The same words give the same clause.
+pub literals_same : (one other : List ℕ) (at : ℕ)
+    → Shaped one
+    → Shaped other
+    → mark ≤ word one at
+    → word one at ≡ word other at
+    → ((later : ℕ) → at + 1 < later → later < end_of one at → word one later ≡ word other later)
+    → literals_at one at ≡ literals_at other at
+literals_same one other at shaped shaped_other marked same agree =
+    let marked_other : mark ≤ word other at = omega only (marked, same) in
+    let one_length = literals_length one at shaped marked in
+    let other_length = literals_length other at shaped_other marked_other in
+    let lengths : length (literals_at one at) ≡ length (literals_at other at) =
+      omega only (one_length, other_length, same) in
+    ext_get_or 0 (literals_at one at) (literals_at other at) lengths λ place below.
+      let within : place < word one at - mark = omega only (below, one_length) in
+      let within_other : place < word other at - mark = omega only (within, same) in
+      literal_is one at place within
+      ∙ agree (at + 2 + place) omega (omega only within)
+      ∙ sym (literal_is other at place within_other)
+
+pub below_or : (one other : ℕ) → (one < other) ⊎ (other ≤ one)
+below_or one other = omega
+
+-- What `after` has to share with `before`, if only the clause at one place was changed.
+abbrev Outside : (before : List ℕ) (at i : ℕ) → Type 0
+Outside before at i = (i ≤ at) ⊎ (end_of before at ≤ i)
+
+marked_outside : (before : List ℕ) (at i : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → mark ≤ word before i
+    → Outside before at i
+unfolding Shaped
+marked_outside before at i shaped marked starts = elim (below_or at i) [
+  | inr below ↦ inl below
+  | inl above ↦ elim (below_or i (end_of before at)) [
+    | inr past ↦ inr past
+    | inl within ↦ let small = (shaped at marked).1 i above within in absurd (omega only (small, starts))
+  ]
+]
+
+-- Clauses don't overlap.
+apart : (before : List ℕ) (at i : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → mark ≤ word before i
+    → at ≢ i
+    → (j : ℕ) → i ≤ j → j < end_of before i → Outside before at j
+apart before at i shaped marked starts differs j from below =
+    elim (marked_outside before i at shaped starts marked) [
+      | inr past ↦ inl (omega only (past, below))
+      | inl later ↦ elim (marked_outside before at i shaped marked starts) [
+        | inr past ↦ inr (omega only (past, from))
+        | inl earlier ↦ absurd (differs (omega only (later, earlier)))
+      ]
+    ]
+
+-- ---- A swap within a clause
+
+same_clause : (assignment : ℕ → Bool) {one other : List ℕ}
+    → Permᴰ one other → satisfies_clause assignment one ≡ satisfies_clause assignment other
+same_clause _ Permᴰ.nil = refl
+same_clause assignment (Permᴰ.cons same rest) =
+    λ i. is_true assignment (same i) || same_clause assignment rest i
+same_clause assignment (Permᴰ.swap {a} {b} {a'} {b'} {l} one other) =
+    ap (λ it. is_true assignment it || (is_true assignment b || satisfies_clause assignment l)) one
+    ∙ ap (λ it. is_true assignment b' || (is_true assignment it || satisfies_clause assignment l)) other
+    ∙ or_swap (is_true assignment b') (is_true assignment a') (satisfies_clause assignment l)
+  where
+    or_swap : (x y z : Bool) → (x || (y || z)) ≡ (y || (x || z))
+    or_swap x y z = grind_qf
+same_clause assignment (Permᴰ.trans one other) = same_clause assignment one ∙ same_clause assignment other
+
+pub swapped : (assignment : ℕ → Bool) (clause : List ℕ) (one other x y : ℕ)
+    → get_elem? clause one ≡ Some x
+    → get_elem? clause other ≡ Some y
+    → satisfies_clause assignment (set (set clause one y) other x) ≡ satisfies_clause assignment clause
+swapped assignment clause one other _ _ at_one at_other =
+    same_clause assignment (swap_moves clause one other at_one at_other)
+
+below_same : (limit : ℕ) {one other : List ℕ} → Permᴰ one other → below limit one ≡ below limit other
+below_same _ Permᴰ.nil = refl
+below_same limit (Permᴰ.cons same rest) = λ i. ltb (same i) limit && below_same limit rest i
+below_same limit (Permᴰ.swap {a} {b} {a'} {b'} {l} one other) =
+    ap (λ it. ltb it limit && (ltb b limit && below limit l)) one
+    ∙ ap (λ it. ltb b' limit && (ltb it limit && below limit l)) other
+    ∙ and_swap (ltb b' limit) (ltb a' limit) (below limit l)
+  where
+    and_swap : (x y z : Bool) → (x && (y && z)) ≡ (y && (x && z))
+    and_swap x y z = grind_qf
+below_same limit (Permᴰ.trans one other) = below_same limit one ∙ below_same limit other
+
+still_below : (limit : ℕ) (before after : List ℕ) → Rearranged before after → below limit after ≡ below limit before
+still_below limit before after rearranged = elim rearranged [
+  | inl same ↦ ap (below limit) same
+  | inr (one, other, x, y, at_one, at_other, is) ↦
+    ap (below limit) is ∙ below_same limit (swap_moves before one other at_one at_other)
+]
+
+pub same_satisfied : (assignment : ℕ → Bool) (before after : List ℕ)
+    → Rearranged before after
+    → satisfies_clause assignment after ≡ satisfies_clause assignment before
+same_satisfied assignment before after rearranged = elim rearranged [
+  | inl same ↦ ap (satisfies_clause assignment) same
+  | inr (one, other, x, y, at_one, at_other, is) ↦
+    ap (satisfies_clause assignment) is ∙ swapped assignment before one other x y at_one at_other
+]
+
+pub same_length : (before after : List ℕ) → Rearranged before after → length after ≡ length before
+same_length before after rearranged = elim rearranged [
+  | inl same ↦ ap length same
+  | inr (one, other, x, y, _, _, is) ↦
+    ap length is ∙ length-set (set before one y) other x ∙ length-set before one y
+]
+
+-- ---- One clause changes
+
+-- The same clauses start at the same places. Their literals may be in another order, and the second word of the one
+-- at this place may be another.
+abbrev pub Alike : (before : List ℕ) (at : ℕ) (after : List ℕ) → Type 0
+Alike before at after =
+    (length after ≡ length before)
+    × ((i : ℕ) → mark ≤ word before i
+      → (mark ≤ word after i) × Rearranged (literals_at before i) (literals_at after i))
+    × ((i : ℕ) → mark ≤ word after i → mark ≤ word before i)
+    × ((i : ℕ) → mark ≤ word before i → at ≢ i → word after (i + 1) ≡ word before (i + 1))
+
+-- For every assignment, the two memories say the same. The literals stay below any limit.
+abbrev pub Same : (before : List ℕ) (at : ℕ) (after : List ℕ) → Type 0
+Same before at after =
+    Shaped after
+    × ((assignment : ℕ → Bool) → Satisfied assignment before → Satisfied assignment after)
+    × ((assignment : ℕ → Bool) → Satisfied assignment after → Satisfied assignment before)
+    × ((limit : ℕ) → Everywhere (below limit) before → Everywhere (below limit) after)
+    × Alike before at after
+
+rewritten : (before after : List ℕ) (at : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → length after ≡ length before
+    → ((i : ℕ) → Outside before at i → word after i ≡ word before i)
+    → ((i : ℕ) → at < i → i < end_of before at → word after i < mark)
+    → (Shaped after → Rearranged (literals_at before at) (literals_at after at))
+    → Same before at after
+unfolding Shaped Everywhere
+rewritten before after at shaped marked length_same same small swaps =
+    (shaped_after,
+      λ assignment holds i starts.
+        same_satisfied assignment (literals_at before i) (literals_at after i) (moved i (was i starts))
+        ∙ holds i (was i starts),
+      λ assignment holds i starts.
+        sym (same_satisfied assignment (literals_at before i) (literals_at after i) (moved i starts))
+        ∙ holds i (still i starts),
+      λ limit holds i starts.
+        still_below limit (literals_at before i) (literals_at after i) (moved i (was i starts))
+        ∙ holds i (was i starts),
+      (length_same, λ i starts. (still i starts, moved i starts), was, λ i starts differs.
+        same (i + 1) (apart before at i shaped marked starts differs (i + 1) omega omega)))
+  where
+    outside : (i : ℕ) → mark ≤ word after i → Outside before at i
+    outside i starts = elim (below_or at i) [
+      | inr below ↦ inl below
+      | inl above ↦ elim (below_or i (end_of before at)) [
+        | inr past ↦ inr past
+        | inl within ↦ let never = small i above within in absurd (omega only (never, starts))
+      ]
+    ]
+    was : (i : ℕ) → mark ≤ word after i → mark ≤ word before i
+    was i starts = let is = same i (outside i starts) in omega only (is, starts)
+    still : (i : ℕ) → mark ≤ word before i → mark ≤ word after i
+    still i starts = let is = same i (marked_outside before at i shaped marked starts) in omega only (is, starts)
+    shaped_after : Shaped after
+    shaped_after i starts =
+      let is = same i (outside i starts) in
+      let (ends, only_start) = shaped i (was i starts) in
+      (omega only (is, ends, length_same), λ later above within.
+        let within_before : later < end_of before i = omega only (is, within) in
+        elim (same_or_not at i) [
+          | inl here ↦
+            let same_end : end_of before i ≡ end_of before at = ap (end_of before) (sym here) in
+            small later (omega only (here, above)) (omega only (same_end, within_before))
+          | inr differs ↦
+            let same_later = same later (apart before at i shaped marked (was i starts) differs later
+              (omega only above) within_before) in
+            let below = only_start later above within_before in
+            omega only (same_later, below)
+        ])
+    literals : (i : ℕ) → mark ≤ word before i → at ≢ i → literals_at before i ≡ literals_at after i
+    literals i starts differs =
+      literals_same before after i shaped shaped_after starts
+        (sym (same i (marked_outside before at i shaped marked starts)))
+        λ later above within.
+          sym (same later (apart before at i shaped marked starts differs later (omega only above) within))
+    moved : (i : ℕ) → mark ≤ word before i → Rearranged (literals_at before i) (literals_at after i)
+    moved i starts = elim (same_or_not at i) [
+      | inl here ↦ subst (λ it. Rearranged (literals_at before it) (literals_at after it)) here (swaps shaped_after)
+      | inr differs ↦ inl (sym (literals i starts differs))
+    ]
+
+-- The second word of a clause is only for the search.
+pub noted : (before : List ℕ) (at value : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → value < mark
+    → Same before at (set before (at + 1) value)
+unfolding Shaped
+noted before at value shaped marked small =
+    rewritten before after at shaped marked (length-set before (at + 1) value)
+      (λ i outside. word_set before (at + 1) i value (differs i outside))
+      (λ i above within. elim (same_or_not (at + 1) i) [
+        | inl here ↦
+          let is : word after i ≡ value =
+            ap (word after) (sym here) ∙ get_or-set_same before (at + 1) value 0 (omega only (ends, here, within)) in
+          omega only (is, small)
+        | inr other ↦
+          let is = word_set before (at + 1) i value other in
+          let below = (shaped at marked).1 i above within in
+          omega only (is, below)
+      ])
+      (λ shaped_after.
+        let still : word after at ≡ word before at = word_set before (at + 1) at value (λ never. omega only never) in
+        inl (sym (literals_same before after at shaped shaped_after marked (sym still)
+          λ later above _. sym (word_set before (at + 1) later value (λ same. omega only (same, above))))))
+  where
+    after : List ℕ
+    after = set before (at + 1) value
+    ends : end_of before at ≤ length before
+    ends = (shaped at marked).0
+    differs : (i : ℕ) → Outside before at i → at + 1 ≢ i
+    differs i outside same = elim outside [
+      | inl below ↦ omega only (same, below)
+      | inr past ↦ omega only (same, past)
+    ]
+
+pub removed : (before : List ℕ) (at value : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → value < mark
+    → Shaped (set before at value)
+      × ((test : List ℕ → Bool) → Everywhere test before → Everywhere test (set before at value))
+unfolding Shaped Everywhere
+removed before at value shaped marked small =
+    (shaped_after, λ test holds i starts.
+      let (differs, same) = other i starts in
+      let starts_before : mark ≤ word before i = omega only (same, starts) in
+      let literals = literals_same before after i shaped shaped_after starts_before (sym same) λ later above within.
+        sym (word_set before at later value λ here.
+          let never = (shaped i starts_before).1 at (omega only (here, above)) (omega only (here, within)) in
+          omega only (never, marked)) in
+      ap test (sym literals) ∙ holds i starts_before)
+  where
+    after : List ℕ
+    after = set before at value
+    ends : end_of before at ≤ length before
+    ends = (shaped at marked).0
+    cleared : word after at ≡ value
+    cleared = get_or-set_same before at value 0 (omega only ends)
+    other : (i : ℕ) → mark ≤ word after i → (at ≢ i) × (word after i ≡ word before i)
+    other i starts = elim (same_or_not at i) [
+      | inl here ↦ let is : word after i ≡ value = ap (word after) (sym here) ∙ cleared in
+        absurd (omega only (is, small, starts))
+      | inr differs ↦ (differs, word_set before at i value differs)
+    ]
+    shaped_after : Shaped after
+    shaped_after i starts =
+      let (_, same) = other i starts in
+      let (within_all, only_start) = shaped i (omega only (same, starts)) in
+      (omega only (same, within_all, length-set before at value), λ later above within.
+        elim (same_or_not at later) [
+          | inl here ↦ let is : word after later ≡ value = ap (word after) (sym here) ∙ cleared in
+            omega only (is, small)
+          | inr differs ↦
+            let is = word_set before at later value differs in
+            let below = only_start later above (omega only (same, within)) in
+            omega only (is, below)
+        ])
+
+small_word : (clause : List ℕ) (at : ℕ) → Small clause → word clause at < mark
+small_word clause at small = elim (below_or at (length clause)) [
+  | inl within ↦ small at (word clause at) (word_at clause at within)
+  | inr past ↦ let is = get_or-eq_default clause 0 past in omega only is
+]
+
+pub added : (before clause : List ℕ) (first second : ℕ)
+    → first ≡ mark + length clause
+    → second < mark
+    → Small clause
+    → Added before clause (before ++ first ∷ second ∷ clause)
+unfolding Shaped Everywhere
+added before clause first second is_first second_small small shaped =
+    (shaped_after, λ test holds new i starts. elim (which i starts) [
+      | inl (within, starts_before) ↦
+        ap test (sym (literals_same before after i shaped shaped_after starts_before
+          (sym (old i within)) λ later above below.
+            sym (old later (omega only (below, (shaped i starts_before).0)))))
+        ∙ holds i starts_before
+      | inr here ↦ ap test (ap (literals_at after) here ∙ literals) ∙ new
+    ])
+  where
+    block : List ℕ
+    block = first ∷ second ∷ clause
+    after : List ℕ
+    after = before ++ block
+    count : ℕ
+    count = length before
+    total : length after ≡ count + (length clause + 2)
+    total = omega only (length-append before block)
+    old : (i : ℕ) → i < count → word after i ≡ word before i
+    old i within = get_or-append before block 0 i within
+    next : (i : ℕ) → word after (count + i) ≡ word block i
+    next i =
+      let cancel : count + i - count ≡ i = omega only in
+      get_or-append_right before block 0 (count + i) (omega only) ∙ ap (word block) cancel
+    here_is : word after count ≡ first
+    here_is = let none : count ≡ count + 0 = omega only in ap (word after) none ∙ next 0
+    rest_small : (i : ℕ) → count < i → word after i < mark
+    rest_small i above = elim (below_or (count + 1) i) [
+      | inr low ↦
+        let only : i ≡ count + 1 = omega only (low, above) in
+        let is : word after i ≡ second = ap (word after) only ∙ next 1 in
+        omega only (is, second_small)
+      | inl high ↦
+        let place = i - (count + 2) in
+        let only : i ≡ count + suc (suc place) = omega only high in
+        let is : word after i ≡ word clause place = ap (word after) only ∙ next (suc (suc place)) in
+        omega only (is, small_word clause place small)
+    ]
+    which : (i : ℕ) → mark ≤ word after i → ((i < count) × (mark ≤ word before i)) ⊎ (i ≡ count)
+    which i starts = elim (below_or i count) [
+      | inl within ↦ inl (within, omega only (old i within, starts))
+      | inr past ↦ elim (below_or count i) [
+        | inl above ↦ absurd (omega only (rest_small i above, starts))
+        | inr below ↦ inr (omega only (past, below))
+      ]
+    ]
+    shaped_after : Shaped after
+    shaped_after i starts = elim (which i starts) [
+      | inl (within, starts_before) ↦
+        let (ends, only_start) = shaped i starts_before in
+        let same = old i within in
+        (omega only (same, ends, total), λ later above below.
+          let is = old later (omega only (same, below, ends)) in
+          omega only (is, only_start later above (omega only (same, below))))
+      | inr here ↦
+        let is : word after i ≡ first = ap (word after) here ∙ here_is in
+        (omega only (is, is_first, here, total), λ later above _. rest_small later (omega only (above, here)))
+    ]
+    literals : literals_at after count ≡ clause
+    literals =
+      let starts : mark ≤ word after count = omega only (here_is, is_first) in
+      let size : word after count - mark ≡ length clause = omega only (here_is, is_first) in
+      let same_length : length (literals_at after count) ≡ length clause =
+        literals_length after count shaped_after starts ∙ size in
+      ext_get_or 0 (literals_at after count) clause same_length λ place below.
+        let position : count + 2 + place ≡ count + suc (suc place) = omega only in
+        literal_is after count place (omega only (below, same_length, size))
+        ∙ ap (word after) position
+        ∙ next (suc (suc place))
+
+pub passes_at : (test : List ℕ → Bool) (memory : List ℕ) (at : ℕ) (clause : List ℕ)
+    → ClauseAt memory at clause
+    → Everywhere test memory
+    → test clause ≡ true
+unfolding Everywhere
+passes_at test _ at _ (marked, is) holds = ap test is ∙ holds at marked
+
+still_small : (before after : List ℕ) → Rearranged before after → Small before → Small after
+still_small before after rearranged small at literal found = elim rearranged [
+  | inl same ↦ small at literal (ap (λ it. get_elem? it at) (sym same) ∙ found)
+  | inr (one, other, x, y, at_one, at_other, is) ↦
+    elim (at_set (set before one y) other at x (ap (λ it. get_elem? it at) (sym is) ∙ found)) [
+      | inl (_, new) ↦ omega only (new, small one x at_one)
+      | inr (_, found_one) ↦ elim (at_set before one at y found_one) [
+        | inl (_, new) ↦ omega only (new, small other y at_other)
+        | inr (_, found_before) ↦ small at literal found_before
+      ]
+    ]
+]
+
+pub literals_small : (memory clause : List ℕ) (at : ℕ) → Shaped memory → ClauseAt memory at clause → Small clause
+unfolding Shaped
+literals_small memory clause at shaped (marked, is) place literal found =
+    let within : place < length clause = at_bound clause place found in
+    let size = ap length is ∙ literals_length memory at shaped marked in
+    let below : place < word memory at - mark = omega only (within, size) in
+    let value : literal ≡ word memory (at + 2 + place) =
+      sym (word_is clause place found) ∙ ap (λ it. word it place) is ∙ literal_is memory at place below in
+    let small = (shaped at marked).1 (at + 2 + place) (omega only) (omega only below) in
+    omega only (value, small)
+
+-- The clause at a place was rearranged, and maybe the word before its literals was changed.
+pub rearranged : (before after clause : List ℕ) (at : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → Rearranged (literals_at before at) clause
+    → length after ≡ length before
+    → ((i : ℕ) → Outside before at i → word after i ≡ word before i)
+    → word after (at + 1) < mark
+    → ((place : ℕ) → place < length clause → word after (at + 2 + place) ≡ word clause place)
+    → Same before at after
+rearranged before after clause at shaped marked swaps length_same same second_small within_is =
+    rewritten before after at shaped marked length_same same
+      (λ i above within. elim (below_or (at + 1) i) [
+        | inr low ↦
+          let only : i ≡ at + 1 = omega only (above, low) in
+          let is : word after i ≡ word after (at + 1) = ap (word after) only in
+          omega only (is, second_small)
+        | inl high ↦
+          let place = i - (at + 2) in
+          let only : i ≡ at + 2 + place = omega only high in
+          let is : word after i ≡ word clause place =
+            ap (word after) only ∙ within_is place (omega only (size, within, high)) in
+          let small = small_word clause place (still_small (literals_at before at) clause swaps
+            (literals_small before (literals_at before at) at shaped (marked, refl))) in
+          omega only (is, small)
+      ])
+      (λ shaped_after.
+        let still : word after at ≡ word before at = same at (inl omega) in
+        let starts : mark ≤ word after at = omega only (still, marked) in
+        let size_after : length (literals_at after at) ≡ length clause =
+          omega only (literals_length after at shaped_after starts, still, size) in
+        let literals : literals_at after at ≡ clause =
+          ext_get_or 0 (literals_at after at) clause size_after λ place below.
+            literal_is after at place (omega only (below, size_after, size, still))
+            ∙ within_is place (omega only (below, size_after)) in
+        subst (Rearranged (literals_at before at)) (sym literals) swaps)
+  where
+    size : length clause ≡ word before at - mark
+    size = same_length (literals_at before at) clause swaps ∙ literals_length before at shaped marked
+
+-- What a write to a part of a list gives.
+spliced : (before part : List ℕ) (start end : ℕ)
+    → start ≤ end
+    → end ≤ length before
+    → length part ≡ end - start
+    → let after = (take start (take end before) ++ part) ++ drop end before in
+      (length after ≡ length before)
+      × ((i : ℕ) → (i < start) ⊎ (end ≤ i) → word after i ≡ word before i)
+      × ((place : ℕ) → place < length part → word after (start + place) ≡ word part place)
+spliced before part start end ordered fits size =
+    (omega only (front_length, both_length, rest_length, all_length, size, ordered, fits),
+      λ i outside. elim outside [
+        | inl low ↦
+          get_or-append both rest 0 i (omega only (low, front_length, both_length))
+          ∙ get_or-append front part 0 i (omega only (low, front_length))
+          ∙ get_or-take start (take end before) i 0 low
+          ∙ get_or-take end before i 0 (omega only (low, ordered))
+        | inr high ↦
+          let position : end + (i - length both) ≡ i = omega only (high, front_length, both_length, size, ordered) in
+          get_or-append_right both rest 0 i (omega only (high, front_length, both_length, size, ordered))
+          ∙ get_or-drop end before (i - length both) 0
+          ∙ ap (word before) position
+      ],
+      λ place below.
+        let position : start + place - length front ≡ place = omega only front_length in
+        get_or-append both rest 0 (start + place) (omega only (below, front_length, both_length))
+        ∙ get_or-append_right front part 0 (start + place) (omega only front_length)
+        ∙ ap (word part) position)
+  where
+    front : List ℕ
+    front = take start (take end before)
+    both : List ℕ
+    both = front ++ part
+    rest : List ℕ
+    rest = drop end before
+    front_length : length front ≡ start
+    front_length = omega only (length-take start (take end before), length-take_of_le end before fits, ordered)
+    both_length : length both ≡ length front + length part
+    both_length = length-append front part
+    rest_length : length rest ≡ length before - end
+    rest_length = length-drop end before
+    all_length : length (both ++ rest) ≡ length both + length rest
+    all_length = length-append both rest
+
+-- ---- What the loans of a clause's words give back
+
+pub part_is : (before : List ℕ) (at : ℕ) → drop (at + 2) (take (end_of before at) before) ≡ literals_at before at
+part_is before at =
+    let size : end_of before at - (at + 2) ≡ word before at - mark = omega in
+    drop-take (at + 2) (end_of before at) before ∙ ap (λ it. take it (drop (at + 2) before)) size
+
+-- What a loan of a clause's literals has.
+pub borrowed : (memory : List ℕ) (at start end value : ℕ)
+    → get_elem? memory at ≡ Some value
+    → mark ≤ value
+    → start ≡ at + 2
+    → end ≡ at + 2 + (value - mark)
+    → drop start (take end memory) ≡ literals_at memory at
+borrowed memory at start end value found marked is_start is_end =
+    let last : end ≡ end_of memory at = omega only (is_end, word_is memory at found) in
+    ap (λ it. drop it (take end memory)) is_start ∙ ap (λ it. drop (at + 2) (take it memory)) last ∙ part_is memory at
+
+within_either : (before : List ℕ) (at start end i : ℕ)
+    → at < start
+    → end ≡ end_of before at
+    → Outside before at i
+    → (i < start) ⊎ (end ≤ i)
+within_either _ _ _ _ _ above is_end outside = elim outside [
+  | inl low ↦ inl (omega only (low, above))
+  | inr high ↦ inr (omega only (high, is_end))
+]
+
+-- For `Kernel::swap`, which borrows the literals.
+pub literals_swapped : (before clause : List ℕ) (at start end : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → start ≡ at + 2
+    → end ≡ end_of before at
+    → Rearranged (drop start (take end before)) clause
+    → let after = (take start (take end before) ++ clause) ++ drop end before in
+      Same before at after × (word after (at + 1) ≡ word before (at + 1))
+unfolding Shaped
+literals_swapped before clause at start end shaped marked is_start is_end swaps =
+    let (ends, small) = shaped at marked in
+    let clause_is : drop start (take end before) ≡ literals_at before at =
+      ap (λ it. drop it (take end before)) is_start ∙ ap (λ it. drop (at + 2) (take it before)) is_end
+      ∙ part_is before at in
+    let moved : Rearranged (literals_at before at) clause = subst (λ it. Rearranged it clause) clause_is swaps in
+    let size : length clause ≡ word before at - mark =
+      same_length (literals_at before at) clause moved ∙ literals_length before at shaped marked in
+    let (length_same, outside_same, within) = spliced before clause start end (omega only (is_start, is_end))
+      (omega only (is_end, ends)) (omega only (size, is_start, is_end)) in
+    let after = (take start (take end before) ++ clause) ++ drop end before in
+    let second_is : word after (at + 1) ≡ word before (at + 1) =
+      outside_same (at + 1) (inl (omega only is_start)) in
+    (rearranged before after clause at shaped marked moved length_same
+      (λ i outside. outside_same i (within_either before at start end i (omega only is_start) is_end outside))
+      (omega only (second_is, small (at + 1) omega omega))
+      (λ place below.
+        let position : at + 2 + place ≡ start + place = omega only is_start in
+        ap (word after) position ∙ within place below), second_is)
+
+first_set : (list : List ℕ) (value : ℕ) → 0 < length list → set (take 1 list) 0 value ≡ [ value ]
+first_set [] _ never = absurd (omega only never)
+first_set (_ ∷ _) _ _ = refl
+
+pub second_word_small : (memory : List ℕ) (at : ℕ) → Shaped memory → mark ≤ word memory at → word memory (at + 1) < mark
+unfolding Shaped
+second_word_small memory at shaped marked = (shaped at marked).1 (at + 1) omega omega
+
+-- What the loan starts with is the second word.
+pub second_is_word : (before : List ℕ) (at start end second : ℕ)
+    → start ≡ at + 1
+    → end ≡ end_of before at
+    → get_elem? (take 1 (drop start (take end before))) 0 ≡ Some second
+    → second ≡ word before (at + 1)
+second_is_word before at start end second is_start is_end found =
+    let position : start + 0 ≡ at + 1 = omega only is_start in
+    sym (word_is (take 1 (drop start (take end before))) 0 found)
+    ∙ get_or-take 1 (drop start (take end before)) 0 0 omega
+    ∙ get_or-drop start (take end before) 0 0
+    ∙ get_or-take end before (start + 0) 0 (omega only (is_start, is_end))
+    ∙ ap (word before) position
+
+pub second_small : (before : List ℕ) (at start end second : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → start ≡ at + 1
+    → end ≡ end_of before at
+    → get_elem? (take 1 (drop start (take end before))) 0 ≡ Some second
+    → second < mark
+unfolding Shaped
+second_small before at start end second shaped marked is_start is_end found =
+    let small = (shaped at marked).1 (at + 1) omega omega in
+    let is = second_is_word before at start end second is_start is_end found in
+    omega only (is, small)
+
+-- For `Kernel::watch`, which borrows the second word too.
+pub literals_watched : (before clause : List ℕ) (at start end second : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → start ≡ at + 1
+    → end ≡ end_of before at
+    → second < mark
+    → Rearranged (drop 1 (drop start (take end before))) clause
+    → let front = set (take 1 (drop start (take end before))) 0 second in
+      let after = (take start (take end before) ++ (front ++ clause)) ++ drop end before in
+      Same before at after × (word after (at + 1) ≡ second)
+unfolding Shaped
+literals_watched before clause at start end second shaped marked is_start is_end small swaps =
+    let ends = (shaped at marked).0 in
+    let borrowed = drop start (take end before) in
+    let borrowed_length : 0 < length borrowed =
+      omega only (length-drop start (take end before), length-take_of_le end before (omega only (is_end, ends)),
+        is_start, is_end) in
+    let next : start + 1 ≡ at + 2 = omega only is_start in
+    let clause_is : drop 1 borrowed ≡ literals_at before at =
+      drop-drop 1 start (take end before) ∙ ap (λ it. drop it (take end before)) next
+      ∙ ap (λ it. drop (at + 2) (take it before)) is_end ∙ part_is before at in
+    let moved : Rearranged (literals_at before at) clause = subst (λ it. Rearranged it clause) clause_is swaps in
+    let size : length clause ≡ word before at - mark =
+      same_length (literals_at before at) clause moved ∙ literals_length before at shaped marked in
+    let part = second ∷ clause in
+    let after = (take start (take end before) ++ part) ++ drop end before in
+    let (length_same, outside_same, within) = spliced before part start end (omega only (is_start, is_end))
+      (omega only (is_end, ends)) (omega only (size, is_start, is_end)) in
+    let second_is : word after (at + 1) ≡ second =
+      let position : at + 1 ≡ start + 0 = omega only is_start in ap (word after) position ∙ within 0 omega in
+    let same : Same before at after =
+      rearranged before after clause at shaped marked moved length_same
+        (λ i outside. outside_same i (within_either before at start end i (omega only is_start) is_end outside))
+        (omega only (second_is, small))
+        (λ place below.
+          let position : at + 2 + place ≡ start + suc place = omega only is_start in
+          ap (word after) position ∙ within (suc place) (omega only below)) in
+    subst (λ front.
+        let after = (take start (take end before) ++ (front ++ clause)) ++ drop end before in
+        Same before at after × (word after (at + 1) ≡ second))
+      (sym (first_set borrowed second borrowed_length)) (same, second_is)
+
+-- ---- Copying clauses
+
+-- What `Kernel::new` has copied so far, and which clauses are left.
+abbrev pub Copies : (original : List (List ℕ)) (memory : List ℕ) (left : List (List ℕ)) → Type 0
+Copies original memory left =
+    Shaped memory
+    × ((assignment : ℕ → Bool) → satisfies assignment original ≡ true
+      → Satisfied assignment memory × (satisfies assignment left ≡ true))
+
+nothing_marked : (at : ℕ) → mark ≤ word [] at → ⊥
+nothing_marked zero starts = omega only starts
+nothing_marked (suc _) starts = omega only starts
+
+pub shaped_first : Shaped []
+unfolding Shaped
+shaped_first at starts = absurd (nothing_marked at starts)
+
+pub everywhere_first : (test : List ℕ → Bool) → Everywhere test []
+unfolding Everywhere
+everywhere_first _ at starts = absurd (nothing_marked at starts)
+
+pub copies_first : (original : List (List ℕ)) → Copies original [] original
+copies_first _ = (shaped_first, λ assignment holds. (everywhere_first (satisfies_clause assignment), holds))
+
+pub copies_one : (original : List (List ℕ)) (memory clause after : List ℕ) (left : List (List ℕ))
+    → Copies original memory (clause ∷ left)
+    → Added memory clause after
+    → Copies original after left
+copies_one original memory clause after left (shaped, holds) adds =
+    ((adds shaped).0, λ assignment all.
+      let (before, rest) = holds assignment all in
+      let both : (satisfies_clause assignment clause ≡ true) × (satisfies assignment left ≡ true) = grind_qf only rest in
+      ((adds shaped).1 (satisfies_clause assignment) before both.0, both.1))
+
+-- What `Kernel::compact` has copied so far.
+abbrev pub Carries : (before after : List ℕ) → Type 0
+Carries before after =
+    Shaped after × ((test : List ℕ → Bool) → Everywhere test before → Everywhere test after)
+
+pub carries_first : (before : List ℕ) → Carries before []
+carries_first _ = (shaped_first, λ test _. everywhere_first test)
+
+pub carries_one : (before memory clause after : List ℕ) (at : ℕ)
+    → ClauseAt before at clause
+    → Carries before memory
+    → Added memory clause after
+    → Carries before after
+carries_one before _ clause _ at lies (shaped, carries) adds =
+    let (shaped_after, more) = adds shaped in
+    (shaped_after, λ test holds. more test (carries test holds) (passes_at test before at clause lies holds))
+
+-- ---- Literals below a limit
+
+both_true : (one other : Bool) → (one && other) ≡ true → (one ≡ true) × (other ≡ true)
+both_true true _ holds = (refl, holds)
+both_true false _ never = absurd (grind only never)
+
+pub below_first : (limit literal : ℕ) (rest : List ℕ)
+    → below limit (literal ∷ rest) ≡ true → (literal < limit) × (below limit rest ≡ true)
+below_first limit literal rest holds =
+    let (first, later) = both_true (ltb literal limit) (below limit rest) holds in (grind only first, later)
+
+pub below_is : (limit : ℕ) (clause : List ℕ) (at literal : ℕ)
+    → below limit clause ≡ true
+    → get_elem? clause at ≡ Some literal
+    → literal < limit
+below_is _ [] _ _ _ found = absurd (grind only found)
+below_is limit (first ∷ rest) zero literal holds found =
+    let same : first ≡ literal = cc in
+    omega only (same, (below_first limit first rest holds).0)
+below_is limit (first ∷ rest) (suc at) literal holds found =
+    below_is limit rest at literal (below_first limit first rest holds).1 found
+
+pub below_append : (limit : ℕ) (one other : List ℕ)
+    → below limit (one ++ other) ≡ (below limit one && below limit other)
+below_append _ [] _ = refl
+below_append limit (literal ∷ rest) other = grind_qf (below_append limit rest other)
+
+pub below_more : (limit more : ℕ) (clause : List ℕ)
+    → limit ≤ more → below limit clause ≡ true → below more clause ≡ true
+below_more _ _ [] _ _ = refl
+below_more limit more (literal ∷ rest) within holds =
+    let (first, later) = below_first limit literal rest holds in
+    let small : ltb literal more ≡ true = grind only (first, within) in
+    grind only (small, below_more limit more rest within later)
+
+pub everywhere_more : (limit more : ℕ) (memory : List ℕ)
+    → limit ≤ more → Everywhere (below limit) memory → Everywhere (below more) memory
+unfolding Everywhere
+everywhere_more limit more memory within holds at starts =
+    below_more limit more (literals_at memory at) within (holds at starts)

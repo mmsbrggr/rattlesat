@@ -1,0 +1,113 @@
+//! Decides whether a formula has a model.
+
+#![targets("x86_64-linux")]
+#![total]
+
+mod clauses;
+mod congruence;
+mod eliminate;
+pub mod exchange;
+mod factor;
+mod graph;
+mod leaders;
+mod occurrences;
+mod parity;
+mod partition;
+mod probe;
+mod restarts;
+pub mod search;
+mod simplify;
+mod subsume;
+mod substitute;
+mod symmetry;
+mod vivify;
+pub mod worker;
+
+use engine::{Engine, Parts};
+use kernel::{Full, Kernel};
+use search::{Progress, Search, spare_places};
+use worker::search_together;
+
+ghost { from Rattle.formula.specs use InRange, Unsatisfiable as HasNoModel, given_by, satisfies };
+ghost { from Rattle.solver.types use Full, Satisfiable, Unsatisfiable };
+
+#[derive(Drop)]
+pub enum Answer {
+    /// The value of each variable.
+    Satisfiable(Vec<bool>),
+    Unsatisfiable,
+    /// The memory for clauses is full, and this one didn't fit.
+    Full(Full),
+}
+
+/// What several searches found on a simplified formula.
+#[derive(Drop)]
+pub enum Found {
+    /// The value of each variable.
+    Model(Vec<bool>),
+    Refuted,
+    /// The memory for clauses is full, and this one didn't fit.
+    OutOfRoom(Full),
+}
+
+/// How many threads to use, and how much work one of them does first. Easy formulas don't need the others, and what
+/// it simplifies is simplified for all.
+#[derive(Clone, Copy)]
+pub struct Plan {
+    pub threads: u32,
+    pub alone: u64,
+}
+
+const ALONE: u64 = 20_000_000;
+
+impl Plan {
+    pub fn new(threads: u32) -> Plan {
+        Plan { threads, alone: if threads > 1 { ALONE } else { u64::MAX } }
+    }
+}
+
+/// How many conflicts and decisions there are between two looks at the work.
+const STEPS: u64 = 1000;
+
+/// Always ends with an answer: a model, or that there is none. It only gives up when the memory for clauses is full,
+/// which is 8 GB, and then it hands it out with the clause that didn't fit.
+pub fn solve(variables: u32, clauses: &[Vec<u32>], plan: Plan) -> Answer
+    requires { variables ≤ 2 ^ 30 }
+    requires in_range { InRange variables clauses.now }
+    ensures {
+        elim result [
+          | Satisfiable values ↦ (length values ≡ variables) × (satisfies (given_by values) clauses.now ≡ true)
+          | Unsatisfiable ↦ HasNoModel clauses.now
+          | Full full ↦ 2 ^ 31 ≤ length full.memory + 2 + length full.clause
+        ]
+    }
+    total_if { 2 < this-call.lock_limit }
+{
+    let kernel = match Kernel::new(variables, clauses, clauses.len()) {
+        Ok(kernel) => kernel,
+        Err(full) => return Answer::Full(full),
+    };
+    let mut search = Search::new(variables);
+    let Some(mut engine) = Engine::new(kernel, Parts::new(variables)) else {
+        return Answer::Unsatisfiable;
+    };
+    'alone: while search.counts.work < plan.alone {
+        match search.advance(engine, STEPS) {
+            Progress::Model(values) => return Answer::Satisfiable(values),
+            Progress::Refuted => return Answer::Unsatisfiable,
+            Progress::OutOfRoom(full) => return Answer::Full(full),
+            Progress::Paused(next) => engine = next,
+        }
+    }
+    let (kernel, parts) = engine.open();
+    let places = spare_places(&kernel);
+    let poured = kernel.pour(&places);
+    match search_together(&search, &parts, poured.variables, poured.clauses, poured.required, &poured.notes, plan.threads) {
+        Found::Model(mut values) => {
+            poured.removed.rebuild(&mut values);
+            Answer::Satisfiable(values)
+        }
+        Found::Refuted => Answer::Unsatisfiable,
+        Found::OutOfRoom(full) => Answer::Full(full),
+    }
+}

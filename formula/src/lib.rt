@@ -1,0 +1,40 @@
+//! Formulas: what they mean, and how to check a model.
+
+#![targets("x86_64-linux")]
+
+pub mod dimacs;
+pub mod text;
+
+/// Whether the values make every clause true. Variables without a value count as false.
+#[total]
+pub fn satisfies(values: &[bool], clauses: &[Vec<u32>]) -> bool
+    ensures { result ≡ specs.satisfies (specs.given_by values.now) clauses.now }
+{
+    for clause in clauses {
+        if !satisfies_clause(values, clause) {
+            return false;
+        }
+    }
+    true
+}
+
+#[total]
+pub fn satisfies_clause(values: &[bool], clause: &[u32]) -> bool
+    ensures { result ≡ specs.satisfies_clause (specs.given_by values.now) clause.now }
+{
+    for &literal in clause {
+        if is_true(values, literal) {
+            return true;
+        }
+    }
+    false
+}
+
+#[total]
+fn is_true(values: &[bool], literal: u32) -> bool
+    ensures { result ≡ specs.is_true (specs.given_by values.now) literal }
+{
+    let variable = (literal / 2) as usize;
+    let value = if variable < values.len() { values[variable] } else { false };
+    if literal % 2 == 0 { value } else { !value }
+}

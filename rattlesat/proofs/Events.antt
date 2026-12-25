@@ -1,0 +1,124 @@
+-- What the calls so far say, after one more read or some writes.
+
+from Rattle.formula.specs.Dimacs use Formula, parse
+from Rattle.rattlesat.specs use Answering, Answers, HasRead, IsRefused, Refusing, is_input, refusal
+from Rattle.std.specs.Lemmas.Io use
+    all_and_one_more, count_is, is_a_read, is_a_write, read_adds_input, take-drop, write_adds_output
+from Rattle.std.specs.System.Io use
+    Exchange, Reads, StartsWith, Writes, WritesOn, bytes_in, bytes_out, count_of, is_transfer,
+    no_write_yet, one_more_write
+from RattleGenerated.Prelude use List, Some, [], drop, pos, refl, take, true, ℕ, ◌&&◌, ◌++◌, ◌∷◌, ◌≡◌
+from RattleLanguage.Options use all
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Reading
+
+-- No read has failed, and these are the bytes.
+abbrev pub Reading : (calls : List Exchange) (input : List ℕ) → Type 0
+Reading calls input = (all is_input calls ≡ true) × (bytes_in 0 calls ≡ input)
+
+pub are_reads : (calls : List Exchange)
+    → all is_input calls ≡ true
+    → all (is_transfer "read" 0) calls ≡ true
+are_reads [] _ = refl
+are_reads (call ∷ calls) are = grind_qf (are_reads calls)
+
+mod _ {size : ℕ} {before after : List Exchange} (it : Reads 0 size before after) where
+  pub still_reads : all is_input before ≡ true → all (is_transfer "read" 0) after ≡ true
+  still_reads are =
+      ap (all (is_transfer "read" 0)) (sym it.is_next)
+      ∙ all_and_one_more (is_transfer "read" 0) before it.call (is_a_read it)
+      ∙ are_reads before are
+
+  pub read_more : {input buffer : List ℕ} (count : ℕ)
+      → Reading before input
+      → StartsWith buffer it.call
+      → it.call.result ≡ pos count
+      → Reading after (input ++ take count buffer)
+  read_more {input} {buffer} count (are, is) starts answered =
+      let gave : is_input it.call ≡ true = rw (is_a_read it, answered) refl in
+      (ap (all is_input) (sym it.is_next) ∙ all_and_one_more is_input before it.call gave ∙ are,
+        read_adds_input it
+          ∙ ap (◌++ _) is
+          ∙ ap (input ++◌) (sym starts ∙ ap (λ n. take n buffer) (count_is it.call count answered)))
+
+  pub read_all : {input buffer : List ℕ}
+      → Reading before input
+      → StartsWith buffer it.call
+      → it.call.result ≡ pos 0
+      → HasRead after × (bytes_in 0 after ≡ input)
+  read_all {input} so_far starts answered =
+      let (are, is) = read_more 0 so_far starts answered in
+      ((are, before, it.call, it.is_next, answered), is ∙ append-nil input)
+
+-- ---- Writing
+
+abbrev pub HasWritten : (file : ℕ) (text left : List ℕ) (writes : List Exchange) → Type 0
+HasWritten file text left writes =
+    (all (is_transfer "write" file) writes ≡ true) × (bytes_out file writes ++ left ≡ text)
+
+write_more : {file : ℕ} {text left : List ℕ} {middle after : List Exchange} (writes : List Exchange)
+    → HasWritten file text left writes
+    → (it : Writes file left middle after)
+    → HasWritten file text (drop (count_of it.call) left) (writes ++ [ it.call ])
+write_more {file} {left = left} writes (only, all_there) it =
+    let alone : Writes file left writes (writes ++ [ it.call ]) = record {
+      call = it.call;
+      is_next = refl;
+      name = it.name;
+      arguments = it.arguments;
+      not_empty = it.not_empty;
+      sent = it.sent;
+      at_most = it.at_most;
+    } in
+    (all_and_one_more (is_transfer "write" file) writes it.call (is_a_write it) ∙ only,
+      ap (◌++ drop (count_of it.call) left) (write_adds_output alone)
+        ∙ append_assoc (bytes_out file writes) _ _
+        ∙ ap (bytes_out file writes ++◌) (take-drop (count_of it.call) left)
+        ∙ all_there)
+
+pub writes_since : {file : ℕ} {text : List ℕ} {before after : List Exchange} {left : List ℕ}
+    → WritesOn file text before after left
+    → (writes : List Exchange) × (before ++ writes ≡ after) × HasWritten file text left writes
+writes_since {before = before} no_write_yet = ([], append-nil before, (refl, refl))
+writes_since {before = before} (one_more_write _ _ _ earlier it) =
+    let (writes, in_order, so_far) = writes_since earlier in
+    (writes ++ [ it.call ],
+      sym (append_assoc before writes _) ∙ ap (◌++ [ it.call ]) in_order ∙ it.is_next,
+      write_more writes so_far it)
+
+pub refusing : {before after : List Exchange} {input file left : List ℕ}
+    → HasRead before × (bytes_in 0 before ≡ input)
+    → file ≡ input
+    → IsRefused file
+    → WritesOn 2 refusal before after left
+    → Refusing after left
+refusing {before} (has_read, is_input) is_file refused wrote =
+    let (writes, in_order, (only, all_there)) = writes_since wrote in
+    (before, writes, in_order, has_read, subst IsRefused (is_file ∙ sym is_input) refused, only, all_there)
+
+-- `file` is the slice of the input that was parsed, and `sent` the slice of the text that was written.
+pub answering :
+    {formula : Formula} {before after : List Exchange} {status : ℕ} {input file text sent left : List ℕ}
+    → HasRead before × (bytes_in 0 before ≡ input)
+    → file ≡ input
+    → parse file ≡ Some formula
+    → Answers formula status text
+    → sent ≡ text
+    → WritesOn 1 sent before after left
+    → Answering after status left
+answering {formula} {before} {status = status} {sent = sent} read same_input parsed right same_text wrote =
+    let (writes, in_order, (only, all_there)) = writes_since wrote in
+    record {
+      reads = before;
+      writes = writes;
+      in_order = in_order;
+      has_read = read.0;
+      only_writes = only;
+      formula = formula;
+      is_formula = ap parse (read.1 ∙ sym same_input) ∙ parsed;
+      text = sent;
+      is_right = subst (Answers formula status) (sym same_text) right;
+      written = all_there;
+    }

@@ -1,0 +1,272 @@
+//! Several searches on the same formula, each on a thread of its own. They differ in style, and tell each other
+//! the best clauses that they learn (ManySAT, Plingeling). The first answer counts.
+
+use crate::Found;
+use crate::exchange::{Batch, Common, Exchange};
+use crate::search::{Progress, Search, mode_of};
+use engine::checked::{at, put};
+use engine::notes::foreign_note;
+use engine::{Engine, Lesson, Outcome, Parts};
+use kernel::Kernel;
+use std::marker::Brand;
+use std::thread;
+
+ghost { from Rattle.engine.specs use IsFalse };
+ghost { from Rattle.kernel.specs.Back use AllBelow };
+ghost { from Rattle.solver.types use Ended, Ready };
+
+/// How many conflicts and decisions there are before a worker looks whether another one is done.
+const STEPS: u64 = 1000;
+/// The least work between two trades. Later it is this share of all work so far, so that the places suffice.
+const INTERVAL: u64 = 6_000_000;
+const SHARE: u64 = 4096;
+/// The most literals in the learned clauses that a worker tells at once.
+const ROOM: usize = 4800;
+
+/// How far a worker is with the batches: how many it wrote, and how many it read of each worker.
+#[derive(Drop)]
+struct Told {
+    written: usize,
+    read: Vec<usize>,
+}
+
+/// Goes on from the first search with this many threads. The clauses and their notes come from its kernel, and a
+/// model only has to satisfy the first `required` ones.
+pub fn search_together(
+    first: &Search,
+    parts: &Parts,
+    variables: u32,
+    clauses: Vec<Vec<u32>>,
+    required: usize,
+    notes: &[u32],
+    threads: u32,
+) -> Found
+    requires { variables ≤ 2 ^ 30 }
+    requires below { AllBelow (2 * variables) clauses }
+    requires paced { first.now.reduction ≤ 2 ^ 40 }
+    ensures { specs.IsRight variables clauses required result }
+    total_if { 2 < this-call.lock_limit }
+{
+    run_threads::<Brand>(Start { first, parts, variables, clauses: &clauses, required, notes }, threads)
+}
+
+/// What all workers start with.
+#[derive(Clone, Copy)]
+struct Start<'a> {
+    first: &'a Search,
+    parts: &'a Parts,
+    variables: u32,
+    clauses: &'a [Vec<u32>],
+    required: usize,
+    notes: &'a [u32],
+}
+
+fn run_threads<K: Common>(start: Start<'_>, threads: u32) -> Found
+    requires { specs.CanStart K-Common.clauses start }
+    ensures { specs.IsRight start.variables K-Common.clauses start.required result }
+    total_if { 2 < this-call.lock_limit }
+{
+    let exchange = Exchange::<K>::new(threads);
+    // Only another answer stops a worker. If there was none after all, one goes on without the others.
+    match run_all(start, &exchange, threads.saturating_sub(1)) {
+        Some(found) => found,
+        None => run_alone::<K>(start),
+    }
+}
+
+/// Runs the worker with this number, and all with a lower one.
+fn run_all<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Option<Found>
+    requires { specs.CanStart K-Common.clauses start }
+    ensures { specs.IsRightIfAny start.variables K-Common.clauses start.required result }
+    total_if { 2 < this-call.lock_limit }
+{
+    if worker == 0 {
+        return run(start, exchange, 0);
+    }
+    let (own, others) = thread::join(
+        ||
+            requires { specs.CanStart K-Common.clauses start.now }
+            ensures { specs.IsRightIfAny start.now.variables K-Common.clauses start.now.required result }
+        {
+            run(start, exchange, worker)
+        },
+        ||
+            requires { specs.CanStart K-Common.clauses start.now × 0 < worker.now }
+            ensures { specs.IsRightIfAny start.now.variables K-Common.clauses start.now.required result }
+            total_if { 2 < this-call.lock_limit }
+        {
+            run_all(start, exchange, worker - 1)
+        },
+    );
+    if own.is_some() { own } else { others }
+}
+
+/// Runs the first worker, and nobody stops it.
+fn run_alone<K: Common>(start: Start<'_>) -> Found
+    requires { specs.CanStart K-Common.clauses start }
+    ensures { specs.IsRight start.variables K-Common.clauses start.required result }
+{
+    let (mut search, mut engine) = match begin::<K>(start, 0) {
+        Begun::Ready(search, engine) => (search, engine),
+        Begun::Ended(found) => return found,
+    };
+    'alone: loop {
+        match search.advance(engine, STEPS) {
+            Progress::Model(values) => return Found::Model(values),
+            Progress::Refuted => return Found::Refuted,
+            Progress::OutOfRoom(full) => return Found::OutOfRoom(full),
+            Progress::Paused(next) => {
+                engine = next;
+                if search.has_to_trade() {
+                    engine.undo(0);
+                    engine.facts();
+                    search.has_traded(&engine);
+                }
+            }
+        }
+    }
+}
+
+#[derive(Drop)]
+enum Begun<'a> {
+    Ready(Search, Engine<'a>),
+    Ended(Found),
+}
+
+/// Gets the search of a worker ready.
+fn begin<'a, K: Common>(start: Start<'a>, worker: u32) -> Begun<'a>
+    requires { specs.CanStart K-Common.clauses start }
+    ensures {
+        elim result [
+          | Ended found ↦ specs.IsRight start.variables K-Common.clauses start.required found
+          | Ready search engine ↦ specs.HasStarted start search engine
+        ]
+    }
+{
+    let mut kernel = match Kernel::new(start.variables, start.clauses, start.required) {
+        Ok(kernel) => kernel,
+        Err(full) => return Begun::Ended(Found::OutOfRoom(full)),
+    };
+    let mut place = 0;
+    'notes: for &note in start.notes {
+        kernel.set_note(place, note);
+        let Some(entry) = kernel.entry(place) else {
+            break;
+        };
+        place = entry.next;
+    }
+    match Engine::begin(kernel, start.parts.for_worker(mode_of(worker), worker / 3 % 2 == 1)) {
+        Some(engine) => Begun::Ready(start.first.for_worker(worker), engine),
+        None => Begun::Ended(Found::Refuted),
+    }
+}
+
+/// `None` if another worker has an answer.
+fn run<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Option<Found>
+    requires { specs.CanStart K-Common.clauses start }
+    ensures { specs.IsRightIfAny start.variables K-Common.clauses start.required result }
+{
+    let (mut search, mut engine) = match begin::<K>(start, worker) {
+        Begun::Ready(search, engine) => (search, engine),
+        Begun::Ended(found) => {
+            exchange.finish();
+            return Some(found);
+        }
+    };
+    let mut told = Told { written: 0, read: Vec::zeroed(exchange.workers() as usize) };
+    let mut next_trade = search.counts.work.wrapping_add(INTERVAL);
+    'work: loop {
+        let found = match search.advance(engine, STEPS) {
+            Progress::Model(values) => Found::Model(values),
+            Progress::Refuted => Found::Refuted,
+            Progress::OutOfRoom(full) => Found::OutOfRoom(full),
+            Progress::Paused(next) => {
+                engine = next;
+                if exchange.is_done() {
+                    return None;
+                }
+                if !search.may_trade() || !search.has_to_trade() && search.counts.work < next_trade {
+                    continue;
+                }
+                next_trade = search.counts.work.wrapping_add(INTERVAL).wrapping_add(search.counts.work / SHARE);
+                let Some(conflict) = trade(&mut search, &mut engine, exchange, worker, &mut told) else {
+                    continue;
+                };
+                match search.learn(&mut engine, conflict) {
+                    Lesson::Learned(_) => continue,
+                    Lesson::Refuted => Found::Refuted,
+                    Lesson::Full(clause) => Found::OutOfRoom(engine.give_up(clause)),
+                }
+            }
+        };
+        exchange.finish();
+        return Some(found);
+    }
+}
+
+/// Tells the others what is new, and adds what they told. If one of those clauses is false, it gives that one.
+fn trade<K: Common>(
+    search: &mut Search,
+    engine: &mut Engine<'_>,
+    exchange: &Exchange<K>,
+    worker: u32,
+    told: &mut Told,
+) -> Option<u32>
+    requires { engine.old.problem.clauses ≡ K-Common.clauses }
+    requires may { specs.MayTrade search.old }
+    ensures { engine.new.problem ≡ engine.old.problem }
+    ensures traded {
+        (slack : ℕ) → result ≡ None → specs.Paced slack search.old engine.old
+          → specs.Paced slack search.new engine.new
+            × (specs.potential slack search.new engine.new < specs.potential slack search.old engine.old)
+    }
+    ensures conflict {
+        (slack conflict : ℕ) → result ≡ Some conflict → specs.Paced slack search.old engine.old
+          → IsFalse engine.new.memory engine.new.values conflict
+            × specs.Paced slack search.new engine.new
+            × (specs.potential slack search.new engine.new < specs.potential slack search.old engine.old + 2 ^ 32)
+    }
+{
+    engine.facts();
+    engine.undo(0);
+    let mut batch = Batch::<K>::new();
+    let mut room = ROOM;
+    'learned: for &ranked in search.best_clauses() {
+        if let Some(clause) = engine.kernel().share((ranked & 0xffff_ffff) as u32) {
+            if clause.len() > room {
+                break;
+            }
+            room -= clause.len();
+            batch.push(clause);
+        }
+    }
+    'fixed: for &literal in search.new_literals(engine) {
+        if engine.kernel().is_shared(literal) {
+            batch.push(&[literal]);
+        }
+    }
+    if batch.len() > 0 && exchange.write(worker, told.written, batch) {
+        told.written = told.written.wrapping_add(1);
+    }
+    for other in 0..exchange.workers() {
+        if other == worker {
+            continue;
+        }
+        let mut number = at(&told.read, other as usize).unwrap_or(0);
+        'batches: while let Some(batch) = exchange.read(other, number) {
+            number += 1;
+            let mut i = 0;
+            'clauses: while let Some(clause) = batch.get(i) {
+                if let Outcome::Conflict(clause) = engine.accept(clause, foreign_note()) {
+                    engine.facts();
+                    return Some(clause);
+                }
+                i += 1;
+            }
+        }
+        put(&mut told.read, other as usize, number);
+    }
+    search.has_traded(engine);
+    engine.facts();
+    None
+}

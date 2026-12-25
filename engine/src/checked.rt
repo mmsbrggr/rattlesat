@@ -1,0 +1,39 @@
+//! Accesses that are checked at run time, so that the search needs no proof about its indices.
+
+ghost { from native.List use set };
+
+/// No clause and no place has this number.
+pub const NONE: u32 = 0xffff_ffff;
+
+#[inline]
+pub fn at<T: Copy>(items: &[T], index: usize) -> Option<T>
+    ensures { elim result [ Some _ ↦ index < length items.now | None ↦ ⊤ ] }
+{
+    if index < items.len() { Some(items[index]) } else { None }
+}
+
+#[inline]
+pub fn put<T: Copy>(items: &mut [T], index: usize, value: T) -> Option<()>
+    ensures { items.new ≡ set items.old index value }
+    ensures within { elim result [ Some _ ↦ index < length items.old | None ↦ length items.old ≤ index ] }
+{
+    if index < items.len() {
+        items[index] = value;
+        Some(())
+    } else {
+        None
+    }
+}
+
+/// The number as a `u32` other than `NONE`.
+#[inline]
+pub fn small(number: usize) -> Option<u32> {
+    if number < NONE as usize { Some(number as u32) } else { None }
+}
+
+#[inline]
+pub fn variable_of(literal: u32) -> usize
+    ensures { result ≡ literal / 2 }
+{
+    (literal / 2) as usize
+}

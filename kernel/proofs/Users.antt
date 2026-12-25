@@ -1,0 +1,277 @@
+-- What the kernel's users rely on: which clauses stay, what a new one has, and what the marks say. None of it cites a
+-- goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, same_or_not, swap_moves
+from Rattle.kernel.crate.proofs.Logic use marked_before, still_marked
+from Rattle.kernel.crate.proofs.Memory use Alike, literals_same, part_is, word_is, word_set
+from Rattle.kernel.crate.proofs.Needed use block_first, block_literals, marked_within, same_literals, same_word
+from Rattle.kernel.crate.proofs.Symmetry use at_push
+from Rattle.kernel.specs use
+    Contains, HasNew, IsWatched, Listed, Marks, Opened, Rearranged, Remains, RemainsBut, Resolves, SameLiterals, Shaped,
+    Starts, end_of, literals_at, mark, negated, word
+from Rattle.kernel.specs.Back use Closed, block
+from Rattle.kernel.types use Forced
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], bit_xor, drop, false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌+◌, ◌-◌,
+    ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.Bits use bit_xor_cancel_left, bit_xor_cancel_right, bit_xor_comm
+from native.List use drop-drop, get_elem?, get_or, get_or-set-ne, length-append, length-set, set
+from std.List use Permᴰ
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- The same literals
+
+moved_first : {literal one other : ℕ} {rest moved : List ℕ}
+    → one ≡ other
+    → (Contains literal rest → Contains literal moved)
+    → Contains literal (one ∷ rest) → Contains literal (other ∷ moved)
+moved_first same _ (zero, found) = (0, ap Some (sym same) ∙ found)
+moved_first _ later (suc at, found) = let (place, there) = later (at, found) in (suc place, there)
+
+moved_two : {literal a b x y : ℕ} {rest : List ℕ}
+    → a ≡ x
+    → b ≡ y
+    → Contains literal (a ∷ b ∷ rest) → Contains literal (y ∷ x ∷ rest)
+moved_two one _ (zero, found) = (1, ap Some (sym one) ∙ found)
+moved_two _ other (suc zero, found) = (0, ap Some (sym other) ∙ found)
+moved_two _ _ (suc (suc at), found) = (suc (suc at), found)
+
+contained : (literal : ℕ) {one other : List ℕ}
+    → Permᴰ one other
+    → (Contains literal one → Contains literal other) × (Contains literal other → Contains literal one)
+contained _ Permᴰ.nil = (λ within. within, λ within. within)
+contained literal (Permᴰ.cons same rest) =
+    let (to, back) = contained literal rest in (moved_first same to, moved_first (sym same) back)
+contained literal (Permᴰ.swap one other) = (moved_two one other, moved_two (sym other) (sym one))
+contained literal (Permᴰ.trans one other) =
+    let (to, back) = contained literal one in
+    let (onward, home) = contained literal other in
+    (λ within. onward (to within), λ within. back (home within))
+
+pub same_all : (clause : List ℕ) → SameLiterals clause clause
+same_all _ = (refl, λ _ within. within, λ _ within. within)
+
+pub same_moved : (before after : List ℕ) → Rearranged before after → SameLiterals before after
+same_moved before after rearranged = elim rearranged [
+  | inl same ↦ subst (SameLiterals before) (sym same) (same_all before)
+  | inr (one, other, x, y, at_one, at_other, is) ↦
+    let moves = swap_moves before one other at_one at_other in
+    subst (SameLiterals before) (sym is)
+      (length-set (set before one y) other x ∙ length-set before one y,
+        λ literal. (contained literal moves).1,
+        λ literal. (contained literal moves).0)
+]
+
+-- ---- Clauses that stay
+
+pub remains_same : (memory : List ℕ) → Remains memory memory
+unfolding Remains
+remains_same memory at marked = (marked, same_all (literals_at memory at))
+
+pub remains_alike : (before after : List ℕ) (at : ℕ) → Alike before at after → Remains before after
+unfolding Remains
+remains_alike before after _ (_, still, _, _) i marked =
+    let (marked_after, moved) = still i marked in
+    (marked_after, same_moved (literals_at before i) (literals_at after i) moved)
+
+pub remains_more : (before rest : List ℕ) → Shaped before → Shaped (before ++ rest) → Remains before (before ++ rest)
+unfolding Remains
+remains_more before rest shaped shaped_after at marked =
+    let same = same_word before rest at (marked_within before at marked) in
+    (omega only (same, marked),
+      subst (SameLiterals (literals_at before at)) (sym (same_literals before rest at shaped shaped_after marked))
+        (same_all (literals_at before at)))
+
+pub remains_all : (gone : ℕ) (memory : List ℕ) → RemainsBut gone memory memory
+unfolding RemainsBut
+remains_all _ memory at _ marked = (marked, same_all (literals_at memory at))
+
+pub remains_others : (before : List ℕ) (at value : ℕ)
+    → Shaped before
+    → Shaped (set before at value)
+    → mark ≤ word before at
+    → RemainsBut at before (set before at value)
+unfolding RemainsBut Shaped
+remains_others before at value shaped shaped_after marked i differs starts =
+    let after = set before at value in
+    let first : word after i ≡ word before i = word_set before at i value (λ same. differs (sym same)) in
+    let literals : literals_at before i ≡ literals_at after i =
+      literals_same before after i shaped shaped_after starts (sym first) λ later above below.
+        sym (word_set before at later value λ here.
+          let never = (shaped i starts).1 at (omega only (here, above)) (omega only (here, below)) in
+          omega only (never, marked)) in
+    (omega only (first, starts), subst (SameLiterals (literals_at before i)) literals (same_all (literals_at before i)))
+
+pub has_new : (before after clause : List ℕ) (note : ℕ)
+    → Shaped before
+    → Shaped after
+    → after ≡ before ++ block note clause
+    → length after < mark
+    → HasNew before (length before) clause after
+has_new before after clause note shaped shaped_after is small =
+    let size : length after ≡ length before + 2 + length clause =
+      ap length is ∙ length-append before (block note clause) ∙ omega in
+    let first : word after (length before) ≡ mark + length clause =
+      ap (λ it. word it (length before)) is ∙ block_first before note clause in
+    (subst (Remains before) (sym is)
+        (remains_more before (block note clause) shaped (subst Shaped is shaped_after)),
+      refl, omega only first, ap (λ it. literals_at it (length before)) is ∙ block_literals before note clause,
+      size, small)
+
+-- ---- Opening literals
+
+-- Each marked literal was marked before, or it is one of the clause that isn't the exception and isn't fixed to false.
+abbrev pub NoMore : (clause : List ℕ) (is_fixed : List Bool) (except : Option ℕ) (before after : List Bool) → Type 0
+NoMore clause is_fixed except before after =
+    (literal : ℕ) → get_or after literal false ≡ true
+      → (get_or before literal false ≡ true)
+        ⊎ (Contains literal clause × (except ≢ Some literal) × (get_or is_fixed (negated literal) false ≡ false))
+
+pub no_more_one : (clause : List ℕ) (is_fixed : List Bool) (except : Option ℕ) (before marks : List Bool) (literal : ℕ)
+    → NoMore clause is_fixed except before marks
+    → Contains literal clause
+    → except ≢ Some literal
+    → get_or is_fixed (negated literal) false ≡ false
+    → NoMore clause is_fixed except before (set marks literal true)
+no_more_one clause is_fixed except before marks literal no_more within differs free other marked =
+    elim (marked_before marks literal other marked) [
+      | inr was ↦ no_more other was
+      | inl same ↦ inr (subst
+        (λ it. Contains it clause × (except ≢ Some it) × (get_or is_fixed (negated it) false ≡ false))
+        same (within, differs, free))
+    ]
+
+both_ways : (one : Bool) → one ≡ true → one ≡ false → ⊥
+both_ways _ is not = absurd (grind only (is, not))
+
+pub starts_with : (clause : List ℕ) (is_fixed before after : List Bool)
+    → Closed before
+    → NoMore clause is_fixed None before after
+    → Opened clause is_fixed None after
+    → Starts clause is_fixed after
+starts_with _ is_fixed before _ closed no_more opened =
+    (λ literal marked. elim (no_more literal marked) [
+        | inl was ↦ absurd (both_ways (get_or before literal false) was (closed literal))
+        | inr (within, _, free) ↦ (within, free)
+      ],
+      λ literal within free. elim (opened literal within) [
+        | inl never ↦ absurd (grind only never)
+        | inr (inl fixed) ↦ absurd (both_ways (get_or is_fixed (negated literal) false) fixed free)
+        | inr (inr marked) ↦ marked
+      ])
+
+pub resolves_with : (clause : List ℕ) (literal : ℕ) (is_fixed before after : List Bool)
+    → negated literal < length before
+    → NoMore clause is_fixed (Some literal) (set before (negated literal) false) after
+    → ((other : ℕ) → get_or (set before (negated literal) false) other false ≡ true → get_or after other false ≡ true)
+    → Opened clause is_fixed (Some literal) after
+    → Resolves clause literal is_fixed before after
+resolves_with _ literal is_fixed before _ small no_more grows opened =
+    (λ other marked. elim (no_more other marked) [
+        | inl was ↦
+          let (differs, marked_before) = still_marked before (negated literal) other small was in
+          inl (marked_before, λ same. differs (sym same))
+        | inr (within, differs, free) ↦ inr (within, (λ same. differs (ap Some (sym same))), free)
+      ],
+      λ other was differs.
+        grows other (get_or-set-ne before (negated literal) other false false (λ same. differs (sym same)) ∙ was),
+      λ other within differs free. elim (opened other within) [
+        | inl same ↦ absurd (differs (some_same (sym same)))
+        | inr (inl fixed) ↦ absurd (both_ways (get_or is_fixed (negated other) false) fixed free)
+        | inr (inr marked) ↦ marked
+      ])
+  where
+    some_same : {one two : ℕ} → Some one ≡ Some two → one ≡ two
+    some_same same = cc
+
+-- ---- Collecting the derived clause
+
+-- The clause has exactly the literals that were marked before and aren't any more.
+abbrev pub Collected : (before now : List Bool) (clause : List ℕ) → Type 0
+Collected before now clause =
+    ((literal : ℕ) → Contains literal clause → get_or before literal false ≡ true)
+    × ((literal : ℕ) → get_or before literal false ≡ true → Contains literal clause ⊎ (get_or now literal false ≡ true))
+    × ((literal : ℕ) → get_or now literal false ≡ true → get_or before literal false ≡ true)
+
+pub collected_first : (marks : List Bool) → Collected marks marks []
+collected_first _ =
+    (λ _ (at, found). absurd (omega only (at_bound [] at found)), λ _ marked. inr marked, λ _ marked. marked)
+
+pub collected_one : (before now : List Bool) (clause : List ℕ) (literal : ℕ)
+    → literal < length now
+    → get_or now literal false ≡ true
+    → Collected before now clause
+    → Collected before (set now literal false) (clause ++ [ literal ])
+collected_one before now clause literal small marked (were, all, still) =
+    (λ other (at, found). elim (at_push clause literal at found) [
+        | inl old ↦ were other (at, old)
+        | inr same ↦ ap (λ it. get_or before it false) (sym same) ∙ still literal marked
+      ],
+      λ other was. elim (all other was) [
+        | inl (at, found) ↦ inl (at, at_front clause [ literal ] at (at_bound clause at found) ∙ found)
+        | inr stays ↦ elim (same_or_not literal other) [
+          | inl same ↦ inl (length clause, at_end clause literal ∙ ap Some same)
+          | inr differs ↦ inr (get_or-set-ne now literal other false false differs ∙ stays)
+        ]
+      ],
+      λ other stays. still other (still_marked now literal other small stays).1)
+
+pub collected_all : (before now : List Bool) (clause : List ℕ)
+    → Listed now [] → Collected before now clause → Marks before clause
+collected_all _ _ _ listed (were, all, _) =
+    (were, λ literal marked. elim (all literal marked) [
+      | inl within ↦ within
+      | inr stays ↦ let (at, found) = listed literal stays in absurd (omega only (at_bound [] at found))
+    ])
+
+-- ---- Watched literals
+
+-- What `Kernel::watch` lends out, but for the first word.
+pub after_second : (memory : List ℕ) (at start end : ℕ)
+    → start ≡ at + 1
+    → end ≡ end_of memory at
+    → drop 1 (drop start (take end memory)) ≡ literals_at memory at
+after_second memory at start end is_start is_end =
+    let next : start + 1 ≡ at + 2 = omega only is_start in
+    drop-drop 1 start (take end memory) ∙ ap (λ it. drop it (take end memory)) next
+    ∙ ap (λ it. drop (at + 2) (take it memory)) is_end ∙ part_is memory at
+
+-- One of the two first literals is the false one, and the rest are false too.
+pub forced : (clause values : List ℕ) (gone other x y : ℕ)
+    → get_elem? clause 0 ≡ Some x
+    → get_elem? clause 1 ≡ Some y
+    → other ≡ bit_xor (bit_xor x y) gone
+    → (other ≡ x) ⊎ (other ≡ y)
+    → other < length values
+    → ((at : ℕ) → 2 ≤ at → at < length clause → get_or values (get_or clause at 0) 0 ≡ 2)
+    → IsWatched clause values gone (Forced other)
+forced clause values gone other x y first second is which small rest =
+    (elim which [
+        | inl same ↦ (0, first ∙ ap Some (sym same))
+        | inr same ↦ (1, second ∙ ap Some (sym same))
+      ],
+      small, λ literal (at, found). at_place literal at found)
+  where
+    some_same : {one two : ℕ} → Some one ≡ Some two → one ≡ two
+    some_same same = cc
+    back : gone ≡ bit_xor (bit_xor x y) other
+    back = sym (bit_xor_cancel_left (bit_xor x y) gone) ∙ ap (bit_xor (bit_xor x y)) (sym is)
+    at_place : (literal at : ℕ) → get_elem? clause at ≡ Some literal
+      → (literal ≡ other) ⊎ (literal ≡ gone) ⊎ (get_or values literal 0 ≡ 2)
+    at_place literal zero found =
+      let here : literal ≡ x = some_same (sym found ∙ first) in
+      elim which [
+        | inl same ↦ inl (here ∙ sym same)
+        | inr same ↦ inr (inl (here ∙ sym (back ∙ ap (bit_xor (bit_xor x y)) same ∙ bit_xor_cancel_right x y)))
+      ]
+    at_place literal (suc zero) found =
+      let here : literal ≡ y = some_same (sym found ∙ second) in
+      elim which [
+        | inr same ↦ inl (here ∙ sym same)
+        | inl same ↦ inr (inl (here ∙ sym (back ∙ ap (bit_xor (bit_xor x y)) same
+          ∙ bit_xor_comm (bit_xor x y) x ∙ bit_xor_cancel_left x y)))
+      ]
+    at_place literal (suc (suc at)) found =
+      inr (inr (ap (λ it. get_or values it 0) (sym (word_is clause (suc (suc at)) found))
+        ∙ rest (suc (suc at)) (omega only) (at_bound clause (suc (suc at)) found)))

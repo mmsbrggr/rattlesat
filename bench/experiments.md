@@ -1,0 +1,129 @@
+# Experiments during development
+
+These are the measurements that decided how the solver was built, in the order in which they were made. Each one describes the solver as it was at that time. Except for the baselines, all of them use development instances. [README.md](README.md) has the results of the finished solver.
+
+## Baselines
+
+Timed on 23 and 24 December 2026, with a limit of 300 s. The raw data is in `results/`, and `bench.py report results/2026-12-24-baseline.csv` prints the full tables. No solver gave a wrong answer.
+
+| Solver | Smoke, solved of 29 | Dev, solved of 40 | Dev PAR-2 (s) | Held-out, solved of 20 | Held-out PAR-2 (s) |
+|---|---|---|---|---|---|
+| MiniSat | 29 | 19 | 333.0 | 10 | 322.8 |
+| CaDiCaL | 29 | 22 | 289.9 | 14 | 214.8 |
+| Kissat | 29 | 29 | 201.8 | 16 | 178.3 |
+
+Solved by group, dev and held-out together:
+
+| Solver | easy, of 16 | medium, of 12 | structure, of 12 | old, of 20 |
+|---|---|---|---|---|
+| MiniSat | 8 | 1 | 0 | 20 |
+| CaDiCaL | 12 | 4 | 1 | 19 |
+| Kissat | 16 | 7 | 2 | 20 |
+
+- Close calls: two of Kissat's solves took 297 and 298 s, so its count could change by two from run to run.
+- Too easy to compare speed: all three solvers finish 8 of the 60 instances in under 3 s.
+- 73 of the runs were repeated, because other work on the machine had slowed them down by 10 to 37%. The CSV has only the repeated ones.
+- `other_cpu` and `mem_mb` are empty in some rows. Those are from before the harness recorded them correctly. We only spot-checked the load then: it was low at first, but about one more thread may have been busy near the end. That can slow a run by up to 10%.
+
+UNSAT answers: CaDiCaL's LRAT proofs for all 15 UNSAT smoke instances and 7 from dev were accepted by `cake_lpr`. It refused a proof with its last step missing, one with a flipped literal, and one for another formula.
+
+## Speed gate
+
+Before we proved the fast core, it had to make at least half as many propagations per CPU second as `cadical-core`.
+
+`cadical-core` on dev, with a limit of 60 s, makes 2.7 million propagations per CPU second in the median. But that ranges from 0.007 to 15 million between instances. So compare speeds instance by instance, with the same 60 s limit, and take the median of the ratios. The data is in `results/2026-12-24-cadical-core.csv`.
+
+Result: the median ratio is 1.16, and the lowest is 0.64. This is the first proved version of the search, built with `solver/try`, on 39 instances. On `bitvector`, `cadical-core` got stuck and gave no number. Other work ran on the machine, so both solvers ran at the same moment and only CPU time counts. The data is in `results/2026-12-24-speed-gate.csv`.
+
+Memory layout: two ideas didn't help, so the clauses stay in one plain block. Each test compared the CPU time for exactly the same search on 8 development instances.
+
+- Pages of 2 MiB: 1.02 times as fast in the median, between 0.96 and 1.08. A test tool turned them on from outside.
+- Loading the next watch list early: between 0.84 and 1.05 times as fast, and 1.01 in the median. This was an ordinary read in place of a prefetch, which only an `asm fn` could do and which can't be inlined.
+
+## Comparing versions of the search
+
+These scripts take test binaries, which are builds of `//solver/try`. They use development instances only.
+
+- `speed.py` compares propagations per CPU second with `cadical-core`, instance by instance. With `--all --seconds 60` it is the speed gate.
+- `solve.py` counts the solved instances among the 29 that a baseline solved, and checks each answer. With `--work N` the limit is N million steps of work instead of seconds. The result is then the same however busy the machine is, but it says nothing about speed.
+- `copies.py` compares with Kissat on those 29 and on renumbered copies of them, both under the same load. This shows how much is luck.
+
+## Adding new variables
+
+Solved within 60 s, of the 29 development instances that a baseline solved within 300 s. An unsolved one counts as 120 s in the average.
+
+| Solver | Solved | Average (s) |
+|---|---|---|
+| MiniSat | 14 | 70.1 |
+| CaDiCaL | 18 | 52.6 |
+| Kissat | 22 | 36.1 |
+| RattleSAT without new variables | 17 | 53.6 |
+| RattleSAT with new variables | 20 | 40.9 |
+
+- The three that new variables add are `or_randxor` (22 s), `register-allocation` (1.2 s) and `clique-formulas` (0.1 s). Kissat doesn't solve them within 25 s without its version of the technique.
+- They cost up to 3 s on instances where they don't help, such as `multiplier-circuits` (0.2 to 3.4 s) and `stable-semantics` (1.7 to 3.4 s). On the first, much of that is chance: renumbered copies vary by a factor of 20 either way.
+- These aren't final numbers. The search was developed on these instances, and each number is from a single run. RattleSAT ran three at a time next to other work, and the baselines ran alone. RattleSAT's numbers are from `solve.py --seconds 60 --jobs 3` with `solver/try`, whose code is the same but built without the proofs.
+- Renumbered copies: with ties broken by structure, RattleSAT solved 2 of 3 copies of `register-allocation` with shuffled variables and clauses within 150 million steps. Kissat solved none of 3 copies with only the clauses shuffled within 600,000 conflicts, but the original with each of 4 seeds in under 100,000.
+
+### Next to Kissat
+
+Not on these instances, once both run under the same load and get more than one try. This is `copies.py --seconds 60 --jobs 5 --copies 2` with the version that adds new variables:
+
+| Solved, and the average (s) | Kissat | RattleSAT |
+|---|---|---|
+| The 29 instances | 21, 40.6 | 20, 41.4 |
+| First renumbered copy | 19, 49.7 | 21, 44.4 |
+| Second renumbered copy | 18, 52.4 | 18, 51.6 |
+| All 87 | 58, 47.6 | 59, 45.8 |
+
+- Where both find the answer, Kissat is still faster: 452 s against 561 s for those 53 together, and 1.2 times as fast in the median of those that take over a second.
+- We tuned on these instances, and Kissat's authors didn't. Only the held-out set can say who is ahead.
+- The one clear loss is `cardinality-constraints`. Kissat and `cadical-core` need 1.2 to 1.4 million conflicts on each copy, and we need 2.0 million on the original.
+
+Three ideas came out of a comparison with Kissat's code. None is in the solver, since none solved more. They are counted with `--work`, over 87 runs with 1,200 million steps, and over runs on harder instances with 4,000 million:
+
+| Idea | 87 runs | Harder ones |
+|---|---|---|
+| As it is | 53 | |
+| Remove more learned clauses: more often, also those with little glue, and those that others imply | 52 | 7 of 18, not 12 |
+| Never allow more clauses when a variable is eliminated | 52 | 10 of 15, not 12 |
+| Allow more, but later | 50 | 10 of 15, not 12 |
+
+- Removing more gives 33 to 41% more conflicts in the same time on two instances, but the search then needs more of them. We keep two to three times as many learned clauses as Kissat.
+- Never allowing more makes `cardinality-constraints` 1.8 times as fast on all three forms, and nothing else for sure.
+
+## Symmetry breaking
+
+Counted in steps of work, so the load on the machine doesn't matter. "Before" is the version without symmetry breaking, and "after" is the one with it.
+
+- Settled without a single conflict: `count`, `exam-scheduling`, `fpga-routing`, `graph-coloring`, `clique-formulas`, `register-allocation` and `tseitin-formulas`, each on the original and five renumbered copies, in at most a second. None of the baselines solves the first four in 300 s.
+- 18 others stay as they were, on the original and three renumbered copies, with a limit of 1,500 million steps for the 7 hardest and 600 million for the rest. Both versions solve the same 54 of 72.
+- What it costs: looking for symmetries takes up to about 40 million steps where it doesn't help, which is about a second.
+- Textbook formulas: of 16, with 20 s each, RattleSAT solves 14 and Kissat 8. We didn't tune on them, but we did look at them along the way. The six that only RattleSAT solves are clique colourings, colourings of complete graphs, a parity graph and a Latin rectangle. `two-per-hole-12` and `ramsey-4-4-18` stay open for both.
+
+Next to Kissat, on all 40 instances and one renumbered copy of each, under the same load. This is `copies.py --all --seconds 60 --jobs 4 --copies 1` with the version that breaks symmetries:
+
+| Solved | Kissat | RattleSAT |
+|---|---|---|
+| The seven above, of 14 runs | 4 | 14 |
+| The 33 others, of 66 runs | 36 | 34 |
+| All 80 | 40 | 48 |
+| Average (s), with 120 s for no answer | 65.3 | 52.6 |
+
+- The whole lead comes from symmetry. On the 33 others, Kissat solves two more. Where both find the answer there, it takes 246 s and RattleSAT 314 s, over 32 runs.
+- Each number is a single run, and we tuned on these instances.
+
+What we learned on the way:
+
+- Only symmetries that fix literals are worth breaking. Breaking all of them solved `or_randxor` on one form of four instead of three, and took `coloring` from 40 to 492 million steps. The second is a single run.
+- Among equal leaders, the one with the fewest images is best, since it leaves the most symmetry for later. This decides `graph-coloring`. With the largest first, four of the seven above need a search or stay open after a million steps, and three of the textbook formulas aren't solved.
+- We tried about ten rules on the same 20 symmetric instances, so some of this may be chance. The renumbered copies and the textbook formulas make that less likely.
+
+## Parity constraints
+
+"Before" is the version without parity constraints, and "after" is the one with them.
+
+- `binary-tree-parity` is solved in about a million steps, on the original and two renumbered copies. None of the baselines solves it in 300 s.
+- The others stay open or solved as they were: 14 more instances with parity constraints, in three forms each, with a limit of 300 million steps. `multiplier-circuits` takes fewer steps on two forms and more on the third, which may be chance.
+- What it costs: at most 5 million steps on these 40 instances.
+- Textbook formulas, 15 of them with 20 s each: random parity constraints, constraints on graphs, and the same sum in two orders. After solves all 15, before solves 12 (with 15 s), and Kissat 8. Of the seven that Kissat leaves open, symmetry breaking or the search already solved four. These weren't used for tuning, except that one showed a slow loop.

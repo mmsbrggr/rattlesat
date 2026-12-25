@@ -1,0 +1,96 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+mod Examples
+pub mod Words
+pub mod Clauses
+pub mod Ranged
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.formula.crate.proofs.Clauses use joined_nothing, joined_one, not_cnf
+from Rattle.formula.crate.needs use
+    dimacs-read-returns-clause-in_range-goal, dimacs-read-returns-then-not-eq-2-clause-complete-goal, text-natural-returns-in_err-checked_mul-clause-large-goal, text-natural-returns-in_err-value-clause-large-goal, text-next_word-returns-clause-unnamed-2-goal, text-next_word-scan-preserved-goal
+from Rattle.formula.crate.proofs.Ranged use parsed_in_range
+from Rattle.formula.crate.proofs.Words use Stops, digit_grows, natural_is, scan_off, scan_on, same_is, skip_space, true_or_false, words_ended
+from Rattle.core.specs.Numbers.Decimal use value_after
+from Rattle.formula.specs.Dimacs use parse, with_header
+from Rattle.formula.specs.Text use is_same, is_space, words, words_after
+from RattleGenerated.Prelude use List, None, Some, [], drop, false, inl, inr, take, ◌+◌, ◌∷◌, ◌≡◌, ℕ
+from std.Path use ap, subst, sym, ◌∙◌
+from std.List use append-nil, append_assoc
+
+pub ruleset default_tactic = (with_elements, append-nil, append_assoc, joined_nothing, joined_one, skip_space, words_ended, natural_is)
+
+pub text-next_word-scan-preserved {𝓁} : text-next_word-scan-preserved-goal {𝓁}
+text-next_word-scan-preserved known =
+    let rest = known.skip.rest.now in
+    let is : is_space known.element-rest.value ≡ false =
+      sym known.is_space-2.ensures.value ∙ known.if-is_space.is in
+    (omega, known.scan.invariant.1,
+      ap (λ n. words_after (take n rest) (drop n rest)) known.size.is
+      ∙ scan_on rest known.scan.size known.element-rest.value known.element-rest.is is
+      ∙ known.scan.invariant.2)
+
+pub text-next_word-returns-clause-unnamed-2 {𝓁} : text-next_word-returns-clause-unnamed-2-goal {𝓁}
+text-next_word-returns-clause-unnamed-2 known =
+    let rest = known.skip.rest.now in
+    let stops : Stops rest known.scan.size = elim known.after-scan.branch [
+      | inl way ↦ inl (way.element-rest.value, way.element-rest.is,
+          sym way.is_space-2.ensures.value ∙ way.if-is_space.is)
+      | inr way ↦ inr omega
+    ] in
+    let same_text = known.skip.invariant.0 in
+    let word = known.split_at-word.ensures.front in
+    let later = ap (λ it. it.now) known.end-text ∙ known.split_at-word.ensures.rest in
+    elim (scan_off rest known.scan.size known.scan.invariant.1 known.scan.invariant.2 stops) [
+      | inl it ↦ inl (word ∙ it.0, sym same_text ∙ it.1)
+      | inr it ↦ inr (λ is. it.0 (sym word ∙ is),
+          sym same_text ∙ it.1 ∙ sym (λ i. word i ∷ words (later i)))
+    ]
+
+pub text-natural-returns-in_err-checked_mul-clause-large {𝓁} : text-natural-returns-in_err-checked_mul-clause-large-goal {𝓁}
+text-natural-returns-in_err-checked_mul-clause-large known _ n is =
+    let value = known.loop-byte.value in
+    let byte = known.in-Some.field-0.now in
+    let next : known.loop-byte.byte-iterator ≡ byte ∷ known.borrow-next.new = grind_qf in
+    let least = digit_grows known.args.word.now n value byte known.borrow-next.new is
+      (ap (value_after value) (sym next) ∙ known.loop-byte.invariant.1) in
+    grind (least)
+
+pub text-natural-returns-in_err-value-clause-large {𝓁} : text-natural-returns-in_err-value-clause-large-goal {𝓁}
+text-natural-returns-in_err-value-clause-large known _ n is =
+    let value = known.loop-byte.value in
+    let byte = known.in-Some.field-0.now in
+    let next : known.loop-byte.byte-iterator ≡ byte ∷ known.borrow-next.new = grind_qf in
+    let least = digit_grows known.args.word.now n value byte known.borrow-next.new is
+      (ap (value_after value) (sym next) ∙ known.loop-byte.invariant.1) in
+    grind (least)
+
+pub dimacs-read-returns-then-not-eq-2-clause-complete {𝓁} : dimacs-read-returns-then-not-eq-2-clause-complete-goal {𝓁}
+dimacs-read-returns-then-not-eq-2-clause-complete known _ it is =
+    let first = known.next_word.result.now in
+    let second = known.next_word-2.result.now in
+    let cnf : List ℕ = [ 99, 110, 102 ] in
+    let differs : is_same second cnf ≡ false = elim (true_or_false (is_same second cnf)) [
+      | inl same ↦ absurd (grind (same_is second cnf same))
+      | inr other ↦ other
+    ] in
+    let text : parse known.args.text.now ≡ with_header (words known.as_slice-rest.result.now) = grind_qf in
+    let none : with_header (words known.as_slice-rest.result.now) ≡ None = elim known.next_word.ensures.unnamed-2 [
+      | inl ended ↦ ap with_header ended.1
+      | inr one ↦ elim known.next_word-2.ensures.unnamed-2 [
+        | inl ended ↦ ap with_header (one.1 ∙ ap (first ∷◌) ended.1)
+        | inr two ↦ ap with_header (one.1 ∙ ap (first ∷◌) two.1)
+          ∙ not_cnf first second (words known.borrow-next_word-2.new.now) differs
+      ]
+    ] in
+    absurd (cc only (text, none, is))
+
+pub dimacs-read-returns-clause-in_range {𝓁} : dimacs-read-returns-clause-in_range-goal {𝓁}
+dimacs-read-returns-clause-in_range known it is =
+    let parsed : parse known.args.text.now ≡ Some (record {
+        variables = known.in_ok-variables.field-0;
+        clauses = known.in_ok-clauses.field-0;
+      }) = grind default_tactic in
+    let ranged = parsed_in_range known.args.text.now _ parsed in
+    grind_qf only (ranged, is)

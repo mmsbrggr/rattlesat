@@ -1,0 +1,40 @@
+-- What a formula means. Together with `Dimacs` and the program's own `specs/`, this is all of
+-- RattleSAT's claim that needs to be read and believed.
+
+pub mod Dimacs
+pub mod Text
+
+from RattleGenerated.Prelude use Bool, List, Some, [], cond, eqb, false, not, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌
+from native.List use get_elem?, get_or
+
+-- A variable is a number from 0. The literal 2 * v says that variable v is true, and 2 * v + 1 that it
+-- is false. A clause is a list of literals, and a formula is a list of clauses.
+
+abbrev pub is_true : (assignment : ℕ → Bool) (literal : ℕ) → Bool
+is_true assignment literal =
+    cond (eqb (literal % 2) 0) (assignment (literal / 2)) (not (assignment (literal / 2)))
+
+-- At least one literal is true.
+abbrev pub satisfies_clause : (assignment : ℕ → Bool) (clause : List ℕ) → Bool
+satisfies_clause _ [] = false
+satisfies_clause assignment (literal ∷ rest) =
+    is_true assignment literal || satisfies_clause assignment rest
+
+-- Every clause is satisfied.
+abbrev pub satisfies : (assignment : ℕ → Bool) (clauses : List (List ℕ)) → Bool
+satisfies _ [] = true
+satisfies assignment (clause ∷ rest) =
+    satisfies_clause assignment clause && satisfies assignment rest
+
+abbrev pub Unsatisfiable : (clauses : List (List ℕ)) → Type 0
+Unsatisfiable clauses = (assignment : ℕ → Bool) → satisfies assignment clauses ≡ false
+
+-- The assignment that gives variable v the value at index v.
+abbrev pub given_by : (values : List Bool) → ℕ → Bool
+given_by values variable = get_or values variable false
+
+-- Each literal is one of these variables or its negation.
+abbrev pub InRange : (variables : ℕ) (clauses : List (List ℕ)) → Type 0
+InRange variables clauses =
+    (at place literal : ℕ) (clause : List ℕ) → get_elem? clauses at ≡ Some clause
+      → get_elem? clause place ≡ Some literal → literal < 2 * variables

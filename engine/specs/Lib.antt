@@ -1,0 +1,270 @@
+-- What the engine keeps true. None of this needs to be believed: `solve`'s contract follows from it.
+
+from Rattle.engine.types use
+    Conflict, Settled, analyze-Analyzer as Analyzer, analyze-Learned as Learned, propagate-Outcome as Outcome,
+    propagate-Watch as Watch,
+    trail-Origin as Origin, trail-Trail as Trail
+from Rattle.kernel.specs use Contains, Problem, literals_at, mark, negated, word
+use Rattle.kernel.specs as kernel
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, [], cond, drop, eqb, false, length, true, ℕ, ⊤, ◌*◌, ◌+◌, ◌++◌, ◌-◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?, get_or, set, take
+
+-- What clauses see of an engine. The problem never changes.
+pub record State : Type 0 where
+  pub problem : Problem
+  -- The kernel's clauses.
+  pub memory : List ℕ
+  -- By literal: 1 is true and 2 is false. The others are free.
+  pub values : List ℕ
+
+-- ---- The trail
+
+abbrev pub value : (values : List ℕ) (literal : ℕ) → ℕ
+value values literal = get_or values literal 0
+
+abbrev pub nowhere : Origin
+nowhere = record { level = 0; reason = 0; place = 0 }
+
+-- When the literal, or its negation, was assigned. This only means something as long as it is.
+abbrev pub origin : (origins : List Origin) (literal : ℕ) → Origin
+origin origins literal = get_or origins (literal / 2) nowhere
+
+abbrev pub Free : (values : List ℕ) (literal : ℕ) → Type 0
+Free values literal = (literal < length values) × (value values literal ≢ 1) × (value values literal ≢ 2)
+
+-- How many are free.
+abbrev pub unset : (values : List ℕ) → ℕ
+unset [] = 0
+unset (one ∷ rest) = cond (eqb one 1 || eqb one 2) 0 1 + unset rest
+
+-- Each literal on the trail is true, and knows its place.
+unfoldable pub Placed : (values : List ℕ) (origins : List Origin) (literals : List ℕ) → Type 0
+Placed values origins literals =
+    (place literal : ℕ) → get_elem? literals place ≡ Some literal
+      → (literal < length values) × (value values literal ≡ 1) × (value values (negated literal) ≡ 2)
+        × ((origin origins literal).place ≡ place)
+
+-- No other literal is true or false.
+unfoldable pub OnTrail : (values : List ℕ) (origins : List Origin) (literals : List ℕ) → Type 0
+OnTrail values origins literals =
+    ((literal : ℕ) → value values literal ≡ 1 → get_elem? literals ((origin origins literal).place) ≡ Some literal)
+    × ((literal : ℕ) → value values literal ≡ 2
+        → get_elem? literals ((origin origins literal).place) ≡ Some (negated literal))
+
+-- So many levels start at or before this place.
+abbrev pub IsLevel : (starts : List ℕ) (place level : ℕ) → Type 0
+IsLevel starts place level =
+    (level ≤ length starts)
+    × ((before : ℕ) → before < level → get_or starts before 0 ≤ place)
+    × ((after : ℕ) → level ≤ after → after < length starts → place < get_or starts after 0)
+
+unfoldable pub Levelled : (origins : List Origin) (literals starts : List ℕ) → Type 0
+Levelled origins literals starts =
+    (place literal : ℕ) → get_elem? literals place ≡ Some literal → IsLevel starts place ((origin origins literal).level)
+
+-- Each level above 0 starts with a literal, later than those before.
+unfoldable pub Starting : (starts : List ℕ) (count : ℕ) → Type 0
+Starting starts count =
+    ((level : ℕ) → level < length starts → get_or starts level 0 < count)
+    × ((one other : ℕ) → one < other → other < length starts → get_or starts one 0 < get_or starts other 0)
+
+-- What is true of every trail, as its type says too.
+abbrev pub IsTrail : (trail : Trail) → Type 0
+IsTrail trail =
+    ((length trail.values ≡ 2 * length trail.origins) × (length trail.values ≤ mark) × (trail.done ≤ length trail.literals))
+    × (2 * length trail.literals + unset trail.values ≡ length trail.values)
+    × Placed trail.values trail.origins trail.literals
+    × OnTrail trail.values trail.origins trail.literals
+    × Levelled trail.origins trail.literals trail.starts
+    × Starting trail.starts (length trail.literals)
+
+-- Only the propagated ones may differ.
+abbrev pub SameTrail : (before after : Trail) → Type 0
+SameTrail before after =
+    (after.values ≡ before.values) × (after.origins ≡ before.origins) × (after.literals ≡ before.literals)
+    × (after.starts ≡ before.starts)
+
+-- It went back to the end of this level.
+abbrev pub Undone : (before : Trail) (level : ℕ) (after : Trail) → Type 0
+Undone before level after =
+    (after.origins ≡ before.origins)
+    × (length after.values ≡ length before.values)
+    × (length before.starts ≤ level → SameTrail before after)
+    × (level < length before.starts
+        → (after.literals ≡ take (get_or before.starts level 0) before.literals)
+          × (after.starts ≡ take level before.starts))
+
+-- The literal is new at the end.
+abbrev pub Assigned : (before : Trail) (literal reason level : ℕ) (after : Trail) → Type 0
+Assigned before literal reason level after =
+    (after.values ≡ set (set before.values literal 1) (negated literal) 2)
+    × (after.origins
+        ≡ set before.origins (literal / 2)
+            (record { level = level; reason = reason; place = length before.literals }))
+    × (after.literals ≡ before.literals ++ [ literal ])
+    × (after.done ≡ before.done)
+
+-- ---- How it fits the kernel
+
+-- A literal is fixed exactly if it is assigned at level 0.
+unfoldable pub KnowsFixed : (is_fixed : List Bool) (trail : Trail) → Type 0
+KnowsFixed is_fixed trail =
+    ((literal : ℕ) → get_or is_fixed literal false ≡ true
+      → (value trail.values literal ≡ 1) × ((origin trail.origins literal).level ≡ 0))
+    × ((literal : ℕ) → value trail.values literal ≡ 1 → (origin trail.origins literal).level ≡ 0
+      → get_or is_fixed literal false ≡ true)
+
+-- All literals of the clause at this place are false.
+abbrev pub IsFalse : (memory values : List ℕ) (at : ℕ) → Type 0
+IsFalse memory values at =
+    (mark ≤ word memory at)
+    × ((other : ℕ) → Contains other (literals_at memory at) → value values other ≡ 2)
+
+-- The clause at this place has the literal, and all its others are false.
+abbrev pub Forces : (memory values : List ℕ) (at literal : ℕ) → Type 0
+Forces memory values at literal =
+    (mark ≤ word memory at)
+    × Contains literal (literals_at memory at)
+    × ((other : ℕ) → Contains other (literals_at memory at) → (other ≡ literal) ⊎ (value values other ≡ 2))
+
+-- The clause at this place has the literal, and all its others are false since before the limit.
+abbrev pub Implies : (memory : List ℕ) (trail : Trail) (at literal limit : ℕ) → Type 0
+Implies memory trail at literal limit =
+    (mark ≤ word memory at)
+    × Contains literal (literals_at memory at)
+    × ((other : ℕ) → Contains other (literals_at memory at)
+        → (other ≡ literal)
+          ⊎ ((value trail.values other ≡ 2) × ((origin trail.origins other).place < limit)))
+
+-- Each literal above level 0 is a decision or has a clause that implies it.
+unfoldable pub Reasoned : (memory : List ℕ) (trail : Trail) → Type 0
+Reasoned memory trail =
+    (place literal : ℕ) → get_elem? trail.literals place ≡ Some literal
+      → 1 ≤ (origin trail.origins literal).level
+      → (Contains place trail.starts × ((origin trail.origins literal).reason ≡ 4294967295))
+        ⊎ Implies memory trail ((origin trail.origins literal).reason) literal place
+
+abbrev pub Fits : (kernel : kernel.State) (trail : Trail) → Type 0
+Fits kernel trail =
+    (length trail.values ≡ length kernel.is_fixed) × KnowsFixed kernel.is_fixed trail × Reasoned kernel.memory trail
+
+-- ---- Watches
+
+-- The clause has just these two literals. The search relies on that without a look at the clause.
+abbrev pub IsPair : (memory : List ℕ) (at one other : ℕ) → Type 0
+IsPair memory at one other =
+    (mark ≤ word memory at)
+    × (length (literals_at memory at) ≡ 2)
+    × Contains other (literals_at memory at)
+    × ((literal : ℕ) → Contains literal (literals_at memory at) → (literal ≡ one) ⊎ (literal ≡ other))
+
+-- Nothing is said of longer clauses, as the kernel looks whether they have the literal at the right place.
+abbrev pub IsGood : (memory : List ℕ) (count literal : ℕ) (watch : Watch) → Type 0
+IsGood memory count literal watch =
+    (watch.blocker < count) × (mark ≤ watch.clause → IsPair memory (watch.clause - mark) literal watch.blocker)
+
+abbrev pub AllGood : (memory : List ℕ) (count literal : ℕ) (list : List Watch) → Type 0
+AllGood memory count literal list = (watch : Watch) → Contains watch list → IsGood memory count literal watch
+
+unfoldable pub Watched : (memory : List ℕ) (count : ℕ) (lists : List (List Watch)) → Type 0
+Watched memory count lists =
+    (length lists ≡ count) × ((literal : ℕ) → AllGood memory count literal (get_or lists literal []))
+
+-- ---- Steps
+
+-- The formula and the levels are the same, and nothing became free.
+abbrev pub GoesOn : (kernel kernel_after : kernel.State) (trail trail_after : Trail) → Type 0
+GoesOn kernel kernel_after trail trail_after =
+    (kernel_after.problem ≡ kernel.problem)
+    × (length kernel_after.memory ≡ length kernel.memory)
+    × (length kernel_after.is_fixed ≡ length kernel.is_fixed)
+    × (trail_after.starts ≡ trail.starts)
+    × (unset trail_after.values ≤ unset trail.values)
+
+abbrev pub IsRight : (memory values : List ℕ) (outcome : Outcome) → Type 0
+IsRight _ _ Settled = ⊤
+IsRight memory values (Conflict at) = IsFalse memory values at
+
+-- ---- Learning
+
+-- The analyzer has room for the variables, and all its marks are cleared.
+abbrev pub IsReady : (analyzer : Analyzer) (values : List ℕ) → Type 0
+IsReady analyzer values = (2 * length analyzer.is_seen ≡ length values) × (analyzer.seen ≡ [])
+
+-- The literals of the last level that come before this place of the trail.
+unfoldable pub latest : (trail : Trail) (limit : ℕ) → List ℕ
+latest trail limit = drop (get_or trail.starts (length trail.starts - 1) 0) (take limit trail.literals)
+
+-- How many of these literals have a marked variable.
+unfoldable pub count_seen : (is_seen : List Bool) (literals : List ℕ) → ℕ
+count_seen _ [] = 0
+count_seen is_seen (literal ∷ rest) = cond (get_or is_seen (literal / 2) false) 1 0 + count_seen is_seen rest
+
+-- The literal is true or false, since before this place.
+abbrev pub IsBefore : (trail : Trail) (limit literal : ℕ) → Type 0
+IsBefore trail limit literal =
+    ((value trail.values literal ≡ 1) ⊎ (value trail.values literal ≡ 2))
+    × ((origin trail.origins literal).place < limit)
+
+-- The variables of the clause are marked too, but for those of level 0, and no others.
+abbrev pub Sees : (clause : List ℕ) (origins : List Origin) (before after : List Bool) → Type 0
+Sees clause origins before after =
+    ((variable : ℕ) → get_or before variable false ≡ true → get_or after variable false ≡ true)
+    × ((literal : ℕ) → Contains literal clause → 1 ≤ (origin origins literal).level
+        → get_or after (literal / 2) false ≡ true)
+    × ((variable : ℕ) → get_or after variable false ≡ true
+        → (get_or before variable false ≡ true)
+          ⊎ ((literal : ℕ) × Contains literal clause × (literal / 2 ≡ variable)
+            × (1 ≤ (origin origins literal).level)))
+
+-- If the new ones all lie before this place, so many of them are of the last level.
+abbrev pub Counts : (clause : List ℕ) (trail : Trail) (before after : List Bool) (count : ℕ) → Type 0
+Counts clause trail before after count =
+    (limit : ℕ)
+      → ((literal : ℕ) → Contains literal clause → get_or before (literal / 2) false ≡ false
+        → IsBefore trail limit literal)
+      → count_seen after (latest trail limit) ≡ count_seen before (latest trail limit) + count
+
+-- All literals of the derived clause are false since level 1 or later, and only the negation of this one since the
+-- last level.
+abbrev pub Derives : (is_open : List Bool) (trail : Trail) (last : ℕ) → Type 0
+Derives is_open trail last =
+    (value trail.values last ≡ 1)
+    × ((origin trail.origins last).level ≡ length trail.starts)
+    × (get_or is_open (negated last) false ≡ true)
+    × ((literal : ℕ) → get_or is_open literal false ≡ true
+        → (value trail.values literal ≡ 2)
+          × (1 ≤ (origin trail.origins literal).level)
+          × ((literal ≡ negated last) ⊎ ((origin trail.origins literal).level < length trail.starts)))
+
+-- After going back to the level of the lesson, the clause implies its literal.
+abbrev pub Teaches : (memory : List ℕ) (trail : Trail) (lesson : Learned) → Type 0
+Teaches memory trail lesson =
+    (mark ≤ word memory lesson.clause)
+    × (lesson.level < length trail.starts)
+    × Contains lesson.literal (literals_at memory lesson.clause)
+    × (value trail.values lesson.literal ≡ 2)
+    × ((origin trail.origins lesson.literal).level ≡ length trail.starts)
+    × ((other : ℕ) → Contains other (literals_at memory lesson.clause)
+        → (other ≡ lesson.literal)
+          ⊎ ((value trail.values other ≡ 2) × ((origin trail.origins other).level ≤ lesson.level)))
+
+-- The memory got a clause, and there was room.
+abbrev pub Grows : (before after : List ℕ) → Type 0
+Grows before after = (length before + 3 ≤ length after) × (length after < mark)
+
+-- ---- What a step of the engine does, as its caller sees it
+
+-- The formula stays, and no clause is added.
+abbrev pub Keeps : (before after : State) → Type 0
+Keeps before after = (after.problem ≡ before.problem) × (length after.memory ≡ length before.memory)
+
+-- What is true of every engine.
+abbrev pub IsEngine : (state : State) → Type 0
+IsEngine state = (length state.memory ≤ mark) × (unset state.values ≤ mark)
+
+-- One more literal is decided.
+abbrev pub Decides : (before after : State) → Type 0
+Decides before after =
+    (after.problem ≡ before.problem) × (after.memory ≡ before.memory) × (unset after.values + 2 ≡ unset before.values)

@@ -1,0 +1,255 @@
+-- What it takes to turn a model of the clauses in the memory into one of the original formula. None of this needs to
+-- be believed either.
+
+from Rattle.formula.specs use given_by, is_true, satisfies, satisfies_clause
+from Prim.Native.Nat use suc, zero
+from Rattle.kernel.specs use Contains, Everywhere, Problem, Satisfied, Shaped, below, literals_at, mark, negated, word
+from Rattle.kernel.types use More, Nothing, One, back-Removed as Removed, reason-Left as Left
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, length, ltb, true, ℕ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌,
+    ◌≤◌, ◌⊎◌
+from native.List use get_or, take
+
+-- ---- Needed clauses
+
+-- The second word of a spare clause is at least this.
+abbrev pub spare : ℕ
+spare = 524288
+
+abbrev pub IsNeeded : (memory : List ℕ) (at : ℕ) → Type 0
+IsNeeded memory at = (mark ≤ word memory at) × (word memory (at + 1) < spare)
+
+abbrev pub Fixes : (assignment : ℕ → Bool) (is_fixed : List Bool) → Type 0
+Fixes assignment is_fixed =
+    (literal : ℕ) → get_or is_fixed literal false ≡ true → is_true assignment literal ≡ true
+
+-- The assignment satisfies the needed clauses, and makes each marked literal true.
+abbrev pub Fits : (assignment : ℕ → Bool) (memory : List ℕ) (is_fixed : List Bool) → Type 0
+Fits assignment memory is_fixed =
+    ((at : ℕ) → IsNeeded memory at → satisfies_clause assignment (literals_at memory at) ≡ true)
+    × Fixes assignment is_fixed
+
+-- The same for the clauses from this place on.
+abbrev pub FitsFrom : (start : ℕ) (assignment : ℕ → Bool) (memory : List ℕ) (is_fixed : List Bool) → Type 0
+FitsFrom start assignment memory is_fixed =
+    ((at : ℕ) → start ≤ at → IsNeeded memory at → satisfies_clause assignment (literals_at memory at) ≡ true)
+    × Fixes assignment is_fixed
+
+-- ---- Clauses that the others don't imply
+
+-- The literal is true, and all other variables keep their values.
+abbrev pub with_true : (literal : ℕ) (assignment : ℕ → Bool) → ℕ → Bool
+with_true literal assignment variable =
+    cond (eqb variable (literal / 2)) (eqb (literal % 2) 0) (assignment variable)
+
+-- The first literal is made true if the clause is false.
+abbrev pub repaired : (clause : List ℕ) (assignment : ℕ → Bool) → ℕ → Bool
+repaired [] assignment = assignment
+repaired (first ∷ rest) assignment =
+    cond (satisfies_clause assignment (first ∷ rest)) assignment (with_true first assignment)
+
+-- The clauses are repaired one after the other. The list starts with the one that was removed last.
+abbrev pub rebuilt : (entries : List (List ℕ)) (assignment : ℕ → Bool) → ℕ → Bool
+rebuilt [] assignment = assignment
+rebuilt (entry ∷ older) assignment = rebuilt older (repaired entry assignment)
+
+-- How they lie in the memory: each before its length, and the last one at the end.
+abbrev pub stacked : (entries : List (List ℕ)) → List ℕ
+stacked [] = []
+stacked (entry ∷ older) = stacked older ++ (entry ++ [ length entry ])
+
+-- Each is a clause with literals below the limit, and not empty.
+abbrev pub AllBelow : (limit : ℕ) (clauses : List (List ℕ)) → Type 0
+AllBelow limit clauses = (clause : List ℕ) → Contains clause clauses → below limit clause ≡ true
+
+-- There is a literal and its negation for each variable, and maybe for more than the original formula has.
+abbrev pub Ranged : (variables : ℕ) (original : List (List ℕ)) (count : ℕ) → Type 0
+Ranged variables original count =
+    (count % 2 ≡ 0) × (count ≤ mark) × (2 * variables ≤ count) × AllBelow (2 * variables) original
+
+abbrev pub NoneEmpty : (clauses : List (List ℕ)) → Type 0
+NoneEmpty clauses = (clause : List ℕ) → Contains clause clauses → 0 < length clause
+
+-- Whoever satisfies the needed clauses satisfies the original formula after all repairs.
+abbrev pub Returns :
+    (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (removed : List ℕ) → Type 0
+Returns original memory is_fixed removed =
+    (entries : List (List ℕ))
+    × (removed ≡ stacked entries)
+    × AllBelow (length is_fixed) entries
+    × NoneEmpty entries
+    × ((assignment : ℕ → Bool) → Fits assignment memory is_fixed
+        → satisfies (rebuilt entries assignment) original ≡ true)
+
+-- These values come from the others by repairing all clauses, and leaving out all but the first variables.
+abbrev pub Rebuilds : (words : List ℕ) (variables : ℕ) (before after : List Bool) → Type 0
+Rebuilds words variables before after =
+    (entries : List (List ℕ)) → words ≡ stacked entries → AllBelow (2 * length before) entries → NoneEmpty entries
+      → variables ≤ length before
+      → (length after ≡ variables)
+        × ((variable : ℕ) → variable < variables → given_by after variable ≡ rebuilt entries (given_by before) variable)
+
+-- Each model of the required clauses, with this many variables, becomes a model of the problem's.
+abbrev pub Brings :
+    (variables : ℕ) (clauses : List (List ℕ)) (required : ℕ) (removed : Removed) (problem : Problem) → Type 0
+Brings variables clauses required removed problem =
+    (before after : List Bool) → length before ≡ variables
+      → satisfies (given_by before) (take required clauses) ≡ true
+      → Rebuilds removed.words removed.variables before after
+      → (length after ≡ problem.variables)
+        × (satisfies (given_by after) (take problem.required problem.clauses) ≡ true)
+
+-- ---- Reasons to remove a needed clause
+
+-- The clause at this place follows from the other needed ones.
+abbrev pub Follows : (memory : List ℕ) (is_fixed : List Bool) (at : ℕ) → Type 0
+Follows memory is_fixed at =
+    (assignment : ℕ → Bool) → Fixes assignment is_fixed
+      → ((other : ℕ) → other ≢ at → IsNeeded memory other
+          → satisfies_clause assignment (literals_at memory other) ≡ true)
+      → satisfies_clause assignment (literals_at memory at) ≡ true
+
+-- A literal of the clause that isn't one of this variable is true.
+abbrev pub TrueBut : (assignment : ℕ → Bool) (variable : ℕ) (clause : List ℕ) → Type 0
+TrueBut assignment variable clause =
+    (literal : ℕ) × Contains literal clause × (literal / 2 ≢ variable) × (is_true assignment literal ≡ true)
+
+abbrev pub FalseBut : (assignment : ℕ → Bool) (variable : ℕ) (clause : List ℕ) → Type 0
+FalseBut assignment variable clause =
+    (literal : ℕ) → Contains literal clause → literal / 2 ≢ variable → is_true assignment literal ≡ false
+
+abbrev pub AllFalse : (assignment : ℕ → Bool) (is_open : List Bool) → Type 0
+AllFalse assignment is_open =
+    (literal : ℕ) → get_or is_open literal false ≡ true → is_true assignment literal ≡ false
+
+-- If the open literals are false, then so is one of the clauses without the variable.
+abbrev pub Clashes :
+    (memory : List ℕ) (is_fixed : List Bool) (places : List ℕ) (variable : ℕ) (is_open : List Bool) → Type 0
+Clashes memory is_fixed places variable is_open =
+    (assignment : ℕ → Bool) → Fixes assignment is_fixed → AllFalse assignment is_open
+      → (place : ℕ) × Contains place places × (mark ≤ word memory place)
+        × FalseBut assignment variable (literals_at memory place)
+
+-- So it is for each assignment.
+abbrev pub Defines : (memory : List ℕ) (is_fixed : List Bool) (places : List ℕ) (variable : ℕ) → Type 0
+Defines memory is_fixed places variable =
+    (assignment : ℕ → Bool) → Fixes assignment is_fixed
+      → (place : ℕ) × Contains place places × (mark ≤ word memory place)
+        × FalseBut assignment variable (literals_at memory place)
+
+-- What may be true in the clause if the open literals are false.
+abbrev pub IsLeft :
+    (clause : List ℕ) (is_fixed : List Bool) (variable : ℕ) (is_open : List Bool) (left : Left) → Type 0
+IsLeft clause is_fixed variable is_open left =
+    (assignment : ℕ → Bool) → Fixes assignment is_fixed → AllFalse assignment is_open
+      → elim left [
+        | Nothing ↦ FalseBut assignment variable clause
+        | One literal ↦ is_true assignment literal ≡ false → FalseBut assignment variable clause
+        | More ↦ ⊤
+      ]
+
+abbrev pub Closed : (is_open : List Bool) → Type 0
+Closed is_open = (literal : ℕ) → get_or is_open literal false ≡ false
+
+-- ---- How often the needed clauses have a literal
+
+abbrev pub occurrences : (literal : ℕ) (clause : List ℕ) → ℕ
+occurrences _ [] = 0
+occurrences literal (first ∷ rest) = cond (eqb first literal) 1 0 + occurrences literal rest
+
+-- How often the clause at this place has it, if it is a needed one.
+abbrev pub uses : (memory : List ℕ) (literal at : ℕ) → ℕ
+uses memory literal at =
+    cond (leb mark (word memory at) && ltb (word memory (at + 1)) spare)
+      (occurrences literal (literals_at memory at))
+      0
+
+abbrev pub total : (count : ℕ → ℕ) (end : ℕ) → ℕ
+total _ zero = 0
+total count (suc end) = count end + total count end
+
+abbrev pub tally : (memory : List ℕ) (literal : ℕ) → ℕ
+tally memory literal = total (uses memory literal) (length memory)
+
+abbrev pub Counted : (counts memory : List ℕ) → Type 0
+Counted counts memory = (literal : ℕ) → get_or counts literal 0 ≡ tally memory literal
+
+-- These are the places of all needed clauses with the literal, and none of them has its negation.
+abbrev pub AreAll : (memory : List ℕ) (literal : ℕ) (places : List ℕ) → Type 0
+AreAll memory literal places =
+    ((at : ℕ) → IsNeeded memory at → Contains literal (literals_at memory at) → Contains at places)
+    × ((at : ℕ) → Contains at places
+        → IsNeeded memory at
+          × Contains literal (literals_at memory at)
+          × ((it : ℕ) → Contains it (literals_at memory at) → it ≢ negated literal))
+
+-- ---- Eliminating a variable
+
+-- For each pair of clauses, one of the two is true without the variable, unless neither is in the gate.
+abbrev pub Resolved :
+    (assignment : ℕ → Bool) (memory : List ℕ) (variable : ℕ) (with against gate : List ℕ) (has_gate : Bool) → Type 0
+Resolved assignment memory variable with against gate has_gate =
+    (one other : ℕ) → Contains one with → Contains other against
+      → ((has_gate ≡ false) ⊎ Contains one gate ⊎ Contains other gate)
+      → TrueBut assignment variable (literals_at memory one) ⊎ TrueBut assignment variable (literals_at memory other)
+
+-- The clause has the same meaning as the older one and the source together, without this variable. Or if it says
+-- `false`, then these are always true.
+abbrev pub Joined :
+    (source : List ℕ) (variable : ℕ) (is_fixed : List Bool) (before after : List ℕ) (is_clause : Bool) → Type 0
+Joined source variable is_fixed before after is_clause =
+    (assignment : ℕ → Bool) → Fixes assignment is_fixed
+      → elim is_clause [
+        | true ↦
+          (satisfies_clause assignment after ≡ true
+            → (satisfies_clause assignment before ≡ true) ⊎ TrueBut assignment variable source)
+          × ((satisfies_clause assignment before ≡ true) ⊎ TrueBut assignment variable source
+            → satisfies_clause assignment after ≡ true)
+        | false ↦ (satisfies_clause assignment before ≡ true) ⊎ TrueBut assignment variable source
+      ]
+
+-- The clause has the same meaning as the two others together, without this variable.
+abbrev pub IsResolvent :
+    (one other : List ℕ) (variable : ℕ) (is_fixed : List Bool) (resolvent : Option (List ℕ)) → Type 0
+IsResolvent one other variable is_fixed resolvent =
+    (assignment : ℕ → Bool) → Fixes assignment is_fixed
+      → elim resolvent [
+        | None ↦ TrueBut assignment variable one ⊎ TrueBut assignment variable other
+        | Some clause ↦
+          (satisfies_clause assignment clause ≡ true
+            → TrueBut assignment variable one ⊎ TrueBut assignment variable other)
+          × (TrueBut assignment variable one ⊎ TrueBut assignment variable other
+            → satisfies_clause assignment clause ≡ true)
+      ]
+
+-- The clauses at these places come on top of the older entries, each after the literal.
+abbrev pub saved : (memory : List ℕ) (literal : ℕ) (places : List ℕ) (older : List (List ℕ)) → List (List ℕ)
+saved _ _ [] older = older
+saved memory literal (place ∷ rest) older =
+    saved memory literal rest ((literal ∷ literals_at memory place) ∷ older)
+
+-- The clauses at these places are gone, and nothing else changed.
+abbrev pub Thinned : (before : List ℕ) (places : List ℕ) (after : List ℕ) → Type 0
+Thinned before places after =
+    Shaped after
+    × ((test : List ℕ → Bool) → Everywhere test before → Everywhere test after)
+    × ((at : ℕ) → IsNeeded before at
+        → Contains at places ⊎ (IsNeeded after at × (literals_at after at ≡ literals_at before at)))
+    × ((at : ℕ) → mark ≤ word after at → word after at ≡ word before at × (Contains at places → ⊥))
+    × (length after ≡ length before)
+
+-- ---- A clause at the end
+
+abbrev pub block : (note : ℕ) (clause : List ℕ) → List ℕ
+block note clause = (mark + length clause) ∷ (note * 65536) ∷ clause
+
+-- It was added and there was room for it, or nothing changed.
+abbrev pub Appended : (before : List ℕ) (note : ℕ) (clause : List ℕ) (at : Option ℕ) (after : List ℕ) → Type 0
+Appended before note clause at after = elim at [
+  | None ↦ after ≡ before
+  | Some place ↦ (place ≡ length before) × (after ≡ before ++ block note clause) × (length after < mark)
+]
+
+-- Only something at the end is new, and it isn't too much.
+abbrev pub Extended : (before after : List ℕ) → Type 0
+Extended before after = (rest : List ℕ) × (after ≡ before ++ rest) × (length before ≤ mark → length after ≤ mark)

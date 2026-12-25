@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Tests of the harness itself, with small fake solvers. Run: python3 bench/test_bench.py"""
+import csv, pathlib, subprocess, tempfile, unittest
+
+import bench
+
+LIAR_SAT = "#!/bin/sh\necho 's SATISFIABLE'\necho 'v -1 -2 0'\nexit 10\n"
+LIAR_UNSAT = "#!/bin/sh\necho 's UNSATISFIABLE'\nexit 20\n"
+HONEST = "#!/bin/sh\necho 's SATISFIABLE'\necho 'v 1 -2 0'\necho 'c propagations:   1234   5 per second'\nexit 10\n"
+BROKEN = "#!/bin/sh\nexit 3\n"
+ENDLESS = "#!/bin/sh\nwhile :; do :; done\n"
+
+
+class Harness(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = pathlib.Path(folder.name)
+        bench.WORK, bench.LOGS, bench.CNF = self.dir, self.dir / "logs", self.dir
+        subprocess.run(["cc", "-O1", "-o", self.dir / "check_model", bench.HERE / "check_model.c"], check=True)
+        (self.dir / "x.cnf").write_text("c a comment\np cnf 2 2\n1 2 0\n1 -2 0\n")
+        self.row = {"set": "smoke", "name": "x", "source": "x", "result": "sat"}
+
+    def answer(self, script, result="sat", timeout=5, threads=1):
+        path = self.dir / "solver"
+        path.write_text(script)
+        path.chmod(0o755)
+        bench.CONFIG["solvers"]["fake"] = {"command": f"{path} {{cnf}}", "stop": "TERM", "model": "{out}",
+                                           "threads": threads}
+        return bench.run_one("fake", dict(self.row, result=result), 1, timeout, 1)
+
+    def test_a_true_model_counts(self):
+        result = self.answer(HONEST)
+        self.assertEqual((result["status"], result["propagations"]), ("sat", 1234))
+
+    def test_a_solver_can_read_its_input(self):
+        self.answer(HONEST)
+        bench.CONFIG["solvers"]["fake"]["stdin"] = True
+        (self.dir / "solver").write_text(HONEST.replace("exit 10", "grep -q '^p cnf 2 2' && exit 10"))
+        self.assertEqual(bench.run_one("fake", self.row, 1, 5, 1)["status"], "sat")
+
+    def test_a_false_model_is_wrong(self):
+        self.assertEqual(self.answer(LIAR_SAT)["status"], "wrong")
+        self.assertEqual(self.answer(LIAR_SAT, result="unknown")["status"], "wrong")
+
+    def test_a_false_refutation_is_wrong(self):
+        self.assertEqual(self.answer(LIAR_UNSAT)["status"], "wrong")
+
+    def test_a_crash_is_an_error(self):
+        self.assertEqual(self.answer(BROKEN)["status"], "error")
+
+    def test_an_endless_run_is_stopped(self):
+        result = self.answer(ENDLESS, timeout=1)
+        self.assertEqual(result["status"], "timeout")
+        self.assertLess(float(result["cpu_s"]), 2)
+
+    def test_memory_is_the_solvers_own(self):
+        ballast = b"x" * (400 << 20)  # The harness reads whole instances, and its peak must not show up in the results.
+        del ballast
+        self.assertLess(self.answer(HONEST)["mem_mb"], 200)
+
+    def test_other_load_is_recorded(self):
+        others = [subprocess.Popen(["sh", "-c", "while :; do :; done"]) for _ in range(2)]
+        try:
+            result = self.answer(ENDLESS, timeout=2)
+        finally:
+            for other in others:
+                other.kill()
+                other.wait()
+        self.assertGreater(float(result["other_cpu"]), 1.5)
+
+    def test_par2_counts_a_timeout_twice(self):
+        rows = [dict(r, solver="kissat") for r in (
+            {"status": "sat", "cpu_s": "10"}, {"status": "timeout", "cpu_s": "100"}, {"status": "wrong", "cpu_s": "1"})]
+        self.assertAlmostEqual(bench.par2(rows, 100), (10 + 200 + 200) / 3)
+
+    def test_par2_counts_wall_time_for_threads(self):
+        row = {"status": "sat", "cpu_s": "50", "wall_s": "10"}
+        self.assertEqual(bench.par2([dict(row, solver="rattlesat-6")], 100), 10)
+        self.assertEqual(bench.par2([dict(row, solver="rattlesat")], 100), 50)
+
+    def test_threads_are_stopped_by_wall_time(self):
+        result = self.answer("#!/bin/sh\nexec sleep 10\n", timeout=1, threads=2)
+        self.assertEqual(result["status"], "timeout")
+        self.assertLess(float(result["wall_s"]), 2)
+
+    def test_threads_may_use_more_cpu_time_than_the_limit(self):
+        loop = "timeout 1.5 sh -c 'while :; do :; done'"
+        result = self.answer(HONEST.replace("\n", f"\n{loop} &\n{loop}\nwait\n", 1), timeout=2, threads=2)
+        self.assertEqual(result["status"], "sat")
+        self.assertGreater(float(result["cpu_s"]), 2.5)
+
+    def test_the_checksum_is_enforced(self):
+        with self.assertRaises(SystemExit):
+            bench.fetch([dict(self.row, sha256="0" * 64)])
+
+    def test_the_model_checker(self):
+        def check(cnf, model):
+            (self.dir / "c").write_text(cnf)
+            (self.dir / "m").write_text(model)
+            return subprocess.run([self.dir / "check_model", self.dir / "c", self.dir / "m"], capture_output=True).returncode
+        self.assertEqual(check("p cnf 0 0\n", "v 0\n"), 0)
+        self.assertEqual(check("p cnf 1 1\n0\n", "v 1 0\n"), 1)                 # an empty clause
+        self.assertEqual(check("p cnf 2 1\n1\n2 0\n", "SAT\n-1 2 0\n"), 0)      # MiniSat's format
+        self.assertEqual(check("p cnf 2 1\n1 2 0\n", "v 0\n"), 1)               # nothing assigned
+        self.assertEqual(check("p cnf 1 2\n1 0\n-1 0\n", "v 1 -1 0\n"), 1)      # both values
+        self.assertEqual(check("p cnf 1 2\n1 0\n", "v 1 0\n"), 2)               # a missing clause
+
+
+if __name__ == "__main__":
+    unittest.main()

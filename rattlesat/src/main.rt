@@ -1,0 +1,147 @@
+//! Reads a formula in the DIMACS format, and says whether it has a model. `specs/Lib.antt` has what it
+//! claims. Its two loops over system calls follow Rattle's example `cat`.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use formula::dimacs::{self, Formula};
+use solver::{Answer, Plan};
+use std::env;
+use std::io::{self, Errno};
+
+ghost { from Rattle.std.specs.System.Io use WritesOn, bytes_in, is_transfer };
+ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
+ghost { from Rattle.formula.specs use InRange };
+ghost { from RattleLanguage.Options use all };
+
+const INPUT: u32 = 0;
+const OUTPUT: u32 = 1;
+const ERRORS: u32 = 2;
+
+/// The exit statuses.
+const UNKNOWN: u8 = 0;
+const FAILED: u8 = 1;
+const SATISFIABLE: u8 = 10;
+const UNSATISFIABLE: u8 = 20;
+
+#[never_panics]
+fn main() -> u8
+    always io { specs.Own specs.Solving io.log }
+    ensures io { specs.Exits result (specs.all_calls io.log) }
+{
+    match run() {
+        Ok(status) => status,
+        Err(_) => FAILED,
+    }
+}
+
+fn run() -> Result<u8, Errno>
+    requires io { [] ≡ io.old }
+    always io { specs.Own specs.Solving io.log }
+    ensures io { elim result [ Ok status ↦ specs.Exits status io.new | Err _ ↦ specs.HasFailed io.new ] }
+{
+    let input = read_input()?;
+    let Some(formula) = dimacs::read(&input) else {
+        write_all(ERRORS, b"c not a formula in the DIMACS format, or too large\n")?;
+        return Ok(FAILED);
+    };
+    drop(input);
+    let (status, text) = answer(&formula, threads());
+    write_all(OUTPUT, &text)?;
+    Ok(status)
+}
+
+fn read_input() -> Result<Vec<u8>, Errno>
+    requires io { [] ≡ io.old }
+    always io { specs.Own (λ calls. all (is_transfer "read" 0) calls ≡ true) io.log }
+    ensures io {
+        elim result [ Ok input ↦ specs.HasRead io.new × (bytes_in 0 io.new ≡ input) | Err _ ↦ specs.HasFailed io.new ]
+    }
+{
+    let mut input = Vec::new();
+    let mut buffer = [0; 1 << 16];
+    loop {
+        let count = io::read(INPUT, &mut buffer)?;
+        if count == 0 {
+            return Ok(input);
+        }
+        input.extend_from_copies(buffer.split_at(count).0);
+    }
+}
+
+/// A write may take only some of the bytes.
+fn write_all(file: u32, text: &[u8]) -> Result<(), Errno>
+    always io { specs.Own (λ calls. (left : List ℕ) × WritesOn file text.now io.old calls left) io.log }
+    ensures io {
+        elim result [ Ok _ ↦ WritesOn file text.now io.old io.new [] | Err _ ↦ specs.HasFailed io.new ]
+    }
+{
+    let mut rest = text;
+    while rest.len() > 0 {
+        let count = io::write(file, rest)?;
+        rest = rest.split_at(count).1;
+    }
+    Ok(())
+}
+
+/// How many threads to use: the number that the command line gives, up to 99, or else 1. No claim says anything of
+/// it, since the answer is right with any number.
+fn threads() -> u32 {
+    let mut arguments = env::args();
+    let _program = arguments.next_bytes();
+    let Some(text) = arguments.next_bytes() else {
+        return 1;
+    };
+    let mut number = 0;
+    for &byte in text {
+        if byte < b'0' || byte > b'9' || number >= 10 {
+            return 1;
+        }
+        number = 10 * number + (byte - b'0') as u32;
+    }
+    if number == 0 { 1 } else { number }
+}
+
+/// The status to exit with, and the text to print.
+fn answer(formula: &Formula, threads: u32) -> (u8, Vec<u8>)
+    requires { formula.now.variables ≤ 2 ^ 30 }
+    requires in_range { InRange formula.now.variables formula.now.clauses }
+    ensures {
+        specs.Answers (record { variables = formula.now.variables; clauses = formula.now.clauses })
+          result.0 result.1
+    }
+{
+    match solver::solve(formula.variables, &formula.clauses, Plan::new(threads)) {
+        Answer::Satisfiable(values) => (SATISFIABLE, model_text(&values)),
+        Answer::Unsatisfiable => (UNSATISFIABLE, b"s UNSATISFIABLE\n".to_vec()),
+        // This only happens with at least 8 GB of clauses, as `solve` says.
+        Answer::Full(_) => (UNKNOWN, b"s UNKNOWN\n".to_vec()),
+    }
+}
+
+#[total]
+fn model_text(values: &[bool]) -> Vec<u8>
+    requires { length values.now ≤ 2 ^ 30 }
+    ensures { result ≡ specs.model_text values.now }
+{
+    let mut text = b"s SATISFIABLE\n".to_vec();
+    let mut number = 1;
+    for &value in values {
+        text.extend_from_copies(if value { b"v " } else { b"v -" });
+        push_decimal(&mut text, number);
+        text.push(b'\n');
+        number += 1;
+    }
+    text.extend_from_copies(b"v 0\n");
+    text
+}
+
+#[total]
+fn push_decimal(text: &mut Vec<u8>, n: u32)
+    ensures { text.new ≡ text.old ++ of_natural n }
+{
+    if n >= 10 {
+        push_decimal(text, n / 10);
+    }
+    text.push(b'0' + (n % 10) as u8);
+}

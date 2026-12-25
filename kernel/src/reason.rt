@@ -1,0 +1,167 @@
+//! Why a needed clause may go: it follows from other needed ones. The caller names those, and one pass over them has
+//! to show it by unit propagation (as in the LRAT format, by Cruz-Filipe, Heule, Hunt, Kaufmann and Schneider-Kamp).
+
+use crate::{NOWHERE, clause_at, is_needed, negated};
+
+ghost { from Rattle.kernel.specs.Back use Clashes, Closed, Defines, Follows, IsLeft };
+ghost { from native.List use set };
+
+/// What is left of a clause without the literals that are false.
+#[derive(Clone, Copy)]
+pub enum Left {
+    Nothing,
+    One(u32),
+    More,
+}
+
+/// Whether the clause at this place follows from the needed ones among the hints. Leaves some literals open.
+pub fn follows(
+    memory: &[u32],
+    is_fixed: &[bool],
+    at: u32,
+    hints: &[u32],
+    is_open: &mut Vec<bool>,
+    members: &mut Vec<u32>,
+) -> bool
+    requires { specs.Shaped memory.now }
+    requires { specs.Listed is_open.old members.old }
+    ensures follows { result ≡ true → Follows memory.now is_fixed.now at }
+    ensures listed { specs.Listed is_open.new members.new }
+    ensures sized { length is_open.new ≡ length is_open.old }
+{
+    close_all(is_open, members);
+    let Some(clause) = clause_at(memory, at) else {
+        return false;
+    };
+    // Suppose that all its literals are false.
+    for &literal in clause {
+        let negation = negated(literal) as usize;
+        if (literal as usize) < is_fixed.len() && is_fixed[literal as usize]
+            || negation < is_open.len() && is_open[negation]
+        {
+            // It is always true.
+            return true;
+        }
+        if !open(literal, is_open, members) {
+            return false;
+        }
+    }
+    for &hint in hints {
+        if hint == at || !is_needed(memory, hint) {
+            return false;
+        }
+    }
+    clash(memory, is_fixed, hints, NOWHERE, is_open, members)
+}
+
+/// Whether, whatever the assignment, one of these clauses is false without this variable. Then they define the
+/// variable. Tries both values of the literal `test`. Leaves some literals open.
+pub fn define(
+    memory: &[u32],
+    is_fixed: &[bool],
+    places: &[u32],
+    variable: u32,
+    test: u32,
+    is_open: &mut Vec<bool>,
+    members: &mut Vec<u32>,
+) -> bool
+    requires { specs.Shaped memory.now }
+    requires { specs.Listed is_open.old members.old }
+    ensures defines { result ≡ true → Defines memory.now is_fixed.now places.now variable }
+    ensures listed { specs.Listed is_open.new members.new }
+    ensures sized { length is_open.new ≡ length is_open.old }
+{
+    close_all(is_open, members);
+    if !open(test, is_open, members) || !clash(memory, is_fixed, places, variable, is_open, members) {
+        return false;
+    }
+    close_all(is_open, members);
+    open(negated(test), is_open, members) && clash(memory, is_fixed, places, variable, is_open, members)
+}
+
+/// Whether not all of these clauses can be true without this variable, if the open literals are false. Opens more
+/// literals that have to be false then.
+fn clash(
+    memory: &[u32],
+    is_fixed: &[bool],
+    places: &[u32],
+    variable: u32,
+    is_open: &mut Vec<bool>,
+    members: &mut Vec<u32>,
+) -> bool
+    requires { specs.Shaped memory.now }
+    ensures clashes { result ≡ true → Clashes memory.now is_fixed.now places.now variable is_open.old }
+    ensures listed { specs.Listed is_open.old members.old → specs.Listed is_open.new members.new }
+    ensures sized { length is_open.new ≡ length is_open.old }
+{
+    for &place in places {
+        let Some(clause) = clause_at(memory, place) else {
+            return false;
+        };
+        match left_of(clause, is_fixed, variable, is_open) {
+            Left::Nothing => return true,
+            Left::One(literal) => {
+                if !open(negated(literal), is_open, members) {
+                    return false;
+                }
+            }
+            Left::More => {}
+        }
+    }
+    false
+}
+
+/// What is left of the clause without this variable and the literals that are open or fixed to false.
+fn left_of(clause: &[u32], is_fixed: &[bool], variable: u32, is_open: &[bool]) -> Left
+    ensures { IsLeft clause.now is_fixed.now variable is_open.now result }
+{
+    let mut left = Left::Nothing;
+    for &literal in clause {
+        let negation = negated(literal) as usize;
+        if literal / 2 == variable
+            || negation < is_fixed.len() && is_fixed[negation]
+            || (literal as usize) < is_open.len() && is_open[literal as usize]
+        {
+            continue;
+        }
+        match left {
+            Left::Nothing => left = Left::One(literal),
+            Left::One(other) => {
+                if other != literal {
+                    return Left::More;
+                }
+            }
+            Left::More => return Left::More,
+        }
+    }
+    left
+}
+
+/// Opens a literal, if it is in range.
+fn open(literal: u32, is_open: &mut Vec<bool>, members: &mut Vec<u32>) -> bool
+    ensures opened { result ≡ true → is_open.new ≡ set is_open.old literal true × literal < length is_open.old }
+    ensures same { result ≡ false → is_open.new ≡ is_open.old × members.new ≡ members.old }
+    ensures listed { specs.Listed is_open.old members.old → specs.Listed is_open.new members.new }
+    ensures sized { length is_open.new ≡ length is_open.old }
+{
+    if literal as usize >= is_open.len() {
+        return false;
+    }
+    is_open[literal as usize] = true;
+    members.push(literal);
+    true
+}
+
+/// Closes all literals.
+pub fn close_all(is_open: &mut Vec<bool>, members: &mut Vec<u32>)
+    requires { specs.Listed is_open.old members.old }
+    ensures closed { Closed is_open.new }
+    ensures listed { specs.Listed is_open.new members.new }
+    ensures sized { length is_open.new ≡ length is_open.old }
+{
+    'close: while let Some(literal) = members.pop() {
+        if (literal as usize) < is_open.len() {
+            is_open[literal as usize] = false;
+        }
+    }
+}

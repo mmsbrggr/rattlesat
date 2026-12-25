@@ -1,0 +1,277 @@
+-- The steps of the engine, from what its parts promise. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.engine.crate.proofs.Facts use
+    assigned_place, below_or, but_watched, false_negated, ground_reasoned, negated_half, remains_fits, remains_twice,
+    remains_watched, undone_fits, undone_frees, undone_keeps
+from Rattle.engine.specs use
+    Assigned, Fits, Free, Implies, IsFalse, IsReady, IsTrail, KnowsFixed, Teaches, Undone, Watched,
+    nowhere, origin, value
+from Rattle.engine.types use
+    analyze-Analyzer as Analyzer, analyze-Learned as Learned, propagate-Watch as Watch, trail-Trail as Trail
+from Rattle.formula.specs use given_by, is_true
+from Rattle.kernel.specs use
+    ClauseAt, Contains, Everywhere, HasNew, IsKernel, Marks, Refuted, Remains, RemainsBut, SameLiterals, below,
+    literals_at, mark, negated, word
+use Rattle.kernel.specs as kernel
+from Rattle.kernel.specs.Back use Fixes
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Result, [], inl, inr, length, refl, true, ℕ, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_or, get_or-eq_default, length-set, length-take_of_le, set
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- A loop over the literals of a clause
+
+-- Each literal is among those that are left, or the loop has seen to it.
+abbrev pub Passed : (clause left : List ℕ) (Done : ℕ → Type 0) → Type 0
+Passed clause left Done = (literal : ℕ) → Contains literal clause → Contains literal left ⊎ Done literal
+
+abbrev pub Among : (left clause : List ℕ) → Type 0
+Among left clause = (literal : ℕ) → Contains literal left → Contains literal clause
+
+pub passed_one : (clause left : List ℕ) (one : ℕ) (Was Done : ℕ → Type 0)
+    → Passed clause (one ∷ left) Was
+    → ((literal : ℕ) → Was literal → Done literal)
+    → Done one
+    → Passed clause left Done
+passed_one clause left one Was Done passed more now literal has = elim (passed literal has) [
+  | inr was ↦ inr (more literal was)
+  | inl (zero, is) ↦ let same : one ≡ literal = grind only is in inr (subst Done same now)
+  | inl (suc at, is) ↦ inl (at, is)
+]
+
+pub among_rest : (one : ℕ) (left clause : List ℕ) → Among (one ∷ left) clause → Among left clause
+among_rest _ _ _ among literal (at, is) = among literal (suc at, is)
+
+pub none_left : (literal : ℕ) → Contains literal [] → ⊥
+none_left _ (_, is) = grind only is
+
+pub below_is : (limit : ℕ) (clause : List ℕ) (literal : ℕ)
+    → below limit clause ≡ true → Contains literal clause → literal < limit
+below_is _ [] literal _ has = absurd (none_left literal has)
+below_is limit (first ∷ rest) literal all (zero, is) =
+    let same : first ≡ literal = grind only is in
+    let small : first < limit = grind_qf only all in
+    omega only (same, small)
+below_is limit (first ∷ rest) literal all (suc at, is) =
+    let others : below limit rest ≡ true = grind_qf only all in
+    below_is limit rest literal others (at, is)
+
+-- ---- Level 0
+
+pub refuted_ground : (kernel : kernel.State) (trail : Trail) (at : ℕ) → IsTrail trail → Fits kernel trail
+    → IsFalse kernel.memory trail.values at
+    → ((literal : ℕ) → Contains literal (literals_at kernel.memory at) → (origin trail.origins literal).level ≤ 0)
+    → Refuted (literals_at kernel.memory at) kernel.is_fixed None
+unfolding KnowsFixed
+refuted_ground kernel trail at is_trail fits is_false low literal has =
+    let same : (origin trail.origins (negated literal)).level ≡ (origin trail.origins literal).level =
+      ap (λ variable. (get_or trail.origins variable nowhere).level) (negated_half literal) in
+    let ground : (origin trail.origins (negated literal)).level ≡ 0 = omega only (same, low literal has) in
+    inr (fits.1.1 (negated literal) (false_negated trail literal is_trail (is_false.1 literal has)) ground)
+
+-- ---- The kernel's clauses
+
+pub clause_below : (kernel : kernel.State) (at : ℕ) → IsKernel kernel → mark ≤ word kernel.memory at
+    → below (length kernel.is_fixed) (literals_at kernel.memory at) ≡ true
+unfolding Everywhere
+clause_below kernel at facts marked = facts.1 at marked
+
+-- The same, for the values of a trail.
+pub clause_fits : (kernel : kernel.State) (trail : Trail) (at : ℕ) → IsKernel kernel → Fits kernel trail
+    → mark ≤ word kernel.memory at → below (length trail.values) (literals_at kernel.memory at) ≡ true
+clause_fits kernel trail at facts fits marked =
+    ap (λ limit. below limit (literals_at kernel.memory at)) fits.0 ∙ clause_below kernel at facts marked
+
+pub remains_same : (memory after : List ℕ) → after ≡ memory → Remains memory after
+unfolding Remains
+remains_same memory after same =
+    subst (Remains memory) (sym same) (λ at marked. (marked, (refl, (λ _ has. has), (λ _ has. has))))
+
+same_twice : (one two three : List ℕ) → SameLiterals one two → SameLiterals two three → SameLiterals one three
+same_twice _ _ _ first second =
+    (second.0 ∙ first.0, (λ it has. second.1 it (first.1 it has)), (λ it has. first.2 it (second.2 it has)))
+
+-- The same for the memory alone.
+pub remains_but : (one two three : List ℕ) (gone : ℕ) → Remains one two → RemainsBut gone two three
+    → word one gone < mark → Remains one three
+unfolding Remains RemainsBut
+remains_but one two three gone first second new at marked =
+    let differs : at ≢ gone = λ same. let is = ap (word one) same in omega only (is, new, marked) in
+    let (still, same) = first at marked in
+    let (after, same_after) = second at differs still in
+    (after, same_twice (literals_at one at) (literals_at two at) (literals_at three at) same same_after)
+
+pub new_place : (before : List ℕ) (at : ℕ) (clause after : List ℕ) → HasNew before at clause after
+    → word before at < mark
+new_place before at clause after new =
+    let past : word before at ≡ 0 = get_or-eq_default before 0 (omega only new.1) in
+    omega only past
+
+-- A trail that only has the fixed literals.
+pub ground_new : (kernel : kernel.State) (trail : Trail) → IsTrail trail
+    → (length trail.values ≡ length kernel.is_fixed) × (trail.starts ≡ []) × KnowsFixed kernel.is_fixed trail
+    → Fits kernel trail
+ground_new kernel trail is_trail fixes =
+    (fixes.0, fixes.2, ground_reasoned kernel.memory trail is_trail (ap length fixes.1))
+
+-- What stays of a kernel while the engine works with it: all its clauses, and the fixed literals.
+abbrev pub Extends : (before after : kernel.State) → Type 0
+Extends before after = Remains before.memory after.memory × (after.is_fixed ≡ before.is_fixed)
+
+pub extends_same : (before after : kernel.State) → after.memory ≡ before.memory → after.is_fixed ≡ before.is_fixed
+    → Extends before after
+extends_same before after same fixed = (remains_same before.memory after.memory same, fixed)
+
+pub extends_twice : (one two three : kernel.State) → Extends one two → Extends two three → Extends one three
+extends_twice one two three first second =
+    (remains_twice one.memory two.memory three.memory first.0 second.0, second.1 ∙ first.1)
+
+pub extends_new : (before after : kernel.State) (at : ℕ) (clause : List ℕ)
+    → HasNew before.memory at clause after.memory → after.is_fixed ≡ before.is_fixed → Extends before after
+extends_new before after at clause new fixed = (new.0, fixed)
+
+-- A clause that came and went.
+pub extends_but : (one two three : kernel.State) (gone : ℕ) → Extends one two
+    → RemainsBut gone two.memory three.memory → three.is_fixed ≡ two.is_fixed → word one.memory gone < mark
+    → Extends one three
+extends_but one two three gone first remains fixed new =
+    (remains_but one.memory two.memory three.memory gone first.0 remains new, fixed ∙ first.1)
+
+pub extends_fits : (before after : kernel.State) (trail : Trail) → Extends before after
+    → Fits before trail → Fits after trail
+extends_fits before after trail (remains, fixed) fits = remains_fits before after trail remains fixed fits
+
+pub extends_watched : (before after : kernel.State) (lists : List (List Watch)) → Extends before after
+    → Watched before.memory (length before.is_fixed) lists → Watched after.memory (length after.is_fixed) lists
+extends_watched before after lists (remains, fixed) watched =
+    subst (λ count. Watched after.memory count lists) (ap length (sym fixed))
+      (remains_watched before.memory after.memory (length before.is_fixed) lists remains watched)
+
+-- `learn` adds a clause, or changes nothing.
+pub extends_learned : (before after : kernel.State) (result : Result ℕ (List ℕ))
+    → ((at : ℕ) → result ≡ Ok at
+      → (clause : List ℕ) × Marks before.is_open clause × HasNew before.memory at clause after.memory)
+    → ((clause : List ℕ) → result ≡ Err clause → after.memory ≡ before.memory)
+    → after.is_fixed ≡ before.is_fixed → Extends before after
+extends_learned before after (Ok at) learned _ fixed = let (clause, _, new) = learned at refl in (new.0, fixed)
+extends_learned before after (Err clause) _ full fixed = extends_same before after (full clause refl) fixed
+
+-- A new clause makes room for a shorter one.
+pub extends_shorter : (old accepted started learned removed : kernel.State) (at shorter : ℕ) (clause less : List ℕ)
+    → HasNew old.memory at clause accepted.memory → accepted.is_fixed ≡ old.is_fixed
+    → (started.is_fixed ≡ accepted.is_fixed) × (started.memory ≡ accepted.memory)
+    → HasNew started.memory shorter less learned.memory → learned.is_fixed ≡ started.is_fixed
+    → RemainsBut at learned.memory removed.memory → removed.is_fixed ≡ learned.is_fixed
+    → Extends old removed
+extends_shorter old accepted started learned removed at shorter clause less
+    new new_fixed same more more_fixed gone gone_fixed =
+    let first = extends_new old accepted at clause new new_fixed in
+    let second = extends_twice old accepted started first (extends_same accepted started same.1 same.0) in
+    let third = extends_twice old started learned second (extends_new started learned shorter less more more_fixed) in
+    extends_but old learned removed at third gone gone_fixed (new_place old.memory at clause accepted.memory new)
+
+-- A clause of three or more literals goes.
+pub removed_watched : (before after : kernel.State) (gone : ℕ) (clause : List ℕ) (lists : List (List Watch))
+    → RemainsBut gone before.memory after.memory → after.is_fixed ≡ before.is_fixed
+    → ClauseAt before.memory gone clause → 2 < length clause
+    → Watched before.memory (length before.is_fixed) lists → Watched after.memory (length after.is_fixed) lists
+removed_watched before after gone clause lists remains fixed lies long watched =
+    let differs : length (literals_at before.memory gone) ≢ 2 = λ two.
+      let same = ap length lies.1 in omega only (same, two, long) in
+    subst (λ count. Watched after.memory count lists) (ap length (sym fixed))
+      (but_watched gone before.memory after.memory (length before.is_fixed) lists remains (inl differs) watched)
+
+-- ---- Going back
+
+zero_least : (number : ℕ) → 0 ≤ number
+zero_least number = omega
+
+pub undone_level : (before after : Trail) (level : ℕ) → Undone before level after
+    → level ≤ length before.starts → length after.starts ≡ level
+undone_level before after level undone low =
+    elim (below_or level (length before.starts)) [
+      | inl under ↦ ap length (undone.3 under).1 ∙ length-take_of_le level before.starts low
+      | inr over ↦ let same = ap length (undone.2 over).3 in omega only (same, over, low)
+    ]
+
+-- A clause stays false on the way back to its highest level.
+pub still_false : (memory : List ℕ) (before after : Trail) (level at : ℕ) → IsTrail before → IsTrail after
+    → Undone before level after
+    → ((literal : ℕ) → Contains literal (literals_at memory at) → (origin before.origins literal).level ≤ level)
+    → IsFalse memory before.values at → IsFalse memory after.values at
+still_false memory before after level at trail trail_after undone low is_false =
+    (is_false.0, λ other has.
+      let was = is_false.1 other has in
+      undone_keeps before after level other trail trail_after undone (inr was) (low other has) ∙ was)
+
+-- What the analyzer asks for: the current level isn't 0, and it has a literal of the clause.
+pub conflict_here : (memory : List ℕ) (before after : Trail) (level at : ℕ) → IsTrail before → IsTrail after
+    → Undone before level after → level ≢ 0
+    → ((literal : ℕ) → Contains literal (literals_at memory at) → (origin before.origins literal).level ≤ level)
+    → (level ≡ 0) ⊎ ((literal : ℕ) × Contains literal (literals_at memory at)
+      × ((origin before.origins literal).level ≡ level))
+    → IsFalse memory before.values at
+    → (1 ≤ length after.starts)
+      × (IsFalse memory after.values at
+        × ((literal : ℕ) × Contains literal (literals_at memory at)
+          × ((origin after.origins literal).level ≡ length after.starts)))
+conflict_here memory before after level at trail trail_after undone above low least is_false = elim least [
+  | inl ground ↦ absurd (above ground)
+  | inr (literal, has, is) ↦
+    let there : (origin before.origins literal).level ≤ length before.starts =
+      (assigned_place before literal trail (inr (is_false.1 literal has))).1.0 in
+    let current : length after.starts ≡ level = undone_level before after level undone (omega only (there, is)) in
+    let same : (origin after.origins literal).level ≡ (origin before.origins literal).level =
+      ap (λ origins. (origin origins literal).level) undone.0 in
+    (omega only (current, above),
+      (still_false memory before after level at trail trail_after undone low is_false,
+        (literal, has, same ∙ is ∙ sym current)))
+]
+
+pub lesson_frees : (memory : List ℕ) (before after : Trail) (lesson : Learned) → IsTrail before → IsTrail after
+    → Undone before lesson.level after → Teaches memory before lesson → Free after.values lesson.literal
+lesson_frees memory before after lesson trail trail_after undone teaches =
+    undone_frees before after lesson.level lesson.literal trail trail_after undone (inr teaches.3)
+      (omega only (teaches.1, teaches.4))
+
+pub lesson_implies : (memory : List ℕ) (before after : Trail) (lesson : Learned) → IsTrail before → IsTrail after
+    → Undone before lesson.level after → Teaches memory before lesson
+    → Implies memory after lesson.clause lesson.literal (length after.literals)
+lesson_implies memory before after lesson trail trail_after undone teaches =
+    (teaches.0, teaches.2, λ other has. elim (teaches.5 other has) [
+      | inl same ↦ inl same
+      | inr (was, low) ↦
+        let still : value after.values other ≡ 2 =
+          undone_keeps before after lesson.level other trail trail_after undone (inr was) low ∙ was in
+        inr (still, (assigned_place after other trail_after (inr still)).0)
+    ])
+
+-- Back to a level, with a kernel that has more clauses.
+pub returned_fits : (before after : kernel.State) (first second : Trail) (level : ℕ) → IsTrail first → IsTrail second
+    → Undone first level second → Extends before after → Fits before first → Fits after second
+returned_fits before after first second level is_first is_second undone extends fits =
+    extends_fits before after second extends (undone_fits before first second level is_first is_second undone fits)
+
+pub ground : (before after : Trail) → Undone before 0 after → length after.starts ≡ 0
+ground before after undone = undone_level before after 0 undone (zero_least (length before.starts))
+
+-- ---- The analyzer
+
+pub ready_still : (analyzer : Analyzer) (before after : List ℕ) → length after ≡ length before
+    → IsReady analyzer before → IsReady analyzer after
+ready_still analyzer before after same ready = (ready.0 ∙ sym same, ready.1)
+
+pub assigned_length : (before after : Trail) (literal reason level : ℕ) → Assigned before literal reason level after
+    → length after.values ≡ length before.values
+assigned_length before after literal reason level assigned =
+    ap length assigned.0 ∙ length-set (set before.values literal 1) (negated literal) 2
+    ∙ length-set before.values literal 1
+
+-- ---- Models
+
+pub trail_fixes : (is_fixed values : List Bool) (trail : Trail) → KnowsFixed is_fixed trail
+    → ((literal : ℕ) → value trail.values literal ≡ 1 → is_true (given_by values) literal ≡ true)
+    → Fixes (given_by values) is_fixed
+unfolding KnowsFixed
+trail_fixes is_fixed values trail knows agrees literal fixed = agrees literal (knows.0 literal fixed).0

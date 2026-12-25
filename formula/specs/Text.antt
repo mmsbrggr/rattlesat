@@ -1,0 +1,39 @@
+-- Text is a list of bytes. This has words and numbers.
+
+from Rattle.core.specs.Numbers.Decimal use digit, value_after
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌
+
+abbrev pub is_empty : List ℕ → Bool
+is_empty [] = true
+is_empty (_ ∷ _) = false
+
+abbrev pub is_same : (a b : List ℕ) → Bool
+is_same [] [] = true
+is_same (x ∷ a) (y ∷ b) = eqb x y && is_same a b
+is_same _ _ = false
+
+-- A space, a tab, a line feed or a carriage return.
+abbrev pub is_space : ℕ → Bool
+is_space byte = (eqb byte 32 || eqb byte 9) || (eqb byte 10 || eqb byte 13)
+
+-- The words of `word ++ text`, where `word` has no space.
+abbrev pub words_after : (word text : List ℕ) → List (List ℕ)
+words_after word [] = cond (is_empty word) [] [ word ]
+words_after word (byte ∷ rest) =
+    cond (is_space byte)
+      (cond (is_empty word) (words_after [] rest) (word ∷ words_after [] rest))
+      (words_after (word ++ [ byte ]) rest)
+
+abbrev pub words : (text : List ℕ) → List (List ℕ)
+words text = words_after [] text
+
+abbrev pub are_digits : List ℕ → Bool
+are_digits [] = true
+are_digits (byte ∷ rest) = (leb (digit 0) byte && leb byte (digit 9)) && are_digits rest
+
+-- One or more decimal digits.
+abbrev pub natural : (word : List ℕ) → Option ℕ
+natural [] = None
+natural (byte ∷ rest) =
+    cond (are_digits (byte ∷ rest)) (Some (value_after 0 (byte ∷ rest))) None

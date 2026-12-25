@@ -1,0 +1,219 @@
+-- Why a needed clause may go, and what a gate defines. None of it cites a goal.
+
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.formula.specs use is_true, satisfies_clause
+from Rattle.kernel.crate.proofs.Logic use
+    Passed, listed_popped, negated_true, passed_one, satisfied_by, still_marked, true_literal
+from Rattle.kernel.specs use ClauseAt, Contains, Listed, Small, literals_at, mark, negated, word
+from Rattle.kernel.specs.Back use
+    AllFalse, Clashes, Closed, Defines, FalseBut, Fixes, Follows, IsLeft, IsNeeded
+from Rattle.kernel.types use More, Nothing, One, reason-Left as Left
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], false, inl, inr, length, not, refl, take, true, ℕ, ⊤, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌,
+    ◌≤◌, ◌⊎◌
+from native.List use get_elem?, get_or, get_or-eq_default, get_or-set-ne, set
+from std.Path use ap, subst, sym, ◌∙◌
+
+true_or_false : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
+true_or_false true = inl refl
+true_or_false false = inr refl
+
+not_both : {it : Bool} → it ≡ true → it ≡ false → ⊥
+not_both holds never = grind only (holds, never)
+
+-- After the loop, all have been passed.
+pub passed_all : {A : Type 0} (all : List A) {Holds : A → Type 0}
+    → Passed all [] Holds → (item : A) → Contains item all → Holds item
+passed_all _ passed item within = elim (passed item within) [
+  | inl (at, never) ↦ absurd (grind only never)
+  | inr holds ↦ holds
+]
+
+-- ---- Closing all literals
+
+-- The last literal of the list was closed, or it is out of range.
+pub closed_one : (before after : List Bool) (members : List ℕ) (literal : ℕ)
+    → Listed before members
+    → get_elem? members (length members - 1) ≡ Some literal
+    → (literal < length before × after ≡ set before literal false) ⊎ (length before ≤ literal × after ≡ before)
+    → Listed after (take (length members - 1) members)
+closed_one before after members literal listed last cases =
+    listed_popped before after members literal listed last λ other marked. elim cases [
+      | inl (within, is) ↦
+        still_marked before literal other within (ap (λ it. get_or it other false) (sym is) ∙ marked)
+      | inr (past, is) ↦
+        let was : get_or before other false ≡ true = ap (λ it. get_or it other false) (sym is) ∙ marked in
+        (λ same. not_both was (get_or-eq_default before false (subst (λ it. length before ≤ it) same past)), was)
+    ]
+
+-- ---- What is left of a clause
+
+-- What may still be true among the literals that the loop has passed.
+abbrev pub Rest : (assignment : ℕ → Bool) (left : Left) → Type 0
+Rest assignment left = elim left [
+  | Nothing ↦ ⊤
+  | One literal ↦ is_true assignment literal ≡ false
+  | More ↦ ⊥
+]
+
+abbrev pub Leaves :
+    (clause rest : List ℕ) (is_fixed : List Bool) (variable : ℕ) (is_open : List Bool) (left : Left) → Type 0
+Leaves clause rest is_fixed variable is_open left =
+    (assignment : ℕ → Bool) → Fixes assignment is_fixed → AllFalse assignment is_open → Rest assignment left
+      → Passed clause rest λ literal. literal / 2 ≢ variable → is_true assignment literal ≡ false
+
+-- The next literal is false whenever the rest is.
+pub leaves_one : (clause rest : List ℕ) (is_fixed : List Bool) (variable : ℕ) (is_open : List Bool)
+    (before after : Left) (literal : ℕ)
+    → Leaves clause (literal ∷ rest) is_fixed variable is_open before
+    → ((assignment : ℕ → Bool) → Rest assignment after → Rest assignment before)
+    → ((assignment : ℕ → Bool) → Fixes assignment is_fixed → AllFalse assignment is_open → Rest assignment after
+        → literal / 2 ≢ variable → is_true assignment literal ≡ false)
+    → Leaves clause rest is_fixed variable is_open after
+leaves_one clause rest _ variable _ _ _ literal leaves weaker now assignment fixes closed holds =
+    let Before : ℕ → Type 0 = λ it. it / 2 ≢ variable → is_true assignment it ≡ false in
+    passed_one clause rest literal Before Before (leaves assignment fixes closed (weaker assignment holds))
+      (λ _ was. was) (now assignment fixes closed holds)
+
+-- A literal of the variable, fixed to false or open.
+pub skipped : (is_fixed : List Bool) (variable : ℕ) (is_open : List Bool) (literal : ℕ)
+    → (literal / 2 ≡ variable) ⊎ (get_or is_fixed (negated literal) false ≡ true)
+      ⊎ (get_or is_open literal false ≡ true)
+    → (assignment : ℕ → Bool) → Fixes assignment is_fixed → AllFalse assignment is_open
+    → literal / 2 ≢ variable → is_true assignment literal ≡ false
+skipped _ _ _ literal way assignment fixes closed other = elim way [
+  | inl same ↦ absurd (other same)
+  | inr (inl fixed) ↦ grind_qf only (negated_true assignment literal, fixes (negated literal) fixed)
+  | inr (inr marked) ↦ closed literal marked
+]
+
+-- ---- One clause after the other
+
+-- One of the clauses is false without the variable.
+abbrev pub Conflict :
+    (assignment : ℕ → Bool) (memory places : List ℕ) (variable : ℕ) → Type 0
+Conflict assignment memory places variable =
+    (place : ℕ) × Contains place places × (mark ≤ word memory place)
+    × FalseBut assignment variable (literals_at memory place)
+
+-- That, or what is open now has to be false if what was open before is.
+abbrev pub Narrows :
+    (memory : List ℕ) (is_fixed : List Bool) (places : List ℕ) (variable : ℕ) (before after : List Bool) → Type 0
+Narrows memory is_fixed places variable before after =
+    (assignment : ℕ → Bool) → Fixes assignment is_fixed → AllFalse assignment before
+      → Conflict assignment memory places variable ⊎ AllFalse assignment after
+
+pub narrows_one : (memory : List ℕ) (is_fixed : List Bool) (places : List ℕ) (variable : ℕ)
+    (before now : List Bool) (place literal : ℕ) (clause : List ℕ)
+    → Contains place places
+    → ClauseAt memory place clause
+    → IsLeft clause is_fixed variable now (One literal)
+    → Narrows memory is_fixed places variable before now
+    → Narrows memory is_fixed places variable before (set now (negated literal) true)
+narrows_one memory _ _ variable _ now place literal clause within (marked, is) left narrows assignment fixes closed =
+    elim (narrows assignment fixes closed) [
+      | inl conflict ↦ inl conflict
+      | inr all ↦ elim (true_or_false (is_true assignment literal)) [
+        | inr never ↦
+          inl (place, within, marked, subst (FalseBut assignment variable) is (left assignment fixes all never))
+        | inl holds ↦ inr λ other marked. elim (same_or_not (negated literal) other) [
+          | inl same ↦
+            ap (is_true assignment) (sym same) ∙ negated_true assignment literal ∙ ap not holds
+          | inr differs ↦ all other (sym (get_or-set-ne now (negated literal) other true false differs) ∙ marked)
+        ]
+      ]
+    ]
+
+pub clashes_now : (memory : List ℕ) (is_fixed : List Bool) (places : List ℕ) (variable : ℕ)
+    (before now : List Bool) (place : ℕ) (clause : List ℕ)
+    → Contains place places
+    → ClauseAt memory place clause
+    → IsLeft clause is_fixed variable now Nothing
+    → Narrows memory is_fixed places variable before now
+    → Clashes memory is_fixed places variable before
+clashes_now memory _ _ variable _ _ place _ within (marked, is) left narrows assignment fixes closed =
+    elim (narrows assignment fixes closed) [
+      | inl conflict ↦ conflict
+      | inr all ↦ (place, within, marked, subst (FalseBut assignment variable) is (left assignment fixes all))
+    ]
+
+-- ---- A gate
+
+-- One of the clauses is false if this literal is, and one if it is true.
+pub defines_both : (memory : List ℕ) (is_fixed : List Bool) (places : List ℕ) (variable test : ℕ)
+    (one other : List Bool)
+    → Closed one
+    → Closed other
+    → Clashes memory is_fixed places variable (set one test true)
+    → Clashes memory is_fixed places variable (set other (negated test) true)
+    → Defines memory is_fixed places variable
+defines_both _ _ _ _ test one other closed_one closed_other clash clash_other assignment fixes =
+    elim (true_or_false (is_true assignment test)) [
+      | inr never ↦ clash assignment fixes (only_this one test closed_one never)
+      | inl holds ↦ clash_other assignment fixes
+        (only_this other (negated test) closed_other (negated_true assignment test ∙ ap not holds))
+    ]
+  where
+    only_this : (is_open : List Bool) (literal : ℕ)
+        → Closed is_open → is_true assignment literal ≡ false → AllFalse assignment (set is_open literal true)
+    only_this is_open literal closed never it marked = elim (same_or_not literal it) [
+      | inl same ↦ ap (is_true assignment) (sym same) ∙ never
+      | inr differs ↦
+        absurd (not_both (sym (get_or-set-ne is_open literal it true false differs) ∙ marked) (closed it))
+    ]
+
+-- ---- A clause that follows
+
+-- Only literals of the clause are open, also after this one.
+pub within_more : (is_open : List Bool) (clause : List ℕ) (literal : ℕ)
+    → Contains literal clause
+    → ((it : ℕ) → get_or is_open it false ≡ true → Contains it clause)
+    → (it : ℕ) → get_or (set is_open literal true) it false ≡ true → Contains it clause
+within_more is_open clause literal here within it marked = elim (same_or_not literal it) [
+  | inl same ↦ subst (λ one. Contains one clause) same here
+  | inr differs ↦ within it (sym (get_or-set-ne is_open literal it true false differs) ∙ marked)
+]
+
+-- The clause has a fixed literal, or one and its negation.
+pub follows_always : (memory : List ℕ) (is_fixed : List Bool) (at : ℕ) (clause : List ℕ) (literal : ℕ)
+    → ClauseAt memory at clause
+    → Contains literal clause
+    → (get_or is_fixed literal false ≡ true) ⊎ Contains (negated literal) clause
+    → Follows memory is_fixed at
+follows_always _ _ _ clause literal (_, is) (place, here) way assignment fixes _ =
+    ap (satisfies_clause assignment) (sym is) ∙ elim way [
+      | inl fixed ↦ satisfied_by assignment clause place literal here (fixes literal fixed)
+      | inr (other, there) ↦ elim (true_or_false (is_true assignment literal)) [
+        | inl holds ↦ satisfied_by assignment clause place literal here holds
+        | inr never ↦
+          satisfied_by assignment clause other (negated literal) there (negated_true assignment literal ∙ ap not never)
+      ]
+    ]
+
+-- No literal in the memory is of this variable. So a clause that is false without it is false.
+pub follows_clash : (memory : List ℕ) (is_fixed : List Bool) (at : ℕ) (clause hints : List ℕ) (variable : ℕ)
+    (is_open : List Bool)
+    → mark ≤ variable
+    → ((place : ℕ) → mark ≤ word memory place → Small (literals_at memory place))
+    → ClauseAt memory at clause
+    → ((literal : ℕ) → get_or is_open literal false ≡ true → Contains literal clause)
+    → ((hint : ℕ) → Contains hint hints → (hint ≢ at) × IsNeeded memory hint)
+    → Clashes memory is_fixed hints variable is_open
+    → Follows memory is_fixed at
+follows_clash memory _ _ clause _ variable _ large small (_, is) within needed clash assignment fixes others =
+    ap (satisfies_clause assignment) (sym is) ∙ elim (true_or_false (satisfies_clause assignment clause)) [
+      | inl holds ↦ holds
+      | inr never ↦
+        let all_false : AllFalse assignment _ = λ literal marked.
+          let (place, here) = within literal marked in
+          elim (true_or_false (is_true assignment literal)) [
+            | inr so ↦ so
+            | inl holds ↦ absurd (not_both (satisfied_by assignment clause place literal here holds) never)
+          ] in
+        let (place, among, marked, none) = clash assignment fixes all_false in
+        let (differs, is_needed) = needed place among in
+        let (literal, (it, here), holds) =
+          true_literal assignment (literals_at memory place) (others place differs is_needed) in
+        let below = small place marked it literal here in
+        absurd (not_both holds (none literal (it, here) (omega only (below, large))))
+    ]

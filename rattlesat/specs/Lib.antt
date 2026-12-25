@@ -1,0 +1,108 @@
+-- What RattleSAT claims. `Dimacs` and `Lib` in `formula/specs` say what a file and a formula mean.
+
+from Prim.Native.Nat use suc
+from Rattle.core.specs.Numbers.Decimal use minus, of_natural
+from Rattle.formula.specs use Unsatisfiable, given_by, satisfies
+from Rattle.formula.specs.Dimacs use Formula, parse
+pub from Rattle.std.specs.System.Io use Own, all_calls
+from Rattle.std.specs.System.Io use Exchange, bytes_in, bytes_out, is_transfer
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, length, pos, true, ℕ, ◌&&◌, ◌++◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from RattleIntegers.Integer use negsuc
+from RattleLanguage.Options use all
+from std.Bool use false
+from text.TextBytes use bytes
+
+-- ---- The answers
+
+abbrev pub satisfiable_line : List ℕ
+satisfiable_line = bytes "s SATISFIABLE\n"
+
+abbrev pub unsatisfiable_line : List ℕ
+unsatisfiable_line = bytes "s UNSATISFIABLE\n"
+
+abbrev pub unknown_line : List ℕ
+unknown_line = bytes "s UNKNOWN\n"
+
+-- "v 3" says that the file's variable 3 is true, and "v -3" that it is false.
+abbrev pub value_line : (number : ℕ) (value : Bool) → List ℕ
+value_line number value = bytes "v " ++ cond value [] [ minus ] ++ (of_natural number ++ [ 10 ])
+
+abbrev pub value_lines : (number : ℕ) (values : List Bool) → List ℕ
+value_lines _ [] = bytes "v 0\n"
+value_lines number (value ∷ rest) = value_line number value ++ value_lines (suc number) rest
+
+abbrev pub model_text : (values : List Bool) → List ℕ
+model_text values = satisfiable_line ++ value_lines 1 values
+
+-- The three texts that it may print for a formula, and the status that it then exits with.
+pub data Answers (formula : Formula) : (status : ℕ) (text : List ℕ) → Type 0 where
+  satisfiable : (values : List Bool)
+      → length values ≡ formula.variables
+      → satisfies (given_by values) formula.clauses ≡ true
+      → Answers formula 10 (model_text values)
+  unsatisfiable : Unsatisfiable formula.clauses → Answers formula 20 unsatisfiable_line
+  unknown : Answers formula 0 unknown_line
+
+-- What it writes to standard error if it can't read the formula.
+abbrev pub refusal : List ℕ
+refusal = bytes "c not a formula in the DIMACS format, or too large\n"
+
+-- ---- The system calls
+
+-- It read from standard input until a read gave nothing, and no read failed.
+abbrev pub is_input : Exchange → Bool
+is_input call = is_transfer "read" 0 call && elim call.result [ pos _ ↦ true | negsuc _ ↦ false ]
+
+abbrev pub HasRead : (reads : List Exchange) → Type 0
+HasRead reads =
+    (all is_input reads ≡ true)
+    × (earlier : List Exchange) × (last : Exchange) × (earlier ++ [ last ] ≡ reads)
+      × (last.result ≡ pos 0)
+
+-- It has read all of its input, which is a formula. Since then it has only written the text's start.
+pub record Answering (calls : List Exchange) (status : ℕ) (left : List ℕ) : Type 0 where
+  pub reads : List Exchange
+  pub writes : List Exchange
+  pub in_order : reads ++ writes ≡ calls
+  pub has_read : HasRead reads
+  pub only_writes : all (is_transfer "write" 1) writes ≡ true
+  pub formula : Formula
+  pub is_formula : parse (bytes_in 0 reads) ≡ Some formula
+  pub text : List ℕ
+  pub is_right : Answers formula status text
+  pub written : bytes_out 1 writes ++ left ≡ text
+
+-- It isn't a formula, or has more than 2 ^ 30 variables or at least 2 ^ 32 clauses.
+abbrev pub IsRefused : (input : List ℕ) → Type 0
+IsRefused input =
+    (formula : Formula) → parse input ≡ Some formula
+      → (2 ^ 30 < formula.variables) ⊎ (2 ^ 32 ≤ length formula.clauses)
+
+-- It has read all of its input, which it has to refuse. Since then it has only written the start of the
+-- refusal, and to standard error, so standard output is empty.
+abbrev pub Refusing : (calls : List Exchange) (left : List ℕ) → Type 0
+Refusing calls left =
+    (reads : List Exchange) × (writes : List Exchange) × (reads ++ writes ≡ calls)
+      × HasRead reads
+      × IsRefused (bytes_in 0 reads)
+      × (all (is_transfer "write" 2) writes ≡ true)
+      × (bytes_out 2 writes ++ left ≡ refusal)
+
+-- At any moment, it has only read, or it is refusing, or what it has printed is the start of a right answer.
+abbrev pub Solving : List Exchange → Type 0
+Solving calls =
+    (all (is_transfer "read" 0) calls ≡ true)
+    ⊎ ((left : List ℕ) × Refusing calls left)
+    ⊎ ((status : ℕ) × (left : List ℕ) × Answering calls status left)
+
+-- The last call gave an error.
+abbrev pub HasFailed : List Exchange → Type 0
+HasFailed calls =
+    (earlier : List Exchange) × (last : Exchange) × (earlier ++ [ last ] ≡ calls)
+      × (error : ℕ) × (last.result ≡ negsuc error)
+
+-- With status 1, a call has failed or it has refused the input. Otherwise it has printed a whole answer.
+abbrev pub Exits : (status : ℕ) → List Exchange → Type 0
+Exits status calls =
+    ((status ≡ 1) × (HasFailed calls ⊎ Refusing calls [])) ⊎ Answering calls status []

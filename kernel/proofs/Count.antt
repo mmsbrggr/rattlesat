@@ -1,0 +1,363 @@
+-- How often the needed clauses have a literal, and what a change of the memory does to that. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, same_or_not, swap_moves
+from Rattle.kernel.crate.proofs.Logic use Passed
+from Rattle.kernel.crate.proofs.Memory use below_or, literals_same, removed, word_is, word_set
+from Rattle.kernel.crate.proofs.Needed use block_first, block_literals, block_second, marked_within, same_literals, same_word
+from Rattle.kernel.specs use Contains, Rearranged, Shaped, end_of, literals_at, mark, negated, word
+from Rattle.kernel.specs.Back use IsNeeded, block, occurrences, spare, tally, total, uses
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, refl, true, ℕ, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌,
+    ◌≤◌, ◌⊎◌
+from native.List use get_elem?, get_or, get_or-set-ne, get_or-set_same, length-append, length-set, set
+from std.List use Permᴰ
+from std.Path use ap, sym, ◌∙◌
+
+-- ---- Sums
+
+pub total_alike : (one other : ℕ → ℕ) (end : ℕ)
+    → ((at : ℕ) → at < end → one at ≡ other at) → total one end ≡ total other end
+total_alike _ _ zero _ = refl
+total_alike one other (suc end) same =
+    let here = same end omega in
+    let before = total_alike one other end λ at below. same at (omega only below) in
+    omega only (here, before)
+
+-- Places that count 0 change nothing.
+pub total_quiet : (count : ℕ → ℕ) (start end : ℕ)
+    → start ≤ end → ((at : ℕ) → start ≤ at → at < end → count at ≡ 0) → total count end ≡ total count start
+total_quiet count start zero above _ = let same : 0 ≡ start = omega only above in ap (total count) same
+total_quiet count start (suc end) above quiet = elim (below_or end start) [
+  | inl below ↦ let same : suc end ≡ start = omega only (above, below) in ap (total count) same
+  | inr past ↦
+    let here = quiet end past omega in
+    let before = total_quiet count start end past λ at from below. quiet at from (omega only below) in
+    omega only (here, before)
+]
+
+-- Only one place counts differently, and it counts 0 afterwards.
+total_less : (before after : ℕ → ℕ) (at end : ℕ)
+    → at < end
+    → after at ≡ 0
+    → ((other : ℕ) → at ≢ other → after other ≡ before other)
+    → total before end ≡ total after end + before at
+total_less _ _ _ zero within _ _ = absurd (omega only within)
+total_less before after at (suc end) within none same = elim (same_or_not at end) [
+  | inl here ↦
+    let earlier = total_alike before after end λ other below. sym (same other λ never. omega only (never, here, below)) in
+    let is : before end ≡ before at = ap before (sym here) in
+    let gone : after end ≡ 0 = ap after (sym here) ∙ none in
+    omega only (earlier, is, gone)
+  | inr differs ↦
+    let earlier = total_less before after at end (omega only (within, differs)) none same in
+    let is = same end differs in
+    omega only (earlier, is)
+]
+
+pub total_grows : (count : ℕ → ℕ) (start end : ℕ) → start ≤ end → total count start ≤ total count end
+total_grows count start zero above = let same : start ≡ 0 = omega only above in omega only (ap (total count) same)
+total_grows count start (suc end) above = elim (below_or end start) [
+  | inl below ↦ let same : start ≡ suc end = omega only (above, below) in omega only (ap (total count) same)
+  | inr past ↦ omega only (total_grows count start end past)
+]
+
+-- A sum grows by at least what one of its places counts.
+pub total_with : (count : ℕ → ℕ) (start at end : ℕ)
+    → start ≤ at → at < end → total count start + count at ≤ total count end
+total_with count start at end above below =
+    omega only (total_grows count start at above, total_grows count (suc at) end below)
+
+-- ---- What one place counts
+
+pub uses_needed : (memory : List ℕ) (literal at : ℕ)
+    → IsNeeded memory at → uses memory literal at ≡ occurrences literal (literals_at memory at)
+uses_needed memory literal at (marked, needed) =
+    let first : leb mark (word memory at) ≡ true = grind only marked in
+    let second : ltb (word memory (at + 1)) spare ≡ true = grind only needed in
+    ap (λ it. cond (it && ltb (word memory (at + 1)) spare) (occurrences literal (literals_at memory at)) 0) first
+    ∙ ap (λ it. cond it (occurrences literal (literals_at memory at)) 0) second
+
+pub uses_unmarked : (memory : List ℕ) (literal at : ℕ) → word memory at < mark → uses memory literal at ≡ 0
+uses_unmarked memory literal at small =
+    let first : leb mark (word memory at) ≡ false = grind only small in
+    ap (λ it. cond (it && ltb (word memory (at + 1)) spare) (occurrences literal (literals_at memory at)) 0) first
+
+pub uses_spare : (memory : List ℕ) (literal at : ℕ) → spare ≤ word memory (at + 1) → uses memory literal at ≡ 0
+uses_spare memory literal at large =
+    let second : ltb (word memory (at + 1)) spare ≡ false = grind only large in
+    ap (λ it. cond (leb mark (word memory at) && it) (occurrences literal (literals_at memory at)) 0) second
+    ∙ never (leb mark (word memory at)) (occurrences literal (literals_at memory at))
+  where
+    never : (it : Bool) (count : ℕ) → cond (it && false) count 0 ≡ 0
+    never true _ = refl
+    never false _ = refl
+
+-- The same clause counts the same.
+pub uses_same : (before after : List ℕ) (literal at : ℕ)
+    → word after at ≡ word before at
+    → (mark ≤ word before at
+      → (word after (at + 1) ≡ word before (at + 1)) × (literals_at after at ≡ literals_at before at))
+    → uses after literal at ≡ uses before literal at
+uses_same before after literal at first rest = elim (below_or (word before at) mark) [
+  | inl small ↦
+    uses_unmarked after literal at (omega only (first, small)) ∙ sym (uses_unmarked before literal at small)
+  | inr marked ↦ let (second, literals) = rest marked in
+    λ i. cond (leb mark (first i) && ltb (second i) spare) (occurrences literal (literals i)) 0
+]
+
+-- ---- Changes of the memory
+
+-- A clause at the end adds what it has, if it is needed.
+pub tally_appended : (before : List ℕ) (note : ℕ) (clause : List ℕ) (literal : ℕ)
+    → Shaped before
+    → Shaped (before ++ block note clause)
+    → tally (before ++ block note clause) literal
+      ≡ tally before literal + cond (ltb note 8) (occurrences literal clause) 0
+unfolding Shaped
+tally_appended before note clause literal shaped shaped_after =
+    let first = block_first before note clause in
+    let marked : mark ≤ word after count = omega only first in
+    let (_, only_start) = shaped_after count marked in
+    let size : length after ≡ count + 2 + length clause = omega only (length-append before (block note clause)) in
+    let rest = total_quiet (uses after literal) (suc count) (length after) (omega only size) λ at from below.
+      uses_unmarked after literal at (only_start at from (omega only (first, below, size))) in
+    let old = total_alike (uses after literal) (uses before literal) count λ at within.
+      uses_same before after literal at (same_word before (block note clause) at within) λ starts.
+        let ends = (shaped at starts).0 in
+        (same_word before (block note clause) (at + 1) (omega only ends),
+          same_literals before (block note clause) at shaped shaped_after starts) in
+    let new = here first in
+    omega only (rest, old, new)
+  where
+    after : List ℕ
+    after = before ++ block note clause
+    count : ℕ
+    count = length before
+    here : word after count ≡ mark + length clause
+        → uses after literal count ≡ cond (ltb note 8) (occurrences literal clause) 0
+    here first = elim (below_or note 8) [
+      | inl small ↦
+        let is : ltb note 8 ≡ true = grind only small in
+        uses_needed after literal count
+          (omega only first, omega only (block_second before note clause, small))
+        ∙ ap (occurrences literal) (block_literals before note clause)
+        ∙ ap (λ it. cond it (occurrences literal clause) 0) (sym is)
+      | inr large ↦
+        let is : ltb note 8 ≡ false = grind only large in
+        uses_spare after literal count (omega only (block_second before note clause, large))
+        ∙ ap (λ it. cond it (occurrences literal clause) 0) (sym is)
+    ]
+
+-- A clause that loses its mark takes away what it has.
+pub tally_removed : (before : List ℕ) (at value literal : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → value < mark
+    → tally before literal ≡ tally (set before at value) literal + uses before literal at
+unfolding Shaped
+tally_removed before at value literal shaped marked small =
+    total_less (uses before literal) (uses after literal) at (length before) within none same
+    ∙ ap (λ it. total (uses after literal) it + uses before literal at) (sym (length-set before at value))
+  where
+    after : List ℕ
+    after = set before at value
+    within : at < length before
+    within = omega only ((shaped at marked).0)
+    none : uses after literal at ≡ 0
+    none = uses_unmarked after literal at (omega only (get_or-set_same before at value 0 within, small))
+    same : (other : ℕ) → at ≢ other → uses after literal other ≡ uses before literal other
+    same other differs =
+      let first = word_set before at other value differs in
+      uses_same before after literal other first λ starts.
+        let outside : (later : ℕ) → other < later → later < end_of before other → word after later ≡ word before later =
+          λ later above below. word_set before at later value λ here.
+            let never = (shaped other starts).1 at (omega only (here, above)) (omega only (here, below)) in
+            omega only (never, marked) in
+        (outside (other + 1) omega omega,
+          sym (literals_same before after other shaped (removed before at value shaped marked small).0 starts (sym first)
+            λ later above below. sym (outside later (omega only above) below)))
+
+pub tally_alike : (before after : List ℕ) (literal : ℕ)
+    → length after ≡ length before
+    → ((at : ℕ) → at < length before → uses after literal at ≡ uses before literal at)
+    → tally after literal ≡ tally before literal
+tally_alike before after literal same_length same =
+    ap (total (uses after literal)) same_length
+    ∙ total_alike (uses after literal) (uses before literal) (length before) same
+
+occurrences_moved : (literal : ℕ) {one other : List ℕ}
+    → Permᴰ one other → occurrences literal one ≡ occurrences literal other
+occurrences_moved _ Permᴰ.nil = refl
+occurrences_moved literal (Permᴰ.cons same rest) =
+    λ i. cond (eqb (same i) literal) 1 0 + occurrences_moved literal rest i
+occurrences_moved literal (Permᴰ.swap {a} {b} {a'} {b'} {l} one other) =
+    ap (λ it. cond (eqb it literal) 1 0 + (cond (eqb b literal) 1 0 + occurrences literal l)) one
+    ∙ ap (λ it. cond (eqb b' literal) 1 0 + (cond (eqb it literal) 1 0 + occurrences literal l)) other
+    ∙ add_swap (cond (eqb b' literal) 1 0) (cond (eqb a' literal) 1 0) (occurrences literal l)
+  where
+    add_swap : (x y z : ℕ) → x + (y + z) ≡ y + (x + z)
+    add_swap x y z = omega
+occurrences_moved literal (Permᴰ.trans one other) = occurrences_moved literal one ∙ occurrences_moved literal other
+
+pub occurrences_swapped : (literal : ℕ) (before after : List ℕ)
+    → Rearranged before after
+    → occurrences literal after ≡ occurrences literal before
+occurrences_swapped literal before after rearranged = elim rearranged [
+  | inl same ↦ ap (occurrences literal) same
+  | inr (one, other, x, y, at_one, at_other, is) ↦
+    ap (occurrences literal) is ∙ occurrences_moved literal (swap_moves before one other at_one at_other)
+]
+
+-- ---- Counting
+
+-- What one literal adds for another.
+abbrev single : (first literal : ℕ) → ℕ
+single first literal = cond (eqb first literal) 1 0
+
+single_same : (first literal : ℕ) → first ≡ literal → single first literal ≡ 1
+single_same first literal same = grind_qf only same
+
+single_other : (first literal : ℕ) → first ≢ literal → single first literal ≡ 0
+single_other first literal differs = grind_qf only differs
+
+pub occurrences_some : (literal : ℕ) (clause : List ℕ) → Contains literal clause → 0 < occurrences literal clause
+occurrences_some _ [] (at, found) = absurd (omega only (at_bound [] at found))
+occurrences_some literal (first ∷ rest) (zero, found) =
+    omega only (single_same first literal (word_is (first ∷ rest) 0 found))
+occurrences_some literal (_ ∷ rest) (suc at, found) = omega only (occurrences_some literal rest (at, found))
+
+-- With what the rest of the clause still adds, the old numbers become the new ones.
+abbrev pub Adds : (before after clause left : List ℕ) → Type 0
+Adds before after clause left =
+    (length after ≡ length before)
+    × ((literal : ℕ)
+      → get_or before literal 0 + occurrences literal clause ≡ get_or after literal 0 + occurrences literal left)
+
+-- What a write to one place does to each number.
+set_one : (counts : List ℕ) (at value literal : ℕ)
+    → at < length counts
+    → ((single at literal ≡ 1) × (at ≡ literal) × (get_or (set counts at value) literal 0 ≡ value))
+      ⊎ ((single at literal ≡ 0) × (get_or (set counts at value) literal 0 ≡ get_or counts literal 0))
+set_one counts at value literal within = elim (same_or_not at literal) [
+  | inl same ↦
+    inl (single_same at literal same, same,
+      ap (λ it. get_or (set counts at value) it 0) (sym same) ∙ get_or-set_same counts at value 0 within)
+  | inr differs ↦ inr (single_other at literal differs, get_or-set-ne counts at literal value 0 differs)
+]
+
+pub adds_one : (before counts clause left : List ℕ) (first value : ℕ)
+    → get_elem? counts first ≡ Some value
+    → Adds before counts clause (first ∷ left)
+    → Adds before (set counts first (value + 1)) clause left
+adds_one before counts clause left first value found (size, adds) =
+    (length-set counts first (value + 1) ∙ size, λ literal.
+      let old = word_is counts first found in
+      let sum = adds literal in
+      elim (set_one counts first (value + 1) literal (at_bound counts first found)) [
+        | inl (one, same, new) ↦
+          let here : get_or counts literal 0 ≡ value = ap (λ it. get_or counts it 0) (sym same) ∙ old in
+          omega only (sum, one, new, here)
+        | inr (none, new) ↦ omega only (sum, none, new)
+      ])
+
+pub takes_one : (before counts clause left : List ℕ) (first value : ℕ)
+    → get_elem? counts first ≡ Some value
+    → value ≢ 0
+    → Adds counts before clause (first ∷ left)
+    → Adds (set counts first (value - 1)) before clause left
+takes_one before counts clause left first value found some (size, adds) =
+    (size ∙ sym (length-set counts first (value - 1)), λ literal.
+      let old = word_is counts first found in
+      let sum = adds literal in
+      elim (set_one counts first (value - 1) literal (at_bound counts first found)) [
+        | inl (one, same, new) ↦
+          let here : get_or counts literal 0 ≡ value = ap (λ it. get_or counts it 0) (sym same) ∙ old in
+          omega only (sum, one, new, here, some)
+        | inr (none, new) ↦ omega only (sum, none, new)
+      ])
+
+-- The counts are right for the clauses before this place.
+abbrev pub Tallied : (counts memory : List ℕ) (end : ℕ) → Type 0
+Tallied counts memory end = (literal : ℕ) → get_or counts literal 0 ≡ total (uses memory literal) end
+
+-- Nothing else starts within a clause.
+pub tallied_clause : (counts after memory : List ℕ) (at : ℕ)
+    → Shaped memory
+    → mark ≤ word memory at
+    → ((literal : ℕ) → get_or after literal 0 ≡ get_or counts literal 0 + uses memory literal at)
+    → Tallied counts memory at
+    → Tallied after memory (end_of memory at)
+unfolding Shaped
+tallied_clause counts after memory at shaped marked new tallied literal =
+    let quiet = total_quiet (uses memory literal) (suc at) (end_of memory at) omega λ later from below.
+      uses_unmarked memory literal later ((shaped at marked).1 later from below) in
+    omega only (quiet, new literal, tallied literal)
+
+-- ---- All clauses with a literal
+
+-- A loop over the whole list has passed each item.
+pub all_passed : {A : Type 0} (all : List A) (Holds : A → Type 0)
+    → Passed all [] Holds → (item : A) → Contains item all → Holds item
+all_passed _ _ passed item within = elim (passed item within) [
+  | inl (at, found) ↦ absurd (omega only (at_bound [] at found))
+  | inr holds ↦ holds
+]
+
+abbrev pub Has : (memory : List ℕ) (literal at : ℕ) → Type 0
+Has memory literal at =
+    IsNeeded memory at
+    × Contains literal (literals_at memory at)
+    × ((it : ℕ) → Contains it (literals_at memory at) → it ≢ negated literal)
+
+pub has_counts : (memory : List ℕ) (literal at : ℕ)
+    → IsNeeded memory at → Contains literal (literals_at memory at) → 0 < uses memory literal at
+has_counts memory literal at needed within =
+    omega only (uses_needed memory literal at needed, occurrences_some literal (literals_at memory at) within)
+
+-- The passed places, all before `least`, count at least their number. If they miss a place there, they count more.
+abbrev pub Names : (memory : List ℕ) (literal : ℕ) (places left : List ℕ) (least : ℕ) → Type 0
+Names memory literal places left least =
+    (length places ≤ total (uses memory literal) least + length left)
+    × ((at : ℕ) → at < least → 0 < uses memory literal at
+        → Contains at places ⊎ (length places < total (uses memory literal) least + length left))
+
+pub names_one : (memory : List ℕ) (literal : ℕ) (places left : List ℕ) (least place : ℕ)
+    → least ≤ place
+    → Contains place places
+    → 0 < uses memory literal place
+    → Names memory literal places (place ∷ left) least
+    → Names memory literal places left (suc place)
+names_one memory literal places left least place above within counts (most, misses) =
+    let grows = total_grows (uses memory literal) least place above in
+    (omega only (grows, counts, most), λ at below some. elim (same_or_not at place) [
+      | inl same ↦ inl (within.0, within.1 ∙ ap Some (sym same))
+      | inr differs ↦ elim (below_or at least) [
+        | inl before ↦ elim (misses at before some) [
+          | inl named ↦ inl named
+          | inr more ↦ inr (omega only (grows, counts, more))
+        ]
+        | inr later ↦
+          let one = total_with (uses memory literal) least at place later (omega only (below, differs)) in
+          inr (omega only (one, some, counts, most))
+      ]
+    ])
+
+-- If there are as many places as the tally says, then none is missing.
+pub names_all : (memory : List ℕ) (literal : ℕ) (places : List ℕ) (least : ℕ)
+    → least ≤ length memory
+    → length places ≡ tally memory literal
+    → Names memory literal places [] least
+    → (at : ℕ) → IsNeeded memory at → Contains literal (literals_at memory at) → Contains at places
+names_all memory literal places least ends size (most, misses) at needed within =
+    let some = has_counts memory literal at needed within in
+    elim (below_or at least) [
+      | inl before ↦ elim (misses at before some) [
+        | inl named ↦ named
+        | inr more ↦
+          absurd (omega only (more, size, total_grows (uses memory literal) least (length memory) ends))
+      ]
+      | inr later ↦
+        let one = total_with (uses memory literal) least at (length memory) later (marked_within memory at needed.0) in
+        absurd (omega only (one, some, size, most))
+    ]

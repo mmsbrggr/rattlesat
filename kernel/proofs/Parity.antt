@@ -1,0 +1,353 @@
+-- Why sums of parity constraints hold, and why clauses can say one. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, same_or_not
+from Rattle.formula.specs use is_true, satisfies_clause
+from Rattle.kernel.crate.proofs.Logic use negated_true, true_literal
+from Rattle.kernel.crate.proofs.Memory use passes_at
+from Rattle.kernel.crate.proofs.Symmetry use at_push, get_elem?-get_or
+from Rattle.kernel.specs use
+    Added, AllFollow, AllHold, AllMarked, ClauseAt, Contains, Holds, Satisfied, Says, Spelled, below, negated, odd
+from Rattle.kernel.types use parity-Parity as Parity
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, drop, false, inl, inr, length, not, refl, true, ℕ, ◌++◌, ◌+◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?, get_or, get_or-set-ne, get_or-set_same, set, set-get_or, set-set
+from std.List use append-nil
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Sums
+
+-- Whether exactly one of them is true.
+abbrev pub differ : (one other : Bool) → Bool
+differ one other = cond one (not other) other
+
+odd_append : (assignment : ℕ → Bool) (one other : List ℕ)
+    → odd assignment (one ++ other) ≡ differ (odd assignment one) (odd assignment other)
+odd_append _ [] _ = refl
+odd_append assignment (literal ∷ rest) other =
+    split (is_true assignment literal) (odd assignment rest) (odd assignment other) (odd_append assignment rest other)
+  where
+    split : (it p q : Bool) {r : Bool} → r ≡ differ p q → cond it (not r) r ≡ differ (cond it (not p) p) q
+    split true true true is = ap not is
+    split true true false is = ap not is
+    split true false true is = ap not is
+    split true false false is = ap not is
+    split false _ _ is = is
+
+-- The sum so far, and what is left of both lists.
+abbrev pub Splits : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (one other : List ℕ) → Type 0
+Splits assignment literals is_odd one other =
+    differ (odd assignment literals) (differ (odd assignment one) (odd assignment other)) ≡ is_odd
+
+pub splits_same : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (literal : ℕ) (one other : List ℕ)
+    → Splits assignment literals is_odd (literal ∷ one) (literal ∷ other)
+    → Splits assignment literals is_odd one other
+splits_same assignment literals is_odd literal one other =
+    split (odd assignment literals) (is_true assignment literal) (odd assignment one) (odd assignment other)
+  where
+    split : (l it p q : Bool)
+        → differ l (differ (cond it (not p) p) (cond it (not q) q)) ≡ is_odd → differ l (differ p q) ≡ is_odd
+    split _ true true true is = is
+    split _ true true false is = is
+    split _ true false true is = is
+    split _ true false false is = is
+    split _ false _ _ is = is
+
+pub splits_opposite : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (literal : ℕ) (one other : List ℕ)
+    → Splits assignment literals is_odd (negated literal ∷ one) (literal ∷ other)
+    → Splits assignment literals (not is_odd) one other
+splits_opposite assignment literals is_odd literal one other =
+    split (odd assignment literals) (is_true assignment literal) (odd assignment one) (odd assignment other)
+      (negated_true assignment literal)
+  where
+    split : (l it p q : Bool) {opposite : Bool} → opposite ≡ not it
+        → differ l (differ (cond opposite (not p) p) (cond it (not q) q)) ≡ is_odd → differ l (differ p q) ≡ not is_odd
+    split true true true true same is = grind_qf
+    split true true true false same is = grind_qf
+    split true true false true same is = grind_qf
+    split true true false false same is = grind_qf
+    split true false true true same is = grind_qf
+    split true false true false same is = grind_qf
+    split true false false true same is = grind_qf
+    split true false false false same is = grind_qf
+    split false true true true same is = grind_qf
+    split false true true false same is = grind_qf
+    split false true false true same is = grind_qf
+    split false true false false same is = grind_qf
+    split false false true true same is = grind_qf
+    split false false true false same is = grind_qf
+    split false false false true same is = grind_qf
+    split false false false false same is = grind_qf
+
+pub splits_one : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (literal : ℕ) (one other : List ℕ)
+    → Splits assignment literals is_odd (literal ∷ one) other
+    → Splits assignment (literals ++ [ literal ]) is_odd one other
+splits_one assignment literals is_odd literal one other is =
+    ap (λ it. differ it (differ (odd assignment one) (odd assignment other))) (odd_append assignment literals [ literal ])
+    ∙ split (odd assignment literals) (is_true assignment literal) (odd assignment one) (odd assignment other) is
+  where
+    split : (l it p q : Bool)
+        → differ l (differ (cond it (not p) p) q) ≡ is_odd → differ (differ l (cond it true false)) (differ p q) ≡ is_odd
+    split true true true true is = is
+    split true true true false is = is
+    split true true false true is = is
+    split true true false false is = is
+    split true false _ _ is = is
+    split false true true true is = is
+    split false true true false is = is
+    split false true false true is = is
+    split false true false false is = is
+    split false false _ _ is = is
+
+pub splits_other : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (literal : ℕ) (one other : List ℕ)
+    → Splits assignment literals is_odd one (literal ∷ other)
+    → Splits assignment (literals ++ [ literal ]) is_odd one other
+splits_other assignment literals is_odd literal one other is =
+    splits_one assignment literals is_odd literal one other
+      (split (odd assignment literals) (is_true assignment literal) (odd assignment one) (odd assignment other) is)
+  where
+    split : (l it p q : Bool)
+        → differ l (differ p (cond it (not q) q)) ≡ is_odd → differ l (differ (cond it (not p) p) q) ≡ is_odd
+    split _ true true true is = is
+    split _ true true false is = is
+    split _ true false true is = is
+    split _ true false false is = is
+    split _ false _ _ is = is
+
+pub splits_end : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (one other : List ℕ)
+    → Splits assignment literals is_odd one other
+    → odd assignment ((literals ++ one) ++ other) ≡ is_odd
+splits_end assignment literals is_odd one other is =
+    odd_append assignment (literals ++ one) other
+    ∙ ap (λ it. differ it (odd assignment other)) (odd_append assignment literals one)
+    ∙ split (odd assignment literals) (odd assignment one) (odd assignment other) ∙ is
+  where
+    split : (l p q : Bool) → differ (differ l p) q ≡ differ l (differ p q)
+    split true true true = refl
+    split true true false = refl
+    split true false true = refl
+    split true false false = refl
+    split false _ _ = refl
+
+-- One turn of the merge, by what the next two literals are.
+pub merge_same : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (one other : List ℕ) (i j x y : ℕ)
+    → get_elem? one i ≡ Some x → get_elem? other j ≡ Some y → x ≡ y
+    → Splits assignment literals is_odd (drop i one) (drop j other)
+    → Splits assignment literals is_odd (drop (i + 1) one) (drop (j + 1) other)
+merge_same assignment literals is_odd one other i j x y at_one at_other same is =
+    splits_same assignment literals is_odd y (drop (i + 1) one) (drop (j + 1) other)
+      (rw (drop_next one i at_one, drop_next other j at_other, same) at is)
+
+pub merge_opposite : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (one other : List ℕ) (i j x y : ℕ)
+    → get_elem? one i ≡ Some x → get_elem? other j ≡ Some y → x ≡ negated y
+    → Splits assignment literals is_odd (drop i one) (drop j other)
+    → Splits assignment literals (not is_odd) (drop (i + 1) one) (drop (j + 1) other)
+merge_opposite assignment literals is_odd one other i j x y at_one at_other same is =
+    splits_opposite assignment literals is_odd y (drop (i + 1) one) (drop (j + 1) other)
+      (rw (drop_next one i at_one, drop_next other j at_other, same) at is)
+
+pub merge_one : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (one left : List ℕ) (i x : ℕ)
+    → get_elem? one i ≡ Some x
+    → Splits assignment literals is_odd (drop i one) left
+    → Splits assignment (literals ++ [ x ]) is_odd (drop (i + 1) one) left
+merge_one assignment literals is_odd one left i x at_one is =
+    splits_one assignment literals is_odd x (drop (i + 1) one) left (rw (drop_next one i at_one) at is)
+
+pub merge_other : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (left other : List ℕ) (j y : ℕ)
+    → get_elem? other j ≡ Some y
+    → Splits assignment literals is_odd left (drop j other)
+    → Splits assignment (literals ++ [ y ]) is_odd left (drop (j + 1) other)
+merge_other assignment literals is_odd left other j y at_other is =
+    splits_other assignment literals is_odd y left (drop (j + 1) other) (rw (drop_next other j at_other) at is)
+
+pub all_hold_more : (memory : List ℕ) (rows : List Parity) (row : Parity)
+    → AllHold memory rows
+    → ((assignment : ℕ → Bool) → Satisfied assignment memory → Holds assignment row)
+    → AllHold memory (rows ++ [ row ])
+all_hold_more _ rows row hold new assignment satisfied it (at, found) = elim (at_push rows row at found) [
+  | inl old ↦ hold assignment satisfied it (at, old)
+  | inr same ↦ subst (Holds assignment) same (new assignment satisfied)
+]
+
+-- ---- What clauses say
+
+abbrev pub Unmarked : (marks : List Bool) → Type 0
+Unmarked marks = (literal : ℕ) → get_or marks literal false ≡ false
+
+pub says_all : (memory : List ℕ) (marks : List Bool) (row : Parity)
+    → Unmarked marks
+    → Says memory marks row.literals row.is_odd
+    → (assignment : ℕ → Bool) → Satisfied assignment memory → Holds assignment row
+says_all _ _ _ unmarked says assignment satisfied =
+    says assignment satisfied (λ literal marked. absurd (grind only (unmarked literal, marked)))
+
+-- A clause with only marked literals can't be true, so no model makes them all false.
+pub says_never : (memory : List ℕ) (marks : List Bool) (at : ℕ) (clause : List ℕ)
+    → ClauseAt memory at clause
+    → AllMarked marks clause
+    → Says memory marks [] true
+says_never memory marks at clause lies marked assignment holds wrong =
+    let (literal, within, right) = true_literal assignment clause
+          (passes_at (satisfies_clause assignment) memory at clause lies holds) in
+    let never : true ≡ false = sym right ∙ wrong literal (marked literal within) in
+    absurd (grind only never)
+
+-- The literal is false or true.
+pub says_both : (memory : List ℕ) (marks : List Bool) (literal : ℕ) (rest : List ℕ) (is_odd : Bool)
+    → Says memory (set marks literal true) rest is_odd
+    → Says memory (set marks (negated literal) true) rest (not is_odd)
+    → Says memory marks (literal ∷ rest) is_odd
+says_both memory marks literal rest is_odd one other assignment holds wrong =
+    split (is_true assignment literal) refl
+  where
+    still : (it : ℕ) → is_true assignment it ≡ false
+        → (l : ℕ) → get_or (set marks it true) l false ≡ true → is_true assignment l ≡ false
+    still it so l marked = elim (same_or_not it l) [
+      | inl same ↦ ap (is_true assignment) (sym same) ∙ so
+      | inr differs ↦ wrong l (sym (get_or-set-ne marks it l true false differs) ∙ marked)
+    ]
+    twice : (it : Bool) → not (not it) ≡ it
+    twice true = refl
+    twice false = refl
+    split : (it : Bool) → is_true assignment literal ≡ it
+        → cond (is_true assignment literal) (not (odd assignment rest)) (odd assignment rest) ≡ is_odd
+    split true so =
+        ap (λ it. cond it (not (odd assignment rest)) (odd assignment rest)) so
+        ∙ ap not (other assignment holds (still (negated literal) (negated_true assignment literal ∙ ap not so)))
+        ∙ twice is_odd
+    split false so =
+        ap (λ it. cond it (not (odd assignment rest)) (odd assignment rest)) so
+        ∙ one assignment holds (still literal so)
+
+-- Marking a literal and taking the mark back changes nothing.
+pub marked_back : (marks : List Bool) (literal : ℕ)
+    → get_elem? marks literal ≡ Some false
+    → set (set marks literal true) literal false ≡ marks
+marked_back marks literal is =
+    set-set marks literal true false
+    ∙ ap (set marks literal) (sym (get_elem?-get_or marks literal false is))
+    ∙ set-get_or marks literal false
+
+-- ---- The clauses for short constraints
+
+pub spelled_one : (before : List ℕ) (limit : ℕ) (rows : List Parity) (memory clause after : List ℕ) (row : Parity)
+    → Contains row rows
+    → ((assignment : ℕ → Bool) → Holds assignment row → satisfies_clause assignment clause ≡ true)
+    → below limit clause ≡ true
+    → Spelled before limit rows memory
+    → Added memory clause after
+    → Spelled before limit rows after
+spelled_one _ _ _ _ clause _ row within follows small spelled adds shaped =
+    let (shaped_now, all_now) = spelled shaped in
+    let (shaped_after, all_after) = adds shaped_now in
+    (shaped_after, λ test all new. all_after test (all_now test all new) (new row clause within follows small))
+
+-- The clauses that `spell` gives, for a constraint on one or two literals.
+abbrev Follows : (literals : List ℕ) (is_odd : Bool) (clause : List ℕ) → Type 0
+Follows literals is_odd clause =
+    (assignment : ℕ → Bool) → odd assignment literals ≡ is_odd → satisfies_clause assignment clause ≡ true
+
+pub follows_none : (clause : List ℕ) → Follows [] true clause
+follows_none _ _ never = absurd (grind only never)
+
+pub follows_one : (literal : ℕ) → Follows [ literal ] true [ literal ]
+follows_one literal assignment = split (is_true assignment literal)
+  where
+    split : (it : Bool) → cond it true false ≡ true → (it || false) ≡ true
+    split true _ = refl
+    split false is = is
+
+pub follows_not : (literal : ℕ) → Follows [ literal ] false [ negated literal ]
+follows_not literal assignment = split (is_true assignment literal) (negated_true assignment literal)
+  where
+    split : (it : Bool) {other : Bool} → other ≡ not it → cond it true false ≡ false → (other || false) ≡ true
+    split true _ is = absurd (grind only is)
+    split false same _ = grind_qf
+
+pub follows_either : (one other : ℕ) → Follows [ one, other ] true [ one, other ]
+follows_either one other assignment = split (is_true assignment one) (is_true assignment other)
+  where
+    split : (p q : Bool) → cond p (not (cond q true false)) (cond q true false) ≡ true → (p || (q || false)) ≡ true
+    split true _ _ = refl
+    split false true _ = refl
+    split false false is = is
+
+pub follows_not_both : (one other : ℕ) → Follows [ one, other ] true [ negated one, negated other ]
+follows_not_both one other assignment =
+    split (is_true assignment one) (is_true assignment other) (negated_true assignment one)
+      (negated_true assignment other)
+  where
+    split : (p q : Bool) {p' q' : Bool} → p' ≡ not p → q' ≡ not q
+        → cond p (not (cond q true false)) (cond q true false) ≡ true → (p' || (q' || false)) ≡ true
+    split true true _ _ is = absurd (grind only is)
+    split true false _ same _ = grind_qf
+    split false _ same _ _ = grind_qf
+
+-- An even constraint on two literals is an odd one with the first negated.
+pub negated_first : (one other : ℕ) (clause : List ℕ)
+    → Follows [ negated one, other ] true clause
+    → Follows [ one, other ] false clause
+negated_first one other clause follows assignment is =
+    follows assignment
+      (split (is_true assignment one) (is_true assignment other) (negated_true assignment one) is)
+  where
+    split : (p q : Bool) {p' : Bool} → p' ≡ not p
+        → cond p (not (cond q true false)) (cond q true false) ≡ false
+        → cond p' (not (cond q true false)) (cond q true false) ≡ true
+    split true true same _ = grind_qf
+    split true false _ is = absurd (grind only is)
+    split false true _ is = absurd (grind only is)
+    split false false same _ = grind_qf
+
+-- ---- The clauses for one constraint
+
+pub two_are : (list : List ℕ) (x y : ℕ)
+    → length list ≡ 2 → get_elem? list 0 ≡ Some x → get_elem? list 1 ≡ Some y → list ≡ [ x, y ]
+two_are [] _ _ size _ _ = absurd (grind only size)
+two_are (_ ∷ []) _ _ size _ _ = absurd (grind only size)
+two_are (_ ∷ _ ∷ []) _ _ _ first second = grind only (first, second)
+two_are (_ ∷ _ ∷ _ ∷ rest) _ _ size _ _ = absurd (grind only size)
+
+pub one_is : (list : List ℕ) (x : ℕ) → length list ≡ 1 → get_elem? list 0 ≡ Some x → list ≡ [ x ]
+one_is [] _ size _ = absurd (grind only size)
+one_is (_ ∷ []) _ _ first = grind only first
+one_is (_ ∷ _ ∷ rest) _ size _ = absurd (grind only size)
+
+pub follow_none : (row : Parity) → AllFollow row []
+follow_none _ _ (_, found) = absurd (grind only found)
+
+pub follow_more : (row : Parity) (clauses : List (List ℕ)) (clause : List ℕ)
+    → AllFollow row clauses
+    → ((assignment : ℕ → Bool) → Holds assignment row → satisfies_clause assignment clause ≡ true)
+    → AllFollow row (clauses ++ [ clause ])
+follow_more row clauses clause all follows it (at, found) = elim (at_push clauses clause at found) [
+  | inl old ↦ all it (at, old)
+  | inr same ↦ subst (λ c. (assignment : ℕ → Bool) → Holds assignment row → satisfies_clause assignment c ≡ true) same follows
+]
+
+-- The first literal that `spell` uses, which is negated for an even constraint.
+abbrev pub IsFirst : (is_odd : Bool) (x first : ℕ) → Type 0
+IsFirst is_odd x first = ((is_odd ≡ true) × (first ≡ x)) ⊎ ((is_odd ≡ false) × (first ≡ negated x))
+
+abbrev Entails : (row : Parity) (clause : List ℕ) → Type 0
+Entails row clause = (assignment : ℕ → Bool) → Holds assignment row → satisfies_clause assignment clause ≡ true
+
+pub entails_one : (row : Parity) (x first : ℕ)
+    → row.literals ≡ [ x ] → IsFirst row.is_odd x first → Entails row [ first ]
+entails_one row x first list (inl (odd_one, same)) assignment holds =
+    rw same (follows_one x assignment (rw (list, odd_one) at holds))
+entails_one row x first list (inr (even, same)) assignment holds =
+    rw same (follows_not x assignment (rw (list, even) at holds))
+
+pub entails_two : (row : Parity) (x y first : ℕ)
+    → row.literals ≡ [ x, y ] → IsFirst row.is_odd x first
+    → Entails row [ first, y ] × Entails row [ negated first, negated y ]
+entails_two row x y first list (inl (odd_one, same)) =
+    (λ assignment holds. rw same (follows_either x y assignment (rw (list, odd_one) at holds)),
+      λ assignment holds. rw same (follows_not_both x y assignment (rw (list, odd_one) at holds)))
+entails_two row x y first list (inr (even, same)) =
+    (λ assignment holds. rw same
+        (negated_first x y [ negated x, y ] (follows_either (negated x) y) assignment (rw (list, even) at holds)),
+      λ assignment holds. rw same
+        (negated_first x y [ negated (negated x), negated y ] (follows_not_both (negated x) y) assignment
+          (rw (list, even) at holds)))

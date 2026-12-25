@@ -1,0 +1,16 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Only for tests: it has no proof.
+rattle_binary(
+    name = "try",
+    o3 = True,
+    proved = False,
+    whole_program = True,
+    deps = [
+        "//engine",
+        "//formula",
+        "//kernel",
+        "//solver",
+        "@rattle//library/std",
+    ],
+)

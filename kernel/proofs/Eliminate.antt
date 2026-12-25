@@ -1,0 +1,541 @@
+-- Resolving clauses on a variable, and removing those that have it. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, same_or_not
+from Rattle.formula.specs use is_true, satisfies_clause
+from Rattle.kernel.crate.proofs.Count use tally_appended, tally_removed, uses_needed
+from Rattle.kernel.crate.proofs.Logic use Passed, negated_true, passed_one, satisfied_by, still_marked, true_literal
+from Rattle.kernel.crate.proofs.Memory use below_append, below_is, literals_same, removed, word_set
+from Rattle.kernel.crate.proofs.Needed use block_literals, block_needed, marked_within, same_literals, still_needed
+from Rattle.kernel.crate.proofs.Symmetry use Among, among_rest, get_elem?-get_or
+from Rattle.kernel.specs use
+    Added, Contains, Everywhere, Listed, Models, Satisfied, Shaped, below, end_of, literals_at, mark, negated, word
+from Rattle.kernel.specs.Back use
+    Appended, AreAll, Counted, Extended, FitsFrom, Fixes, IsNeeded, IsResolvent, Joined, TrueBut, block, occurrences,
+    saved, stacked, tally, uses
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], false, inl, inr, length, ltb, not, refl, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌/◌,
+    ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.Bits use bit_xor-zero, bit_xor_step
+from native.List use get_elem?, get_or, get_or-eq_default, get_or-set_same, length-append, length-set, set
+from std.List use append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Collecting the literals of a clause
+
+-- The clause is true exactly if the older one or a passed literal that isn't of the variable is.
+abbrev pub Collecting :
+    (source left : List ℕ) (variable : ℕ) (is_fixed : List Bool) (before collected : List ℕ) → Type 0
+Collecting source left variable is_fixed before collected =
+    (assignment : ℕ → Bool) → Fixes assignment is_fixed
+      → (satisfies_clause assignment collected ≡ true
+          → (satisfies_clause assignment before ≡ true) ⊎ TrueBut assignment variable source)
+        × (satisfies_clause assignment before ≡ true → satisfies_clause assignment collected ≡ true)
+        × Passed source left λ literal.
+          literal / 2 ≢ variable → is_true assignment literal ≡ true → satisfies_clause assignment collected ≡ true
+
+-- A literal can be skipped if the clause is true anyway when it matters.
+pub collecting_skipped : (source left : List ℕ) (variable : ℕ) (is_fixed : List Bool) (before collected : List ℕ)
+    (literal : ℕ)
+    → Collecting source (literal ∷ left) variable is_fixed before collected
+    → ((assignment : ℕ → Bool) → Fixes assignment is_fixed → literal / 2 ≢ variable
+        → is_true assignment literal ≡ true → satisfies_clause assignment collected ≡ true)
+    → Collecting source left variable is_fixed before collected
+collecting_skipped source left variable _ _ collected literal collecting same assignment fixed =
+    let (only, still, passed) = collecting assignment fixed in
+    let Holds : ℕ → Type 0 =
+      λ it. it / 2 ≢ variable → is_true assignment it ≡ true → satisfies_clause assignment collected ≡ true in
+    (only, still, passed_one source left literal Holds Holds passed (λ _ holds. holds) (same assignment fixed))
+
+satisfied_front : (assignment : ℕ → Bool) (clause : List ℕ) (literal : ℕ)
+    → satisfies_clause assignment clause ≡ true → satisfies_clause assignment (clause ++ [ literal ]) ≡ true
+satisfied_front assignment clause literal holds =
+    let (it, (at, is), so) = true_literal assignment clause holds in
+    satisfied_by assignment (clause ++ [ literal ]) at it
+      (at_front clause [ literal ] at (at_bound clause at is) ∙ is) so
+
+satisfied_end : (assignment : ℕ → Bool) (clause : List ℕ) (literal : ℕ)
+    → is_true assignment literal ≡ true → satisfies_clause assignment (clause ++ [ literal ]) ≡ true
+satisfied_end assignment clause literal holds =
+    satisfied_by assignment (clause ++ [ literal ]) (length clause) literal (at_end clause literal) holds
+
+satisfied_either : (assignment : ℕ → Bool) (clause : List ℕ) (literal : ℕ)
+    → satisfies_clause assignment (clause ++ [ literal ]) ≡ true
+    → (satisfies_clause assignment clause ≡ true) ⊎ (is_true assignment literal ≡ true)
+satisfied_either assignment [] literal holds = inr (grind_qf only holds)
+satisfied_either assignment (first ∷ rest) literal holds =
+    split (is_true assignment first) holds λ later. satisfied_either assignment rest literal later
+  where
+    split : (it : Bool) {all clause last : Bool} → (it || all) ≡ true
+      → (all ≡ true → (clause ≡ true) ⊎ (last ≡ true)) → ((it || clause) ≡ true) ⊎ (last ≡ true)
+    split true _ _ = inl refl
+    split false holds next = next holds
+
+pub collecting_pushed : (source left : List ℕ) (variable : ℕ) (is_fixed : List Bool) (before collected : List ℕ)
+    (literal : ℕ)
+    → Collecting source (literal ∷ left) variable is_fixed before collected
+    → Contains literal source
+    → literal / 2 ≢ variable
+    → Collecting source left variable is_fixed before (collected ++ [ literal ])
+collecting_pushed source left variable _ _ collected literal collecting within other assignment fixed =
+    let (only, still, passed) = collecting assignment fixed in
+    (λ holds. elim (satisfied_either assignment collected literal holds) [
+        | inl old ↦ only old
+        | inr new ↦ inr (literal, within, other, new)
+      ],
+      λ holds. satisfied_front assignment collected literal (still holds),
+      passed_one source left literal
+        (λ it. it / 2 ≢ variable → is_true assignment it ≡ true → satisfies_clause assignment collected ≡ true)
+        (λ it. it / 2 ≢ variable → is_true assignment it ≡ true
+          → satisfies_clause assignment (collected ++ [ literal ]) ≡ true)
+        passed
+        (λ _ holds differs so. satisfied_front assignment collected literal (holds differs so))
+        (λ _ so. satisfied_end assignment collected literal so))
+
+true_or_false : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
+true_or_false true = inl refl
+true_or_false false = inr refl
+
+-- One of a literal and its negation is true.
+pub joined_never : (source : List ℕ) (variable : ℕ) (is_fixed : List Bool) (left before collected : List ℕ)
+    (literal : ℕ)
+    → Collecting source left variable is_fixed before collected
+    → Contains literal source
+    → literal / 2 ≢ variable
+    → (get_or is_fixed literal false ≡ true) ⊎ Contains (negated literal) collected
+    → Joined source variable is_fixed before collected false
+joined_never source variable _ _ _ collected literal collecting within differs which assignment fixed =
+    elim which [
+      | inl marked ↦ inr (literal, within, differs, fixed literal marked)
+      | inr (at, is) ↦ elim (true_or_false (is_true assignment literal)) [
+        | inl holds ↦ inr (literal, within, differs, holds)
+        | inr never ↦
+          let other : is_true assignment (negated literal) ≡ true =
+            negated_true assignment literal ∙ ap not never in
+          (collecting assignment fixed).0 (satisfied_by assignment collected at (negated literal) is other)
+      ]
+    ]
+
+-- The literal is of the variable or fixed to false.
+pub skipped_never : (is_fixed : List Bool) (variable literal : ℕ) (collected : List ℕ)
+    → (literal / 2 ≡ variable) ⊎ (get_or is_fixed (negated literal) false ≡ true)
+    → (assignment : ℕ → Bool) → Fixes assignment is_fixed → literal / 2 ≢ variable
+    → is_true assignment literal ≡ true → satisfies_clause assignment collected ≡ true
+skipped_never _ _ literal _ which assignment fixed differs holds = elim which [
+  | inl same ↦ absurd (differs same)
+  | inr marked ↦ absurd (grind_qf only (fixed (negated literal) marked, negated_true assignment literal, holds))
+]
+
+pub skipped_again : (is_fixed : List Bool) (variable literal : ℕ) (collected : List ℕ)
+    → Contains literal collected
+    → (assignment : ℕ → Bool) → Fixes assignment is_fixed → literal / 2 ≢ variable
+    → is_true assignment literal ≡ true → satisfies_clause assignment collected ≡ true
+skipped_again _ _ literal collected (at, is) assignment _ _ holds =
+    satisfied_by assignment collected at literal is holds
+
+-- For a literal that is out of range.
+pub listed_more : (marks : List Bool) (members : List ℕ) (literal : ℕ)
+    → Listed marks members → Listed marks (members ++ [ literal ])
+listed_more _ members literal listed other marked =
+    let (at, is) = listed other marked in (at, at_front members [ literal ] at (at_bound members at is) ∙ is)
+
+-- The literals below the limit stay there.
+pub below_pushed : (limit : ℕ) (source collected : List ℕ) (literal : ℕ)
+    → Contains literal source
+    → below limit source ≡ true
+    → below limit collected ≡ true
+    → below limit (collected ++ [ literal ]) ≡ true
+below_pushed limit source collected literal (at, is) small holds =
+    let one : literal < limit = below_is limit source at literal small is in
+    let last : ltb literal limit ≡ true = grind only one in
+    below_append limit collected [ literal ] ∙ grind_qf only (holds, last)
+
+-- ---- Closing the literals again
+
+rest_of : (first other : ℕ) (left : List ℕ) → first ≢ other → Contains other (first ∷ left) → Contains other left
+rest_of first other _ differs (zero, is) = let same : first ≡ other = cc in absurd (differs same)
+rest_of _ _ _ _ (suc at, is) = (at, is)
+
+pub listed_closed : (marks : List Bool) (literal : ℕ) (left : List ℕ)
+    → literal < length marks
+    → Listed marks (literal ∷ left)
+    → Listed (set marks literal false) left
+listed_closed marks literal left within listed other marked =
+    let (differs, was) = still_marked marks literal other within marked in
+    rest_of literal other left differs (listed other was)
+
+pub listed_past : (marks : List Bool) (literal : ℕ) (left : List ℕ)
+    → length marks ≤ literal
+    → Listed marks (literal ∷ left)
+    → Listed marks left
+listed_past marks literal left past listed other marked =
+    rest_of literal other left
+      (λ same.
+        let none : get_or marks literal false ≡ false = get_or-eq_default marks false past in
+        let is : get_or marks literal false ≡ true = ap (λ it. get_or marks it false) same ∙ marked in
+        absurd (grind only (none, is)))
+      (listed other marked)
+
+-- ---- Keeping the clauses on a stack
+
+-- The rest of the clauses still has to come on top of these entries.
+abbrev pub Saving : (memory : List ℕ) (literal : ℕ) (places left before removed : List ℕ) → Type 0
+Saving memory literal places left before removed =
+    (older : List (List ℕ)) → before ≡ stacked older
+      → (entries : List (List ℕ))
+        × (removed ≡ stacked entries)
+        × (saved memory literal left entries ≡ saved memory literal places older)
+
+pub saving_one : (memory : List ℕ) (literal : ℕ) (places left before removed clause after : List ℕ) (place : ℕ)
+    → Saving memory literal places (place ∷ left) before removed
+    → clause ≡ literals_at memory place
+    → after ≡ ((removed ++ [ literal ]) ++ clause) ++ [ length clause + 1 ]
+    → Saving memory literal places left before after
+saving_one memory literal _ _ _ removed clause after place saving is new older start =
+    let (entries, stack, rest) = saving older start in
+    let size : length clause + 1 ≡ length (literal ∷ clause) = omega in
+    let entry = literal ∷ clause in
+    let on_top : after ≡ stacked ((literal ∷ literals_at memory place) ∷ entries) =
+      new
+      ∙ ap (λ it. it ++ [ length clause + 1 ]) (append_assoc removed [ literal ] clause)
+      ∙ append_assoc removed entry [ length clause + 1 ]
+      ∙ ap (λ it. removed ++ (entry ++ [ it ])) size
+      ∙ ap (λ it. it ++ (entry ++ [ length entry ])) stack
+      ∙ ap (λ it. stacked ((literal ∷ it) ∷ entries)) is in
+    ((literal ∷ literals_at memory place) ∷ entries, on_top, rest)
+
+-- ---- Removing clauses
+
+-- The places that are left still have to be removed. Clauses that are still there have the same first two words.
+abbrev pub Removing : (before places left memory : List ℕ) → Type 0
+Removing before places left memory =
+    Shaped memory
+    × ((test : List ℕ → Bool) → Everywhere test before → Everywhere test memory)
+    × ((at : ℕ) → IsNeeded before at
+        → Contains at places ⊎ (IsNeeded memory at × (literals_at memory at ≡ literals_at before at)))
+    × ((at : ℕ) → mark ≤ word memory at
+        → (word memory at ≡ word before at)
+          × (word memory (at + 1) ≡ word before (at + 1))
+          × (Contains at places → Contains at left))
+    × Among left places
+    × (length memory ≡ length before)
+
+-- There was no clause at this place any more.
+pub removing_skipped : (before places left memory : List ℕ) (place : ℕ)
+    → Removing before places (place ∷ left) memory
+    → word memory place < mark
+    → Removing before places left memory
+removing_skipped _ places left memory place (shaped, holds, others, stays, among, size) small =
+    (shaped, holds, others, λ at marked.
+      let (same, second, within) = stays at marked in
+      let differs : place ≢ at = λ here.
+        let is = ap (word memory) here in absurd (omega only (is, small, marked)) in
+      (same, second, λ all. rest_of place at left differs (within all)),
+      among_rest place left places among, size)
+
+-- What the loss of one mark leaves of the other clauses.
+pub others_stay : (before : List ℕ) (at value other : ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → value < mark
+    → mark ≤ word before other
+    → at ≢ other
+    → (word (set before at value) other ≡ word before other)
+      × (word (set before at value) (other + 1) ≡ word before (other + 1))
+      × (literals_at (set before at value) other ≡ literals_at before other)
+unfolding Shaped
+others_stay before at value other shaped marked small starts differs =
+    let first = word_set before at other value differs in
+    let inside = (shaped other starts).1 in
+    let apart : (later : ℕ) → other < later → later < end_of before other → at ≢ later = λ later above within here.
+      let is = ap (word before) here in
+      let below = inside later above within in
+      absurd (omega only (is, below, marked)) in
+    let second = word_set before at (other + 1) value (apart (other + 1) omega omega) in
+    let shaped_after = (removed before at value shaped marked small).0 in
+    (first, second,
+      sym (literals_same before (set before at value) other shaped shaped_after starts (sym first)
+        λ later above within. sym (word_set before at later value (apart later (omega only above) within))))
+
+pub removing_one : (before places left memory : List ℕ) (place value : ℕ)
+    → Removing before places (place ∷ left) memory
+    → mark ≤ word memory place
+    → value < mark
+    → Removing before places left (set memory place value)
+removing_one before places left memory place value (shaped, holds, others, stays, among, size) marked small =
+    let after = set memory place value in
+    let (shaped_after, still) = removed memory place value shaped marked small in
+    let cleared : word after place ≡ value =
+      get_or-set_same memory place value 0 (marked_within memory place marked) in
+    let gone : Contains place places = among 0 place refl in
+    (shaped_after,
+      λ test all. still test (holds test all),
+      λ at needed. elim (others at needed) [
+        | inl within ↦ inl within
+        | inr (still_needed, same) ↦ elim (same_or_not place at) [
+          | inl here ↦ inl (subst (λ it. Contains it places) here gone)
+          | inr differs ↦
+            let (first, second, literals) =
+              others_stay memory place value at shaped marked small still_needed.0 differs in
+            inr ((omega only (first, still_needed.0), omega only (second, still_needed.1)), literals ∙ same)
+        ]
+      ],
+      λ at starts. elim (same_or_not place at) [
+        | inl here ↦
+          let is : word after at ≡ value = ap (word after) (sym here) ∙ cleared in
+          absurd (omega only (is, small, starts))
+        | inr differs ↦
+          let same = word_set memory place at value differs in
+          let was : mark ≤ word memory at = omega only (same, starts) in
+          let (first, second, _) = others_stay memory place value at shaped marked small was differs in
+          let (as_before, second_before, within) = stays at was in
+          (first ∙ as_before, second ∙ second_before, λ all. rest_of place at left differs (within all))
+      ],
+      among_rest place left places among, length-set memory place value ∙ size)
+
+-- ---- The counts
+
+-- If the counts were right, they still are.
+abbrev pub StillCounted :
+    (was : Bool) (counts_before before : List ℕ) (is_counted : Bool) (counts memory : List ℕ) → Type 0
+StillCounted was counts_before before is_counted counts memory =
+    (was ≡ true → Counted counts_before before) → is_counted ≡ true → Counted counts memory
+
+pub counted_less : (counts counts_after memory clause : List ℕ) (place value : ℕ)
+    → Shaped memory
+    → IsNeeded memory place
+    → value < mark
+    → clause ≡ literals_at memory place
+    → ((literal : ℕ) → get_or counts literal 0 ≡ get_or counts_after literal 0 + occurrences literal clause)
+    → Counted counts memory
+    → Counted counts_after (set memory place value)
+counted_less counts counts_after memory clause place value shaped (marked, needed) small is less counted literal =
+    let has : uses memory literal place ≡ occurrences literal clause =
+      uses_needed memory literal place (marked, needed) ∙ ap (occurrences literal) (sym is) in
+    let all = tally_removed memory place value literal shaped marked small in
+    omega only (has, all, less literal, counted literal)
+
+pub counted_more : (counts counts_after memory clause after : List ℕ)
+    → Shaped memory
+    → Shaped after
+    → after ≡ memory ++ block 0 clause
+    → ((literal : ℕ) → get_or counts_after literal 0 ≡ get_or counts literal 0 + occurrences literal clause)
+    → Counted counts memory
+    → Counted counts_after after
+counted_more _ counts_after memory clause _ shaped shaped_after new more counted =
+    subst (Counted counts_after) (sym new) λ literal.
+      let all : tally (memory ++ block 0 clause) literal ≡ tally memory literal + occurrences literal clause =
+        tally_appended memory 0 clause literal shaped (subst Shaped new shaped_after) in
+      omega only (all, more literal, counted literal)
+
+-- ---- Adding resolvents
+
+-- The new clauses follow from the old ones.
+abbrev pub Growing : (before memory : List ℕ) (is_fixed : List Bool) → Type 0
+Growing before memory is_fixed =
+    Shaped before
+    × Shaped memory
+    × Extended before memory
+    × ((assignment : ℕ → Bool) → Models assignment before is_fixed → Satisfied assignment memory)
+    × ((limit : ℕ) → Everywhere (below limit) before → Everywhere (below limit) memory)
+
+-- Whoever satisfies the new clauses makes one of these two true without the variable.
+abbrev pub Settles :
+    (before memory : List ℕ) (is_fixed : List Bool) (variable : ℕ) (one other : ℕ) → Type 0
+Settles before memory is_fixed variable one other =
+    (assignment : ℕ → Bool) → FitsFrom (length before) assignment memory is_fixed
+      → TrueBut assignment variable (literals_at before one) ⊎ TrueBut assignment variable (literals_at before other)
+
+abbrev pub Matters : (gate : List ℕ) (has_gate : Bool) (one other : ℕ) → Type 0
+Matters gate has_gate one other = (has_gate ≡ false) ⊎ Contains one gate ⊎ Contains other gate
+
+-- So it is for this clause and all others against it.
+abbrev pub SettlesAll :
+    (before memory : List ℕ) (is_fixed : List Bool) (variable : ℕ) (against gate : List ℕ) (has_gate : Bool) (one : ℕ)
+    → Type 0
+SettlesAll before memory is_fixed variable against gate has_gate one =
+    (other : ℕ) → Contains other against → Matters gate has_gate one other
+      → Settles before memory is_fixed variable one other
+
+fits_before : (start : ℕ) (assignment : ℕ → Bool) (memory rest : List ℕ) (is_fixed : List Bool)
+    → Shaped memory → Shaped (memory ++ rest)
+    → FitsFrom start assignment (memory ++ rest) is_fixed
+    → FitsFrom start assignment memory is_fixed
+fits_before _ assignment memory rest _ shaped shaped_after (holds, fixed) =
+    (λ at late needed.
+        ap (satisfies_clause assignment) (sym (same_literals memory rest at shaped shaped_after needed.0))
+        ∙ holds at late (still_needed memory rest at shaped needed),
+      fixed)
+
+pub settles_more : (before memory rest after : List ℕ) (is_fixed : List Bool) (variable one other : ℕ)
+    → Shaped memory → Shaped after → after ≡ memory ++ rest
+    → Settles before memory is_fixed variable one other
+    → Settles before after is_fixed variable one other
+settles_more before memory rest _ is_fixed _ _ _ shaped shaped_after new settles assignment fits =
+    settles assignment
+      (fits_before (length before) assignment memory rest is_fixed shaped (subst Shaped new shaped_after)
+        (subst (λ it. FitsFrom (length before) assignment it is_fixed) new fits))
+
+pub old_literals : (before memory : List ℕ) (is_fixed : List Bool) (at : ℕ)
+    → Growing before memory is_fixed
+    → mark ≤ word before at
+    → literals_at memory at ≡ literals_at before at
+old_literals before _ _ at (shaped, shaped_after, (rest, new, _), _, _) marked =
+    ap (λ it. literals_at it at) new
+    ∙ same_literals before rest at shaped (subst Shaped new shaped_after) marked
+
+negated_is : (literal : ℕ) → negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2
+negated_is literal = bit_xor_step literal 1 ∙ ap (λ it. it * 2 + (literal % 2 + 1) % 2) (bit_xor-zero (literal / 2))
+
+-- A clause has a true literal of another variable, or it has this literal and it's true.
+true_but_or : (assignment : ℕ → Bool) (clause : List ℕ) (literal : ℕ)
+    → satisfies_clause assignment clause ≡ true
+    → ((it : ℕ) → Contains it clause → it ≢ negated literal)
+    → TrueBut assignment (literal / 2) clause ⊎ (is_true assignment literal ≡ true)
+true_but_or assignment clause literal holds never =
+    let (it, within, so) = true_literal assignment clause holds in
+    elim (same_or_not (it / 2) (literal / 2)) [
+      | inr differs ↦ inl (it, within, differs, so)
+      | inl same ↦
+        let apart = never it within in
+        let is = negated_is literal in
+        let here : it ≡ literal = omega only (same, apart, is) in
+        inr (ap (is_true assignment) (sym here) ∙ so)
+    ]
+
+-- One of the two clauses is true without the variable.
+pub resolves : (assignment : ℕ → Bool) (one other : List ℕ) (literal : ℕ)
+    → satisfies_clause assignment one ≡ true
+    → satisfies_clause assignment other ≡ true
+    → ((it : ℕ) → Contains it one → it ≢ negated literal)
+    → ((it : ℕ) → Contains it other → it ≢ negated (negated literal))
+    → TrueBut assignment (literal / 2) one ⊎ TrueBut assignment (literal / 2) other
+resolves assignment one other literal holds holds_other never never_other =
+    let same : negated literal / 2 ≡ literal / 2 = omega only (negated_is literal) in
+    elim (true_but_or assignment one literal holds never) [
+      | inl so ↦ inl so
+      | inr positive ↦ elim (true_but_or assignment other (negated literal) holds_other never_other) [
+        | inl so ↦ inr (subst (λ it. TrueBut assignment it other) same so)
+        | inr negative ↦ absurd (grind_qf only (negated_true assignment literal, positive, negative))
+      ]
+    ]
+
+pub growing_more : (before memory : List ℕ) (is_fixed : List Bool) (with against : List ℕ) (literal one other : ℕ)
+    (clause after : List ℕ)
+    → Growing before memory is_fixed
+    → AreAll before literal with
+    → AreAll before (negated literal) against
+    → Contains one with
+    → Contains other against
+    → IsResolvent (literals_at before one) (literals_at before other) (literal / 2) is_fixed (Some clause)
+    → ((limit : ℕ) → below limit (literals_at before one) ≡ true → below limit (literals_at before other) ≡ true
+        → below limit clause ≡ true)
+    → Added memory clause after
+    → after ≡ memory ++ block 0 clause
+    → length after < mark
+    → Growing before after is_fixed
+unfolding Everywhere
+growing_more before memory _ _ _ literal one other clause _ (shaped, shaped_memory, (rest, is, _), follows, within) all
+      all_other here here_other resolvent small adds new few =
+    let ((marked, _), _, never) = all.1 one here in
+    let ((marked_other, _), _, never_other) = all_other.1 other here_other in
+    let (shaped_after, keeps) = adds shaped_memory in
+    (shaped, shaped_after,
+      (rest ++ block 0 clause, new ∙ ap (λ it. it ++ block 0 clause) is ∙ append_assoc before rest (block 0 clause),
+        λ _. omega only few),
+      λ assignment model. keeps (satisfies_clause assignment) (follows assignment model)
+        ((resolvent assignment model.1).1
+          (resolves assignment (literals_at before one) (literals_at before other) literal (model.0 one marked)
+            (model.0 other marked_other) never never_other)),
+      λ limit old. keeps (below limit) (within limit old) (small limit (old one marked) (old other marked_other)))
+
+-- The two clauses need no resolvent.
+pub settles_none : (before memory : List ℕ) (is_fixed : List Bool) (variable one other : ℕ)
+    → IsResolvent (literals_at before one) (literals_at before other) variable is_fixed None
+    → Settles before memory is_fixed variable one other
+settles_none _ _ _ _ _ _ resolvent assignment (_, fixed) = resolvent assignment fixed
+
+pub settles_new : (before memory : List ℕ) (is_fixed : List Bool) (variable one other : ℕ) (clause after : List ℕ)
+    → Extended before memory
+    → IsResolvent (literals_at before one) (literals_at before other) variable is_fixed (Some clause)
+    → after ≡ memory ++ block 0 clause
+    → Settles before after is_fixed variable one other
+settles_new before memory is_fixed _ _ _ clause _ (rest, is, _) resolvent new assignment fits =
+    let (holds, fixed) = subst (λ it. FitsFrom (length before) assignment it is_fixed) new fits in
+    let late : length before ≤ length memory = omega only (ap length is, length-append before rest) in
+    let true_one : satisfies_clause assignment clause ≡ true =
+      ap (satisfies_clause assignment) (sym (block_literals memory 0 clause))
+      ∙ holds (length memory) late (block_needed memory 0 clause omega) in
+    (resolvent assignment fixed).0 true_one
+
+-- What the inner loop knows: the finished clauses, and the others that this one has been resolved with.
+abbrev pub Settling :
+    (before memory : List ℕ) (is_fixed : List Bool) (variable : ℕ) (with left against left_against gate : List ℕ)
+    (has_gate : Bool) (one : ℕ) → Type 0
+Settling before memory is_fixed variable with left against left_against gate has_gate one =
+    Passed with (one ∷ left) (SettlesAll before memory is_fixed variable against gate has_gate)
+    × Passed against left_against (λ other. Matters gate has_gate one other
+      → Settles before memory is_fixed variable one other)
+
+pub settling_last : (before memory : List ℕ) (is_fixed : List Bool) (variable : ℕ) (with left against gate : List ℕ)
+    (has_gate : Bool) (one : ℕ)
+    → Settling before memory is_fixed variable with left against [] gate has_gate one
+    → Passed with left (SettlesAll before memory is_fixed variable against gate has_gate)
+settling_last before memory is_fixed variable with left against gate has_gate one (passed, passed_other) =
+    let All = SettlesAll before memory is_fixed variable against gate has_gate in
+    passed_one with left one All All passed (λ _ holds. holds) λ other within.
+      elim (passed_other other within) [
+        | inl (_, never) ↦ absurd (grind only never)
+        | inr settles ↦ settles
+      ]
+
+passed_more : {A : Type 0} (all left : List A) (Before After : A → Type 0)
+    → Passed all left Before → ((it : A) → Before it → After it) → Passed all left After
+passed_more _ _ _ _ passed keeps it within = elim (passed it within) [
+  | inl later ↦ inl later
+  | inr holds ↦ inr (keeps it holds)
+]
+
+pub settling_one : (before memory : List ℕ) (is_fixed : List Bool) (variable : ℕ)
+    (with left against left_against gate : List ℕ) (has_gate : Bool) (one other : ℕ) (rest after : List ℕ)
+    → Settling before memory is_fixed variable with left against (other ∷ left_against) gate has_gate one
+    → Shaped memory → Shaped after → after ≡ memory ++ rest
+    → (Matters gate has_gate one other → Settles before after is_fixed variable one other)
+    → Settling before after is_fixed variable with left against left_against gate has_gate one
+settling_one before memory is_fixed variable with left against left_against gate has_gate one other rest after
+      (passed, passed_other) shaped shaped_after new settles =
+    let more : (one other : ℕ) → Settles before memory is_fixed variable one other
+        → Settles before after is_fixed variable one other =
+      λ one other. settles_more before memory rest after is_fixed variable one other shaped shaped_after new in
+    (passed_more with (one ∷ left) (SettlesAll before memory is_fixed variable against gate has_gate)
+        (SettlesAll before after is_fixed variable against gate has_gate) passed
+        (λ it holds second within matters. more it second (holds second within matters)),
+      passed_one against left_against other
+        (λ it. Matters gate has_gate one it → Settles before memory is_fixed variable one it)
+        (λ it. Matters gate has_gate one it → Settles before after is_fixed variable one it)
+        passed_other (λ it holds matters. more one it (holds matters)) settles)
+
+-- ---- What the calls promise
+
+-- One more clause at the end, or none.
+pub extended_by : (before memory after clause : List ℕ) (note : ℕ) (at : Option ℕ)
+    → Extended before memory
+    → Appended memory note clause at after
+    → Extended before after
+extended_by _ _ _ _ _ None (rest, is, few) same = (rest, same ∙ is, λ small. omega only (ap length same, few small))
+extended_by before _ _ clause note (Some _) (rest, is, _) (_, new, few) =
+    (rest ++ block note clause,
+      new ∙ ap (λ it. it ++ block note clause) is ∙ append_assoc before rest (block note clause),
+      λ _. omega only few)
+
+pub appended_is : (memory after clause : List ℕ) (note : ℕ) (at : Option ℕ)
+    → Appended memory note clause at after
+    → elim at [ Some _ ↦ false | None ↦ true ] ≡ false
+    → (after ≡ memory ++ block note clause) × (length after < mark)
+appended_is _ _ _ _ None _ never = absurd (grind only never)
+appended_is _ _ _ _ (Some _) (_, new, few) _ = (new, few)
+
+pub marked_at : (marks : List Bool) (at literal : ℕ) {value : Bool}
+    → get_elem? marks at ≡ Some value → value ≡ true → at ≡ literal → get_or marks literal false ≡ true
+marked_at marks at _ found holds same =
+    ap (λ it. get_or marks it false) (sym same) ∙ get_elem?-get_or marks at false found ∙ holds

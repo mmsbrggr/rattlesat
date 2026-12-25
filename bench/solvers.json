@@ -1,0 +1,22 @@
+{
+  "sources": {
+    "minisat": {"git": "https://github.com/niklasso/minisat.git", "commit": "37dc6c67e2af26379d88ce349eb9c4c6160e8543",
+      "patch": "patches/minisat-gcc.patch", "build": "make r MINISAT_LDFLAGS='-Wall -lz'"},
+    "cadical": {"git": "https://github.com/arminbiere/cadical.git", "commit": "601d873c26b9061c6f35a5a39d59a18ed175010e",
+      "build": "./configure && make -j4"},
+    "kissat": {"git": "https://github.com/arminbiere/kissat.git", "commit": "33c079a734580d31b0b11ed1552e7579b00ffe95",
+      "build": "./configure && make -j4"},
+    "cake_lpr": {"git": "https://github.com/tanyongkiam/cake_lpr.git", "commit": "2f20b1486c7c22d9e78417c6e956004b3f0bf1f2",
+      "build": "make cake_lpr"}
+  },
+  "solvers": {
+    "minisat": {"command": "{src}/minisat/build/release/bin/minisat {cnf} {out}.model", "stop": "INT", "model": "{out}.model"},
+    "cadical": {"command": "{src}/cadical/build/cadical {cnf}", "stop": "TERM", "model": "{out}"},
+    "kissat": {"command": "{src}/kissat/build/kissat {cnf}", "stop": "TERM", "model": "{out}"},
+    "cadical-core": {"command": "{src}/cadical/build/cadical --plain --lucky=0 --walk=0 {cnf}", "stop": "TERM", "model": "{out}"},
+    "kissat-core": {"command": "{src}/kissat/build/kissat --simplify=0 --preprocess=0 --lucky=0 --rephase=0 {cnf}", "stop": "TERM", "model": "{out}"},
+    "rattlesat": {"command": "{root}/bazel-bin/rattlesat/rattlesat", "stdin": true, "stop": "TERM", "model": "{out}"},
+    "rattlesat-6": {"command": "{root}/bazel-bin/rattlesat/rattlesat 6", "threads": 6, "stdin": true, "stop": "TERM", "model": "{out}"}
+  },
+  "baseline": ["minisat", "cadical", "kissat"]
+}

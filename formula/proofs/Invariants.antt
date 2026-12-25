@@ -1,0 +1,62 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Numbers.Decimal use value_after
+from Rattle.formula.crate.given use
+    dimacs-clauses-given, dimacs-uncommented-given, satisfies-given, satisfies_clause-given,
+    text-natural-given, text-next_word-given
+from Rattle.formula.specs use given_by, satisfies as satisfies_all, satisfies_clause as satisfies_one
+from Rattle.formula.specs.Dimacs use clauses_after, without_comments
+from Rattle.formula.specs.Text use are_digits, words, words_after
+from Rattle.formula.types use LineStart
+from Rattle.formula.crate.proofs.Words use StartsWord
+from Rattle.formula.crate.proofs.Clauses use joined
+from RattleGenerated.Prelude use [], drop, length, take, ◌++◌, ◌-◌, ◌≡◌, ◌≤◌
+
+abbrev pub satisfies {𝓁} : satisfies-given {𝓁, _}
+satisfies = record {
+  loop-clause = λ now.
+    satisfies_all (given_by now.values.now) now.clause-iterator
+    ≡ satisfies_all (given_by now.values.now) now.clauses.now;
+}
+
+abbrev pub satisfies_clause {𝓁} : satisfies_clause-given {𝓁, _}
+satisfies_clause = record {
+  loop-literal = λ now.
+    satisfies_one (given_by now.values.now) now.literal-iterator
+    ≡ satisfies_one (given_by now.values.now) now.clause.now;
+}
+
+abbrev pub text-next_word {𝓁} : text-next_word-given {𝓁, _}
+text-next_word = record {
+  skip = λ now.
+    (words now.rest.now ≡ words now.args.text.old.now)
+    × (length now.rest.now ≤ length now.args.text.old.now);
+  skip-measure = λ now. length now.rest;
+  scan = λ now.
+    now.size ≤ length now.rest.now
+    × StartsWord now.rest.now
+    × (words_after (take now.size now.rest.now) (drop now.size now.rest.now) ≡ words now.rest.now);
+  scan-measure = λ now. length now.rest - now.size;
+}
+
+abbrev pub text-natural {𝓁} : text-natural-given {𝓁, _}
+text-natural = record {
+  loop-byte = λ now.
+    (are_digits now.byte-iterator ≡ are_digits now.word.now)
+    × (value_after now.value now.byte-iterator ≡ value_after 0 now.word.now);
+}
+
+abbrev pub dimacs-uncommented {𝓁} : dimacs-uncommented-given {𝓁, _}
+dimacs-uncommented = record {
+  loop-byte = λ now.
+    now.kept ++ without_comments now.place now.byte-iterator ≡ without_comments LineStart now.text.now;
+}
+
+abbrev pub dimacs-clauses {𝓁} : dimacs-clauses-given {𝓁, _}
+dimacs-clauses = record {
+  words = λ now.
+    joined now.clauses (clauses_after now.variables now.clause (words now.text.now))
+    ≡ clauses_after now.variables [] (words now.args.text.now);
+  words-measure = λ now. length now.text;
+}

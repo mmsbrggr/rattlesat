@@ -1,0 +1,523 @@
+-- The watches, and how propagation keeps the trail and the kernel in step. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_front, at_set, same_or_not
+from Rattle.engine.crate.proofs.Facts use
+    assigned_keeps, assigned_place, false_negated, negated_below, negated_half, negated_other, negated_twice,
+    remains_fits, remains_good, remains_watched
+from Rattle.engine.specs use
+    AllGood, Assigned, Fits, Forces, Free, GoesOn, Implies, IsFalse, IsGood, IsLevel, IsPair, IsTrail, KnowsFixed,
+    Levelled, OnTrail, Placed, Reasoned, SameTrail, Starting, Watched, nowhere, origin, unset, value
+from Rattle.engine.types use propagate-Watch as Watch, trail-Origin as Origin, trail-Trail as Trail
+from Rattle.kernel.specs use Contains, IsKernel, IsWatched, Refuted, Remains, below, literals_at, mark, negated, word
+use Rattle.kernel.specs as kernel
+from Rattle.kernel.types use Forced
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], drop, false, inl, inr, length, ltb, refl, take, true, ℕ, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌,
+    ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use
+    get_elem?, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-append, length-set, set
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Lists
+
+mod _ {A : Type 0} where
+  pub in_append : (front back : List A) {item : A} → Contains item (front ++ back)
+      → Contains item front ⊎ Contains item back
+  in_append [] _ has = inr has
+  in_append (_ ∷ _) _ (zero, is) = inl (0, is)
+  in_append (_ ∷ front) back (suc at, is) = elim (in_append front back (at, is)) [
+    | inl (place, found) ↦ inl (suc place, found)
+    | inr has ↦ inr has
+  ]
+
+  pub in_one : (only : A) {item : A} → Contains item [ only ] → item ≡ only
+  in_one _ (zero, is) = cc
+  in_one _ (suc _, is) = absurd (grind only is)
+
+  pub in_take : (count : ℕ) (list : List A) {item : A} → Contains item (take count list) → Contains item list
+  in_take zero _ (_, is) = absurd (grind only is)
+  in_take (suc _) [] (_, is) = absurd (grind only is)
+  in_take (suc _) (_ ∷ _) (zero, is) = (0, is)
+  in_take (suc count) (_ ∷ list) (suc at, is) = let (place, found) = in_take count list (at, is) in (suc place, found)
+
+  pub in_drop : (count : ℕ) (list : List A) {item : A} → Contains item (drop count list) → Contains item list
+  in_drop zero _ has = has
+  in_drop (suc _) [] (_, is) = absurd (grind only is)
+  in_drop (suc count) (_ ∷ list) has = let (place, found) = in_drop count list has in (suc place, found)
+
+  pub in_set : (list : List A) (at : ℕ) (new : A) {item : A} → Contains item (set list at new)
+      → (item ≡ new) ⊎ Contains item list
+  in_set list at new (place, is) = elim (at_set list at place new is) [
+    | inl same ↦ inl same.1
+    | inr other ↦ inr (place, other.1)
+  ]
+
+  pub get_one : (list : List A) (at : ℕ) (other : A) {item : A} → get_elem? list at ≡ Some item
+      → get_or list at other ≡ item
+  get_one [] _ _ is = absurd (grind only is)
+  get_one (_ ∷ _) zero _ is = cc
+  get_one (_ ∷ list) (suc at) other is = get_one list at other is
+
+-- ---- Lists of watches
+
+pub none_good : (memory : List ℕ) (count literal : ℕ) → AllGood memory count literal []
+none_good _ _ _ _ (_, is) = absurd (grind only is)
+
+pub none_watched : (memory : List ℕ) (lists : List (List Watch)) → ((at : ℕ) → get_or lists at [] ≡ [])
+    → Watched memory (length lists) lists
+unfolding Watched
+none_watched memory lists empty =
+    (refl, λ literal. subst (AllGood memory (length lists) literal) (sym (empty literal))
+      (none_good memory (length lists) literal))
+
+pub push_empty : (lists : List (List Watch)) → ((at : ℕ) → get_or lists at [] ≡ [])
+    → (at : ℕ) → get_or (lists ++ [ [] ]) at [] ≡ []
+push_empty [] _ zero = refl
+push_empty [] _ (suc _) = refl
+push_empty (_ ∷ _) empty zero = empty 0
+push_empty (_ ∷ lists) empty (suc at) = push_empty lists (λ place. empty (suc place)) at
+
+pub set_watched : (memory : List ℕ) (count literal : ℕ) (lists : List (List Watch)) (list : List Watch)
+    → Watched memory count lists → AllGood memory count literal list → Watched memory count (set lists literal list)
+unfolding Watched
+set_watched memory count literal lists list (sized, good) all_good =
+    (length-set lists literal list ∙ sized, λ other. elim (same_or_not literal other) [
+      | inl same ↦ elim (within other) [
+        | inl below ↦
+          subst (AllGood memory count other)
+            (sym (ap (λ it. get_or (set lists it list) other []) same ∙ get_or-set_same lists other list [] below))
+            (subst (λ it. AllGood memory count it list) same all_good)
+        | inr past ↦
+          subst (AllGood memory count other)
+            (sym (get_or-eq_default (set lists literal list) [] (omega only (past, length-set lists literal list))))
+            (none_good memory count other)
+      ]
+      | inr differs ↦
+        subst (AllGood memory count other) (sym (get_or-set-ne lists literal other list [] differs)) (good other)
+    ])
+  where
+    within : (other : ℕ) → (other < length lists) ⊎ (length lists ≤ other)
+    within other = omega
+
+pub list_good : (memory : List ℕ) (count literal : ℕ) (lists : List (List Watch)) {list : List Watch}
+    → Watched memory count lists → get_elem? lists literal ≡ Some list → AllGood memory count literal list
+unfolding Watched
+list_good memory count literal lists (_, good) is =
+    subst (AllGood memory count literal) (get_one lists literal [] is) (good literal)
+
+pub add_good : (memory : List ℕ) (count literal : ℕ) (list : List Watch) (new : Watch)
+    → AllGood memory count literal list → IsGood memory count literal new
+    → AllGood memory count literal (list ++ [ new ])
+add_good memory count literal list new good is_good watch has = elim (in_append list [ new ] has) [
+  | inl before ↦ good watch before
+  | inr last ↦ subst (IsGood memory count literal) (sym (in_one new last)) is_good
+]
+
+pub add_watched : (memory : List ℕ) (count literal : ℕ) (lists : List (List Watch)) (new : Watch)
+    → Watched memory count lists → IsGood memory count literal new
+    → Watched memory count (set lists literal (get_or lists literal [] ++ [ new ]))
+unfolding Watched
+add_watched memory count literal lists new watched is_good =
+    set_watched memory count literal lists (get_or lists literal [] ++ [ new ]) watched
+      (add_good memory count literal (get_or lists literal []) new (watched.1 literal) is_good)
+
+pub cut_good : (memory : List ℕ) (count literal at : ℕ) (list : List Watch)
+    → AllGood memory count literal list → AllGood memory count literal (take at list ++ drop (at + 1) list)
+cut_good memory count literal at list good watch has = elim (in_append (take at list) (drop (at + 1) list) has) [
+  | inl before ↦ good watch (in_take at list before)
+  | inr later ↦ good watch (in_drop (at + 1) list later)
+]
+
+pub write_good : (memory : List ℕ) (count literal at : ℕ) (list : List Watch) (new : Watch)
+    → AllGood memory count literal list → IsGood memory count literal new
+    → AllGood memory count literal (set list at new)
+write_good memory count literal at list new good is_good watch has = elim (in_set list at new has) [
+  | inl same ↦ subst (IsGood memory count literal) (sym same) is_good
+  | inr before ↦ good watch before
+]
+
+-- A longer clause may be watched anywhere, as long as there is such a blocker.
+pub long_good : (memory : List ℕ) (count literal blocker clause : ℕ) → blocker < count → clause < mark
+    → IsGood memory count literal (record { blocker = blocker; clause = clause })
+long_good _ _ _ _ _ within long = (within, λ is_pair. absurd (omega only (long, is_pair)))
+
+-- ---- Literals of clauses
+
+pub in_below : (limit : ℕ) (clause : List ℕ) (literal : ℕ) → below limit clause ≡ true → Contains literal clause
+    → literal < limit
+in_below limit [] _ _ (_, is) = absurd (grind only is)
+in_below limit (first ∷ rest) literal small (zero, is) = grind only (small, is)
+in_below limit (first ∷ rest) literal small (suc at, is) =
+    in_below limit rest literal (both (ltb first limit) (below limit rest) small).1 (at, is)
+  where
+    both : (one other : Bool) → (one && other) ≡ true → (one ≡ true) × (other ≡ true)
+    both one other = grind_qf
+
+-- Each literal of a clause in the kernel is one of the kernel's literals.
+pub literal_within : (kernel : kernel.State) (at literal : ℕ) → IsKernel kernel → mark ≤ word kernel.memory at
+    → Contains literal (literals_at kernel.memory at) → literal < length kernel.is_fixed
+unfolding kernel.Everywhere
+literal_within kernel at literal (_, small, _, _, _, _) marked has =
+    in_below (length kernel.is_fixed) (literals_at kernel.memory at) literal (small at marked) has
+
+pub two_only : (clause : List ℕ) (one other : ℕ) → length clause ≡ 2 → get_elem? clause 0 ≡ Some one
+    → get_elem? clause 1 ≡ Some other → (literal : ℕ) → Contains literal clause → (literal ≡ one) ⊎ (literal ≡ other)
+two_only clause one other two first second literal (at, is) =
+    let within : at < 2 = omega only (two, at_bound clause at is) in
+    elim (which at within) [
+      | inl zero_at ↦ inl (same (sym is ∙ ap (get_elem? clause) zero_at ∙ first))
+      | inr one_at ↦ inr (same (sym is ∙ ap (get_elem? clause) one_at ∙ second))
+    ]
+  where
+    which : (at : ℕ) → at < 2 → (at ≡ 0) ⊎ (at ≡ 1)
+    which at within = omega
+    same : {one two : ℕ} → Some one ≡ Some two → one ≡ two
+    same is = cc
+
+pub one_only : (clause : List ℕ) (only : ℕ) → length clause < 2 → get_elem? clause 0 ≡ Some only
+    → (literal : ℕ) → Contains literal clause → literal ≡ only
+one_only clause only short first literal (at, is) =
+    let start : at ≡ 0 = omega only (short, at_bound clause at is) in
+    let both : Some literal ≡ Some only = sym is ∙ ap (get_elem? clause) start ∙ first in
+    cc
+
+pub clause_within : (kernel : kernel.State) (at : ℕ) → IsKernel kernel → mark ≤ word kernel.memory at → at < mark
+clause_within kernel at (_, _, _, few, _, _) marked = elim (inside (length kernel.memory)) [
+  | inl below ↦ omega only (below, few)
+  | inr past ↦ let none = get_or-eq_default kernel.memory 0 past in absurd (omega only (none, marked))
+]
+  where
+    inside : (count : ℕ) → (at < count) ⊎ (count ≤ at)
+    inside count = omega
+
+-- The two watches of a clause.
+pub first_good : (kernel : kernel.State) (at one other clause : ℕ) → IsKernel kernel → mark ≤ word kernel.memory at
+    → get_elem? (literals_at kernel.memory at) 0 ≡ Some one → get_elem? (literals_at kernel.memory at) 1 ≡ Some other
+    → ((length (literals_at kernel.memory at) ≡ 2) × (clause ≡ at + mark)) ⊎ (clause ≡ at)
+    → IsGood kernel.memory (length kernel.is_fixed) one (record { blocker = other; clause = clause })
+      × IsGood kernel.memory (length kernel.is_fixed) other (record { blocker = one; clause = clause })
+first_good kernel at one other clause is_kernel marked first second kind =
+    let count = length kernel.is_fixed in
+    let has_one : Contains one (literals_at kernel.memory at) = (0, first) in
+    let has_other : Contains other (literals_at kernel.memory at) = (1, second) in
+    let one_within = literal_within kernel at one is_kernel marked has_one in
+    let other_within = literal_within kernel at other is_kernel marked has_other in
+    elim kind [
+      | inr long ↦
+        let small : clause < mark = omega only (clause_within kernel at is_kernel marked, long) in
+        (long_good kernel.memory count one other clause other_within small,
+          long_good kernel.memory count other one clause one_within small)
+      | inl (two, pair) ↦
+        let same : at ≡ clause - mark = omega only pair in
+        let which = two_only (literals_at kernel.memory at) one other two first second in
+        ((other_within, λ _. subst (λ it. IsPair kernel.memory it one other) same (marked, two, has_other, which)),
+          (one_within, λ _. subst (λ it. IsPair kernel.memory it other one) same
+            (marked, two, has_one, λ literal has. swap (which literal has))))
+    ]
+  where
+    swap : {A B : Type 0} → A ⊎ B → B ⊎ A
+    swap = elim [ inl it ↦ inr it | inr it ↦ inl it ]
+
+-- ---- The trail after one more literal
+
+before_or_last : (list : List ℕ) (last at item : ℕ) → get_elem? (list ++ [ last ]) at ≡ Some item
+    → ((at < length list) × (get_elem? list at ≡ Some item)) ⊎ ((at ≡ length list) × (item ≡ last))
+before_or_last [] last zero item is = inr (refl, cc)
+before_or_last [] last (suc _) item is = absurd (grind only is)
+before_or_last (_ ∷ _) last zero item is = inl (omega, is)
+before_or_last (_ ∷ list) last (suc at) item is = elim (before_or_last list last at item is) [
+  | inl (below, found) ↦ inl (omega only below, found)
+  | inr (here, same) ↦ inr (omega only here, same)
+]
+
+pub assigned_trail : (before after : Trail) (literal reason : ℕ) → IsTrail before → Free before.values literal
+    → Assigned before literal reason (length before.starts) after → after.starts ≡ before.starts
+    → unset after.values + 2 ≡ unset before.values → IsTrail after
+unfolding Placed OnTrail Levelled Starting
+assigned_trail before after literal reason trail free assigned same_starts fewer =
+    ((size, most, omega only (length_literals, done_same, done)),
+      omega only (length_values, length_literals, counted, fewer),
+      placed_after, (true_after, false_after), levelled_after, starting_after)
+  where
+    new : Origin
+    new = record { level = length before.starts; reason = reason; place = length before.literals }
+    parts : ((length before.values ≡ 2 * length before.origins) × (length before.values ≤ mark)
+      × (before.done ≤ length before.literals))
+    parts = trail.0
+    done : before.done ≤ length before.literals
+    done = parts.2
+    done_same : after.done ≡ before.done
+    done_same = assigned.3
+    counted : 2 * length before.literals + unset before.values ≡ length before.values
+    counted = trail.1
+    placed : Placed before.values before.origins before.literals
+    placed = trail.2
+    levelled : Levelled before.origins before.literals before.starts
+    levelled = trail.4
+    starting : Starting before.starts (length before.literals)
+    starting = trail.5
+    length_values : length after.values ≡ length before.values
+    length_values = ap length assigned.0 ∙ length-set (set before.values literal 1) (negated literal) 2
+      ∙ length-set before.values literal 1
+    length_literals : length after.literals ≡ length before.literals + 1
+    length_literals = ap length assigned.2 ∙ length-append before.literals [ literal ]
+    length_origins : length after.origins ≡ length before.origins
+    length_origins = ap length assigned.1 ∙ length-set before.origins (literal / 2) new
+    size : length after.values ≡ 2 * length after.origins
+    size = omega only (length_values, length_origins, parts.0)
+    most : length after.values ≤ mark
+    most = omega only (length_values, parts.1)
+    negated_within : negated literal < length before.values
+    negated_within = subst (λ it. negated literal < it) (sym parts.0)
+      (negated_below (length before.origins) literal (subst (λ it. literal < it) parts.0 free.0))
+    is_true : value after.values literal ≡ 1
+    is_true = ap (λ it. value it literal) assigned.0
+      ∙ get_or-set-ne (set before.values literal 1) (negated literal) literal 2 0 (negated_other literal)
+      ∙ get_or-set_same before.values literal 1 0 free.0
+    is_false : value after.values (negated literal) ≡ 2
+    is_false = ap (λ it. value it (negated literal)) assigned.0
+      ∙ get_or-set_same (set before.values literal 1) (negated literal) 2 0
+        (subst (λ it. negated literal < it) (sym (length-set before.values literal 1)) negated_within)
+    half_within : literal / 2 < length before.origins
+    half_within = omega only (parts.0, free.0)
+    origin_new : origin after.origins literal ≡ new
+    origin_new = ap (λ it. origin it literal) assigned.1
+      ∙ get_or-set_same before.origins (literal / 2) new nowhere half_within
+    keeps : (other : ℕ) → (value before.values other ≡ 1) ⊎ (value before.values other ≡ 2)
+      → (value after.values other ≡ value before.values other)
+        × (origin after.origins other ≡ origin before.origins other)
+    keeps other = assigned_keeps before after literal reason (length before.starts) other trail free assigned
+    last : get_elem? after.literals (length before.literals) ≡ Some literal
+    last = ap (λ it. get_elem? it (length before.literals)) assigned.2
+      ∙ at_back before.literals [ literal ] (length before.literals) 0 omega
+    still : (place other : ℕ) → get_elem? before.literals place ≡ Some other → get_elem? after.literals place ≡ Some other
+    still place other is = ap (λ it. get_elem? it place) assigned.2
+      ∙ at_front before.literals [ literal ] place (at_bound before.literals place is) ∙ is
+    split : (place other : ℕ) → get_elem? after.literals place ≡ Some other
+      → ((place < length before.literals) × (get_elem? before.literals place ≡ Some other))
+        ⊎ ((place ≡ length before.literals) × (other ≡ literal))
+    split place other is =
+      before_or_last before.literals literal place other (sym (ap (λ it. get_elem? it place) assigned.2) ∙ is)
+    other_value : (other : ℕ) → literal ≢ other → negated literal ≢ other
+      → value after.values other ≡ value before.values other
+    other_value other differs differs_too = ap (λ it. value it other) assigned.0
+      ∙ get_or-set-ne (set before.values literal 1) (negated literal) other 2 0 differs_too
+      ∙ get_or-set-ne before.values literal other 1 0 differs
+    placed_after : Placed after.values after.origins after.literals
+    placed_after place other is = elim (split place other is) [
+      | inl (_, found) ↦
+        let (within, one, two, at) = placed place other found in
+        let (same, same_origin) = keeps other (inl one) in
+        let (same_too, _) = keeps (negated other) (inr two) in
+        (omega only (within, length_values), same ∙ one, same_too ∙ two, ap (λ it. it.place) same_origin ∙ at)
+      | inr (here, is_new) ↦
+        subst (λ it. (it < length after.values) × (value after.values it ≡ 1) × (value after.values (negated it) ≡ 2)
+            × ((origin after.origins it).place ≡ place)) (sym is_new)
+          (omega only (free.0, length_values), is_true, is_false, ap (λ it. it.place) origin_new ∙ sym here)
+    ]
+    at_origin : (other : ℕ) → literal / 2 ≡ other / 2 → get_elem? after.literals ((origin after.origins other).place)
+      ≡ Some literal
+    at_origin other same =
+      ap (λ it. get_elem? after.literals ((get_or after.origins it nowhere).place)) (sym same)
+      ∙ ap (λ it. get_elem? after.literals (it.place)) origin_new ∙ last
+    true_after : (other : ℕ) → value after.values other ≡ 1
+      → get_elem? after.literals ((origin after.origins other).place) ≡ Some other
+    true_after other is = elim (same_or_not literal other) [
+      | inl same ↦ at_origin other (ap (λ it. it / 2) same) ∙ ap Some same
+      | inr differs ↦ elim (same_or_not (negated literal) other) [
+        | inl same ↦
+          let both = sym is_false ∙ ap (value after.values) same ∙ is in absurd (omega only both)
+        | inr differs_too ↦
+          let was = sym (other_value other differs differs_too) ∙ is in
+          still ((origin after.origins other).place) other
+            (ap (λ it. get_elem? before.literals (it.place)) (keeps other (inl was)).1 ∙ trail.3.0 other was)
+      ]
+    ]
+    false_after : (other : ℕ) → value after.values other ≡ 2
+      → get_elem? after.literals ((origin after.origins other).place) ≡ Some (negated other)
+    false_after other is = elim (same_or_not literal other) [
+      | inl same ↦
+        let both = sym is_true ∙ ap (value after.values) same ∙ is in absurd (omega only both)
+      | inr differs ↦ elim (same_or_not (negated literal) other) [
+        | inl same ↦
+          at_origin other (sym (negated_half literal) ∙ ap (λ it. it / 2) same)
+          ∙ ap Some (sym (negated_twice literal) ∙ ap negated same)
+        | inr differs_too ↦
+          let was = sym (other_value other differs differs_too) ∙ is in
+          still ((origin after.origins other).place) (negated other)
+            (ap (λ it. get_elem? before.literals (it.place)) (keeps other (inr was)).1 ∙ trail.3.1 other was)
+      ]
+    ]
+    levelled_after : Levelled after.origins after.literals after.starts
+    levelled_after place other is = elim (split place other is) [
+      | inl (_, found) ↦
+        subst (λ it. IsLevel it place ((origin after.origins other).level)) (sym same_starts)
+          (subst (λ it. IsLevel before.starts place (it.level))
+            (sym (keeps other (inl (placed place other found).1)).1) (levelled place other found))
+      | inr (here, is_new) ↦
+        subst (λ it. IsLevel it place ((origin after.origins other).level)) (sym same_starts)
+          (subst (λ it. IsLevel before.starts place (it.level))
+            (sym (ap (origin after.origins) is_new ∙ origin_new))
+            (omega, λ earlier below. omega only (starting.0 earlier below, here), λ later from below.
+              absurd (omega only (from, below))))
+    ]
+    starting_after : Starting after.starts (length after.literals)
+    starting_after = subst (λ it. Starting it (length after.literals)) (sym same_starts)
+      (λ level below. omega only (starting.0 level below, length_literals), starting.1)
+
+-- At level 0, everything false is fixed.
+pub ground_refuted : (kernel : kernel.State) (trail : Trail) (at literal : ℕ) → IsTrail trail → Fits kernel trail
+    → length trail.starts ≡ 0 → Implies kernel.memory trail at literal (length trail.literals)
+    → Refuted (literals_at kernel.memory at) kernel.is_fixed (Some literal)
+unfolding KnowsFixed
+ground_refuted kernel trail at literal is_trail (_, (_, fixes), _) ground (_, _, rest) other has =
+    elim (rest other has) [
+      | inl same ↦ inl (ap Some (sym same))
+      | inr (is_false, _) ↦
+        let low = (assigned_place trail other is_trail (inr is_false)).1.0 in
+        let half = ap (λ it. (get_or trail.origins it nowhere).level) (negated_half other) in
+        inr (fixes (negated other) (false_negated trail other is_trail is_false)
+          (half ∙ omega only (low, ground)))
+    ]
+
+-- ---- Steps
+
+pub goes_none : (kernel kernel_after : kernel.State) (trail trail_after : Trail)
+    → kernel_after ≡ kernel → SameTrail trail trail_after → GoesOn kernel kernel_after trail trail_after
+goes_none kernel kernel_after trail trail_after same (values, _, _, starts) =
+    (ap (λ it. it.problem) same, ap (λ it. length it.memory) same, ap (λ it. length it.is_fixed) same, starts,
+      subst (λ it. unset it ≤ unset trail.values) (sym values) omega)
+
+pub goes_twice : (one two three : kernel.State) (before between after : Trail) → GoesOn one two before between
+    → GoesOn two three between after → GoesOn one three before after
+goes_twice one two three before between after (problem, memory, fixed, starts, fewer)
+    (problem_too, memory_too, fixed_too, starts_too, fewer_too) =
+    (problem_too ∙ problem, memory_too ∙ memory, fixed_too ∙ fixed, starts_too ∙ starts,
+      omega only (fewer, fewer_too))
+
+pub same_fits : (kernel : kernel.State) (before after : Trail) → SameTrail before after → Fits kernel before
+    → Fits kernel after
+unfolding KnowsFixed Reasoned
+same_fits kernel before after (values, origins, literals, starts) =
+    subst (Fits kernel) (λ i. record {
+      values = sym values i; origins = sym origins i; literals = sym literals i; starts = sym starts i; done = after.done
+    })
+
+pub same_remains : {before after : kernel.State} → after ≡ before
+    → Remains before.memory after.memory × (length after.memory ≡ length before.memory)
+unfolding Remains
+same_remains {before} same =
+    rw same (λ at marked. (marked, (refl, λ _ has. has, λ _ has. has)), refl)
+
+-- ---- A visit
+
+-- What a visit keeps true. The list of the visited literal is out of its place, and each watch in it is good at any
+-- time: those that stay lie first, then come some that were read, and then those that are still to come.
+abbrev pub Visiting : (kernel_before kernel : kernel.State) (before trail : Trail) (lists : List (List Watch))
+    (list : List Watch) (literal : ℕ) → Type 0
+Visiting kernel_before kernel before trail lists list literal =
+    Fits kernel trail
+    × Watched kernel.memory (length kernel.is_fixed) lists
+    × GoesOn kernel_before kernel before trail
+    × (trail.done ≡ before.done)
+    × (value trail.values literal ≡ 2)
+    × AllGood kernel.memory (length kernel.is_fixed) literal list
+
+-- The kernel looked at a clause.
+pub visit_looked : (kernel_before kernel kernel_after : kernel.State) (before trail : Trail)
+    (lists : List (List Watch)) (list : List Watch) (literal : ℕ)
+    → Visiting kernel_before kernel before trail lists list literal
+    → Remains kernel.memory kernel_after.memory
+    → kernel_after.problem ≡ kernel.problem → kernel_after.is_fixed ≡ kernel.is_fixed
+    → length kernel_after.memory ≡ length kernel.memory
+    → Visiting kernel_before kernel_after before trail lists list literal
+visit_looked kernel_before kernel kernel_after before trail lists list literal
+    (fits, watched, (problem, memory, fixed, starts, fewer), done, is_false, good) remains same_problem same_fixed same_length =
+    let count = ap length (sym same_fixed) in
+    (remains_fits kernel kernel_after trail remains same_fixed fits,
+      subst (λ it. Watched kernel_after.memory it lists) count
+        (remains_watched kernel.memory kernel_after.memory (length kernel.is_fixed) lists remains watched),
+      (same_problem ∙ problem, same_length ∙ memory, sym count ∙ fixed, starts, fewer), done, is_false,
+      subst (λ it. AllGood kernel_after.memory it literal list) count λ watch has.
+        remains_good kernel.memory kernel_after.memory (length kernel.is_fixed) literal watch remains (good watch has))
+
+-- A literal was assigned.
+pub visit_implied : (kernel_before kernel kernel_after : kernel.State) (before trail trail_after : Trail)
+    (lists : List (List Watch)) (list : List Watch) (literal other reason level : ℕ)
+    → Visiting kernel_before kernel before trail lists list literal → IsTrail trail → Free trail.values other
+    → Fits kernel_after trail_after
+    → (kernel_after.problem ≡ kernel.problem) × (kernel_after.memory ≡ kernel.memory)
+      × (length kernel_after.is_fixed ≡ length kernel.is_fixed)
+    → Assigned trail other reason level trail_after → trail_after.starts ≡ trail.starts
+    → unset trail_after.values + 2 ≡ unset trail.values
+    → Visiting kernel_before kernel_after before trail_after lists list literal
+visit_implied kernel_before kernel kernel_after before trail trail_after lists list literal other reason level
+    (_, watched, (problem, memory, fixed, starts, fewer), done, is_false, good) is_trail free fits
+    (same_problem, same_memory, same_count) assigned same_starts one_less =
+    let (still, _) = assigned_keeps trail trail_after other reason level literal is_trail free assigned (inr is_false) in
+    (fits,
+      subst (λ it. Watched it (length kernel_after.is_fixed) lists) (sym same_memory)
+        (subst (λ it. Watched kernel.memory it lists) (sym same_count) watched),
+      (same_problem ∙ problem, ap length same_memory ∙ memory, same_count ∙ fixed, same_starts ∙ starts,
+        omega only (one_less, fewer)),
+      assigned.3 ∙ done, still ∙ is_false,
+      subst (λ it. AllGood it (length kernel_after.is_fixed) literal list) (sym same_memory)
+        (subst (λ it. AllGood kernel.memory it literal list) (sym same_count) good))
+
+pub visit_written : (kernel_before kernel : kernel.State) (before trail : Trail) (lists : List (List Watch))
+    (list : List Watch) (literal at : ℕ) (new : Watch)
+    → Visiting kernel_before kernel before trail lists list literal
+    → IsGood kernel.memory (length kernel.is_fixed) literal new
+    → Visiting kernel_before kernel before trail lists (set list at new) literal
+visit_written kernel_before kernel before trail lists list literal at new
+    (fits, watched, goes_on, done, is_false, good) is_good =
+    (fits, watched, goes_on, done, is_false,
+      write_good kernel.memory (length kernel.is_fixed) literal at list new good is_good)
+
+pub long_forces : (before after values : List ℕ) (at gone other : ℕ) → Remains before after → mark ≤ word before at
+    → IsWatched (literals_at before at) values gone (Forced other) → value values gone ≡ 2
+    → Forces after values at other
+unfolding Remains
+long_forces before after values at gone other remains marked (has, _, rest) is_false =
+    let (still, (_, there, back)) = remains at marked in
+    (still, there other has, λ literal is_in. elim (rest literal (back literal is_in)) [
+      | inl same ↦ inl same
+      | inr others ↦ elim others [
+        | inl same ↦ inr (ap (value values) same ∙ is_false)
+        | inr false_too ↦ inr false_too
+      ]
+    ])
+
+pub pair_forces : (memory values : List ℕ) (at one other : ℕ) → IsPair memory at one other → value values one ≡ 2
+    → Forces memory values at other
+pair_forces memory values at one other (marked, _, has, only_two) is_false =
+    (marked, has, λ literal is_in. elim (only_two literal is_in) [
+      | inl same ↦ inr (ap (value values) same ∙ is_false)
+      | inr same ↦ inl same
+    ])
+
+pub forces_false : (memory values : List ℕ) (at literal : ℕ) → Forces memory values at literal
+    → value values literal ≡ 2 → IsFalse memory values at
+forces_false memory values at literal (marked, _, rest) is_false =
+    (marked, λ other has. elim (rest other has) [
+      | inl same ↦ ap (value values) same ∙ is_false
+      | inr is ↦ is
+    ])
+
+pub forces_implies : (memory : List ℕ) (trail : Trail) (at literal : ℕ) → IsTrail trail
+    → Forces memory trail.values at literal → Implies memory trail at literal (length trail.literals)
+forces_implies memory trail at literal is_trail (marked, has, rest) =
+    (marked, has, λ other is_in. elim (rest other is_in) [
+      | inl same ↦ inl same
+      | inr is_false ↦ inr (is_false, (assigned_place trail other is_trail (inr is_false)).0)
+    ])
+
+pub false_within : (values : List ℕ) (literal : ℕ) → value values literal ≡ 2 → literal < length values
+false_within values literal is_false = elim (inside (length values)) [
+  | inl below ↦ below
+  | inr past ↦ let none = get_or-eq_default values 0 past in absurd (omega only (none, is_false))
+]
+  where
+    inside : (count : ℕ) → (literal < count) ⊎ (count ≤ literal)
+    inside count = omega

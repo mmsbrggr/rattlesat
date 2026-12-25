@@ -1,0 +1,86 @@
+-- What the solver finds, and why it ends.
+
+from Rattle.engine.specs use State, unset
+from Rattle.formula.specs use Unsatisfiable, given_by, satisfies
+from Rattle.kernel.specs use IsFull, Problem, mark
+from Rattle.kernel.specs.Back use AllBelow
+from Rattle.solver.types use
+    Found, Model, OutOfRoom, Paused, Refuted, search-Progress as Progress, search-Search as Search, worker-Start as Start
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, cond, eqb, length, take, true, ℕ, ⊤, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+
+-- ---- Answers
+
+-- These are the values of all variables in a model of the first clauses.
+abbrev pub IsModel : (variables : ℕ) (clauses : List (List ℕ)) (required : ℕ) (values : List Bool) → Type 0
+IsModel variables clauses required values =
+    (length values ≡ variables) × (satisfies (given_by values) (take required clauses) ≡ true)
+
+-- There is no model if it says so, and there is no room for one more clause if it gives up.
+abbrev pub IsRight : (variables : ℕ) (clauses : List (List ℕ)) (required : ℕ) (found : Found) → Type 0
+IsRight variables clauses required (Model values) = IsModel variables clauses required values
+IsRight _ clauses _ Refuted = Unsatisfiable clauses
+IsRight _ _ _ (OutOfRoom full) = IsFull full.memory full.clause
+
+abbrev pub IsRightIfAny :
+    (variables : ℕ) (clauses : List (List ℕ)) (required : ℕ) (found : Option Found) → Type 0
+IsRightIfAny _ _ _ None = ⊤
+IsRightIfAny variables clauses required (Some found) = IsRight variables clauses required found
+
+-- The same for the search. While it isn't done, the formula stays.
+abbrev pub IsOnTrack : (problem : Problem) (progress : Progress) → Type 0
+IsOnTrack problem (Model values) = IsModel problem.variables problem.clauses problem.required values
+IsOnTrack problem Refuted = Unsatisfiable problem.clauses
+IsOnTrack problem (OutOfRoom full) = IsFull full.memory full.clause
+IsOnTrack problem (Paused engine) = engine.problem ≡ problem
+
+-- ---- It ends
+
+-- A round ends after so many conflicts, and the next one is longer. Each conflict adds a clause, which takes room, and
+-- the room is bounded. So the rounds can't get longer forever. `slack` is how long the first round may be.
+abbrev pub Paced : (slack : ℕ) (search : Search) (engine : State) → Type 0
+Paced slack search engine =
+    (slack ≤ 2 ^ 40)
+    × (search.reduction ≤ mark + slack + 300)
+    × (search.reduction ≤ search.until_reduction + length engine.memory + slack)
+
+-- This goes down with each step of the search, and it is a number, so the search ends. The first part goes down with
+-- each round, the second one with each conflict, the next two when it goes back without a conflict, which needs a
+-- conflict before, and the last one with each decision. Each part outweighs all that come after it.
+abbrev pub potential : (slack : ℕ) (search : Search) (engine : State) → ℕ
+potential slack search engine =
+    (mark + slack + 300 - search.reduction) * 2 ^ 67
+    + (mark - length engine.memory) * 2 ^ 34
+    + cond (eqb (length search.best) 0) 0 (2 ^ 32)
+    + cond search.may_restart (2 ^ 32) 0
+    + unset engine.values
+
+-- What the pace depends on is the same.
+abbrev pub SamePace : (before after : Search) → Type 0
+SamePace before after =
+    (after.reduction ≡ before.reduction)
+    × (after.until_reduction ≡ before.until_reduction)
+    × (after.may_restart ≡ before.may_restart)
+    × (length after.best ≡ length before.best)
+    × (after.is_worker ≡ before.is_worker)
+
+-- It stands still until it has traded.
+abbrev pub HasToTrade : (search : Search) → Type 0
+HasToTrade search = (search.until_reduction ≡ 0) × (0 < length search.best)
+
+-- Trading makes it go back, which it may only do after a conflict.
+abbrev pub MayTrade : (search : Search) → Type 0
+MayTrade search = (search.may_restart ≡ true) ⊎ (0 < length search.best)
+
+-- ---- Workers
+
+-- What they all start from.
+abbrev pub CanStart : (clauses : List (List ℕ)) (start : Start) → Type 0
+CanStart clauses start =
+    (start.variables ≤ 2 ^ 30) × (start.clauses.now ≡ clauses) × AllBelow (2 * start.variables) clauses
+    × (start.first.now.reduction ≤ 2 ^ 40)
+
+abbrev pub HasStarted : (start : Start) (search : Search) (engine : State) → Type 0
+HasStarted start search engine =
+    (engine.problem ≡ record { variables = start.variables; clauses = start.clauses.now; required = start.required })
+    × Paced start.first.now.reduction search engine

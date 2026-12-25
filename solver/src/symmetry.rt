@@ -1,0 +1,594 @@
+//! Finds symmetries of the formula, and has the kernel break them. For the rounds, it needs symmetries that
+//! keep all earlier leaders. So it goes down first, and gives each leader a cell of its own. On the way back up,
+//! it looks for symmetries that keep the earlier leaders and take this one to another vertex of its cell. For
+//! that, it splits two partitions alike until they differ in single vertices only, which gives a symmetry
+//! (saucy, by Darga, Sakallah and Markov). Mostly, a guess gives it earlier: a literal in the same cell of both
+//! partitions stays, and the clauses of the others tell which one goes where.
+
+use engine::checked::{NONE, at, put, small};
+use crate::graph::{Graph, hash_of};
+use crate::leaders::Leaders;
+use crate::partition::{Partition, Refiner, Trace};
+use kernel::symmetry::{Move, Pair, Round, Step, Symmetry};
+use kernel::{Kernel, negated};
+
+/// How much work this may take: at least this much, more for each neighbour in the graph, and at most this much.
+const LEAST_WORK: u64 = 20_000_000;
+const SHARE: u64 = 40;
+const MOST_WORK: u64 = 200_000_000;
+/// How many literals are tried in vain for one leader, and how often a try goes on with another cell.
+const MOST_FAILURES: u32 = 8;
+const MOST_CHOICES: u32 = 200;
+
+#[derive(Drop)]
+pub struct Broken {
+    pub symmetries: u64,
+    /// How many clauses say so.
+    pub clauses: u64,
+    /// Literals that may well fail now, in the order in which to try them.
+    pub doubtful: Vec<u32>,
+    pub work: u64,
+}
+
+/// What comes next when two partitions are split alike.
+#[derive(Clone, Copy)]
+enum Next {
+    /// The literals differ only in cells that have one.
+    Done,
+    /// They give none.
+    Stuck,
+    /// The left one gets the first vertex in a cell of its own, and the right one the second.
+    Split(u32, u32),
+}
+
+#[derive(Clone, Copy)]
+struct Level {
+    leader: u32,
+    /// How many splits there were before the leader got its own cell, and after what followed.
+    before: usize,
+    after: usize,
+    /// Where the trace of that starts.
+    trace: usize,
+}
+
+#[derive(Drop)]
+struct Finder {
+    graph: Graph,
+    /// The partition with the leader in a cell of its own, and the one with the other vertex there.
+    left: Partition,
+    right: Partition,
+    refiner: Refiner,
+    leaders: Leaders,
+    levels: Vec<Level>,
+    /// What the first splits of the left partition did, for all levels that are left, and what later ones did.
+    first: Trace,
+    later: Trace,
+    /// Cells of literals that may differ, and by number, whether a cell is there.
+    open: Vec<u32>,
+    is_open: Vec<bool>,
+    symmetries: Vec<Symmetry>,
+    rounds: Vec<Round>,
+    /// For each round, the leader and then the other literals that symmetries make of it.
+    orbits: Vec<Vec<u32>>,
+    /// By variable: the symmetries that move it, and which of their moves it is.
+    movers: Vec<Vec<(u32, u32)>>,
+    /// By literal: another one in the same orbit, up to one that stands for all.
+    parents: Vec<u32>,
+    /// By literal: the leader for which its orbit was tried in vain.
+    failed: Vec<u32>,
+    /// By vertex: the last number that was put there.
+    stamps: Vec<u32>,
+    clock: u32,
+    /// The same by literal, for single clauses.
+    marks: Vec<u32>,
+    mark: u32,
+    /// By literal: its image in the symmetry that is made now, and otherwise itself.
+    images: Vec<u32>,
+    /// For a guess, by vertex: what a clause's literals add up to, and what a literal's clauses add up to.
+    sums: Vec<u64>,
+}
+
+/// Breaks the symmetries of the original clauses. No clause may be learned yet, or have a fixed literal. `None`
+/// if the formula is too big for this, but the kernel is as before.
+pub fn break_symmetries(kernel: &mut Kernel<'_>, variables: u32) -> Option<Broken>
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+{
+    let graph = Graph::new(kernel, variables)?;
+    let finder = find(graph)?;
+    kernel.break_symmetries(&finder.symmetries, &finder.rounds);
+    let mut doubtful = Vec::new();
+    for orbit in &finder.orbits {
+        let mut is_leader = true;
+        for &literal in orbit {
+            doubtful.push(if is_leader { negated(literal) } else { literal });
+            is_leader = false;
+        }
+    }
+    let symmetries = finder.symmetries.len() as u64;
+    let clauses = doubtful.len().wrapping_sub(finder.orbits.len()) as u64;
+    Some(Broken { symmetries, clauses, doubtful, work: finder.work() })
+}
+
+fn find(graph: Graph) -> Option<Finder> {
+    let mut left = Partition::new(&graph)?;
+    let mut leaders = Leaders::new(&graph);
+    let mut trace = Trace::new();
+    let size = graph.size();
+    let limit = if size < (MOST_WORK - LEAST_WORK) / SHARE { LEAST_WORK.wrapping_add(size.wrapping_mul(SHARE)) } else { MOST_WORK };
+    let mut refiner = Refiner::new(&graph, limit);
+    refiner.start(&left)?;
+    if !refiner.refine(&graph, &mut left, &mut trace)? {
+        return None;
+    }
+    let mut cell = 0;
+    'cells: while let Some(length) = left.length_of(cell) {
+        if length == 0 {
+            break;
+        }
+        leaders.add(&graph, &left, cell)?;
+        cell = cell.checked_add(length)?;
+    }
+    let levels = descend(&graph, &mut left, &mut refiner, &mut leaders, &mut trace, limit)?;
+    let mut parents = Vec::new();
+    let mut images = Vec::new();
+    let mut movers = Vec::new();
+    for literal in 0..graph.literals {
+        parents.push(literal);
+        images.push(literal);
+        if literal % 2 == 0 {
+            movers.push(Vec::new());
+        }
+    }
+    let mut finder = Finder {
+        right: left.copy(),
+        left,
+        refiner,
+        leaders,
+        levels,
+        first: trace,
+        later: Trace::new(),
+        open: Vec::new(),
+        is_open: Vec::zeroed(graph.literals as usize),
+        symmetries: Vec::new(),
+        rounds: Vec::new(),
+        orbits: Vec::new(),
+        movers,
+        parents,
+        failed: vec![u32::MAX; graph.literals as usize],
+        stamps: Vec::zeroed(graph.vertices as usize),
+        clock: 0,
+        marks: Vec::zeroed(graph.literals as usize),
+        mark: 0,
+        images,
+        sums: Vec::zeroed(graph.vertices as usize),
+        graph,
+    };
+    let mut steps_left = u64::MAX;
+    'ascend: while let Some(level) = finder.levels.pop() {
+        steps_left = steps_left.checked_sub(1)?;
+        if finder.work() >= limit {
+            break;
+        }
+        finder.search(level)?;
+    }
+    finder.rounds.reverse();
+    finder.orbits.reverse();
+    Some(finder)
+}
+
+/// Gives one leader after the other a cell of its own.
+fn descend(
+    graph: &Graph,
+    partition: &mut Partition,
+    refiner: &mut Refiner,
+    leaders: &mut Leaders,
+    trace: &mut Trace,
+    limit: u64,
+) -> Option<Vec<Level>> {
+    let mut levels = Vec::new();
+    let mut steps_left = u64::MAX;
+    'descend: while refiner.work.wrapping_add(leaders.work) < limit / 2 {
+        steps_left = steps_left.checked_sub(1)?;
+        let Some(leader) = leaders.next(graph, partition)? else {
+            break;
+        };
+        let before = partition.splits.len();
+        let start = trace.steps.len();
+        leaders.choose(graph, partition, leader)?;
+        refiner.single_out(partition, leader)?;
+        trace.record(start);
+        if !refiner.refine(graph, partition, trace)? {
+            break;
+        }
+        levels.push(Level { leader, before, after: partition.splits.len(), trace: start });
+        // The literal that stood for a cell may now be in either part.
+        let mut i = before;
+        let mut last = NONE;
+        'cells: while let Some(split) = at(&partition.splits, i) {
+            i = i.wrapping_add(1);
+            leaders.add(graph, partition, split.cell)?;
+            if split.parent != last {
+                last = split.parent;
+                leaders.add(graph, partition, last)?;
+            }
+        }
+    }
+    Some(levels)
+}
+
+impl Finder {
+    fn work(&self) -> u64 {
+        self.refiner.work.wrapping_add(self.leaders.work)
+    }
+
+    fn tick(&mut self) -> Option<u32> {
+        self.clock = self.clock.checked_add(1)?;
+        Some(self.clock)
+    }
+
+    /// The literal that stands for the orbit.
+    fn root(&mut self, literal: u32) -> Option<u32> {
+        let mut root = literal;
+        let mut steps_left = u64::MAX;
+        'root: loop {
+            steps_left = steps_left.checked_sub(1)?;
+            let parent = at(&self.parents, root as usize)?;
+            if parent == root {
+                return Some(root);
+            }
+            let next = at(&self.parents, parent as usize)?;
+            put(&mut self.parents, root as usize, next)?;
+            root = next;
+        }
+    }
+
+    /// Looks for symmetries that take the leader to each other vertex of its cell.
+    fn search(&mut self, level: Level) -> Option<()> {
+        let leader = level.leader;
+        self.left.undo(level.after)?;
+        self.right.undo(level.before)?;
+        let mut targets = Vec::new();
+        targets.extend_from_copies(self.right.members(self.right.cell_of(leader)?)?);
+        let mut failures = 0;
+        'targets: for &target in &targets {
+            if failures >= MOST_FAILURES || self.work() >= self.refiner.limit {
+                break;
+            }
+            let root = self.root(target)?;
+            if root == self.root(leader)? || at(&self.failed, root as usize)? == leader {
+                continue;
+            }
+            if !self.match_up(level, target)? {
+                put(&mut self.failed, root as usize, leader)?;
+                failures += 1;
+            }
+            self.left.undo(level.after)?;
+            self.right.undo(level.before)?;
+        }
+        self.first.record(level.trace);
+        self.add_round(leader)
+    }
+
+    /// Splits the partitions alike, with the target in place of the leader, until they give a symmetry. Says
+    /// whether they did.
+    fn match_up(&mut self, level: Level, target: u32) -> Option<bool> {
+        self.refiner.single_out(&mut self.right, target)?;
+        self.first.compare(level.trace);
+        if !self.refiner.refine(&self.graph, &mut self.right, &mut self.first)? {
+            return Some(false);
+        }
+        'clear: while let Some(cell) = self.open.pop() {
+            put(&mut self.is_open, cell as usize, false)?;
+        }
+        let mut seen = level.before;
+        let mut choices = 0;
+        'choose: while choices < MOST_CHOICES && self.work() < self.refiner.limit {
+            // Guesses cost work, too, so there are fewer and fewer.
+            if choices & choices.wrapping_sub(1) == 0 {
+                if let Some(moves) = self.guess(level.before)? {
+                    if self.add_symmetry(moves)?.is_none() {
+                        return Some(true);
+                    }
+                }
+            }
+            choices += 1;
+            'splits: while let Some(split) = at(&self.left.splits, seen) {
+                seen = seen.wrapping_add(1);
+                self.open(split.cell)?;
+                self.open(split.parent)?;
+            }
+            let mut next = self.choose()?;
+            if let Next::Done = next {
+                let moves = self.moves(level.before)?;
+                let Some(clause) = self.add_symmetry(moves)? else {
+                    return Some(true);
+                };
+                next = self.choose_clause(clause)?;
+            }
+            let (one, other) = match next {
+                Next::Done | Next::Stuck => return Some(false),
+                Next::Split(one, other) => (one, other),
+            };
+            self.refiner.single_out(&mut self.left, one)?;
+            self.later.record(0);
+            self.refiner.refine(&self.graph, &mut self.left, &mut self.later)?;
+            self.refiner.single_out(&mut self.right, other)?;
+            self.later.compare(0);
+            if !self.refiner.refine(&self.graph, &mut self.right, &mut self.later)? {
+                return Some(false);
+            }
+        }
+        Some(false)
+    }
+
+    /// Takes note of a cell that may differ, if it has literals.
+    fn open(&mut self, cell: u32) -> Option<()> {
+        if cell < self.graph.literals && self.left.first(cell)? < self.graph.literals && !at(&self.is_open, cell as usize)? {
+            put(&mut self.is_open, cell as usize, true)?;
+            self.open.push(cell);
+        }
+        Some(())
+    }
+
+    /// Two literals from a cell that differs and has several, one that is only in the left partition and one that
+    /// is only in the right one.
+    fn choose(&mut self) -> Option<Next> {
+        'open: while let Some(cell) = at(&self.open, self.open.len().wrapping_sub(1)) {
+            if self.left.length_of(cell)? > 1 {
+                self.refiner.work = self.refiner.work.wrapping_add(self.left.length_of(cell)? as u64);
+                if let Some(one) = only_in(&self.left, &self.right, cell)? {
+                    // Most symmetries are their own inverses.
+                    let place = self.right.cell_of(one)?;
+                    let before = self.left.first(place)?;
+                    if self.left.length_of(place)? == 1 && self.right.cell_of(before)? == cell {
+                        return Some(Next::Split(one, before));
+                    }
+                    return Some(match only_in(&self.right, &self.left, cell)? {
+                        Some(other) => Next::Split(one, other),
+                        None => Next::Stuck,
+                    });
+                }
+            }
+            put(&mut self.is_open, cell as usize, false)?;
+            self.open.pop();
+        }
+        Some(Next::Done)
+    }
+
+    /// This clause has no image, so the choice is between those in its cell.
+    fn choose_clause(&self, clause: u32) -> Option<Next> {
+        let cell = self.left.cell_of(clause)?;
+        if self.left.length_of(cell)? < 2 {
+            return Some(Next::Stuck);
+        }
+        let other = match only_in(&self.right, &self.left, cell)? {
+            Some(other) => other,
+            None => self.right.first(cell)?,
+        };
+        Some(Next::Split(clause, other))
+    }
+
+    /// Takes the moves from the partitions, if the literals differ only in cells that have one.
+    fn moves(&mut self, splits: usize) -> Option<Vec<Move>> {
+        let mut moves = Vec::new();
+        let done = self.tick()?;
+        let mut i = splits;
+        'moves: while let Some(split) = at(&self.left.splits, i) {
+            i = i.wrapping_add(1);
+            for cell in [split.cell, split.parent] {
+                let from = self.left.first(cell)?;
+                if from % 2 != 0 || from >= self.graph.literals || self.left.length_of(cell)? != 1 {
+                    continue;
+                }
+                let image = self.right.first(cell)?;
+                if from != image && at(&self.stamps, from as usize)? != done {
+                    put(&mut self.stamps, from as usize, done)?;
+                    moves.push(Move { variable: from / 2, image });
+                }
+            }
+        }
+        Some(moves)
+    }
+
+    /// Guesses the moves. A literal stays if both partitions have it in the same cell. The others are told apart
+    /// by their clauses and those of their negations, in which literals that stay count as themselves, and others
+    /// as their cells.
+    fn guess(&mut self, splits: usize) -> Option<Option<Vec<Move>>> {
+        let done = self.tick()?;
+        let mut moved = Vec::new();
+        let mut i = splits;
+        'splits: while let Some(split) = at(&self.left.splits, i) {
+            i = i.wrapping_add(1);
+            if self.left.first(split.cell)? >= self.graph.literals {
+                continue;
+            }
+            for partition in [&self.left, &self.right] {
+                let members = partition.members(split.cell)?;
+                self.refiner.work = self.refiner.work.wrapping_add(members.len() as u64);
+                for &literal in members {
+                    if self.left.cell_of(literal)? != self.right.cell_of(literal)? && at(&self.stamps, literal as usize)? != done {
+                        put(&mut self.stamps, literal as usize, done)?;
+                        moved.push(literal);
+                    }
+                }
+            }
+        }
+        let clock = self.tick()?;
+        let from = signatures(&self.graph, &self.left, &moved, done, clock, &mut self.stamps, &mut self.sums, &mut self.refiner.work)?;
+        let clock = self.tick()?;
+        let to = signatures(&self.graph, &self.right, &moved, done, clock, &mut self.stamps, &mut self.sums, &mut self.refiner.work)?;
+        let mut moves = Vec::new();
+        let mut i = 0;
+        'pair: while let Some((signature, literal)) = at(&from, i) {
+            let (other, image) = at(&to, i)?;
+            if signature != other {
+                return Some(None);
+            }
+            if literal % 2 == 0 && literal != image {
+                moves.push(Move { variable: literal / 2, image });
+            }
+            i = i.wrapping_add(1);
+        }
+        Some(Some(moves))
+    }
+
+    /// Adds a symmetry with these moves, unless some clause has no image. Then this gives such a clause.
+    fn add_symmetry(&mut self, moves: Vec<Move>) -> Option<Option<u32>> {
+        for &change in &moves {
+            let positive = change.variable.wrapping_mul(2);
+            put(&mut self.images, positive as usize, change.image)?;
+            put(&mut self.images, negated(positive) as usize, negated(change.image))?;
+        }
+        let mut pairs = Vec::new();
+        let missing = self.pair_up(&moves, &mut pairs)?;
+        for &change in &moves {
+            let positive = change.variable.wrapping_mul(2);
+            put(&mut self.images, positive as usize, positive)?;
+            put(&mut self.images, negated(positive) as usize, negated(positive))?;
+        }
+        if missing.is_some() {
+            return Some(missing);
+        }
+        let number = small(self.symmetries.len())?;
+        let mut i = 0;
+        for &change in &moves {
+            self.movers.get_mut(change.variable as usize)?.push((number, i));
+            i = i.wrapping_add(1);
+            let positive = change.variable.wrapping_mul(2);
+            for (from, to) in [(positive, change.image), (negated(positive), negated(change.image))] {
+                let one = self.root(from)?;
+                let other = self.root(to)?;
+                put(&mut self.parents, one as usize, other)?;
+            }
+        }
+        self.symmetries.push(Symmetry { moves, pairs });
+        Some(None)
+    }
+
+    /// Finds the images of all clauses that have a moved literal, or gives one that has none.
+    fn pair_up(&mut self, moves: &[Move], pairs: &mut Vec<Pair>) -> Option<Option<u32>> {
+        let done = self.tick()?;
+        for &change in moves {
+            let positive = change.variable.wrapping_mul(2);
+            for literal in [positive, negated(positive)] {
+                let mut i = 1;
+                'clauses: while let Some(clause) = at(self.graph.neighbours(literal)?, i) {
+                    i = i.wrapping_add(1);
+                    if at(&self.stamps, clause as usize)? == done {
+                        continue;
+                    }
+                    put(&mut self.stamps, clause as usize, done)?;
+                    let Some(partner) = self.image_of(clause)? else {
+                        return Some(Some(clause));
+                    };
+                    pairs.push(Pair { clause: self.graph.place_of(clause)?, partner: self.graph.place_of(partner)? });
+                }
+            }
+        }
+        Some(None)
+    }
+
+    /// The clause that has the images of this one's literals.
+    fn image_of(&mut self, clause: u32) -> Option<Option<u32>> {
+        let mut hash: u64 = 0;
+        self.mark = self.mark.checked_add(1)?;
+        let literals = self.graph.neighbours(clause)?;
+        self.refiner.work = self.refiner.work.wrapping_add(literals.len() as u64);
+        for &literal in literals {
+            let image = at(&self.images, literal as usize)?;
+            put(&mut self.marks, image as usize, self.mark)?;
+            hash = hash.wrapping_add(hash_of(image));
+        }
+        let Some(other) = self.graph.clause_with(hash)? else {
+            return Some(None);
+        };
+        for &literal in self.graph.neighbours(other)? {
+            if at(&self.marks, literal as usize)? != self.mark {
+                return Some(None);
+            }
+        }
+        Some(Some(other))
+    }
+
+    /// Goes from the leader to each literal of its orbit.
+    fn add_round(&mut self, leader: u32) -> Option<()> {
+        let done = self.tick()?;
+        let mut reached = Vec::new();
+        let mut steps = Vec::new();
+        reached.push(leader);
+        put(&mut self.stamps, leader as usize, done)?;
+        let mut place = 0;
+        'reach: while let Some(literal) = at(&reached, place) {
+            for &(symmetry, number) in self.movers.get((literal / 2) as usize)? {
+                let change = at(&self.symmetries.get(symmetry as usize)?.moves, number as usize)?;
+                let image = change.image ^ (literal % 2);
+                if at(&self.stamps, image as usize)? != done {
+                    put(&mut self.stamps, image as usize, done)?;
+                    steps.push(Step { symmetry, number, place: small(place)? });
+                    reached.push(image);
+                }
+            }
+            place = place.wrapping_add(1);
+        }
+        if steps.len() > 0 {
+            self.rounds.push(Round { leader, steps });
+            self.orbits.push(reached);
+        }
+        Some(())
+    }
+}
+
+/// A vertex of this cell that the other partition has in another cell.
+fn only_in(partition: &Partition, other: &Partition, cell: u32) -> Option<Option<u32>> {
+    for &vertex in partition.members(cell)? {
+        if other.cell_of(vertex)? != cell {
+            return Some(Some(vertex));
+        }
+    }
+    Some(None)
+}
+
+/// The moved literals with their signatures, in order of those. The stamps say which literals are moved, and which
+/// clauses have their sum.
+fn signatures(
+    graph: &Graph,
+    partition: &Partition,
+    moved: &[u32],
+    is_moved: u32,
+    has_sum: u32,
+    stamps: &mut [u32],
+    sums: &mut [u64],
+    work: &mut u64,
+) -> Option<Vec<(u64, u32)>> {
+    let mut signatures = Vec::new();
+    for &literal in moved {
+        let mut signature = !hash_of(partition.cell_of(literal)?);
+        for &clause in graph.neighbours(literal)?.get(1..)? {
+            if at(stamps, clause as usize)? != has_sum {
+                put(stamps, clause as usize, has_sum)?;
+                let mut sum: u64 = 0;
+                let literals = graph.neighbours(clause)?;
+                *work = work.wrapping_add(literals.len() as u64);
+                for &other in literals {
+                    let part = if at(stamps, other as usize)? == is_moved { !hash_of(partition.cell_of(other)?) } else { hash_of(other) };
+                    sum = sum.wrapping_add(part);
+                }
+                put(sums, clause as usize, mixed(sum))?;
+            }
+            signature = signature.wrapping_add(at(sums, clause as usize)?);
+        }
+        *work = work.wrapping_add(1);
+        put(sums, literal as usize, signature)?;
+    }
+    for &literal in moved {
+        let signature = at(sums, literal as usize)?.wrapping_add(mixed(at(sums, negated(literal) as usize)?));
+        signatures.push((signature, literal));
+    }
+    signatures.sort_unstable();
+    Some(signatures)
+}
+
+#[inline]
+fn mixed(sum: u64) -> u64 {
+    (sum ^ sum >> 31).wrapping_mul(0x94d0_49bb_1331_11eb)
+}

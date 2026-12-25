@@ -1,0 +1,160 @@
+//! Solves the DIMACS formula on standard input, and prints counts to standard error. It stops after as many
+//! seconds as its first argument says, 60 by default, or after as many millions of steps of work as the second.
+//!
+//! A third argument gives a number of threads. Then the first search does as much work alone as the fourth says,
+//! and nothing else stops it or prints counts.
+
+use formula::{dimacs, satisfies};
+use kernel::Kernel;
+use engine::{Engine, Parts};
+use solver::search::{Progress, Search};
+use solver::{Answer, Plan};
+use std::env;
+use std::io::{self, Errno};
+use std::time::Instant;
+
+const INPUT: u32 = 0;
+const OUTPUT: u32 = 1;
+const FAILED: u8 = 1;
+const STEPS: u64 = 20;
+
+#[unconfined]
+fn main() -> u8 {
+    let limit = match env::args().nth(1) {
+        Some(seconds) => seconds.parse::<u64>().unwrap_or(60),
+        None => 60,
+    };
+    let work = match env::args().nth(2) {
+        Some(millions) => millions.parse::<u64>().unwrap_or(1 << 40).saturating_mul(1_000_000),
+        None => u64::MAX,
+    };
+    let start = Instant::now();
+    let Ok(text) = read_input() else {
+        return FAILED;
+    };
+    let Some(formula) = dimacs::read(&text) else {
+        return FAILED;
+    };
+    if let Some(threads) = env::args().nth(3) {
+        let mut plan = Plan::new(threads.parse::<u32>().unwrap_or(1));
+        if let Some(alone) = env::args().nth(4) {
+            plan.alone = alone.parse::<u64>().unwrap_or(0);
+        }
+        let answer = solver::solve(formula.variables, &formula.clauses, plan);
+        eprintln!("c total_ms {}", start.elapsed().as_millis() as u64);
+        return report(Some(answer));
+    }
+    let Ok(kernel) = Kernel::new(formula.variables, &formula.clauses, formula.clauses.len()) else {
+        return FAILED;
+    };
+    let Some(mut engine) = Engine::new(kernel, Parts::new(formula.variables)) else {
+        return FAILED;
+    };
+    let mut search = Search::new(formula.variables);
+    let begun = Instant::now();
+    let answer = loop {
+        match search.advance(engine, STEPS) {
+            Progress::Model(model) => {
+                break if satisfies(&model, &formula.clauses) { Some(Answer::Satisfiable(model)) } else { None };
+            }
+            Progress::Refuted => break Some(Answer::Unsatisfiable),
+            Progress::OutOfRoom(full) => break Some(Answer::Full(full)),
+            Progress::Paused(next) => {
+                engine = next;
+                if start.elapsed().as_secs() >= limit || search.counts.work >= work {
+                    break None;
+                }
+            }
+        }
+    };
+    let counts = search.counts;
+    eprintln!(
+        "c conflicts {} decisions {} propagations {} work {} eliminated {} failed {} shortened {} substituted {} merged {} added {} symmetries {} breaking {} parities {} solved {} search_ms {}",
+        counts.conflicts,
+        counts.decisions,
+        counts.propagations,
+        counts.work,
+        counts.eliminated,
+        counts.failed,
+        counts.shortened,
+        counts.substituted,
+        counts.merged,
+        counts.added,
+        counts.symmetries,
+        counts.breaking,
+        counts.parities,
+        counts.solved,
+        begun.elapsed().as_millis() as u64,
+    );
+    report(answer)
+}
+
+/// Prints the answer, and gives the status to exit with.
+#[unconfined]
+fn report(answer: Option<Answer>) -> u8 {
+    let mut output = Vec::new();
+    let status = match answer {
+        Some(Answer::Satisfiable(values)) => {
+            output.extend_from_slice(b"s SATISFIABLE\n");
+            write_model(&values, &mut output);
+            10
+        }
+        Some(Answer::Unsatisfiable) => {
+            output.extend_from_slice(b"s UNSATISFIABLE\n");
+            20
+        }
+        _ => {
+            output.extend_from_slice(b"s UNKNOWN\n");
+            0
+        }
+    };
+    match write_all(&output) {
+        Ok(()) => status,
+        Err(_) => FAILED,
+    }
+}
+
+fn write_model(values: &[bool], output: &mut Vec<u8>) {
+    let mut number = 1;
+    for &value in values {
+        output.extend_from_slice(if value { b"v " } else { b"v -" });
+        write_number(number, output);
+        output.push(b'\n');
+        number += 1;
+    }
+    output.extend_from_slice(b"v 0\n");
+}
+
+fn write_number(mut number: usize, output: &mut Vec<u8>) {
+    let mut digits = Vec::new();
+    while number > 0 {
+        digits.push(b'0' + (number % 10) as u8);
+        number /= 10;
+    }
+    while let Some(digit) = digits.pop() {
+        output.push(digit);
+    }
+}
+
+#[unconfined]
+fn read_input() -> Result<Vec<u8>, Errno> {
+    let mut text = Vec::new();
+    let mut buffer = [0; 65536];
+    loop {
+        let count = io::read(INPUT, &mut buffer)?;
+        if count == 0 {
+            return Ok(text);
+        }
+        text.extend_from_slice(&buffer[..count]);
+    }
+}
+
+/// A write may take only some of the bytes.
+#[unconfined]
+fn write_all(mut bytes: &[u8]) -> Result<(), Errno> {
+    while bytes.len() > 0 {
+        let written = io::write(OUTPUT, bytes)?;
+        bytes = &bytes[written..];
+    }
+    Ok(())
+}

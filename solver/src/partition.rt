@@ -1,0 +1,393 @@
+//! Divides a graph's vertices into cells, so that no symmetry leads out of a cell. Colour refinement splits
+//! cells until all vertices of a cell have as many neighbours in each other cell (Hopcroft; McKay). It works in
+//! an order that symmetries don't change, and each step can be undone. So two partitions can be split alike,
+//! and compared (saucy, by Darga, Sakallah and Markov).
+
+use engine::checked::{at, put, small};
+use crate::graph::Graph;
+
+/// This cell was cut off that one.
+#[derive(Clone, Copy)]
+pub struct Split {
+    pub cell: u32,
+    pub parent: u32,
+}
+
+/// A cell's number is the place where it starts.
+#[derive(Drop)]
+pub struct Partition {
+    /// The vertices, cell by cell.
+    elements: Vec<u32>,
+    /// By vertex: where it is, and in which cell.
+    places: Vec<u32>,
+    cells: Vec<u32>,
+    /// By cell.
+    lengths: Vec<u32>,
+    pub splits: Vec<Split>,
+}
+
+impl Partition {
+    /// One cell for the literals, and one for the clauses.
+    pub fn new(graph: &Graph) -> Option<Partition> {
+        let vertices = graph.vertices;
+        let mut elements = Vec::new();
+        for literal in 0..graph.literals {
+            if graph.is_used(literal)? {
+                elements.push(literal);
+            }
+        }
+        let clauses = small(elements.len())?;
+        for vertex in graph.literals..vertices {
+            elements.push(vertex);
+        }
+        let mut partition = Partition {
+            elements: Vec::new(),
+            places: Vec::zeroed(vertices as usize),
+            cells: Vec::zeroed(vertices as usize),
+            lengths: Vec::zeroed(vertices as usize),
+            splits: Vec::new(),
+        };
+        let mut place = 0;
+        for &vertex in &elements {
+            put(&mut partition.places, vertex as usize, place)?;
+            put(&mut partition.cells, vertex as usize, if place < clauses { 0 } else { clauses })?;
+            place = place.checked_add(1)?;
+        }
+        if clauses > 0 {
+            put(&mut partition.lengths, 0, clauses)?;
+        }
+        if place > clauses {
+            put(&mut partition.lengths, clauses as usize, place.wrapping_sub(clauses))?;
+        }
+        partition.elements = elements;
+        Some(partition)
+    }
+
+    pub fn copy(&self) -> Partition {
+        let mut copy = Partition {
+            elements: Vec::new(),
+            places: Vec::new(),
+            cells: Vec::new(),
+            lengths: Vec::new(),
+            splits: Vec::new(),
+        };
+        copy.elements.extend_from_copies(&self.elements);
+        copy.places.extend_from_copies(&self.places);
+        copy.cells.extend_from_copies(&self.cells);
+        copy.lengths.extend_from_copies(&self.lengths);
+        copy.splits.extend_from_copies(&self.splits);
+        copy
+    }
+
+    #[inline]
+    pub fn cell_of(&self, vertex: u32) -> Option<u32> {
+        at(&self.cells, vertex as usize)
+    }
+
+    #[inline]
+    pub fn length_of(&self, cell: u32) -> Option<u32> {
+        at(&self.lengths, cell as usize)
+    }
+
+    pub fn members(&self, cell: u32) -> Option<&[u32]> {
+        let start = cell as usize;
+        let end = start.wrapping_add(self.length_of(cell)? as usize);
+        if start <= end && end <= self.elements.len() { Some(&self.elements[start..end]) } else { None }
+    }
+
+    /// The first vertex of the cell.
+    #[inline]
+    pub fn first(&self, cell: u32) -> Option<u32> {
+        at(&self.elements, cell as usize)
+    }
+
+    /// Moves the vertex to another place in its cell.
+    #[inline]
+    fn move_to(&mut self, vertex: u32, place: u32) -> Option<()> {
+        let old = at(&self.places, vertex as usize)?;
+        let other = at(&self.elements, place as usize)?;
+        put(&mut self.elements, old as usize, other)?;
+        put(&mut self.elements, place as usize, vertex)?;
+        put(&mut self.places, other as usize, old)?;
+        put(&mut self.places, vertex as usize, place)
+    }
+
+    /// Cuts this part off the end of the cell. The caller corrects the cell's length.
+    fn cut(&mut self, parent: u32, start: u32, end: u32) -> Option<()> {
+        'relabel: for place in start..end {
+            let vertex = at(&self.elements, place as usize)?;
+            put(&mut self.cells, vertex as usize, start)?;
+        }
+        put(&mut self.lengths, start as usize, end.wrapping_sub(start))?;
+        self.splits.push(Split { cell: start, parent });
+        Some(())
+    }
+
+    /// Joins the cells again that were cut off since there were this many splits.
+    pub fn undo(&mut self, count: usize) -> Option<()> {
+        'undo: while self.splits.len() > count {
+            let split = self.splits.pop()?;
+            let length = self.length_of(split.cell)?;
+            let end = split.cell.wrapping_add(length);
+            'relabel: for place in split.cell..end {
+                let vertex = at(&self.elements, place as usize)?;
+                put(&mut self.cells, vertex as usize, split.parent)?;
+            }
+            put(&mut self.lengths, split.cell as usize, 0)?;
+            let rest = self.length_of(split.parent)?;
+            put(&mut self.lengths, split.parent as usize, rest.wrapping_add(length))?;
+        }
+        Some(())
+    }
+}
+
+/// What refinements did, up to symmetries. Another one can be compared with the last of them.
+#[derive(Drop)]
+pub struct Trace {
+    pub steps: Vec<u64>,
+    next: usize,
+    is_recorded: bool,
+}
+
+impl Trace {
+    pub fn new() -> Trace {
+        Trace { steps: Vec::new(), next: 0, is_recorded: false }
+    }
+
+    /// The next refinement comes after this many steps, and later ones are forgotten.
+    pub fn record(&mut self, start: usize) {
+        self.steps.truncate(start);
+        self.is_recorded = false;
+    }
+
+    /// The next refinement is compared with the steps from there on.
+    pub fn compare(&mut self, start: usize) {
+        self.next = start;
+        self.is_recorded = true;
+    }
+
+    /// Whether the step is as before.
+    fn step(&mut self, step: u64) -> bool {
+        if !self.is_recorded {
+            self.steps.push(step);
+            return true;
+        }
+        let place = self.next;
+        self.next = place.wrapping_add(1);
+        at(&self.steps, place) == Some(step)
+    }
+
+    /// Whether there were as many steps as before.
+    fn is_over(&self) -> bool {
+        !self.is_recorded || self.next == self.steps.len()
+    }
+}
+
+#[inline]
+fn mix(hash: u64, value: u32) -> u64 {
+    (hash ^ value as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29)
+}
+
+/// Splits cells. Between calls, it is empty.
+#[derive(Drop)]
+pub struct Refiner {
+    /// The cells that may split others.
+    queue: Vec<u32>,
+    is_queued: Vec<bool>,
+    /// The vertices of the cell that splits others now.
+    splitter: Vec<u32>,
+    /// By vertex: how many neighbours it has in there.
+    counts: Vec<u32>,
+    /// The cells with such vertices, and how many those are, by cell.
+    hit: Vec<u32>,
+    hits: Vec<u32>,
+    /// Used for sorting: the count, and the vertex.
+    keys: Vec<u64>,
+    /// Where new cells start.
+    cuts: Vec<u32>,
+    pub work: u64,
+    /// How much work there may be. After that, no refinement goes to its end.
+    pub limit: u64,
+}
+
+impl Refiner {
+    pub fn new(graph: &Graph, limit: u64) -> Refiner {
+        let vertices = graph.vertices as usize;
+        Refiner {
+            queue: Vec::new(),
+            is_queued: Vec::zeroed(vertices),
+            splitter: Vec::new(),
+            counts: Vec::zeroed(vertices),
+            hit: Vec::new(),
+            hits: Vec::zeroed(vertices),
+            keys: Vec::new(),
+            cuts: Vec::new(),
+            work: 0,
+            limit,
+        }
+    }
+
+    /// Puts the cells of a new partition in the queue.
+    pub fn start(&mut self, partition: &Partition) -> Option<()> {
+        let mut cell = 0;
+        'cells: while let Some(length) = partition.length_of(cell) {
+            if length == 0 {
+                break;
+            }
+            self.enqueue(cell)?;
+            cell = cell.checked_add(length)?;
+        }
+        Some(())
+    }
+
+    fn enqueue(&mut self, cell: u32) -> Option<()> {
+        if !at(&self.is_queued, cell as usize)? {
+            put(&mut self.is_queued, cell as usize, true)?;
+            self.queue.push(cell);
+        }
+        Some(())
+    }
+
+    /// Gives the vertex a cell of its own. It needs others in its cell.
+    pub fn single_out(&mut self, partition: &mut Partition, vertex: u32) -> Option<()> {
+        let cell = partition.cell_of(vertex)?;
+        let rest = partition.length_of(cell)?.checked_sub(1)?;
+        if rest == 0 {
+            return None;
+        }
+        let place = cell.checked_add(rest)?;
+        partition.move_to(vertex, place)?;
+        put(&mut partition.lengths, cell as usize, rest)?;
+        partition.cut(cell, place, place.checked_add(1)?)?;
+        self.enqueue(place)
+    }
+
+    /// Splits cells as long as one in the queue asks for it. Says whether this went as in the trace, and to the
+    /// end.
+    pub fn refine(&mut self, graph: &Graph, partition: &mut Partition, trace: &mut Trace) -> Option<bool> {
+        let mut is_same = true;
+        let mut steps_left = u64::MAX;
+        'refine: while let Some(cell) = self.queue.pop() {
+            steps_left = steps_left.checked_sub(1)?;
+            put(&mut self.is_queued, cell as usize, false)?;
+            if is_same {
+                let step = self.split_by(graph, partition, cell)?;
+                is_same = trace.step(step) && self.work < self.limit;
+            }
+        }
+        Some(is_same && trace.is_over())
+    }
+
+    /// Splits the cells by how many neighbours the vertices have in this cell.
+    fn split_by(&mut self, graph: &Graph, partition: &mut Partition, cell: u32) -> Option<u64> {
+        self.splitter.clear();
+        self.splitter.extend_from_copies(partition.members(cell)?);
+        let mut hash = mix(cell as u64, small(self.splitter.len())?);
+        'count: for &vertex in &self.splitter {
+            let neighbours = graph.neighbours(vertex)?;
+            self.work = self.work.wrapping_add(2).wrapping_add(neighbours.len() as u64);
+            for &other in neighbours {
+                let count = at(&self.counts, other as usize)?;
+                put(&mut self.counts, other as usize, count.wrapping_add(1))?;
+                if count > 0 {
+                    continue;
+                }
+                let home = partition.cell_of(other)?;
+                let hits = at(&self.hits, home as usize)?;
+                put(&mut self.hits, home as usize, hits.wrapping_add(1))?;
+                if hits == 0 {
+                    self.hit.push(home);
+                }
+                // Those that are hit gather at the end of the cell.
+                let length = partition.length_of(home)?;
+                if length > 1 {
+                    partition.move_to(other, home.wrapping_add(length).wrapping_sub(hits).wrapping_sub(1))?;
+                }
+            }
+        }
+        self.hit.sort_unstable();
+        let mut i = 0;
+        'split: while let Some(home) = at(&self.hit, i) {
+            i = i.wrapping_add(1);
+            hash = self.split(partition, home, hash)?;
+        }
+        self.hit.clear();
+        Some(hash)
+    }
+
+    /// Splits one cell by the counts, and sets those back to 0.
+    fn split(&mut self, partition: &mut Partition, cell: u32, before: u64) -> Option<u64> {
+        let hits = at(&self.hits, cell as usize)?;
+        put(&mut self.hits, cell as usize, 0)?;
+        let length = partition.length_of(cell)?;
+        let end = cell.checked_add(length)?;
+        let start = end.checked_sub(hits)?;
+        let mut hash = mix(before, cell);
+        self.keys.clear();
+        let mut is_mixed = false;
+        let mut last = None;
+        'collect: for place in start..end {
+            let vertex = at(&partition.elements, place as usize)?;
+            let count = at(&self.counts, vertex as usize)?;
+            put(&mut self.counts, vertex as usize, 0)?;
+            is_mixed = is_mixed || last.is_some() && last != Some(count);
+            last = Some(count);
+            self.keys.push((count as u64) << 32 | vertex as u64);
+        }
+        self.cuts.clear();
+        if start > cell {
+            self.cuts.push(start);
+        }
+        if is_mixed {
+            self.keys.sort_unstable();
+            let mut place = start;
+            let mut last = None;
+            'arrange: for &key in &self.keys {
+                let vertex = (key & 0xffff_ffff) as u32;
+                put(&mut partition.elements, place as usize, vertex)?;
+                put(&mut partition.places, vertex as usize, place)?;
+                let count = (key >> 32) as u32;
+                if last != Some(count) {
+                    hash = mix(mix(hash, count), place);
+                    if last.is_some() {
+                        self.cuts.push(place);
+                    }
+                    last = Some(count);
+                }
+                place = place.wrapping_add(1);
+            }
+        } else {
+            hash = mix(mix(hash, last?), start);
+        }
+        let Some(first) = at(&self.cuts, 0) else {
+            return Some(hash);
+        };
+        // All parts but the largest have to split others, unless the whole cell was still to do so.
+        let is_queued = at(&self.is_queued, cell as usize)?;
+        let mut largest = cell;
+        let mut most = first.wrapping_sub(cell);
+        put(&mut partition.lengths, cell as usize, most)?;
+        let mut i = 0;
+        'cut: while let Some(from) = at(&self.cuts, i) {
+            i = i.wrapping_add(1);
+            let to = at(&self.cuts, i).unwrap_or(end);
+            partition.cut(cell, from, to)?;
+            self.work = self.work.wrapping_add(to.wrapping_sub(from) as u64);
+            if to.wrapping_sub(from) > most {
+                most = to.wrapping_sub(from);
+                largest = from;
+            }
+        }
+        let mut i = 0;
+        'enqueue: while let Some(from) = at(&self.cuts, i) {
+            i = i.wrapping_add(1);
+            if is_queued || from != largest {
+                self.enqueue(from)?;
+            }
+        }
+        if largest != cell {
+            self.enqueue(cell)?;
+        }
+        Some(hash)
+    }
+}

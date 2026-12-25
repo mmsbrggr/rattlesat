@@ -1,0 +1,162 @@
+//! Which value a decision tries first. That is the value that the variable had last. In the calm mode it is the
+//! one in the largest assignment without a conflict, if that has one (target phases, from CaDiCaL). From time to
+//! time all values start afresh (rephasing).
+
+use crate::checked::{at, put};
+use kernel::negated;
+
+/// How many conflicts there are before the values first start afresh. It takes longer each time.
+const INTERVAL: u64 = 1000;
+
+/// An assignment by variable, with 1 for true, 2 for false and 0 for neither. `size` says how many it has.
+#[derive(Clone, Drop)]
+struct Record {
+    values: Vec<u8>,
+    size: usize,
+}
+
+#[derive(Clone, Drop)]
+pub struct Phases {
+    last: Vec<u8>,
+    /// The largest one since the values started afresh.
+    target: Record,
+    /// The largest one since the values were last taken from here.
+    best: Record,
+    turns: u64,
+    left: u64,
+    /// The value that all start with, and the other one.
+    first: u8,
+    second: u8,
+}
+
+impl Phases {
+    pub fn new(variables: u32) -> Phases {
+        let count = variables as usize;
+        Phases {
+            last: vec![1; count],
+            target: Record { values: Vec::zeroed(count), size: 0 },
+            best: Record { values: Vec::zeroed(count), size: 0 },
+            turns: 0,
+            left: INTERVAL,
+            first: 1,
+            second: 2,
+        }
+    }
+
+    /// Starts with false instead of true.
+    pub fn start_false(&mut self) {
+        self.first = 2;
+        self.second = 1;
+        self.fill(2);
+    }
+
+    /// The literal of this variable to decide.
+    pub fn choose(&self, variable: u32, is_calm: bool) -> Option<u32> {
+        let index = variable as usize;
+        let target = if is_calm { at(&self.target.values, index)? } else { 0 };
+        let value = if target == 0 { at(&self.last, index)? } else { target };
+        let positive = variable.checked_mul(2)?;
+        Some(if value == 1 { positive } else { negated(positive) })
+    }
+
+    /// The literal was true until now.
+    #[inline]
+    pub fn save(&mut self, literal: u32) -> Option<()> {
+        put(&mut self.last, (literal / 2) as usize, 1 + (literal & 1) as u8)
+    }
+
+    /// Makes room for so many variables.
+    pub fn fit(&mut self, variables: u32) {
+        'grow: while self.last.len() < variables as usize {
+            self.last.push(self.first);
+            self.target.values.push(0);
+            self.best.values.push(0);
+        }
+    }
+
+    /// Starts anew, as if nothing was assigned yet.
+    pub fn forget(&mut self) {
+        self.fill(self.first);
+    }
+
+    /// These literals are true together without a conflict.
+    pub fn record(&mut self, literals: &[u32]) -> Option<()> {
+        self.target.improve(literals)?;
+        self.best.improve(literals)
+    }
+
+    /// Counts a conflict. Says whether the values started afresh.
+    pub fn count_conflict(&mut self) -> bool {
+        self.left = self.left.saturating_sub(1);
+        if self.left > 0 {
+            return false;
+        }
+        let turn = self.turns;
+        self.turns = self.turns.wrapping_add(1);
+        self.left = self.turns.wrapping_add(1).wrapping_mul(INTERVAL);
+        if turn == 0 {
+            self.fill(self.first);
+        } else if turn == 1 {
+            self.fill(self.second);
+        } else {
+            match (turn - 2) % 6 {
+                1 => self.flip(),
+                3 => self.fill(self.first),
+                5 => self.fill(self.second),
+                _ => self.take_best(),
+            }
+        }
+        self.target.clear();
+        true
+    }
+
+    fn fill(&mut self, value: u8) {
+        let mut i = 0;
+        'fill: while i < self.last.len() {
+            self.last[i] = value;
+            i += 1;
+        }
+    }
+
+    fn flip(&mut self) {
+        let mut i = 0;
+        'flip: while i < self.last.len() {
+            self.last[i] = if self.last[i] == 1 { 2 } else { 1 };
+            i += 1;
+        }
+    }
+
+    fn take_best(&mut self) {
+        let mut i = 0;
+        'take: while i < self.last.len() && i < self.best.values.len() {
+            if self.best.values[i] != 0 {
+                self.last[i] = self.best.values[i];
+            }
+            i += 1;
+        }
+        self.best.size = 0;
+    }
+}
+
+impl Record {
+    fn improve(&mut self, literals: &[u32]) -> Option<()> {
+        if literals.len() <= self.size {
+            return Some(());
+        }
+        self.clear();
+        self.size = literals.len();
+        for &literal in literals {
+            put(&mut self.values, (literal / 2) as usize, 1 + (literal & 1) as u8)?;
+        }
+        Some(())
+    }
+
+    fn clear(&mut self) {
+        self.size = 0;
+        let mut i = 0;
+        'clear: while i < self.values.len() {
+            self.values[i] = 0;
+            i += 1;
+        }
+    }
+}

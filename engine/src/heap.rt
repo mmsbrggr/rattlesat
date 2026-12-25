@@ -1,0 +1,150 @@
+//! The unassigned variables, and maybe some assigned ones, in a binary heap by score. A conflict raises the
+//! scores of its variables, by more each time (VSIDS, from Chaff, in MiniSat's form).
+
+use crate::checked::{NONE, at, put, small};
+use core::num::MaybeNan;
+
+type Score = MaybeNan<f64>;
+
+const DECAY: f64 = 0.95;
+const LIMIT: f64 = 1e100;
+const SHRINK: f64 = 1e-100;
+
+#[derive(Clone, Drop)]
+pub struct Heap {
+    scores: Vec<Score>,
+    raise: Score,
+    heap: Vec<u32>,
+    /// By variable: its place in the heap, or `NONE`.
+    places: Vec<u32>,
+}
+
+impl Heap {
+    pub fn new(variables: u32) -> Heap {
+        let mut scores = Vec::new();
+        let mut heap = Vec::new();
+        let mut places = Vec::new();
+        for variable in 0..variables {
+            scores.push(Score::from(0.0));
+            heap.push(variable);
+            places.push(variable);
+        }
+        Heap { scores, raise: Score::from(1.0), heap, places }
+    }
+
+    /// Adds a new variable, with the lowest score.
+    pub fn grow(&mut self) -> Option<()> {
+        let variable = small(self.scores.len())?;
+        self.scores.push(Score::from(0.0));
+        self.places.push(NONE);
+        self.insert(variable)
+    }
+
+    /// Adds a variable, unless it is there.
+    #[inline]
+    pub fn insert(&mut self, variable: u32) -> Option<()> {
+        if at(&self.places, variable as usize)? != NONE {
+            return Some(());
+        }
+        let place = self.heap.len();
+        self.heap.push(variable);
+        self.rise(place, variable)
+    }
+
+    /// The variable with the highest score.
+    #[inline]
+    pub fn first(&self) -> Option<u32> {
+        at(&self.heap, 0)
+    }
+
+    /// Whether the first variable has a higher score than the second.
+    pub fn is_before(&self, one: u32, other: u32) -> Option<bool> {
+        Some(at(&self.scores, one as usize)? > at(&self.scores, other as usize)?)
+    }
+
+    /// Takes out the variable with the highest score.
+    pub fn pop(&mut self) -> Option<u32> {
+        let best = at(&self.heap, 0)?;
+        put(&mut self.places, best as usize, NONE)?;
+        let last = self.heap.pop()?;
+        if self.heap.len() > 0 {
+            self.sink(last)?;
+        }
+        Some(best)
+    }
+
+    #[inline]
+    pub fn bump(&mut self, variable: u32) -> Option<()> {
+        let score = at(&self.scores, variable as usize)? + self.raise;
+        put(&mut self.scores, variable as usize, score)?;
+        if score > Score::from(LIMIT) {
+            self.rescale();
+        }
+        let place = at(&self.places, variable as usize)?;
+        if place == NONE { Some(()) } else { self.rise(place as usize, variable) }
+    }
+
+    pub fn decay(&mut self) {
+        self.raise = self.raise / Score::from(DECAY);
+    }
+
+    fn rescale(&mut self) {
+        let mut i = 0;
+        'rescale: while i < self.scores.len() {
+            self.scores[i] = self.scores[i] * Score::from(SHRINK);
+            i += 1;
+        }
+        self.raise = self.raise * Score::from(SHRINK);
+    }
+
+    /// Puts the variable at this place or above it.
+    fn rise(&mut self, mut place: usize, variable: u32) -> Option<()> {
+        let score = at(&self.scores, variable as usize)?;
+        'rise: while place > 0 {
+            let above = (place - 1) / 2;
+            let parent = at(&self.heap, above)?;
+            if !(score > at(&self.scores, parent as usize)?) {
+                break;
+            }
+            put(&mut self.heap, place, parent)?;
+            put(&mut self.places, parent as usize, small(place)?)?;
+            place = above;
+        }
+        put(&mut self.heap, place, variable)?;
+        put(&mut self.places, variable as usize, small(place)?)
+    }
+
+    /// Puts the variable at the root or below it.
+    fn sink(&mut self, variable: u32) -> Option<()> {
+        let score = at(&self.scores, variable as usize)?;
+        let mut place = 0;
+        'sink: while let Some((child, below, child_score)) = self.better_child(place) {
+            if !(child_score > score) {
+                break;
+            }
+            put(&mut self.heap, place, child)?;
+            put(&mut self.places, child as usize, small(place)?)?;
+            place = below;
+        }
+        put(&mut self.heap, place, variable)?;
+        put(&mut self.places, variable as usize, small(place)?)
+    }
+
+    /// The child with the higher score, its place and its score.
+    #[inline]
+    fn better_child(&self, place: usize) -> Option<(u32, usize, Score)>
+        ensures { elim result [ Some child ↦ place < child.1 | None ↦ ⊤ ] }
+    {
+        let left = place.checked_mul(2)?.checked_add(1)?;
+        let right = left.checked_add(1)?;
+        let one = at(&self.heap, left)?;
+        let one_score = at(&self.scores, one as usize)?;
+        if let Some(other) = at(&self.heap, right) {
+            let other_score = at(&self.scores, other as usize)?;
+            if other_score > one_score {
+                return Some((other, right, other_score));
+            }
+        }
+        Some((one, left, one_score))
+    }
+}

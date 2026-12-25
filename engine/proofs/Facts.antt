@@ -1,0 +1,595 @@
+-- What follows from the specs, for all who prove something about the engine. Nothing here is about code.
+
+use Rattle.kernel.specs as kernel
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take, same_or_not
+from Rattle.engine.specs use
+    Assigned, Fits, Free, GoesOn, Implies, IsFalse, IsGood, IsLevel, IsPair, IsTrail, KnowsFixed, Levelled, OnTrail,
+    Placed, Reasoned, SameTrail, Starting, Undone, Watched, nowhere, origin, unset, value
+from Rattle.engine.types use propagate-Watch as Watch, trail-Origin as Origin, trail-Trail as Trail
+from Rattle.kernel.specs use Contains, Remains, RemainsBut, SameLiterals, literals_at, mark, negated, word
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, refl, take, true, ℕ, ◌%◌, ◌&&◌,
+    ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.Bits use bit_xor-zero, bit_xor_cancel_right, bit_xor_step
+from native.List use get_elem?, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-set, length-take, set
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Lists
+
+pub at_is : {A : Type 0} (list : List A) (at : ℕ) (default : A) {item : A}
+    → get_elem? list at ≡ Some item → get_or list at default ≡ item
+at_is [] _ _ found = absurd (grind only found)
+at_is (_ ∷ _) zero _ found = grind only found
+at_is (_ ∷ rest) (suc at) default found = at_is rest at default found
+
+pub below_or : (one other : ℕ) → (one < other) ⊎ (other ≤ one)
+below_or one other = omega
+
+-- In front of another list, a list has the same items. The item behind it is new.
+pub at_push : {A : Type 0} (list : List A) (item : A) (at : ℕ) {found : A}
+    → get_elem? (list ++ [ item ]) at ≡ Some found
+    → (get_elem? list at ≡ Some found) ⊎ ((at ≡ length list) × (found ≡ item))
+at_push [] _ zero found = inr (refl, grind only found)
+at_push [] _ (suc _) found = absurd (grind only found)
+at_push (_ ∷ _) _ zero found = inl found
+at_push (_ ∷ rest) item (suc at) found = elim (at_push rest item at found) [
+  | inl old ↦ inl old
+  | inr new ↦ inr (ap suc new.0, new.1)
+]
+
+-- What a part has, the list has.
+pub at_taken : {A : Type 0} (list : List A) (count at : ℕ) {item : A}
+    → get_elem? (take count list) at ≡ Some item → (at < count) × (get_elem? list at ≡ Some item)
+at_taken list count at found = elim (below_or at count) [
+  | inl below ↦ (below, sym (at_take list count at below) ∙ found)
+  | inr past ↦
+    let bound = at_bound (take count list) at found in
+    absurd (omega only (bound, past, length-take count list))
+]
+
+-- ---- Literals
+
+pub negated_is : (literal : ℕ) → negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2
+negated_is literal = bit_xor_step literal 1 ∙ ap (λ it. it * 2 + (literal % 2 + 1) % 2) (bit_xor-zero (literal / 2))
+
+pub negated_half : (literal : ℕ) → negated literal / 2 ≡ literal / 2
+negated_half literal = omega only (negated_is literal)
+
+pub negated_twice : (literal : ℕ) → negated (negated literal) ≡ literal
+negated_twice literal = bit_xor_cancel_right literal 1
+
+pub negated_other : (literal : ℕ) → negated literal ≢ literal
+negated_other literal same = omega only (negated_is literal, same)
+
+pub negated_below : (count literal : ℕ) → literal < 2 * count → negated literal < 2 * count
+negated_below count literal below = omega only (negated_is literal, below)
+
+pub same_variable : (one other : ℕ) → one / 2 ≡ other / 2 → (one ≡ other) ⊎ (one ≡ negated other)
+same_variable one other same =
+    let is = negated_is other in
+    let cases : (one % 2 ≡ other % 2) ⊎ (one % 2 ≡ (other % 2 + 1) % 2) = omega only in
+    elim cases [ inl even ↦ inl (omega only (same, even)) | inr odd ↦ inr (omega only (same, odd, is)) ]
+
+-- ---- The trail
+
+pub unset_bound : (values : List ℕ) → unset values ≤ length values
+unset_bound [] = omega
+unset_bound (one ∷ rest) = grind_qf (unset_bound rest)
+
+-- Where the values say something, there is a literal.
+pub value_within : (values : List ℕ) (literal : ℕ)
+    → (value values literal ≡ 1) ⊎ (value values literal ≡ 2) → literal < length values
+value_within values literal known = elim (below_or literal (length values)) [
+  | inl below ↦ below
+  | inr past ↦ let none = get_or-eq_default values 0 past in
+    elim known [ inl is ↦ absurd (omega only (none, is)) | inr is ↦ absurd (omega only (none, is)) ]
+]
+
+pub origin_negated : (origins : List Origin) (literal : ℕ) → origin origins (negated literal) ≡ origin origins literal
+origin_negated origins literal = ap (λ it. get_or origins it nowhere) (negated_half literal)
+
+-- An assigned literal or its negation is on the trail, at its place.
+pub on_trail : (trail : Trail) (literal : ℕ) → IsTrail trail
+    → (value trail.values literal ≡ 1) ⊎ (value trail.values literal ≡ 2)
+    → (it : ℕ) × (get_elem? trail.literals ((origin trail.origins literal).place) ≡ Some it)
+      × (origin trail.origins it ≡ origin trail.origins literal)
+unfolding OnTrail
+on_trail trail literal is_trail known = elim known [
+  | inl is ↦ (literal, is_trail.3.0 literal is, refl)
+  | inr is ↦ (negated literal, is_trail.3.1 literal is, origin_negated trail.origins literal)
+]
+
+pub true_negated : (trail : Trail) (literal : ℕ) → IsTrail trail
+    → value trail.values literal ≡ 1 → value trail.values (negated literal) ≡ 2
+unfolding Placed OnTrail
+true_negated trail literal is_trail is =
+    (is_trail.2 ((origin trail.origins literal).place) literal (is_trail.3.0 literal is)).2
+
+pub false_negated : (trail : Trail) (literal : ℕ) → IsTrail trail
+    → value trail.values literal ≡ 2 → value trail.values (negated literal) ≡ 1
+unfolding Placed OnTrail
+false_negated trail literal is_trail is =
+    (is_trail.2 ((origin trail.origins literal).place) (negated literal) (is_trail.3.1 literal is)).1
+
+-- A literal that is true or false has a place on the trail, and a level that is there.
+pub assigned_place : (trail : Trail) (literal : ℕ) → IsTrail trail
+    → (value trail.values literal ≡ 1) ⊎ (value trail.values literal ≡ 2)
+    → ((origin trail.origins literal).place < length trail.literals)
+      × IsLevel trail.starts ((origin trail.origins literal).place) ((origin trail.origins literal).level)
+unfolding Levelled
+assigned_place trail literal is_trail known =
+    let (it, found, same) = on_trail trail literal is_trail known in
+    let place = (origin trail.origins literal).place in
+    (at_bound trail.literals place found,
+      subst (λ one. IsLevel trail.starts place one.level) same (is_trail.4 place it found))
+
+-- Of two literals, the one at the lower level comes first.
+pub lower_first : (trail : Trail) (one other : ℕ) → IsTrail trail
+    → (value trail.values one ≡ 1) ⊎ (value trail.values one ≡ 2)
+    → (value trail.values other ≡ 1) ⊎ (value trail.values other ≡ 2)
+    → (origin trail.origins one).level < (origin trail.origins other).level
+    → (origin trail.origins one).place < (origin trail.origins other).place
+lower_first trail one other is_trail known_one known_other lower =
+    let level = (origin trail.origins one).level in
+    let (_, _, ends) = (assigned_place trail one is_trail known_one).1 in
+    let (there, begins, _) = (assigned_place trail other is_trail known_other).1 in
+    let end = ends level omega (omega only (lower, there)) in
+    let begin = begins level lower in
+    omega only (end, begin)
+
+-- ---- Going back
+
+-- What was assigned before the next level starts stays.
+pub undone_early : (before after : Trail) (level literal : ℕ) → IsTrail before → IsTrail after
+    → Undone before level after → level < length before.starts
+    → (value before.values literal ≡ 1) ⊎ (value before.values literal ≡ 2)
+    → (origin before.origins literal).place < get_or before.starts level 0
+    → value after.values literal ≡ value before.values literal
+unfolding Placed OnTrail
+undone_early before after level literal is_trail is_after undone within known early =
+    let start = get_or before.starts level 0 in
+    let place = (origin before.origins literal).place in
+    let still : (it : ℕ) → get_elem? before.literals place ≡ Some it → get_elem? after.literals place ≡ Some it =
+      λ it found. ap (λ list. get_elem? list place) (undone.3 within).0 ∙ at_take before.literals start place early ∙ found in
+    elim known [
+      | inl is ↦ (is_after.2 place literal (still literal (is_trail.3.0 literal is))).1 ∙ sym is
+      | inr is ↦
+        let placed = is_after.2 place (negated literal) (still (negated literal) (is_trail.3.1 literal is)) in
+        ap (value after.values) (sym (negated_twice literal)) ∙ placed.2 ∙ sym is
+    ]
+
+-- What is assigned after it was assigned early.
+undone_was : (before after : Trail) (level literal : ℕ) → IsTrail before → IsTrail after
+    → Undone before level after → level < length before.starts
+    → (value after.values literal ≡ 1) ⊎ (value after.values literal ≡ 2)
+    → ((origin before.origins literal).place < get_or before.starts level 0)
+      × (value before.values literal ≡ value after.values literal)
+unfolding Placed OnTrail
+undone_was before after level literal is_trail is_after undone within known =
+    let start = get_or before.starts level 0 in
+    let place = (origin before.origins literal).place in
+    let same_place : (origin after.origins literal).place ≡ place = ap (λ it. (origin it literal).place) undone.0 in
+    let was : (it : ℕ) → get_elem? after.literals ((origin after.origins literal).place) ≡ Some it
+        → (place < start) × (get_elem? before.literals place ≡ Some it) =
+      λ it found. at_taken before.literals start place
+        (ap (λ list. get_elem? list place) (sym (undone.3 within).0) ∙ ap (get_elem? after.literals) (sym same_place) ∙ found) in
+    elim known [
+      | inl is ↦
+        let (early, found) = was literal (is_after.3.0 literal is) in
+        (early, (is_trail.2 place literal found).1 ∙ sym is)
+      | inr is ↦
+        let (early, found) = was (negated literal) (is_after.3.1 literal is) in
+        (early, ap (value before.values) (sym (negated_twice literal)) ∙ (is_trail.2 place (negated literal) found).2 ∙ sym is)
+    ]
+
+pub undone_keeps : (before after : Trail) (level literal : ℕ) → IsTrail before → IsTrail after
+    → Undone before level after
+    → (value before.values literal ≡ 1) ⊎ (value before.values literal ≡ 2)
+    → (origin before.origins literal).level ≤ level
+    → value after.values literal ≡ value before.values literal
+undone_keeps before after level literal is_trail is_after undone known low =
+    elim (below_or level (length before.starts)) [
+      | inl within ↦
+        let ends = (assigned_place before literal is_trail known).1.2 level low within in
+        undone_early before after level literal is_trail is_after undone within known ends
+      | inr past ↦ ap (λ it. value it literal) (undone.2 past).0
+    ]
+
+-- What is true or false after it was so before.
+pub undone_only : (before after : Trail) (level literal : ℕ) → IsTrail before → IsTrail after
+    → Undone before level after
+    → (value after.values literal ≡ 1) ⊎ (value after.values literal ≡ 2)
+    → (value before.values literal ≡ value after.values literal) × ((origin before.origins literal).level ≤ level)
+undone_only before after level literal is_trail is_after undone known =
+    elim (below_or level (length before.starts)) [
+      | inl within ↦
+        let (early, same) = undone_was before after level literal is_trail is_after undone within known in
+        let known_before : (value before.values literal ≡ 1) ⊎ (value before.values literal ≡ 2) =
+          elim known [ inl is ↦ inl (same ∙ is) | inr is ↦ inr (same ∙ is) ] in
+        let begins = (assigned_place before literal is_trail known_before).1.1 in
+        (same, elim (below_or level ((origin before.origins literal).level)) [
+          | inl high ↦ absurd (omega only (begins level high, early))
+          | inr low ↦ low
+        ])
+      | inr past ↦
+        let same = ap (λ it. value it literal) (sym (undone.2 past).0) in
+        let known_before : (value before.values literal ≡ 1) ⊎ (value before.values literal ≡ 2) =
+          elim known [ inl is ↦ inl (same ∙ is) | inr is ↦ inr (same ∙ is) ] in
+        (same, omega only ((assigned_place before literal is_trail known_before).1.0, past))
+    ]
+
+pub undone_frees : (before after : Trail) (level literal : ℕ) → IsTrail before → IsTrail after
+    → Undone before level after
+    → (value before.values literal ≡ 1) ⊎ (value before.values literal ≡ 2)
+    → level < (origin before.origins literal).level
+    → Free after.values literal
+undone_frees before after level literal is_trail is_after undone known high =
+    let within = value_within before.values literal known in
+    let never : (value after.values literal ≡ 1) ⊎ (value after.values literal ≡ 2) → ⊥ =
+      λ still. omega only ((undone_only before after level literal is_trail is_after undone still).1, high) in
+    (omega only (within, undone.1), λ is. never (inl is), λ is. never (inr is))
+
+pub undone_fits : (kernel : kernel.State) (before after : Trail) (level : ℕ) → IsTrail before → IsTrail after
+    → Undone before level after → Fits kernel before → Fits kernel after
+unfolding KnowsFixed Reasoned Placed Starting
+undone_fits kernel before after level is_trail is_after undone fits =
+    let origins : (literal : ℕ) → origin after.origins literal ≡ origin before.origins literal =
+      λ literal. ap (λ it. origin it literal) undone.0 in
+    (undone.1 ∙ fits.0,
+      (λ literal fixed.
+          let (is, ground) = fits.1.0 literal fixed in
+          (undone_keeps before after level literal is_trail is_after undone (inl is) (omega only ground) ∙ is,
+            ap (λ it. it.level) (origins literal) ∙ ground),
+        λ literal is ground.
+          let (same, _) = undone_only before after level literal is_trail is_after undone (inl is) in
+          fits.1.1 literal (same ∙ is) (ap (λ it. it.level) (sym (origins literal)) ∙ ground)),
+      λ place literal found above.
+        let above_before : 1 ≤ (origin before.origins literal).level =
+          subst (λ it. 1 ≤ it.level) (origins literal) above in
+        elim (below_or level (length before.starts)) [
+          | inr past ↦
+            let (values, _, literals, starts) = undone.2 past in
+            let found_before = ap (λ it. get_elem? it place) (sym literals) ∙ found in
+            elim (fits.2 place literal found_before above_before) [
+              | inl decided ↦ inl (subst (Contains place) (sym starts) decided.0,
+                  ap (λ it. it.reason) (origins literal) ∙ decided.1)
+              | inr implied ↦ inr (subst (λ it. Implies kernel.memory after it literal place)
+                  (ap (λ it. it.reason) (sym (origins literal)))
+                  (implied.0, implied.1, λ other has. elim (implied.2 other has) [
+                    | inl same ↦ inl same
+                    | inr known ↦ inr (ap (λ it. value it other) values ∙ known.0,
+                        subst (λ it. it.place < place) (sym (origins other)) known.1)
+                  ]))
+            ]
+          | inl within ↦
+            let start = get_or before.starts level 0 in
+            let (early, found_before) = at_taken before.literals start place
+              (ap (λ it. get_elem? it place) (sym (undone.3 within).0) ∙ found) in
+            elim (fits.2 place literal found_before above_before) [
+              | inl ((at, starts_there), no_reason) ↦
+                let at_is_place = at_is before.starts at 0 starts_there in
+                let there = at_bound before.starts at starts_there in
+                let low : at < level = elim (below_or at level) [
+                  | inl low ↦ low
+                  | inr high ↦ elim (same_or_not level at) [
+                    | inl same ↦ absurd (omega only (ap (λ it. get_or before.starts it 0) same, at_is_place, early))
+                    | inr differs ↦
+                      let first = is_trail.5.1 level at (omega only (high, differs)) there in
+                      absurd (omega only (first, at_is_place, early))
+                  ]
+                ] in
+                inl ((at, ap (λ it. get_elem? it at) (undone.3 within).1 ∙ at_take before.starts level at low ∙ starts_there),
+                  ap (λ it. it.reason) (origins literal) ∙ no_reason)
+              | inr implied ↦ inr (subst (λ it. Implies kernel.memory after it literal place)
+                  (ap (λ it. it.reason) (sym (origins literal)))
+                  (implied.0, implied.1, λ other has. elim (implied.2 other has) [
+                    | inl same ↦ inl same
+                    | inr known ↦ inr (
+                        undone_early before after level other is_trail is_after undone within (inr known.0)
+                          (omega only (known.1, early)) ∙ known.0,
+                        subst (λ it. it.place < place) (sym (origins other)) known.1)
+                  ]))
+            ]
+        ])
+
+-- ---- One more literal
+
+-- What was assigned isn't the free literal or its negation.
+assigned_differs : (before : Trail) (literal other : ℕ) → IsTrail before → Free before.values literal
+    → (value before.values other ≡ 1) ⊎ (value before.values other ≡ 2)
+    → (literal ≢ other) × (negated literal ≢ other) × (literal / 2 ≢ other / 2)
+assigned_differs before literal other is_trail free known =
+    let not_same : literal ≢ other = λ same. elim known [
+      | inl is ↦ free.1 (ap (value before.values) same ∙ is)
+      | inr is ↦ free.2 (ap (value before.values) same ∙ is)
+    ] in
+    let not_negated : literal ≢ negated other = λ same. elim known [
+      | inl is ↦ free.2 (ap (value before.values) same ∙ true_negated before other is_trail is)
+      | inr is ↦ free.1 (ap (value before.values) same ∙ false_negated before other is_trail is)
+    ] in
+    (not_same, λ same. not_negated (sym (negated_twice literal) ∙ ap negated same),
+      λ same. elim (same_variable literal other same) [ inl is ↦ not_same is | inr is ↦ not_negated is ])
+
+pub assigned_keeps : (before after : Trail) (literal reason level other : ℕ) → IsTrail before
+    → Free before.values literal → Assigned before literal reason level after
+    → (value before.values other ≡ 1) ⊎ (value before.values other ≡ 2)
+    → (value after.values other ≡ value before.values other)
+      × (origin after.origins other ≡ origin before.origins other)
+assigned_keeps before after literal reason level other is_trail free assigned known =
+    let (not_same, not_negated, not_variable) = assigned_differs before literal other is_trail free known in
+    let new : Origin = record { level = level; reason = reason; place = length before.literals } in
+    (ap (λ it. value it other) assigned.0
+      ∙ get_or-set-ne (set before.values literal 1) (negated literal) other 2 0 not_negated
+      ∙ get_or-set-ne before.values literal other 1 0 not_same,
+      ap (λ it. origin it other) assigned.1
+      ∙ get_or-set-ne before.origins (literal / 2) (other / 2) new nowhere not_variable)
+
+-- The literal itself.
+pub assigned_new : (before after : Trail) (literal reason level : ℕ) → IsTrail before
+    → Free before.values literal → Assigned before literal reason level after
+    → (value after.values literal ≡ 1) × (value after.values (negated literal) ≡ 2)
+      × (origin after.origins literal ≡ record { level = level; reason = reason; place = length before.literals })
+assigned_new before after literal reason level is_trail free assigned =
+    let new : Origin = record { level = level; reason = reason; place = length before.literals } in
+    let sized = is_trail.0.0 in
+    let below : literal < 2 * length before.origins = omega only (free.0, sized) in
+    let negated_there : negated literal < length (set before.values literal 1) =
+      omega only (negated_below (length before.origins) literal below, sized, length-set before.values literal 1) in
+    (ap (λ it. value it literal) assigned.0
+      ∙ get_or-set-ne (set before.values literal 1) (negated literal) literal 2 0 (negated_other literal)
+      ∙ get_or-set_same before.values literal 1 0 free.0,
+      ap (λ it. value it (negated literal)) assigned.0
+      ∙ get_or-set_same (set before.values literal 1) (negated literal) 2 0 negated_there,
+      ap (λ it. origin it literal) assigned.1
+      ∙ get_or-set_same before.origins (literal / 2) new nowhere (omega only below))
+
+-- What is assigned after is the literal, its negation, or was assigned before.
+pub assigned_only : (before after : Trail) (literal reason level other : ℕ) → IsTrail before
+    → Free before.values literal → Assigned before literal reason level after
+    → (value after.values other ≡ 1) ⊎ (value after.values other ≡ 2)
+    → (other ≡ literal) ⊎ (other ≡ negated literal)
+      ⊎ (value before.values other ≡ value after.values other)
+assigned_only before after literal reason level other is_trail free assigned known =
+    elim (same_or_not other literal) [
+      | inl same ↦ inl same
+      | inr not_same ↦ elim (same_or_not other (negated literal)) [
+        | inl same ↦ inr (inl same)
+        | inr not_negated ↦ inr (inr (sym (ap (λ it. value it other) assigned.0
+            ∙ get_or-set-ne (set before.values literal 1) (negated literal) other 2 0 (λ same. not_negated (sym same))
+            ∙ get_or-set-ne before.values literal other 1 0 (λ same. not_same (sym same)))))
+      ]
+    ]
+
+-- A clause that implied a literal still does.
+pub implies_keeps : (memory : List ℕ) (before after : Trail) (literal reason level at implied limit : ℕ)
+    → IsTrail before → Free before.values literal → Assigned before literal reason level after
+    → Implies memory before at implied limit → Implies memory after at implied limit
+implies_keeps memory before after literal reason level at implied limit is_trail free assigned implies =
+    (implies.0, implies.1, λ other has. elim (implies.2 other has) [
+      | inl same ↦ inl same
+      | inr known ↦
+        let (values, origins) = assigned_keeps before after literal reason level other is_trail free assigned
+          (inr known.0) in
+        inr (values ∙ known.0, subst (λ it. it.place < limit) (sym origins) known.1)
+    ])
+
+-- If the new literal has a reason, all still have one.
+reasoned_more : (memory : List ℕ) (before after : Trail) (literal reason level : ℕ)
+    → IsTrail before → Free before.values literal → Assigned before literal reason level after
+    → ((place : ℕ) → Contains place before.starts → Contains place after.starts)
+    → (Contains (length before.literals) after.starts × (reason ≡ 4294967295))
+      ⊎ Implies memory after reason literal (length before.literals)
+    → Reasoned memory before → Reasoned memory after
+unfolding Reasoned Placed
+reasoned_more memory before after literal reason level is_trail free assigned starts has_reason reasoned
+    place other found above =
+    elim (at_push before.literals literal place (ap (λ it. get_elem? it place) (sym assigned.2) ∙ found)) [
+      | inl found_before ↦
+        let (_, is, _, _) = is_trail.2 place other found_before in
+        let (_, origins) = assigned_keeps before after literal reason level other is_trail free assigned (inl is) in
+        elim (reasoned place other found_before (subst (λ it. 1 ≤ it.level) origins above)) [
+          | inl decided ↦ inl (starts place decided.0, ap (λ it. it.reason) origins ∙ decided.1)
+          | inr implied ↦ inr (subst (λ it. Implies memory after it other place) (ap (λ it. it.reason) (sym origins))
+              (implies_keeps memory before after literal reason level (origin before.origins other).reason other place
+                is_trail free assigned implied))
+        ]
+      | inr (last, same) ↦
+        let (_, _, origins) = assigned_new before after literal reason level is_trail free assigned in
+        let reason_is : reason ≡ (origin after.origins other).reason =
+          ap (λ it. it.reason) (sym origins) ∙ ap (λ it. (origin after.origins it).reason) (sym same) in
+        elim has_reason [
+          | inl decided ↦ inl (subst (λ it. Contains it after.starts) (sym last) decided.0, sym reason_is ∙ decided.1)
+          | inr implied ↦ inr (subst (λ it. Implies memory after it other place) reason_is
+              (subst (λ it. Implies memory after reason it place) (sym same)
+                (subst (Implies memory after reason literal) (sym last) implied)))
+        ]
+    ]
+
+-- Above level 0, the same literals are fixed.
+knows_more : (is_fixed : List Bool) (before after : Trail) (literal reason level : ℕ)
+    → IsTrail before → Free before.values literal → Assigned before literal reason level after → 1 ≤ level
+    → KnowsFixed is_fixed before → KnowsFixed is_fixed after
+unfolding KnowsFixed
+knows_more is_fixed before after literal reason level is_trail free assigned above knows =
+    (λ other fixed.
+        let (is, ground) = knows.0 other fixed in
+        let (values, origins) = assigned_keeps before after literal reason level other is_trail free assigned (inl is) in
+        (values ∙ is, ap (λ it. it.level) origins ∙ ground),
+      λ other is ground.
+        let (is_literal, is_negated, new) = assigned_new before after literal reason level is_trail free assigned in
+        elim (assigned_only before after literal reason level other is_trail free assigned (inl is)) [
+          | inl same ↦
+            let level_is : (origin after.origins other).level ≡ level =
+              ap (λ it. (origin after.origins it).level) same ∙ ap (λ it. it.level) new in
+            absurd (omega only (level_is, ground, above))
+          | inr (inl same) ↦ absurd (omega only (ap (value after.values) same, is, is_negated))
+          | inr (inr same) ↦
+            let (_, origins) = assigned_keeps before after literal reason level other is_trail free assigned
+              (inl (same ∙ is)) in
+            knows.1 other (same ∙ is) (ap (λ it. it.level) (sym origins) ∙ ground)
+        ])
+
+pub values_same : (before after : Trail) (literal reason level : ℕ) → Assigned before literal reason level after
+    → length after.values ≡ length before.values
+values_same before after literal reason level assigned =
+    ap length assigned.0 ∙ length-set (set before.values literal 1) (negated literal) 2
+    ∙ length-set before.values literal 1
+
+-- A decision.
+pub decided_fits : (kernel : kernel.State) (before after : Trail) (literal : ℕ) → IsTrail before → IsTrail after
+    → Free before.values literal → Assigned before literal 4294967295 (length before.starts + 1) after
+    → after.starts ≡ before.starts ++ [ length before.literals ]
+    → Fits kernel before → Fits kernel after
+decided_fits kernel before after literal is_trail _ free assigned starts fits =
+    let level = length before.starts + 1 in
+    let start = length before.literals in
+    (values_same before after literal 4294967295 level assigned ∙ fits.0,
+      knows_more kernel.is_fixed before after literal 4294967295 level is_trail free assigned omega fits.1,
+      reasoned_more kernel.memory before after literal 4294967295 level is_trail free assigned
+        (λ place has. (has.0, ap (λ it. get_elem? it has.0) starts
+          ∙ at_front before.starts [ start ] has.0 (at_bound before.starts has.0 has.1) ∙ has.1))
+        (inl ((length before.starts, ap (λ it. get_elem? it (length before.starts)) starts ∙ at_end before.starts start), refl))
+        fits.2)
+
+-- A literal that a clause implies, above level 0.
+pub implied_fits : (kernel : kernel.State) (before after : Trail) (literal reason : ℕ)
+    → IsTrail before → IsTrail after → 1 ≤ length before.starts
+    → Free before.values literal → Implies kernel.memory before reason literal (length before.literals)
+    → Assigned before literal reason (length before.starts) after → after.starts ≡ before.starts
+    → Fits kernel before → Fits kernel after
+implied_fits kernel before after literal reason is_trail _ above free implied assigned starts fits =
+    let level = length before.starts in
+    (values_same before after literal reason level assigned ∙ fits.0,
+      knows_more kernel.is_fixed before after literal reason level is_trail free assigned above fits.1,
+      reasoned_more kernel.memory before after literal reason level is_trail free assigned
+        (λ place has. subst (Contains place) (sym starts) has)
+        (inr (implies_keeps kernel.memory before after literal reason level reason literal (length before.literals)
+          is_trail free assigned implied))
+        fits.2)
+
+-- Without levels, no literal needs a reason.
+pub ground_reasoned : (memory : List ℕ) (trail : Trail) → IsTrail trail → length trail.starts ≡ 0
+    → Reasoned memory trail
+unfolding Reasoned Levelled
+ground_reasoned memory trail is_trail ground place literal found above =
+    absurd (omega only ((is_trail.4 place literal found).0, ground, above))
+
+-- At level 0, the kernel fixes it too.
+pub fixed_fits : (kernel kernel_after : kernel.State) (before after : Trail) (literal reason : ℕ)
+    → IsTrail before → IsTrail after → length before.starts ≡ 0
+    → Free before.values literal → Assigned before literal reason 0 after → after.starts ≡ before.starts
+    → kernel_after.is_fixed ≡ set kernel.is_fixed literal true
+    → Fits kernel before → Fits kernel_after after
+unfolding KnowsFixed
+fixed_fits kernel kernel_after before after literal reason is_trail is_after ground free assigned starts fixes fits =
+    let (is_literal, is_negated, new) = assigned_new before after literal reason 0 is_trail free assigned in
+    let is_new : get_or kernel_after.is_fixed literal false ≡ true =
+      ap (λ it. get_or it literal false) fixes
+      ∙ get_or-set_same kernel.is_fixed literal true false (omega only (free.0, fits.0)) in
+    let is_old : (other : ℕ) → other ≢ literal
+        → get_or kernel_after.is_fixed other false ≡ get_or kernel.is_fixed other false =
+      λ other differs. ap (λ it. get_or it other false) fixes
+        ∙ get_or-set-ne kernel.is_fixed literal other true false (λ same. differs (sym same)) in
+    (values_same before after literal reason 0 assigned ∙ fits.0
+      ∙ sym (ap length fixes ∙ length-set kernel.is_fixed literal true),
+      (λ other fixed. elim (same_or_not other literal) [
+          | inl same ↦ (ap (value after.values) same ∙ is_literal,
+              ap (λ it. (origin after.origins it).level) same ∙ ap (λ it. it.level) new)
+          | inr differs ↦
+            let (is, low) = fits.1.0 other (sym (is_old other differs) ∙ fixed) in
+            let (values, origins) = assigned_keeps before after literal reason 0 other is_trail free assigned (inl is) in
+            (values ∙ is, ap (λ it. it.level) origins ∙ low)
+        ],
+        λ other is low. elim (same_or_not other literal) [
+          | inl same ↦ ap (λ it. get_or kernel_after.is_fixed it false) same ∙ is_new
+          | inr differs ↦ elim (assigned_only before after literal reason 0 other is_trail free assigned (inl is)) [
+            | inl same ↦ absurd (differs same)
+            | inr (inl same) ↦ absurd (omega only (ap (value after.values) same, is, is_negated))
+            | inr (inr same) ↦
+              let (_, origins) = assigned_keeps before after literal reason 0 other is_trail free assigned
+                (inl (same ∙ is)) in
+              is_old other differs ∙ fits.1.1 other (same ∙ is) (ap (λ it. it.level) (sym origins) ∙ low)
+          ]
+        ]),
+      ground_reasoned kernel_after.memory after is_after (ap length starts ∙ ground))
+
+-- ---- Other clauses
+
+pub remains_false : (before after values : List ℕ) (at : ℕ) → Remains before after
+    → IsFalse before values at → IsFalse after values at
+unfolding Remains
+remains_false before after values at remains (marked, all_false) =
+    let (still, (_, _, back)) = remains at marked in
+    (still, λ other has. all_false other (back other has))
+
+remains_implies : (before after : List ℕ) (trail : Trail) (at literal limit : ℕ) → Remains before after
+    → Implies before trail at literal limit → Implies after trail at literal limit
+unfolding Remains
+remains_implies before after trail at literal limit remains (marked, has, rest) =
+    let (still, (_, there, back)) = remains at marked in
+    (still, there literal has, λ other is_in. rest other (back other is_in))
+
+pub remains_fits : (kernel kernel_after : kernel.State) (trail : Trail) → Remains kernel.memory kernel_after.memory
+    → kernel_after.is_fixed ≡ kernel.is_fixed → Fits kernel trail → Fits kernel_after trail
+unfolding KnowsFixed Reasoned
+remains_fits kernel kernel_after trail remains same (sized, knows, reasoned) =
+    (sized ∙ ap length (sym same),
+      subst (λ it. KnowsFixed it trail) (sym same) knows,
+      λ place literal at above. elim (reasoned place literal at above) [
+        | inl decided ↦ inl decided
+        | inr implied ↦
+          inr (remains_implies kernel.memory kernel_after.memory trail
+            ((origin trail.origins literal).reason) literal place remains implied)
+      ])
+
+pub remains_good : (before after : List ℕ) (count literal : ℕ) (watch : Watch) → Remains before after
+    → IsGood before count literal watch → IsGood after count literal watch
+unfolding Remains
+remains_good before after count literal watch remains (within, pair) =
+    (within, λ is_pair.
+      let (marked, two, has, only_two) = pair is_pair in
+      let (still, (sized, there, back)) = remains (watch.clause - mark) marked in
+      (still, sized ∙ two, there watch.blocker has, λ one is_in. only_two one (back one is_in)))
+
+pub remains_watched : (before after : List ℕ) (count : ℕ) (lists : List (List Watch)) → Remains before after
+    → Watched before count lists → Watched after count lists
+unfolding Watched
+remains_watched before after count lists remains (sized, good) =
+    (sized, λ literal watch has. remains_good before after count literal watch remains (good literal watch has))
+
+pub remains_twice : (one two three : List ℕ) → Remains one two → Remains two three → Remains one three
+unfolding Remains
+remains_twice one two three first second at marked =
+    let (still, (sized, there, back)) = first at marked in
+    let (still_then, (sized_then, there_then, back_then)) = second at still in
+    (still_then, (sized_then ∙ sized, λ literal has. there_then literal (there literal has),
+      λ literal has. back literal (back_then literal has)))
+
+-- At level 0, no literal needs a reason. So any clause may go.
+pub ground_fits : (kernel kernel_after : kernel.State) (trail : Trail) → IsTrail trail → length trail.starts ≡ 0
+    → kernel_after.is_fixed ≡ kernel.is_fixed → Fits kernel trail → Fits kernel_after trail
+unfolding KnowsFixed Reasoned Levelled
+ground_fits kernel kernel_after trail is_trail ground same (sized, knows, _) =
+    (sized ∙ ap length (sym same),
+      subst (λ it. KnowsFixed it trail) (sym same) knows,
+      λ place literal at above.
+        let low = (is_trail.4 place literal at).0 in
+        absurd (omega only (low, above, ground)))
+
+-- A clause may go if it doesn't have two literals.
+pub but_watched : (gone : ℕ) (before after : List ℕ) (count : ℕ) (lists : List (List Watch))
+    → RemainsBut gone before after → length (literals_at before gone) ≢ 2 ⊎ (word before gone < mark)
+    → Watched before count lists → Watched after count lists
+unfolding Watched RemainsBut
+but_watched gone before after count lists remains no_pair (sized, good) =
+    (sized, λ literal watch has.
+      let (within, pair) = good literal watch has in
+      (within, λ is_pair.
+        let (marked, two, there, only_two) = pair is_pair in
+        let differs : watch.clause - mark ≢ gone = λ here. elim no_pair [
+          | inl longer ↦ longer (subst (λ it. length (literals_at before it) ≡ 2) here two)
+          | inr unmarked ↦ absurd (omega only (subst (λ it. mark ≤ word before it) here marked, unmarked))
+        ] in
+        let (still, (sized_after, onward, back)) = remains (watch.clause - mark) differs marked in
+        (still, sized_after ∙ two, onward watch.blocker there, λ one is_in. only_two one (back one is_in))))

@@ -1,0 +1,178 @@
+//! Parity constraints: an odd number of some literals is true, or an even number. The sum of two such constraints
+//! holds too, and a literal that is in both cancels out. So sums can lead to a contradiction, or to short clauses,
+//! where resolution would need very many steps (Gaussian elimination, as in Lingeling and CryptoMiniSat).
+//!
+//! The caller finds the constraints and says what to add up. Here we check that the clauses say each constraint,
+//! and do the sums.
+
+use crate::{add, are_below, clause_at, negated};
+
+ghost { from Rattle.kernel.specs.Back use Extended };
+
+#[derive(Drop)]
+pub struct Parity {
+    pub literals: Vec<u32>,
+    /// Whether the number of true ones is odd.
+    pub is_odd: bool,
+}
+
+/// A constraint that the clauses say.
+#[derive(Drop)]
+pub struct Source {
+    pub parity: Parity,
+    /// For each choice of values with the wrong parity, the place of a clause that is then false. The first
+    /// literal changes last, and false comes before true.
+    pub clauses: Vec<u32>,
+}
+
+/// Adds up two constraints. The sources have the first numbers, and then each sum has the next one.
+#[derive(Clone, Copy)]
+pub struct Sum {
+    pub one: u32,
+    pub other: u32,
+}
+
+/// The sources and the sums. `None` if one of them makes no sense.
+pub fn add_up(memory: &[u32], literals: usize, sources: &[Source], sums: &[Sum]) -> Option<Vec<Parity>>
+    requires { specs.Shaped memory.now }
+    ensures { (it : _) → result ≡ Some it → specs.AllHold memory.now it }
+{
+    let mut rows = Vec::new();
+    let mut marks = Vec::zeroed(literals);
+    for source in sources {
+        let parity = &source.parity;
+        says(memory, &mut marks, &parity.literals, parity.is_odd, &source.clauses, 0)?;
+        let mut literals = Vec::new();
+        literals.extend_from_copies(&parity.literals);
+        rows.push(Parity { literals, is_odd: parity.is_odd });
+    }
+    for &sum in sums {
+        let one = sum.one as usize;
+        let other = sum.other as usize;
+        if one >= rows.len() || other >= rows.len() {
+            return None;
+        }
+        let row = merge(&rows[one], &rows[other]);
+        rows.push(row);
+    }
+    Some(rows)
+}
+
+/// Adds the clauses for the constraints on at most two literals, or some of them if there is no room.
+pub fn add_short(memory: &mut Vec<u32>, rows: &[Parity], limit: usize)
+    ensures { specs.Spelled memory.old limit rows.now memory.new }
+    ensures extended { Extended memory.old memory.new }
+{
+    for row in rows {
+        let clauses = spell(row);
+        for clause in &clauses {
+            if are_below(clause, limit) && add(memory, clause, 0).is_none() {
+                return;
+            }
+        }
+    }
+}
+
+/// The clauses that say a constraint on at most two literals, and none for a longer one.
+fn spell(row: &Parity) -> Vec<Vec<u32>>
+    ensures { specs.AllFollow row.now result }
+{
+    let literals = &row.literals;
+    let mut clauses = Vec::new();
+    if literals.len() == 0 {
+        if row.is_odd {
+            clauses.push(Vec::new());
+        }
+        return clauses;
+    }
+    let first = if row.is_odd { literals[0] } else { negated(literals[0]) };
+    if literals.len() == 1 {
+        clauses.push(vec![first]);
+    } else if literals.len() == 2 {
+        clauses.push(vec![first, literals[1]]);
+        clauses.push(vec![negated(first), negated(literals[1])]);
+    }
+    clauses
+}
+
+/// Whether the clauses say this parity, if each marked literal is false. Gives the number of the next clause.
+fn says(
+    memory: &[u32],
+    marks: &mut Vec<bool>,
+    literals: &[u32],
+    is_odd: bool,
+    clauses: &[u32],
+    next: usize,
+) -> Option<usize>
+    requires { specs.Shaped memory.now }
+    ensures said { (it : _) → result ≡ Some it → specs.Says memory.now marks.old literals.now is_odd }
+    ensures same { (it : _) → result ≡ Some it → marks.new ≡ marks.old }
+{
+    if literals.len() == 0 {
+        if !is_odd {
+            return Some(next);
+        }
+        // These values have the wrong parity, so a clause has to rule them out.
+        if next >= clauses.len() {
+            return None;
+        }
+        let clause = clause_at(memory, clauses[next])?;
+        return if all_marked(clause, marks) { Some(next + 1) } else { None };
+    }
+    let literal = literals[0] as usize;
+    let negation = negated(literals[0]) as usize;
+    if literal >= marks.len() || negation >= marks.len() || marks[literal] || marks[negation] {
+        return None;
+    }
+    let rest = &literals[1..];
+    marks[literal] = true;
+    let next = says(memory, marks, rest, is_odd, clauses, next)?;
+    marks[literal] = false;
+    marks[negation] = true;
+    let next = says(memory, marks, rest, !is_odd, clauses, next)?;
+    marks[negation] = false;
+    Some(next)
+}
+
+fn all_marked(clause: &[u32], marks: &[bool]) -> bool
+    ensures { result ≡ true → specs.AllMarked marks.now clause.now }
+{
+    for &literal in clause {
+        if literal as usize >= marks.len() || !marks[literal as usize] {
+            return false;
+        }
+    }
+    true
+}
+
+/// The sum. If both lists are sorted, it has no literal of a variable that is in both.
+fn merge(one: &Parity, other: &Parity) -> Parity
+    ensures { specs.IsSum one.now other.now result }
+{
+    let mut literals = Vec::new();
+    let mut is_odd = one.is_odd != other.is_odd;
+    let mut i = 0;
+    let mut j = 0;
+    'merge: while i < one.literals.len() && j < other.literals.len() {
+        let x = one.literals[i];
+        let y = other.literals[j];
+        if x == y {
+            i += 1;
+            j += 1;
+        } else if x == negated(y) {
+            // Exactly one of them is true.
+            is_odd = !is_odd;
+            i += 1;
+            j += 1;
+        } else if x < y {
+            literals.push(x);
+            i += 1;
+        } else {
+            literals.push(y);
+            j += 1;
+        }
+    }
+    literals.extend_from_copies(&one.literals[i..]);
+    literals.extend_from_copies(&other.literals[j..]);
+    Parity { literals, is_odd }
+}

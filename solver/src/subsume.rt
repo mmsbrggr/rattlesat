@@ -1,0 +1,137 @@
+//! Removes clauses that contain another one, and shortens those that nearly do: if a clause has all literals
+//! of another one but for one that is negated, that literal can go (SatELite, by Eén and Biere).
+
+use engine::checked::{NONE, at, put};
+use crate::occurrences::Occurrences;
+use engine::trail::Trail;
+use kernel::{Kernel, negated};
+
+/// Longer clauses aren't compared with the others.
+const LONGEST: usize = 100;
+/// Literals with more clauses aren't looked at.
+const MOST_CLAUSES: u32 = 1000;
+
+/// Compares each new clause with the others, until the work reaches the limit.
+pub fn subsume(
+    kernel: &mut Kernel<'_>,
+    trail: &mut Trail,
+    occurrences: &mut Occurrences,
+    marks: &mut Vec<bool>,
+    limit: u64,
+) -> Option<()>
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+{
+    let mut found = Vec::new();
+    let mut steps_left = u64::MAX;
+    'fresh: while occurrences.conflict.is_none() && occurrences.work < limit {
+        steps_left = steps_left.checked_sub(1)?;
+        let Some(number) = occurrences.next_fresh() else {
+            break;
+        };
+        found.clear();
+        find(kernel, occurrences, marks, number, &mut found)?;
+        let mut i = 0;
+        'found: while let Some((other, literal)) = at(&found, i) {
+            i = i.wrapping_add(1);
+            // Assigned literals may have removed one of them.
+            let (Some(place), Some(other_place)) = (occurrences.place_of(number), occurrences.place_of(other)) else {
+                continue;
+            };
+            let mut reason = place;
+            if literal != NONE {
+                if !kernel.start(other_place) || !kernel.resolve(place, negated(literal)) {
+                    return None;
+                }
+                reason = occurrences.learn(kernel, trail)?;
+            }
+            occurrences.remove(kernel, other, &[reason])?;
+        }
+        occurrences.settle(kernel, trail)?;
+    }
+    Some(())
+}
+
+/// Finds the clauses that this one makes redundant, with `NONE`, or shorter, with the literal that can go.
+fn find(
+    kernel: &Kernel<'_>,
+    occurrences: &mut Occurrences,
+    marks: &mut Vec<bool>,
+    number: u32,
+    found: &mut Vec<(u32, u32)>,
+) -> Option<()> {
+    let Some(place) = occurrences.place_of(number) else {
+        return Some(());
+    };
+    let clause = kernel.clause(place)?;
+    if clause.len() > LONGEST {
+        return Some(());
+    }
+    // Such a clause has this variable, whichever we take.
+    let mut best = NONE;
+    let mut least = MOST_CLAUSES;
+    for &literal in clause {
+        let count = occurrences.count_of(literal)?.wrapping_add(occurrences.count_of(negated(literal))?);
+        if count < least {
+            least = count;
+            best = literal;
+        }
+    }
+    if best == NONE {
+        return Some(());
+    }
+    for &literal in clause {
+        put(marks, literal as usize, true)?;
+    }
+    let sign = occurrences.sign_of(number)?;
+    let mut work = 0u64;
+    find_in(kernel, occurrences, marks, number, sign, clause.len(), best, &mut work, found)?;
+    find_in(kernel, occurrences, marks, number, sign, clause.len(), negated(best), &mut work, found)?;
+    for &literal in clause {
+        put(marks, literal as usize, false)?;
+    }
+    occurrences.work = occurrences.work.wrapping_add(work);
+    Some(())
+}
+
+fn find_in(
+    kernel: &Kernel<'_>,
+    occurrences: &Occurrences,
+    marks: &[bool],
+    number: u32,
+    sign: u64,
+    len: usize,
+    literal: u32,
+    work: &mut u64,
+    found: &mut Vec<(u32, u32)>,
+) -> Option<()> {
+    let list = occurrences.list_of(literal)?;
+    *work = work.wrapping_add(1 + list.len() as u64 / 4);
+    for &other in list {
+        if other == number || sign & !occurrences.sign_of(other)? != 0 {
+            continue;
+        }
+        let Some(place) = occurrences.place_of(other) else {
+            continue;
+        };
+        let clause = kernel.clause(place)?;
+        *work = work.wrapping_add(1 + clause.len() as u64 / 8);
+        if clause.len() < len {
+            continue;
+        }
+        let mut same = 0usize;
+        let mut flipped = 0usize;
+        let mut flip = NONE;
+        for &its in clause {
+            if at(marks, its as usize)? {
+                same = same.wrapping_add(1);
+            } else if at(marks, negated(its) as usize)? {
+                flipped = flipped.wrapping_add(1);
+                flip = its;
+            }
+        }
+        if flipped <= 1 && same.wrapping_add(flipped) == len {
+            found.push((other, flip));
+        }
+    }
+    Some(())
+}

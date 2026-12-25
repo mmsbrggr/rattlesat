@@ -1,0 +1,140 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Events
+mod Examples
+mod Guarantee
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Numbers.Decimal use last_digit
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_clones
+from Rattle.formula.specs.Dimacs use Formula
+from Rattle.rattlesat.crate.needs use
+    answer-returns-goal, main-returns-goal, push_decimal-returns-goal, read_input-loop-count-preserved-goal,
+    read_input-read-count-always-goal, read_input-returns-then-count-eq0-goal, run-returns-else-read-goal,
+    run-returns-goal, run-write_all-2-always-goal, run-write_all-always-goal,
+    write_all-loop-rest-init-goal, write_all-loop-rest-preserved-goal, write_all-write-count-always-goal
+from Rattle.rattlesat.crate.proofs.Events use answering, read_all, read_more, refusing, still_reads
+from Rattle.rattlesat.specs use Answers, Exits, model_text, satisfiable, unknown, unsatisfiable
+from Rattle.std.specs.Lemmas.Claims use only_own
+from Rattle.std.specs.Lemmas.Io use count_is
+from Rattle.std.specs.System.Io use Writes, WritesOn, count_of, decode, no_write_yet, one_more_write
+from Rattle.std.types use io-Errno
+from RattleGenerated.Prelude use Err, List, Ok, Result, drop, inl, inr, pos, refl, ℕ, ℤ, ◌≡◌
+from RattleIntegers.Integer use negsuc
+from RattleStatements.Proofs.OwnCalls use own_steps
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+-- ---- Text
+
+pub push_decimal-returns {𝓁} : push_decimal-returns-goal {𝓁}
+push_decimal-returns known = grind (last_digit known.args.n, append_assoc)
+
+pub answer-returns {𝓁} : answer-returns-goal {𝓁}
+answer-returns known =
+    let formula : Formula = record {
+      variables = known.args.formula.now.variables;
+      clauses = known.args.formula.now.clauses;
+    } in
+    let answers = λ (it : ℕ × List ℕ). Answers formula it.0 it.1 in
+    elim known.match-solve.branch [
+      | inl way ↦
+          let (every, holds) = rw way.in-Satisfiable.is at known.solve.ensures.value in
+          let text = way.model_text.ensures.value ∙ ap model_text way.deref-in-Satisfiable.ensures.value in
+          subst answers (sym (way.value-2-is ∙ ap (λ it. (10, it)) text))
+            (satisfiable _ every (rw known.deref.ensures.value at holds))
+      | inr (inl way) ↦
+          let none = rw (way.in-Unsatisfiable.is, known.deref.ensures.value) at known.solve.ensures.value in
+          subst answers (sym (way.value-2-is ∙ ap (λ it. (20, it)) (equal_clones _ _ way.to_vec.ensures.value)))
+            (unsatisfiable none)
+      | inr (inr way) ↦
+          subst answers
+            (sym (way.value-2-is ∙ ap (λ it. (0, it)) (equal_clones _ _ way.to_vec-in-Full.ensures.value)))
+            unknown
+    ]
+
+-- ---- Reading
+
+abbrev as_result : ℤ → Result ℕ io-Errno
+as_result = decode Ok λ code. Err (record { field-0 = code })
+
+was_count : (answer : ℤ) (count : ℕ) → as_result answer ≡ Ok count → answer ≡ pos count
+was_count (pos _) _ is = cc
+was_count (negsuc _) _ is = absurd cc
+
+pub read_input-read-count-always {𝓁} : read_input-read-count-always-goal {𝓁}
+read_input-read-count-always known = own_steps λ _ it. still_reads it known.loop-count.invariant.0
+
+pub read_input-returns-then-count-eq0 {𝓁} : read_input-returns-then-count-eq0-goal {𝓁}
+read_input-returns-then-count-eq0 known =
+    let (it, starts, is) = known.read-count.ensures.io in
+    record { plain = tt; io = read_all it known.loop-count.invariant starts (was_count it.call.result 0 cc) }
+
+pub read_input-loop-count-preserved {𝓁} : read_input-loop-count-preserved-goal {𝓁}
+read_input-loop-count-preserved known =
+    let (it, starts, is) = known.read-count.ensures.io in
+    let count = known.in_ok-count.field-0 in
+    let more = read_more it count known.loop-count.invariant starts (was_count it.call.result count cc) in
+    (more.0, cc)
+
+-- ---- Writing
+
+pub write_all-loop-rest-init {𝓁} : write_all-loop-rest-init-goal {𝓁}
+write_all-loop-rest-init _ = no_write_yet
+
+pub write_all-write-count-always {𝓁} : write_all-write-count-always-goal {𝓁}
+write_all-write-count-always known =
+    own_steps λ after it. (_, one_more_write _ after _ known.loop-rest.invariant it)
+
+pub write_all-loop-rest-preserved {𝓁} : write_all-loop-rest-preserved-goal {𝓁}
+write_all-loop-rest-preserved known =
+    let (it, is) = known.write-count.ensures.io in
+    let count = known.in_ok-count.field-0 in
+    let took : drop (count_of it.call) known.loop-rest.rest.now ≡ known.split_at-rest.result.1.now =
+      ap (λ n. drop n known.loop-rest.rest.now) (count_is it.call count (was_count it.call.result count cc))
+      ∙ sym known.split_at-rest.ensures.rest in
+    subst (WritesOn known.args.file known.args.text.now known.io.old known.write-count.io) took
+      (one_more_write _ _ _ known.loop-rest.invariant it)
+
+-- ---- The whole
+
+pub run-write_all-always {𝓁} : run-write_all-always-goal {𝓁}
+run-write_all-always known =
+    let read = rw known.in_ok-input.is at known.read_input-input.ensures.io in
+    own_steps λ _ (left, wrote). inr (inl (left, refusing read known.deref.ensures.value (known.read-formula.ensures.complete known.in-None.is) wrote))
+
+pub run-returns-else-read {𝓁} : run-returns-else-read-goal {𝓁}
+run-returns-else-read known =
+    let read = rw known.in_ok-input.is at known.read_input-input.ensures.io in
+    let wrote = rw known.in_ok-write_all.is at known.write_all.ensures.io in
+    record { plain = tt; io = inl (refl, inr (refusing read known.deref.ensures.value (known.read-formula.ensures.complete known.in-None.is) wrote)) }
+
+pub run-write_all-2-always {𝓁} : run-write_all-2-always-goal {𝓁}
+run-write_all-2-always known =
+    let read = rw known.in_ok-input.is at known.read_input-input.ensures.io in
+    own_steps λ _ (left, wrote).
+      inr (inr (known.answer-status.result.0, left,
+        answering read known.deref.ensures.value (known.read-formula.ensures.right _ known.in-Some.is)
+          known.answer-status.ensures.value known.deref-2.ensures.value wrote))
+
+pub run-returns {𝓁} : run-returns-goal {𝓁}
+run-returns known =
+    let read = rw known.in_ok-input.is at known.read_input-input.ensures.io in
+    let wrote = rw known.in_ok-write_all-2.is at known.write_all-2.ensures.io in
+    record {
+      plain = tt;
+      io = inr
+        (answering read known.deref.ensures.value (known.read-formula.ensures.right _ known.in-Some.is)
+          known.answer-status.ensures.value known.deref-2.ensures.value wrote);
+    }
+
+pub main-returns {𝓁} : main-returns-goal {𝓁}
+main-returns known _ ends = rw (only_own ends) (elim known.match-run.branch [
+  | inl way ↦
+      let exits = rw way.in-Ok.is at known.run.ensures.io in
+      record { plain = tt; io = subst (λ status. Exits status known.run.io) (sym way.value-is) exits }
+  | inr way ↦ record { plain = tt; io = inl (way.value-is, inl (rw way.in-Err.is at known.run.ensures.io)) }
+])

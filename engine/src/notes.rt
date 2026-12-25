@@ -1,0 +1,102 @@
+//! What the search remembers of each clause, in the kernel's note for it: how many levels it had when it was
+//! learned (its glue), and how many more rounds of removal it survives, and whether we tried to shorten it. An original clause has glue 0.
+
+use kernel::Kernel;
+
+ghost { from Rattle.kernel.specs use Remains };
+
+/// Learned clauses with at most this glue are always kept.
+pub const BEST_GLUE: u32 = 2;
+/// Those with at most this glue are kept a round longer after each use.
+const GOOD_GLUE: u32 = 6;
+const MOST_GLUE: u32 = 0xffe;
+/// For clauses that are only needed while literals are replaced.
+pub const TEMPORARY: u32 = 0x7ff8;
+
+/// This bit says that we tried to shorten the clause.
+const VIVIFIED: u32 = 4;
+
+/// The note for a clause that was shortened. Glue 0 makes it an original one.
+pub fn new_note(glue: u32) -> u32 {
+    if glue == 0 { 0 } else { note(glue, 2) }
+}
+
+/// Whether the clause is worth shortening, and wasn't tried yet.
+pub fn can_vivify(kernel: &Kernel<'_>, clause: u32) -> Option<bool> {
+    let note = kernel.note(clause)?;
+    Some(note & VIVIFIED == 0 && note >> 3 <= GOOD_GLUE)
+}
+
+/// The clause's note after we tried to shorten it, or as if we didn't.
+pub fn vivified(kernel: &Kernel<'_>, clause: u32, is_vivified: bool) -> Option<u32> {
+    let note = kernel.note(clause)? & !VIVIFIED;
+    Some(if is_vivified { note | VIVIFIED } else { note })
+}
+
+/// The note for a clause that was just learned.
+pub fn first_note(glue: u32) -> u32 {
+    note(glue, 1)
+}
+
+/// The note for a clause that another worker learned. It has to prove useful here before it is always kept.
+pub fn foreign_note() -> u32 {
+    note(BEST_GLUE + 1, 2)
+}
+
+#[inline]
+fn note(glue: u32, rounds: u32) -> u32 {
+    (if glue < MOST_GLUE { glue } else { MOST_GLUE }) << 3 | rounds & 3
+}
+
+/// Whether the formula needs the clause. The others follow from those.
+#[inline]
+pub fn is_original(kernel: &Kernel<'_>, clause: u32) -> Option<bool> {
+    Some(glue_of(kernel, clause)? == 0)
+}
+
+#[inline]
+pub fn glue_of(kernel: &Kernel<'_>, clause: u32) -> Option<u32> {
+    Some(kernel.note(clause)? >> 3)
+}
+
+/// A conflict used the clause, which now has this glue. Only less glue than before counts.
+#[inline]
+pub fn touch(kernel: &mut Kernel<'_>, clause: u32, glue: u32) -> Option<()>
+    ensures { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
+    ensures remains {
+        Remains kernel.old.memory kernel.new.memory × (length kernel.new.memory ≡ length kernel.old.memory)
+    }
+    ensures derived {
+        (kernel.new.is_open ≡ kernel.old.is_open) × (kernel.new.is_deriving ≡ kernel.old.is_deriving)
+    }
+{
+    let note_before = kernel.note(clause)?;
+    let old = note_before >> 3;
+    let glue = if glue < old { glue } else { old };
+    let new = note(glue, if glue <= GOOD_GLUE { 2 } else { 1 }) | note_before & VIVIFIED;
+    if kernel.set_note(clause, new) { Some(()) } else { None }
+}
+
+/// Whether the clause may be removed in this round, and its glue.
+pub fn spend_round(kernel: &mut Kernel<'_>, clause: u32) -> Option<Option<u32>>
+    ensures { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
+    ensures remains {
+        Remains kernel.old.memory kernel.new.memory × (length kernel.new.memory ≡ length kernel.old.memory)
+    }
+    ensures derived {
+        (kernel.new.is_open ≡ kernel.old.is_open) × (kernel.new.is_deriving ≡ kernel.old.is_deriving)
+    }
+{
+    let old = kernel.note(clause)?;
+    let (glue, rounds) = (old >> 3, old & 3);
+    if glue <= BEST_GLUE {
+        return Some(None);
+    }
+    if rounds > 0 {
+        if !kernel.set_note(clause, old - 1) {
+            return None;
+        }
+        return Some(None);
+    }
+    Some(Some(glue))
+}

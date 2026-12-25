@@ -1,0 +1,307 @@
+//! Finds the literals that the assigned ones imply. Each clause has two watched literals, at places 0 and 1.
+//! Unless the clause has a true literal, neither is false once all literals are propagated (Chaff). Each
+//! watch also has a blocker, some other literal of the clause: if it is true, the clause isn't visited
+//! (MiniSat). In a clause of two literals the blocker is the other one, so such a clause is never visited.
+
+use crate::trail::{FALSE, TRUE, Trail};
+use core::mem;
+use kernel::{Kernel, Watched, negated};
+
+ghost { from Rattle.kernel.specs use Contains, literals_at, mark, word };
+ghost { from native.List use get_or, set };
+
+/// A watch has this bit beside the clause's place if the clause has two literals.
+const PAIR: u32 = 0x8000_0000;
+
+#[derive(Clone, Copy)]
+pub struct Watch {
+    blocker: u32,
+    clause: u32,
+}
+
+/// By literal: the clauses that watch it.
+#[derive(Drop)]
+pub struct Watches {
+    lists: Vec<Vec<Watch>>,
+    /// How much was read, in cache lines or so.
+    pub work: u64,
+}
+
+impl Watches {
+    pub fn new() -> Watches {
+        Watches { lists: Vec::new(), work: 0 }
+    }
+
+    /// Watches nothing, with room for so many literals.
+    pub fn reset(&mut self, literals: usize)
+        ensures { (memory : List ℕ) → specs.Watched memory literals self.new.lists }
+    {
+        self.lists.truncate(literals);
+        let mut i = 0;
+        'clear: while i < self.lists.len() {
+            self.lists[i].clear();
+            i += 1;
+        }
+        'grow: while self.lists.len() < literals {
+            self.lists.push(Vec::new());
+        }
+    }
+
+    /// Watches the first two literals of a clause that has at least two.
+    pub fn attach(&mut self, kernel: &Kernel<'_>, place: u32)
+        requires { mark ≤ word kernel.now.memory place }
+        requires long { 2 ≤ length (literals_at kernel.now.memory place) }
+        requires watched { specs.Watched kernel.now.memory (length kernel.now.is_fixed) self.old.lists }
+        ensures { specs.Watched kernel.now.memory (length kernel.now.is_fixed) self.new.lists }
+    {
+        kernel.facts();
+        let literals = kernel.literals_of(place);
+        let clause = if literals.len() == 2 { place + PAIR } else { place };
+        self.add(literals[0], Watch { blocker: literals[1], clause });
+        self.add(literals[1], Watch { blocker: literals[0], clause });
+    }
+
+    /// Removes the watches of a clause, whose watched literals are the first two.
+    pub fn detach(&mut self, clause: u32, literals: &[u32])
+        ensures {
+            (memory : List ℕ) (count : ℕ) → specs.Watched memory count self.old.lists
+              → specs.Watched memory count self.new.lists
+        }
+    {
+        if literals.len() >= 2 {
+            self.drop_watch(literals[0], clause);
+            self.drop_watch(literals[1], clause);
+        }
+    }
+
+    fn drop_watch(&mut self, literal: u32, clause: u32)
+        ensures {
+            (memory : List ℕ) (count : ℕ) → specs.Watched memory count self.old.lists
+              → specs.Watched memory count self.new.lists
+        }
+    {
+        let index = literal as usize;
+        if index >= self.lists.len() {
+            return;
+        }
+        let list = &mut self.lists[index];
+        let mut i = 0;
+        'find: while i < list.len() {
+            if list[i].clause % PAIR == clause {
+                list.remove(i);
+                return;
+            }
+            i += 1;
+        }
+    }
+
+    #[inline]
+    fn add(&mut self, literal: u32, watch: Watch)
+        requires { literal < length self.old.lists }
+        ensures {
+            self.new.lists ≡ set self.old.lists literal (get_or self.old.lists literal [] ++ [ watch ])
+        }
+    {
+        self.lists[literal as usize].push(watch);
+    }
+
+    /// Whether a clause of two literals has this one. Those come first in the list, but for learned ones.
+    pub fn has_pair(&self, literal: u32) -> bool {
+        let index = literal as usize;
+        index < self.lists.len() && self.lists[index].len() > 0 && self.lists[index][0].clause >= PAIR
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum Outcome {
+    Settled,
+    /// All literals of this clause are false.
+    Conflict(u32),
+}
+
+#[inline(never)]
+pub fn propagate(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches) -> Outcome
+    requires { specs.Fits kernel.old trail.old }
+    requires watched { specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists }
+    ensures { specs.Fits kernel.new trail.new }
+    ensures watched { specs.Watched kernel.new.memory (length kernel.new.is_fixed) watches.new.lists }
+    ensures goes_on { specs.GoesOn kernel.old kernel.new trail.old trail.new }
+    ensures right { specs.IsRight kernel.new.memory trail.new.values result }
+{
+    'queue: while let Some(literal) = trail.next() {
+        if let Outcome::Conflict(clause) = visit(kernel, trail, watches, negated(literal)) {
+            return Outcome::Conflict(clause);
+        }
+    }
+    Outcome::Settled
+}
+
+/// Visits the clauses that watch this literal, which has become false.
+fn visit(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches, literal: u32) -> Outcome
+    requires { specs.Fits kernel.old trail.old }
+    requires watched { specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists }
+    requires falsified { specs.value trail.old.values literal ≡ 2 }
+    ensures { specs.Fits kernel.new trail.new }
+    ensures watched { specs.Watched kernel.new.memory (length kernel.new.is_fixed) watches.new.lists }
+    ensures goes_on { specs.GoesOn kernel.old kernel.new trail.old trail.new }
+    ensures done { trail.new.done ≡ trail.old.done }
+    ensures right { specs.IsRight kernel.new.memory trail.new.values result }
+{
+    kernel.facts();
+    let mut list = mem::take(&mut watches.lists[literal as usize]);
+    let mut outcome = Outcome::Settled;
+    let mut work = 1 + list.len() as u64 / 8;
+    let mut kept = 0;
+    let mut next = 0;
+    'scan: while next < list.len() {
+        let mut watch = list[next];
+        next += 1;
+        let mut value = trail.values()[watch.blocker as usize];
+        if value != TRUE {
+            if watch.clause < PAIR {
+                work = work.wrapping_add(1);
+                match kernel.watch(watch.clause, literal, trail.values()) {
+                    // The clause is gone, or doesn't watch this literal. So this watch is of no use.
+                    None => continue,
+                    Some(Watched::Moved(replacement, other)) => {
+                        watches.add(replacement, Watch { blocker: other, clause: watch.clause });
+                        continue;
+                    }
+                    Some(Watched::Satisfied(other)) => {
+                        watch.blocker = other;
+                        value = TRUE;
+                    }
+                    Some(Watched::Forced(other)) => {
+                        watch.blocker = other;
+                        value = trail.values()[other as usize];
+                    }
+                }
+            }
+            prove! {
+                specs.Fits kernel.old trail.old
+                  × specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists
+                  × specs.AllGood kernel.old.memory (length kernel.old.is_fixed) literal list
+                  × specs.IsGood kernel.old.memory (length kernel.old.is_fixed) literal watch
+                  × (value ≡ specs.value trail.old.values watch.blocker)
+                  × (value ≢ 1
+                      → specs.Forces kernel.old.memory trail.old.values (watch.clause % mark) watch.blocker)
+            };
+            if value == FALSE {
+                outcome = Outcome::Conflict(watch.clause % PAIR);
+                list[kept] = watch;
+                kept += 1;
+                break;
+            }
+            if value != TRUE {
+                imply(kernel, trail, watch.blocker, watch.clause % PAIR);
+            }
+        }
+        list[kept] = watch;
+        kept += 1;
+    }
+    prove! {
+        specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists
+          × specs.AllGood kernel.old.memory (length kernel.old.is_fixed) literal list
+          × (kept ≤ next)
+          × (next ≤ length list)
+    };
+    if kept < next {
+        'rest: while next < list.len() {
+            list[kept] = list[next];
+            next += 1;
+            kept += 1;
+        }
+        list.truncate(kept);
+    }
+    watches.lists[literal as usize] = list;
+    watches.work = watches.work.wrapping_add(work);
+    outcome
+}
+
+/// Assigns a free literal because of a clause whose other literals are false.
+#[inline]
+pub fn imply(kernel: &mut Kernel<'_>, trail: &mut Trail, literal: u32, clause: u32)
+    requires { specs.Fits kernel.old trail.old }
+    requires free { specs.Free trail.old.values literal }
+    requires implied { specs.Implies kernel.old.memory trail.old clause literal (length trail.old.literals) }
+    ensures { specs.Fits kernel.new trail.new }
+    ensures same {
+        (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.memory ≡ kernel.old.memory)
+          × (length kernel.new.is_fixed ≡ length kernel.old.is_fixed)
+    }
+    ensures assigned { specs.Assigned trail.old literal clause (length trail.old.starts) trail.new }
+    ensures starts { trail.new.starts ≡ trail.old.starts }
+    ensures fewer { specs.unset trail.new.values + 2 ≡ specs.unset trail.old.values }
+{
+    if trail.level() == 0 {
+        kernel.fix(clause, literal);
+    }
+    trail.assign(literal, clause);
+}
+
+/// Watches a clause. If it has only one literal, this assigns it.
+pub fn enter(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches, place: u32) -> Outcome
+    requires { specs.Fits kernel.old trail.old }
+    requires watched { specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists }
+    ensures { specs.Fits kernel.new trail.new }
+    ensures watched { specs.Watched kernel.new.memory (length kernel.new.is_fixed) watches.new.lists }
+    ensures goes_on { specs.GoesOn kernel.old kernel.new trail.old trail.new }
+    ensures right { specs.IsRight kernel.new.memory trail.new.values result }
+{
+    kernel.facts();
+    let Some(clause) = kernel.clause(place) else {
+        return Outcome::Settled;
+    };
+    if clause.len() >= 2 {
+        watches.attach(kernel, place);
+        return Outcome::Settled;
+    }
+    if clause.len() == 0 {
+        return Outcome::Conflict(place);
+    }
+    let literal = clause[0];
+    let value = trail.values()[literal as usize];
+    if value == FALSE {
+        return Outcome::Conflict(place);
+    }
+    if value != TRUE {
+        imply(kernel, trail, literal, place);
+    }
+    Outcome::Settled
+}
+
+/// Watches all clauses, and assigns the literals of those with only one.
+pub fn attach_all(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches) -> Outcome
+    requires { specs.Fits kernel.old trail.old }
+    requires watched { specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists }
+    ensures { specs.Fits kernel.new trail.new }
+    ensures watched { specs.Watched kernel.new.memory (length kernel.new.is_fixed) watches.new.lists }
+    ensures goes_on { specs.GoesOn kernel.old kernel.new trail.old trail.new }
+    ensures right { specs.IsRight kernel.new.memory trail.new.values result }
+{
+    // Clauses with two literals come first in each list, since they cost the least.
+    let mut place = 0;
+    'pairs: while let Some(entry) = kernel.entry(place) {
+        if entry.is_clause && !is_long(kernel, place) {
+            if let Outcome::Conflict(clause) = enter(kernel, trail, watches, place) {
+                return Outcome::Conflict(clause);
+            }
+        }
+        place = entry.next;
+    }
+    let mut place = 0;
+    'others: while let Some(entry) = kernel.entry(place) {
+        if entry.is_clause && is_long(kernel, place) {
+            enter(kernel, trail, watches, place);
+        }
+        place = entry.next;
+    }
+    Outcome::Settled
+}
+
+fn is_long(kernel: &Kernel<'_>, place: u32) -> bool {
+    match kernel.clause(place) {
+        Some(clause) => clause.len() > 2,
+        None => false,
+    }
+}

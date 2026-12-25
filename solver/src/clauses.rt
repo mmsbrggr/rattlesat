@@ -1,0 +1,115 @@
+//! Upkeep of the kernel's clauses, while no engine owns them.
+
+use engine::checked::{NONE, at, put};
+use engine::notes::spend_round;
+use engine::trail::Trail;
+use kernel::{Kernel, negated};
+
+#[derive(Clone, Copy)]
+enum State {
+    Fine,
+    /// It has a true literal, or a literal and its negation.
+    Useless,
+    /// It has a false literal, or one twice.
+    TooLong,
+}
+
+/// Removes clauses that are always true, and shortens those with false or repeated literals.
+pub fn clean(kernel: &mut Kernel<'_>, variables: u32) -> Option<()>
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+{
+    // By literal: the last clause that had it, counted from 1.
+    let mut owners = Vec::zeroed((variables as usize).wrapping_mul(2));
+    let mut owner = 0u32;
+    // Shortened clauses go to the end, and need no second look.
+    let end = kernel.end();
+    let mut place = 0;
+    'clean: while place < end {
+        let entry = kernel.entry(place)?;
+        if entry.is_clause {
+            owner = owner.checked_add(1)?;
+            match inspect(kernel, kernel.clause(place)?, &mut owners, owner)? {
+                State::Fine => {}
+                State::Useless => remove(kernel, place, &[])?,
+                State::TooLong => {
+                    // The kernel leaves out such literals.
+                    let note = kernel.note(place)?;
+                    if !kernel.start(place) {
+                        return None;
+                    }
+                    let shorter = kernel.learn(note).ok()?;
+                    remove(kernel, place, &[shorter])?;
+                }
+            }
+        }
+        place = entry.next;
+    }
+    Some(())
+}
+
+fn inspect(kernel: &Kernel<'_>, clause: &[u32], owners: &mut Vec<u32>, owner: u32) -> Option<State> {
+    let mut state = State::Fine;
+    for &literal in clause {
+        let negation = negated(literal);
+        if kernel.is_fixed(literal) || at(owners, negation as usize)? == owner {
+            return Some(State::Useless);
+        }
+        if kernel.is_fixed(negation) || at(owners, literal as usize)? == owner {
+            state = State::TooLong;
+        }
+        put(owners, literal as usize, owner)?;
+    }
+    Some(state)
+}
+
+fn remove(kernel: &mut Kernel<'_>, clause: u32, reason: &[u32]) -> Option<()>
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+{
+    if kernel.remove(clause, reason) { Some(()) } else { None }
+}
+
+/// Removes the worst three quarters of the learned clauses that weren't used lately: those with the most glue, then
+/// the longest, then the oldest.
+pub fn reduce(kernel: &mut Kernel<'_>) -> Option<()>
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+{
+    let mut ranks = Vec::new();
+    let mut place = 0;
+    'rank: while let Some(entry) = kernel.entry(place) {
+        if entry.is_clause {
+            if let Some(glue) = spend_round(kernel, place)? {
+                ranks.push(rank(glue, kernel.clause(place)?.len(), place));
+            }
+        }
+        place = entry.next;
+    }
+    ranks.sort_unstable();
+    let mut i = ranks.len() / 4;
+    'remove: while i < ranks.len() {
+        remove(kernel, place_in(ranks[i]), &[])?;
+        i += 1;
+    }
+    Some(())
+}
+
+/// The glue and the length, up to 16 bits each, and then the place, with lower ones ranking higher.
+fn rank(glue: u32, len: usize, place: u32) -> u64 {
+    let glue = if glue < 0xffff { glue as u64 } else { 0xffff };
+    let len = if len < 0xffff { len as u64 } else { 0xffff };
+    ((glue << 48) | (len << 32)) | (NONE - place) as u64
+}
+
+fn place_in(rank: u64) -> u32 {
+    NONE - (rank & 0xffff_ffff) as u32
+}
+
+/// Fixes a literal because of a clause whose other literals are fixed to false, and assigns it.
+pub fn fix(kernel: &mut Kernel<'_>, trail: &mut Trail, literal: u32, clause: u32) -> Option<()>
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+{
+    if !kernel.fix(clause, literal) {
+        return None;
+    }
+    trail.fix(literal);
+    Some(())
+}

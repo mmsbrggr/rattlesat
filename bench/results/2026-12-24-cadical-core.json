@@ -1,0 +1,16 @@
+{
+ "date": "2026-12-24",
+ "timeout_cpu_s": 60,
+ "parallel_runs": 1,
+ "memory_limit_gb": 8,
+ "cpu": "Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz",
+ "kernel": "7.3.8-4-omarchy",
+ "gcc": "gcc (GCC) 16.2.1 20260810",
+ "governor": "powersave",
+ "commits": {
+  "minisat": "37dc6c67e2af26379d88ce349eb9c4c6160e8543",
+  "cadical": "601d873c26b9061c6f35a5a39d59a18ed175010e",
+  "kissat": "33c079a734580d31b0b11ed1552e7579b00ffe95",
+  "cake_lpr": "2f20b1486c7c22d9e78417c6e956004b3f0bf1f2"
+ }
+}

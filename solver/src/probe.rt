@@ -1,0 +1,112 @@
+//! Finds literals by trying out others. Always starts and ends at level 0.
+
+use engine::checked::{at, put, small};
+use engine::trail::UNSET;
+use engine::{Engine, Lesson, Outcome};
+use kernel::negated;
+
+/// Tries some simple assignments: all variables false or true, from the first to the last or back, as long as
+/// no other value follows (lucky phases, from CaDiCaL). If one has no conflict, it stays, and this says so.
+pub fn try_simple(engine: &mut Engine<'_>, variables: u32) -> bool
+    ensures { engine.new.problem ≡ engine.old.problem }
+{
+    let mut attempt = 0u32;
+    'attempts: while attempt < 4 {
+        let mut i = 0;
+        let mut is_fine = true;
+        'decide: while is_fine && i < variables {
+            let variable = if attempt < 2 { i } else { variables - 1 - i };
+            let positive = variable.wrapping_mul(2);
+            i += 1;
+            if engine.trail().value(positive) == Some(UNSET) {
+                engine.decide(if attempt % 2 == 0 { negated(positive) } else { positive });
+                is_fine = !matches!(engine.propagate(), Outcome::Conflict(_));
+            }
+        }
+        if is_fine {
+            return true;
+        }
+        engine.undo(0);
+        attempt += 1;
+    }
+    engine.forget_phases();
+    false
+}
+
+#[derive(Drop)]
+pub struct Prober {
+    /// By literal: how many literals were assigned at level 0 when it was last tried, plus 1.
+    tried: Vec<u32>,
+    /// The next variable to look at.
+    next: u32,
+    pub failed: u64,
+}
+
+impl Prober {
+    pub fn new(variables: u32) -> Prober {
+        Prober { tried: Vec::zeroed((variables as usize).wrapping_mul(2)), next: 0, failed: 0 }
+    }
+
+    /// Makes room for so many variables.
+    pub fn fit(&mut self, variables: u32) {
+        'grow: while self.tried.len() < (variables as usize).wrapping_mul(2) {
+            self.tried.push(0);
+        }
+    }
+
+    /// Assigns literals whose clauses of two literals imply others, but that no such clause implies. If there
+    /// is a conflict, the negation holds (failed literals, by Freeman). Stops when the work reaches the limit.
+    /// `None` if something doesn't work.
+    pub fn probe(&mut self, engine: &mut Engine<'_>, variables: u32, limit: u64) -> Option<Outcome>
+        ensures { engine.new.problem ≡ engine.old.problem }
+    {
+        let mut left = variables;
+        'probe: while left > 0 && engine.work() < limit {
+            left -= 1;
+            if self.next >= variables {
+                self.next = 0;
+            }
+            let positive = self.next.checked_mul(2)?;
+            self.next = self.next.wrapping_add(1);
+            if engine.trail().value(positive)? != UNSET {
+                continue;
+            }
+            let has_positive = engine.has_pair(positive);
+            let has_negative = engine.has_pair(negated(positive));
+            if has_positive == has_negative {
+                continue;
+            }
+            // It is false in no clause of two literals, and so its negation is in none.
+            let literal = if has_positive { negated(positive) } else { positive };
+            let count = small(engine.trail().literals().len())?.wrapping_add(1);
+            if at(&self.tried, literal as usize)? == count {
+                continue;
+            }
+            put(&mut self.tried, literal as usize, count)?;
+            if let Outcome::Conflict(clause) = self.assume(engine, literal) {
+                return Some(Outcome::Conflict(clause));
+            }
+        }
+        Some(Outcome::Settled)
+    }
+
+    /// Assigns the literal, unless it has a value. If there is a conflict, the negation holds. Goes back in the end.
+    pub fn assume(&mut self, engine: &mut Engine<'_>, literal: u32) -> Outcome
+        ensures { engine.new.problem ≡ engine.old.problem }
+    {
+        if engine.trail().value(literal) != Some(UNSET) || !engine.decide(literal) {
+            return Outcome::Settled;
+        }
+        let Outcome::Conflict(conflict) = engine.propagate() else {
+            engine.undo(0);
+            return Outcome::Settled;
+        };
+        self.failed = self.failed.wrapping_add(1);
+        if let Lesson::Learned(_) = engine.learn(conflict) {
+            engine.undo(0);
+            return engine.propagate();
+        }
+        // Without a decision, a conflict refutes the formula.
+        Outcome::Conflict(conflict)
+    }
+}

@@ -1,0 +1,124 @@
+-- Every literal of a formula that keeps to the format is one of its variables or a negation.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Numbers.Decimal use minus
+from Rattle.formula.specs use InRange
+from Rattle.formula.specs.Dimacs use
+    Formula, clauses_after, counted, formula_of, item, item_of, parse, starting_with, with_header, without_comments
+from Rattle.formula.specs.Text use is_same, natural, words
+from Rattle.formula.types use End, LineStart, Literal, dimacs-Item as Item
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, refl, true, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌<◌,
+    ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.Path use ap, subst, sym, ◌∙◌
+
+AreSmall : (variables : ℕ) (clause : List ℕ) → Type 0
+AreSmall variables clause = (place literal : ℕ) → get_elem? clause place ≡ Some literal → literal < 2 * variables
+
+some_same : {A : Type 0} {one two : A} → Some one ≡ Some two → one ≡ two
+some_same same = cc
+
+item_of_small : (variables sign : ℕ) (number : Option ℕ) (it : ℕ) → sign ≤ 1
+    → item_of variables sign number ≡ Some (Literal it) → it < 2 * variables
+item_of_small variables sign None it small is = absurd (grind_qf only is)
+item_of_small variables sign (Some zero) it small is = absurd (grind_qf only is)
+item_of_small variables sign (Some (suc v)) it small is = grind
+
+item_small : (variables : ℕ) (word : List ℕ) (it : ℕ) → item variables word ≡ Some (Literal it) → it < 2 * variables
+item_small variables [] it is = absurd (grind_qf only is)
+item_small variables (byte ∷ rest) it is = by_sign (eqb byte minus) refl
+  where
+    by_sign : (sign : Bool) → eqb byte minus ≡ sign → it < 2 * variables
+    by_sign true same = item_of_small variables 1 (natural rest) it omega
+      (sym (ap (λ s. cond s (item_of variables 1 (natural rest)) (item_of variables 0 (natural (byte ∷ rest)))) same) ∙ is)
+    by_sign false same = item_of_small variables 0 (natural (byte ∷ rest)) it omega
+      (sym (ap (λ s. cond s (item_of variables 1 (natural rest)) (item_of variables 0 (natural (byte ∷ rest)))) same) ∙ is)
+
+small_more : (variables : ℕ) (clause : List ℕ) (it : ℕ) → AreSmall variables clause → it < 2 * variables
+    → AreSmall variables (clause ++ [ it ])
+unfolding AreSmall
+small_more variables [] it all new zero literal is = grind
+small_more variables [] it all new (suc place) literal is = absurd (grind only is)
+small_more variables (first ∷ rest) it all new zero literal is = all 0 literal is
+small_more variables (first ∷ rest) it all new (suc place) literal is =
+    small_more variables rest it (λ at other found. all (suc at) other found) new place literal is
+
+more : (variables : ℕ) (clause : List ℕ) (clauses : List (List ℕ)) → AreSmall variables clause
+    → InRange variables clauses → InRange variables (clause ∷ clauses)
+unfolding AreSmall
+more variables clause clauses all others zero place literal it is found = all place literal (ap (λ c. get_elem? c place) (some_same is) ∙ found)
+more variables clause clauses all others (suc at) place literal it is found = others at place literal it is found
+
+clauses_small : (variables : ℕ) (clause : List ℕ) (text : List (List ℕ)) (clauses : List (List ℕ))
+    → AreSmall variables clause → clauses_after variables clause text ≡ Some clauses → InRange variables clauses
+unfolding AreSmall
+clauses_small variables [] [] clauses all is = subst (InRange variables) (some_same is) (λ at place literal clause found _. absurd (grind only found))
+clauses_small variables (_ ∷ _) [] clauses all is = absurd (grind_qf only is)
+clauses_small variables clause (word ∷ rest) clauses all is =
+    by_item (item variables word) refl is (clauses_small variables [] rest) (λ longer. clauses_small variables longer rest)
+  where
+    after : Option Item → Option (List (List ℕ))
+    after = elim [
+      | None ↦ None
+      | Some End ↦ starting_with clause (clauses_after variables [] rest)
+      | Some (Literal it) ↦ clauses_after variables (clause ++ [ it ]) rest
+    ]
+    ended : (others : Option (List (List ℕ))) → clauses_after variables [] rest ≡ others
+        → starting_with clause others ≡ Some clauses
+        → ((it : List (List ℕ)) → AreSmall variables [] → clauses_after variables [] rest ≡ Some it → InRange variables it)
+        → InRange variables clauses
+    ended None _ one _ = absurd (grind_qf only one)
+    ended (Some others) same one next = subst (InRange variables) (some_same one)
+      (more variables clause others all (next others (λ place literal found. absurd (grind only found)) same))
+    by_item : (it : Option Item) → item variables word ≡ it
+        → elim (item variables word) [
+            | None ↦ None
+            | Some End ↦ starting_with clause (clauses_after variables [] rest)
+            | Some (Literal it) ↦ clauses_after variables (clause ++ [ it ]) rest
+          ] ≡ Some clauses
+        → ((it : List (List ℕ)) → AreSmall variables [] → clauses_after variables [] rest ≡ Some it → InRange variables it)
+        → ((longer : List ℕ) (it : List (List ℕ)) → AreSmall variables longer → clauses_after variables longer rest ≡ Some it → InRange variables it)
+        → InRange variables clauses
+    by_item None same one _ _ = absurd (grind_qf only (same, one))
+    by_item (Some End) same one next _ = ended (clauses_after variables [] rest) refl (rw same at one) next
+    by_item (Some (Literal it)) same one _ next =
+      next (clause ++ [ it ]) clauses (small_more variables clause it all (item_small variables word it same)) (rw same at one)
+
+counted_small : (variables count : ℕ) (clauses : Option (List (List ℕ))) (it : Formula)
+    → ((these : List (List ℕ)) → clauses ≡ Some these → InRange variables these)
+    → counted variables count clauses ≡ Some it → InRange it.variables it.clauses
+counted_small variables count None it all is = absurd (grind_qf only is)
+counted_small variables count (Some clauses) it all is = by_count (eqb (length clauses) count) is
+  where
+    by_count : (same : Bool)
+        → cond same (Some (record { variables = variables; clauses = clauses })) None ≡ Some it → InRange it.variables it.clauses
+    by_count true one = subst (λ f. InRange f.variables f.clauses) (some_same one) (all clauses refl)
+    by_count false one = absurd (grind_qf only one)
+
+formula_small : (variables count : Option ℕ) (body : List (List ℕ)) (it : Formula)
+    → formula_of variables count body ≡ Some it → InRange it.variables it.clauses
+unfolding AreSmall
+formula_small (Some variables) (Some count) body it is =
+    counted_small variables count (clauses_after variables [] body) it
+      (λ these same. clauses_small variables [] body these (λ place literal found. absurd (grind only found)) same) is
+formula_small None _ body it is = absurd (grind_qf only is)
+formula_small (Some _) None body it is = absurd (grind_qf only is)
+
+header_small : (text : List (List ℕ)) (it : Formula) → with_header text ≡ Some it → InRange it.variables it.clauses
+header_small (p ∷ cnf ∷ variables ∷ count ∷ body) it is =
+    by_words (is_same p [ 112 ]) (is_same cnf [ 99, 110, 102 ]) is
+  where
+    by_words : (one two : Bool)
+        → cond one (cond two (formula_of (natural variables) (natural count) body) None) None ≡ Some it
+        → InRange it.variables it.clauses
+    by_words true true found = formula_small (natural variables) (natural count) body it found
+    by_words true false found = absurd (grind_qf only found)
+    by_words false _ found = absurd (grind_qf only found)
+header_small [] it is = absurd (grind_qf only is)
+header_small (_ ∷ []) it is = absurd (grind_qf only is)
+header_small (_ ∷ _ ∷ []) it is = absurd (grind_qf only is)
+header_small (_ ∷ _ ∷ _ ∷ []) it is = absurd (grind_qf only is)
+
+pub parsed_in_range : (text : List ℕ) (it : Formula) → parse text ≡ Some it → InRange it.variables it.clauses
+parsed_in_range text it is = header_small (words (without_comments LineStart text)) it is

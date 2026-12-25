@@ -1,0 +1,227 @@
+-- What `Kernel::define` adds, and why the clauses keep a model. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.formula.specs use is_true, satisfies_clause
+from Rattle.kernel.specs use
+    Added, Contains, Defined, Everywhere, Keeps, Listed, Satisfied, Shaped, below, literals_at, negated, negations
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, eqb, false, inl, inr, length, not, refl, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
+    ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌
+from Rattle.kernel.crate.proofs.Logic use negated_near, negated_true
+from Rattle.kernel.crate.proofs.Memory use below_first, below_is, below_or, everywhere_more
+from native.List use get_elem?, get_or, get_or-append, get_or-append_right
+from std.List use append_assoc
+from std.Path use ap, sym, ◌∙◌
+
+-- ---- Adding the clauses
+
+abbrev Pairs : (test : List ℕ → Bool) (positive : ℕ) (literals : List ℕ) → Type 0
+Pairs test positive literals =
+    (literal : ℕ) → Contains literal literals → test [ negated positive, literal ] ≡ true
+
+-- What the loop has done when these literals are left. The clause for all of them isn't there yet.
+abbrev pub Defines : (before : List ℕ) (positive : ℕ) (literals memory all left : List ℕ) → Type 0
+Defines before positive literals memory all left =
+    (all ++ negations left ≡ positive ∷ negations literals)
+    × ((literal : ℕ) → Contains literal left → Contains literal literals)
+    × (Shaped before
+      → Shaped memory
+        × ((test : List ℕ → Bool) → Everywhere test before → Pairs test positive literals → Everywhere test memory))
+
+pub defines_one : (before : List ℕ) (positive : ℕ) (literals memory all left after : List ℕ) (literal : ℕ)
+    → Defines before positive literals memory all (literal ∷ left)
+    → Added memory [ negated positive, literal ] after
+    → Defines before positive literals after (all ++ [ negated literal ]) left
+defines_one _ _ _ _ all left _ literal (is, within, defines) adds =
+    (append_assoc all [ negated literal ] (negations left) ∙ is,
+      λ other (at, found). within other (suc at, found),
+      λ shaped.
+        let (shaped_memory, holds) = defines shaped in
+        let (shaped_after, more) = adds shaped_memory in
+        (shaped_after, λ test old pairs. more test (holds test old pairs) (pairs literal (within literal (0, refl)))))
+
+-- ---- The new variable's value
+
+all_true : (assignment : ℕ → Bool) (literals : List ℕ) → Bool
+all_true _ [] = true
+all_true assignment (literal ∷ rest) = is_true assignment literal && all_true assignment rest
+
+each_true : (assignment : ℕ → Bool) (literals : List ℕ) (at literal : ℕ)
+    → all_true assignment literals ≡ true
+    → get_elem? literals at ≡ Some literal
+    → is_true assignment literal ≡ true
+unfolding all_true
+each_true _ [] _ _ _ found = absurd (grind only found)
+each_true assignment (first ∷ rest) zero literal holds found =
+    let same : first ≡ literal = cc in
+    let here : is_true assignment first ≡ true = grind_qf only holds in
+    ap (is_true assignment) (sym same) ∙ here
+each_true assignment (first ∷ rest) (suc at) literal holds found =
+    each_true assignment rest at literal (grind_qf only holds) found
+
+-- If not all are true, one of the negations is.
+all_or_negation : (assignment : ℕ → Bool) (literals : List ℕ)
+    → (all_true assignment literals || satisfies_clause assignment (negations literals)) ≡ true
+unfolding all_true
+all_or_negation _ [] = refl
+all_or_negation assignment (literal ∷ rest) =
+    split (is_true assignment literal) (negated_true assignment literal) (all_or_negation assignment rest)
+  where
+    split : (it : Bool) {all other negation : Bool}
+        → negation ≡ not it → (all || other) ≡ true → ((it && all) || (negation || other)) ≡ true
+    split it same holds = grind_qf
+
+-- Then the new clauses are satisfied.
+pairs_satisfied : (assignment : ℕ → Bool) (positive : ℕ) (literals : List ℕ)
+    → is_true assignment positive ≡ all_true assignment literals
+    → Pairs (satisfies_clause assignment) positive literals
+pairs_satisfied assignment positive literals value literal (at, found) =
+    split (all_true assignment literals) (negated_true assignment positive ∙ ap not value)
+      (λ holds. each_true assignment literals at literal holds found)
+  where
+    split : (all : Bool) {negation other : Bool}
+        → negation ≡ not all → (all ≡ true → other ≡ true) → (negation || (other || false)) ≡ true
+    split true _ holds = let so = holds refl in grind_qf
+    split false same _ = grind_qf
+
+whole_satisfied : (assignment : ℕ → Bool) (positive : ℕ) (literals : List ℕ)
+    → is_true assignment positive ≡ all_true assignment literals
+    → satisfies_clause assignment (positive ∷ negations literals) ≡ true
+whole_satisfied assignment _ literals value =
+    ap (λ it. it || satisfies_clause assignment (negations literals)) value ∙ all_or_negation assignment literals
+
+-- ---- An assignment with another value for one variable
+
+extended : (assignment : ℕ → Bool) (variable : ℕ) (value : Bool) → ℕ → Bool
+extended assignment variable value other = cond (eqb other variable) value (assignment other)
+
+-- The first literal of the variable is at least the limit, so the others stay as they are.
+extended_literal : (assignment : ℕ → Bool) (limit : ℕ) (value : Bool) (literal : ℕ)
+    → limit % 2 ≡ 0
+    → literal < limit
+    → is_true (extended assignment (limit / 2) value) literal ≡ is_true assignment literal
+unfolding extended
+extended_literal assignment limit value literal even small =
+    let differs : eqb (literal / 2) (limit / 2) ≡ false = grind only (even, small) in
+    let same : cond (eqb (literal / 2) (limit / 2)) value (assignment (literal / 2)) ≡ assignment (literal / 2) =
+      ap (λ it. cond it value (assignment (literal / 2))) differs in
+    ap (λ it. cond (eqb (literal % 2) 0) it (not it)) same
+
+extended_old : (assignment : ℕ → Bool) (new : ℕ) (value : Bool) (variable : ℕ)
+    → variable < new → extended assignment new value variable ≡ assignment variable
+unfolding extended
+extended_old assignment new value variable early =
+    let differs : eqb variable new ≡ false = grind only early in
+    ap (λ it. cond it value (assignment variable)) differs
+
+extended_clause : (assignment : ℕ → Bool) (limit : ℕ) (value : Bool) (clause : List ℕ)
+    → limit % 2 ≡ 0
+    → below limit clause ≡ true
+    → satisfies_clause (extended assignment (limit / 2) value) clause ≡ satisfies_clause assignment clause
+extended_clause _ _ _ [] _ _ = refl
+extended_clause assignment limit value (literal ∷ rest) even small =
+    let (first, later) = below_first limit literal rest small in
+    λ i. extended_literal assignment limit value literal even first i
+      || extended_clause assignment limit value rest even later i
+
+extended_all : (assignment : ℕ → Bool) (limit : ℕ) (value : Bool) (literals : List ℕ)
+    → limit % 2 ≡ 0
+    → below limit literals ≡ true
+    → all_true (extended assignment (limit / 2) value) literals ≡ all_true assignment literals
+unfolding all_true
+extended_all _ _ _ [] _ _ = refl
+extended_all assignment limit value (literal ∷ rest) even small =
+    let (first, later) = below_first limit literal rest small in
+    λ i. extended_literal assignment limit value literal even first i
+      && extended_all assignment limit value rest even later i
+
+extended_new : (assignment : ℕ → Bool) (limit : ℕ) (value : Bool)
+    → limit % 2 ≡ 0
+    → is_true (extended assignment (limit / 2) value) limit ≡ value
+unfolding extended
+extended_new assignment limit value even =
+    let positive : eqb (limit % 2) 0 ≡ true = grind only even in
+    let here : eqb (limit / 2) (limit / 2) ≡ true = grind only in
+    let it = cond (eqb (limit / 2) (limit / 2)) value (assignment (limit / 2)) in
+    ap (λ test. cond test it (not it)) positive ∙ ap (λ test. cond test value (assignment (limit / 2))) here
+
+extended_satisfied : (assignment : ℕ → Bool) (limit : ℕ) (value : Bool) (memory : List ℕ)
+    → limit % 2 ≡ 0
+    → Everywhere (below limit) memory
+    → Satisfied assignment memory
+    → Satisfied (extended assignment (limit / 2) value) memory
+unfolding Everywhere
+extended_satisfied assignment limit value memory even within model at starts =
+    extended_clause assignment limit value (literals_at memory at) even (within at starts) ∙ model at starts
+
+-- ---- The new marks
+
+pub marked_old : (marks : List Bool) (literal : ℕ)
+    → get_or (marks ++ [ false, false ]) literal false ≡ true
+    → (literal < length marks) × (get_or marks literal false ≡ true)
+marked_old marks literal marked = elim (below_or literal (length marks)) [
+  | inl within ↦ (within, sym (get_or-append marks [ false, false ] false literal within) ∙ marked)
+  | inr past ↦
+    let cleared = get_or-append_right marks [ false, false ] false literal past ∙ none (literal - length marks) in
+    absurd (grind only (cleared, marked))
+]
+  where
+    none : (at : ℕ) → get_or [ false, false ] at false ≡ false
+    none zero = refl
+    none (suc zero) = refl
+    none (suc (suc at)) = refl
+
+pub listed_old : (marks : List Bool) (members : List ℕ)
+    → Listed marks members
+    → Listed (marks ++ [ false, false ]) members
+listed_old marks _ listed literal marked = listed literal (marked_old marks literal marked).1
+
+-- ---- What `Kernel::define` keeps
+
+pub keeps_defined : (shared : ℕ) (original : List (List ℕ)) (before after : List ℕ) (is_fixed : List Bool) (literals : List ℕ)
+    → Shaped before
+    → length is_fixed % 2 ≡ 0
+    → below (length is_fixed) literals ≡ true
+    → Everywhere (below (length is_fixed)) before
+    → Defined before (length is_fixed) literals after
+    → 2 * shared ≤ length is_fixed
+    → Keeps shared original before is_fixed
+    → Keeps shared original after (is_fixed ++ [ false, false ])
+keeps_defined _ _ before _ is_fixed literals shaped even small within defined bounded keeps assignment holds =
+    let limit = length is_fixed in
+    let (other, agree, (model, fixed)) = keeps assignment holds in
+    let value = all_true other literals in
+    let next = extended other (limit / 2) value in
+    let is : is_true next limit ≡ all_true next literals =
+      extended_new other limit value even ∙ sym (extended_all other limit value literals even small) in
+    (next, λ variable early. agree variable early ∙ sym (extended_old other (limit / 2) value variable (omega only (early, bounded))),
+      ((defined shaped).1 (satisfies_clause next) (extended_satisfied other limit value before even within model)
+          (pairs_satisfied next limit literals is) (whole_satisfied next limit literals is),
+        λ literal marked.
+          let (known, was) = marked_old is_fixed literal marked in
+          extended_literal other limit value literal even known ∙ fixed literal was))
+
+below_negations : (limit : ℕ) (literals : List ℕ)
+    → below limit literals ≡ true → below (limit + 2) (negations literals) ≡ true
+below_negations _ [] _ = refl
+below_negations limit (literal ∷ rest) small =
+    let (first, later) = below_first limit literal rest small in
+    let near = negated_near literal in
+    let here : negated literal < limit + 2 = omega only (near, first) in
+    grind only (here, below_negations limit rest later)
+
+pub within_defined : (before : List ℕ) (limit : ℕ) (literals after : List ℕ)
+    → Shaped before
+    → below limit literals ≡ true
+    → Everywhere (below limit) before
+    → Defined before limit literals after
+    → Everywhere (below (limit + 2)) after
+within_defined before limit literals _ shaped small within defined =
+    (defined shaped).1 (below (limit + 2)) (everywhere_more limit (limit + 2) before omega within)
+      (λ literal (at, found).
+        let one : literal < limit = below_is limit literals at literal small found in
+        let near = negated_near limit in
+        let first : negated limit < limit + 2 = omega only near in
+        let second : literal < limit + 2 = omega only one in
+        grind only (first, second))
+      (let first : limit < limit + 2 = omega in grind only (first, below_negations limit literals small))

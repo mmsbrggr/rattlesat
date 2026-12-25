@@ -1,0 +1,243 @@
+//! The original clauses by literal. They exist only while the formula is simplified, always at level 0.
+
+use engine::checked::{NONE, at, put, small};
+use engine::notes::is_original;
+use crate::clauses::fix;
+use engine::Outcome;
+use engine::trail::{FALSE, Trail, UNSET};
+use kernel::{Kernel, negated};
+
+#[derive(Drop)]
+pub struct Occurrences {
+    /// By number: the place of the clause, or `NONE` if it is removed.
+    places: Vec<u32>,
+    /// By number: a bit for each variable of the clause, where variables share bits. A clause can only be
+    /// within another one if its bits are.
+    signs: Vec<u64>,
+    /// By literal: the numbers of its clauses, and maybe of removed ones.
+    lists: Vec<Vec<u32>>,
+    /// By literal: how many clauses it has.
+    counts: Vec<u32>,
+    /// The new clauses, which weren't compared with the others yet.
+    fresh: Vec<u32>,
+    /// By variable: whether it lost a clause since we last tried to eliminate it.
+    is_touched: Vec<bool>,
+    /// A clause whose literals are all fixed to false.
+    pub conflict: Option<u32>,
+    pub work: u64,
+}
+
+impl Occurrences {
+    pub fn new(variables: u32) -> Occurrences {
+        let count = variables as usize;
+        Occurrences {
+            places: Vec::new(),
+            signs: Vec::new(),
+            lists: Vec::new(),
+            counts: Vec::new(),
+            fresh: Vec::new(),
+            is_touched: vec![true; count],
+            conflict: None,
+            work: 0,
+        }
+    }
+
+    /// Starts afresh with the original clauses that the kernel has.
+    pub fn collect(&mut self, kernel: &Kernel<'_>, variables: u32) -> Option<()> {
+        self.clear();
+        let literals = (variables as usize).wrapping_mul(2);
+        self.counts = Vec::zeroed(literals);
+        for _ in 0..variables {
+            self.lists.push(Vec::new());
+            self.lists.push(Vec::new());
+        }
+        let mut place = 0;
+        'collect: while let Some(entry) = kernel.entry(place) {
+            if entry.is_clause && is_original(kernel, place)? {
+                self.add(kernel, place)?;
+            }
+            place = entry.next;
+        }
+        Some(())
+    }
+
+    /// Makes room for one more variable.
+    pub fn grow(&mut self) {
+        self.lists.push(Vec::new());
+        self.lists.push(Vec::new());
+        self.counts.push(0);
+        self.counts.push(0);
+        self.is_touched.push(true);
+    }
+
+    /// Gives the memory back.
+    pub fn clear(&mut self) {
+        self.places = Vec::new();
+        self.signs = Vec::new();
+        self.lists = Vec::new();
+        self.counts = Vec::new();
+        self.fresh = Vec::new();
+        self.conflict = None;
+    }
+
+    pub fn add(&mut self, kernel: &Kernel<'_>, place: u32) -> Option<()> {
+        let number = small(self.places.len())?;
+        let clause = kernel.clause(place)?;
+        let mut sign = 0;
+        for &literal in clause {
+            let index = literal as usize;
+            if index >= self.lists.len() {
+                return None;
+            }
+            self.lists[index].push(number);
+            let count = at(&self.counts, index)?;
+            put(&mut self.counts, index, count.wrapping_add(1))?;
+            sign |= bit_of(literal);
+        }
+        self.work = self.work.wrapping_add(1 + clause.len() as u64);
+        self.places.push(place);
+        self.signs.push(sign);
+        self.fresh.push(number);
+        Some(())
+    }
+
+    /// The place of a clause, unless it is removed.
+    #[inline]
+    pub fn place_of(&self, number: u32) -> Option<u32> {
+        let place = at(&self.places, number as usize)?;
+        if place == NONE { None } else { Some(place) }
+    }
+
+    #[inline]
+    pub fn sign_of(&self, number: u32) -> Option<u64> {
+        at(&self.signs, number as usize)
+    }
+
+    #[inline]
+    pub fn count_of(&self, literal: u32) -> Option<u32> {
+        at(&self.counts, literal as usize)
+    }
+
+    /// The numbers of the literal's clauses, and maybe of removed ones.
+    #[inline]
+    pub fn list_of(&self, literal: u32) -> Option<&[u32]> {
+        let index = literal as usize;
+        if index < self.lists.len() { Some(&self.lists[index]) } else { None }
+    }
+
+    /// The next clause to compare with the others.
+    pub fn next_fresh(&mut self) -> Option<u32> {
+        self.fresh.pop()
+    }
+
+    pub fn touch(&mut self, literal: u32) -> Option<()> {
+        put(&mut self.is_touched, (literal / 2) as usize, true)
+    }
+
+    pub fn touch_all(&mut self) {
+        let mut i = 0;
+        'touch: while i < self.is_touched.len() {
+            self.is_touched[i] = true;
+            i += 1;
+        }
+    }
+
+    /// Whether the variable lost a clause since the last call.
+    pub fn take_touched(&mut self, variable: u32) -> Option<bool> {
+        let was_touched = at(&self.is_touched, variable as usize)?;
+        put(&mut self.is_touched, variable as usize, false)?;
+        Some(was_touched)
+    }
+
+    pub fn is_touched(&self, variable: u32) -> Option<bool> {
+        at(&self.is_touched, variable as usize)
+    }
+
+    /// The reason is as in the kernel.
+    pub fn remove(&mut self, kernel: &mut Kernel<'_>, number: u32, reason: &[u32]) -> Option<()>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let place = self.forget(kernel, number)?;
+        if kernel.remove(place, reason) { Some(()) } else { None }
+    }
+
+    /// Leaves out a clause that the kernel is about to remove, and gives its place.
+    pub fn forget(&mut self, kernel: &Kernel<'_>, number: u32) -> Option<u32> {
+        let place = self.place_of(number)?;
+        for &literal in kernel.clause(place)? {
+            let count = at(&self.counts, literal as usize)?;
+            put(&mut self.counts, literal as usize, count.wrapping_sub(1))?;
+            put(&mut self.is_touched, (literal / 2) as usize, true)?;
+        }
+        put(&mut self.places, number as usize, NONE)?;
+        Some(place)
+    }
+
+    /// Adds the clause that the kernel derived, and gives its place.
+    pub fn learn(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail) -> Option<u32>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let place = kernel.learn(0).ok()?;
+        self.enter(kernel, trail, place)?;
+        Some(place)
+    }
+
+    /// Adds a new clause of the kernel. If it has one literal, that is assigned.
+    pub fn enter(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail, place: u32) -> Option<()>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let clause = kernel.clause(place)?;
+        if clause.len() > 1 {
+            return self.add(kernel, place);
+        }
+        let Some(literal) = at(clause, 0) else {
+            self.conflict = Some(place);
+            return Some(());
+        };
+        let value = trail.value(literal)?;
+        if value == FALSE {
+            self.conflict = Some(place);
+        } else if value == UNSET {
+            fix(kernel, trail, literal, place)?;
+        }
+        Some(())
+    }
+
+    /// Removes the clauses of literals that were assigned, and shortens those of their negations.
+    pub fn settle(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail) -> Option<()>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let mut steps_left = u64::MAX;
+        'settle: while self.conflict.is_none() {
+            steps_left = steps_left.checked_sub(1)?;
+            let Some(literal) = trail.next() else {
+                break;
+            };
+            let mut i = 0;
+            'satisfied: while let Some(number) = at(self.list_of(literal)?, i) {
+                if self.place_of(number).is_some() {
+                    self.remove(kernel, number, &[])?;
+                }
+                i = i.wrapping_add(1);
+            }
+            let mut i = 0;
+            'shortened: while let Some(number) = at(self.list_of(negated(literal))?, i) {
+                if let Some(place) = self.place_of(number) {
+                    // The kernel leaves out literals that are fixed to false.
+                    if !kernel.start(place) {
+                        return None;
+                    }
+                    let shorter = self.learn(kernel, trail)?;
+                    self.remove(kernel, number, &[shorter])?;
+                }
+                i = i.wrapping_add(1);
+            }
+        }
+        Some(())
+    }
+}
+
+#[inline]
+fn bit_of(literal: u32) -> u64 {
+    1 << (((literal / 2).wrapping_mul(0x9e37_79b1)) >> 26) as u64
+}

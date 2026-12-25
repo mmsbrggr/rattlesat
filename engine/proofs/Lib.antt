@@ -1,0 +1,2503 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Analyze
+pub mod Facts
+pub mod Steps
+pub mod Trail
+pub mod Watch
+
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, with_last
+from Rattle.engine.contracts use trail-Trail-invariant-as-written
+from Rattle.engine.crate.needs use
+    analyze-arrange-level_of-its_level-requires-goal, analyze-arrange-returns-clause-remains-goal,
+    analyze-arrange-returns-goal, analyze-impl-Analyzer-collect_implied-invariant_of-self-2-goal,
+    analyze-impl-Analyzer-collect_implied-loop-other-preserved-2-goal,
+    analyze-impl-Analyzer-learn-glue-glue-requires-goal, analyze-impl-Analyzer-learn-literals_of-requires-goal,
+    analyze-impl-Analyzer-learn-returns-clause-learned-goal, analyze-impl-Analyzer-learn-returns-clause-remains-goal,
+    analyze-impl-Analyzer-learn-shorten-requires-clause-unnamed-1-goal,
+    analyze-impl-Analyzer-new-invariant_of-result-goal, analyze-impl-Analyzer-note_use-returns-clause-remains-goal,
+    analyze-impl-Analyzer-note_use-returns-else-glue_of-clause-remains-goal,
+    analyze-impl-Analyzer-resolve-in_bounds-value-2-goal, analyze-impl-Analyzer-resolve-in_bounds-value-goal,
+    analyze-impl-Analyzer-resolve-literals_of-2-requires-goal,
+    analyze-impl-Analyzer-resolve-literals_of-requires-goal,
+    analyze-impl-Analyzer-resolve-note_use-2-requires-clause-below-goal,
+    analyze-impl-Analyzer-resolve-note_use-2-requires-clause-unnamed-1-goal,
+    analyze-impl-Analyzer-resolve-note_use-requires-clause-below-goal,
+    analyze-impl-Analyzer-resolve-overflow_add-left-goal, analyze-impl-Analyzer-resolve-overflow_sub-place-goal,
+    analyze-impl-Analyzer-resolve-reason_of-reason-requires-goal, analyze-impl-Analyzer-resolve-resolve-init-goal,
+    analyze-impl-Analyzer-resolve-resolve-preserved-2-goal, analyze-impl-Analyzer-resolve-resolve-preserved-goal,
+    analyze-impl-Analyzer-resolve-resolve-smaller-2-goal, analyze-impl-Analyzer-resolve-resolve-smaller-goal,
+    analyze-impl-Analyzer-resolve-returns-then-left-le1-goal,
+    analyze-impl-Analyzer-resolve-see-left-requires-clause-unnamed-1-goal,
+    analyze-impl-Analyzer-resolve-see-requires-clause-unnamed-1-goal,
+    analyze-impl-Analyzer-see-loop-literal-preserved-2-goal, analyze-impl-Analyzer-see-loop-literal-preserved-goal,
+    analyze-impl-Analyzer-shorten-in_bounds-value-goal, analyze-impl-Analyzer-shorten-reason_of-reason-requires-goal,
+    analyze-impl-Analyzer-shorten-remove-preserved-2-goal, analyze-impl-Analyzer-shrink_block-gone-init-goal,
+    analyze-impl-Analyzer-try_derive-invariant_of-self-2-goal,
+    analyze-impl-Analyzer-try_derive-invariant_of-self-goal,
+    analyze-impl-Analyzer-try_derive-invariant_of-self-in_err-clause-goal,
+    analyze-impl-Analyzer-try_derive-see-in-Some-requires-clause-unnamed-1-goal,
+    analyze-impl-Analyzer-try_derive-see-requires-clause-unnamed-1-goal,
+    analyze-impl-Analyzer-unmark-in_bounds-value-goal, analyze-impl-Analyzer-unmark-unmark-preserved-goal,
+    checked-put-returns-goal, highest_level-level_of-level-requires-goal, highest_level-loop-literal-preserved-goal,
+    impl-Engine-a-accept-enter-requires-clause-unnamed-1-goal,
+    impl-Engine-a-accept-enter-requires-clause-watched-goal, impl-Engine-a-accept-invariant_of-self-else-accept-goal,
+    impl-Engine-a-accept-invariant_of-self-goal, impl-Engine-a-decide-invariant_of-self-goal,
+    impl-Engine-a-finish-invariant_of-self-goal, impl-Engine-a-finish-loop-literal-init-goal,
+    impl-Engine-a-finish-loop-literal-preserved-goal, impl-Engine-a-finish-model-2-requires-clause-fixed-goal,
+    impl-Engine-a-finish-returns-clause-missed-goal, impl-Engine-a-is_refuted_by-highest_level-requires-goal,
+    impl-Engine-a-learn-attach-requires-clause-watched-goal, impl-Engine-a-learn-highest_level-level-requires-goal,
+    impl-Engine-a-learn-imply-requires-clause-free-goal, impl-Engine-a-learn-imply-requires-clause-implied-goal,
+    impl-Engine-a-learn-imply-requires-clause-unnamed-1-goal, impl-Engine-a-learn-invariant_of-self-2-goal,
+    impl-Engine-a-learn-invariant_of-self-goal, impl-Engine-a-learn-learn-requires-clause-above-goal,
+    impl-Engine-a-learn-learn-requires-clause-conflicts-goal,
+    impl-Engine-a-learn-learn-requires-clause-unnamed-1-goal,
+    impl-Engine-a-learn-returns-then-level-eq0-clause-refuted-goal, impl-Engine-a-new-invariant_of-result-goal,
+    impl-Engine-a-replace-enter-requires-clause-unnamed-1-goal,
+    impl-Engine-a-replace-enter-requires-clause-watched-goal, impl-Engine-a-replace-invariant_of-self-goal,
+    impl-Engine-a-replace-invariant_of-self-in_err-len-goal, impl-Engine-a-replace-invariant_of-self-in_err-new-goal,
+    impl-Engine-a-replace-invariant_of-self-in_err-old-goal,
+    impl-Engine-a-replace-invariant_of-self-then-len-le2-goal,
+    impl-Engine-a-replace-invariant_of-self-then-not-remove-goal, impl-Engine-a-set_note-invariant_of-self-goal,
+    impl-Engine-a-undo-invariant_of-self-goal, notes-spend_round-returns-clause-remains-goal,
+    notes-spend_round-returns-in_err-old-clause-remains-goal,
+    notes-spend_round-returns-then-glue-le2-clause-remains-goal,
+    notes-touch-returns-in_err-note_before-clause-remains-goal, propagate-enter-imply-requires-clause-free-goal,
+    propagate-enter-imply-requires-clause-implied-goal, propagate-enter-in_bounds-value-goal,
+    propagate-enter-returns-then-value-eq2-clause-right-goal, propagate-impl-Watches-add-returns-goal,
+    propagate-impl-Watches-attach-add-2-requires-goal, propagate-impl-Watches-attach-add-requires-goal,
+    propagate-impl-Watches-attach-returns-goal, propagate-impl-Watches-drop_watch-returns-goal,
+    propagate-impl-Watches-drop_watch-returns-then-clause-clause-goal, propagate-impl-Watches-reset-clear-init-goal,
+    propagate-impl-Watches-reset-clear-preserved-goal, propagate-impl-Watches-reset-grow-init-goal,
+    propagate-impl-Watches-reset-grow-preserved-goal, propagate-impl-Watches-reset-returns-goal,
+    propagate-imply-returns-clause-same-goal, propagate-imply-returns-goal, propagate-propagate-returns-goal,
+    propagate-propagate-visit-requires-clause-falsified-goal,
+    propagate-propagate-visit-requires-clause-unnamed-1-goal, propagate-visit-add-requires-goal,
+    propagate-visit-imply-requires-clause-implied-goal, propagate-visit-in_bounds-value-9-goal,
+    propagate-visit-in_bounds-value-goal, propagate-visit-prove-2-goal, propagate-visit-prove-goal,
+    propagate-visit-rest-preserved-goal, propagate-visit-returns-clause-watched-goal, propagate-visit-scan-init-goal,
+    propagate-visit-scan-preserved-2-goal, propagate-visit-scan-preserved-3-goal, propagate-visit-scan-preserved-goal,
+    trail-impl-Trail-assign-cast-origin-goal, trail-impl-Trail-assign-in_bounds-value-2-goal,
+    trail-impl-Trail-assign-invariant_of-self-goal, trail-impl-Trail-assign-returns-clause-fewer-goal,
+    trail-impl-Trail-below_last-index-requires-goal, trail-impl-Trail-decide-cast-origin-goal,
+    trail-impl-Trail-decide-in_bounds-value-2-goal, trail-impl-Trail-decide-invariant_of-self-goal,
+    trail-impl-Trail-decide-overflow_add-origin-goal, trail-impl-Trail-decide-returns-clause-fewer-goal,
+    trail-impl-Trail-eliminate-in_bounds-value-2-goal, trail-impl-Trail-eliminate-invariant_of-self-goal,
+    trail-impl-Trail-for_worker-invariant_of-result-goal, trail-impl-Trail-for_worker-loop-value-preserved-goal,
+    trail-impl-Trail-grow-invariant_of-self-goal, trail-impl-Trail-is_free-returns-clause-not-goal,
+    trail-impl-Trail-is_free-returns-goal, trail-impl-Trail-last_start-returns-goal,
+    trail-impl-Trail-level_of-returns-goal, trail-impl-Trail-model-model-preserved-goal,
+    trail-impl-Trail-model-returns-clause-agrees-goal, trail-impl-Trail-new-invariant_of-result-goal,
+    trail-impl-Trail-place_of-returns-goal, trail-impl-Trail-reason_of-returns-goal,
+    trail-impl-Trail-renew-fixed-preserved-goal, trail-impl-Trail-renew-gone-init-goal,
+    trail-impl-Trail-renew-gone-preserved-goal, trail-impl-Trail-renew-known-init-goal,
+    trail-impl-Trail-renew-known-preserved-goal, trail-impl-Trail-renew-returns-clause-unnamed-2-goal,
+    trail-impl-Trail-undo-in_bounds-value-2-goal, trail-impl-Trail-undo-in_bounds-value-3-goal,
+    trail-impl-Trail-undo-invariant_of-self-goal, trail-impl-Trail-undo-returns-goal,
+    trail-impl-Trail-undo-unassign-init-goal, trail-impl-Trail-undo-unassign-preserved-goal
+from Rattle.engine.crate.proofs.Analyze use
+    Lists, Resolving, assigned_small, below_has, clause_below, element_is, false_below, gone_one, gone_reason,
+    implied_below, last_start, lists_less, lists_more, lists_new, literal_at, remains_implied, remains_itself,
+    remains_literals, remains_marked, resolving_done, resolving_first, resolving_next, resolving_reason,
+    resolving_skip, resolving_small, resolving_starts, resolving_step, seeing_one, seeing_skip, start_within, teaches
+from Rattle.engine.crate.proofs.Facts use
+    assigned_new, at_is, decided_fits, false_negated, fixed_fits, ground_fits, implied_fits, negated_below,
+    remains_fits, remains_twice, undone_fits, values_same
+from Rattle.engine.crate.proofs.Steps use
+    Extends, Passed, among_rest, assigned_length, below_is, clause_fits, conflict_here, extends_fits, extends_learned,
+    extends_new, extends_same, extends_shorter, extends_twice, extends_watched, ground, ground_new, lesson_frees,
+    lesson_implies, none_left, passed_one, ready_still, refuted_ground, removed_watched, returned_fits, trail_fixes
+from Rattle.engine.crate.proofs.Trail use
+    AllFree, Reads, assigned_fewer, assigned_first, assigned_last, eliminated_is, empty_free, empty_is, fixed_more,
+    free_negated, free_push, free_set, free_zeros, grown_is, knows_all, last_early, levels_few, model_agrees,
+    popped_is, reads_more, starts_early, true_more, true_still, undone_is
+from Rattle.engine.crate.proofs.Watch use
+    Visiting, add_watched, assigned_trail, cut_good, false_within, first_good, forces_implies, get_one,
+    ground_refuted, in_take, list_good, literal_within, long_forces, long_good, none_good, none_watched, one_only,
+    pair_forces, push_empty, same_fits, same_remains, set_watched, visit_implied, visit_looked, visit_written,
+    write_good
+from Rattle.engine.specs use
+    AllGood, Assigned, Counts, Free, Grows, Implies, IsFalse, IsGood, IsTrail, Placed, Sees, Teaches, Watched,
+    nowhere, origin, value
+from Rattle.engine.types use analyze-Learned as Learned, propagate-Watch as WatchOf, trail-Trail as TrailValue
+from Rattle.kernel.specs use Contains, Listed, Remains, Resolves, SameLiterals, literals_at, mark, negated
+from RattleGenerated.Prelude use
+    List, Some, [], eqb, false, inl, inr, length, min, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌,
+    ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use
+    get_elem?, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-append, length-set, length-take, set,
+    set_of_length-le, take-length, take-take
+from std.List use append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- Trail
+
+pub checked-put-returns {𝓁} : checked-put-returns-goal {𝓁}
+checked-put-returns _ known = elim known.if-index-len.branch [
+  | inl way ↦ known.end-items ∙ way.items-is
+  | inr way ↦ known.end-items ∙ way.items-is ∙ sym (set_of_length-le known.args.items.old known.args.index known.args.value
+      (omega only (known.len.ensures.value, way.if-index-len.is)))
+]
+
+pub trail-impl-Trail-new-invariant_of-result {𝓁} : trail-impl-Trail-new-invariant_of-result-goal {𝓁}
+trail-impl-Trail-new-invariant_of-result known =
+    let trail : TrailValue = record {
+      values = known.zeroed.result; origins = known.vec!from_elem.result; literals = known.new.result;
+      starts = known.new-2.result; done = 0 } in
+    let count : known.wrapping_mul.result ≡ 2 * known.args.variables = grind_qf in
+    let it = empty_is trail (omega only (known.zeroed.ensures.len, known.vec!from_elem.ensures.len, count, known.count.is))
+      (omega only (known.zeroed.ensures.len, count, known.requires)) refl
+      known.new.ensures.value known.new-2.ensures.value
+      (subst AllFree (sym known.zeroed.ensures.elements) (free_zeros known.wrapping_mul.result)) in
+    record { sized = it.0; counted = it.1; placed = it.2; on_trail = it.3; levelled = it.4; starting = it.5 }
+
+pub trail-impl-Trail-for_worker-loop-value-preserved {𝓁} : trail-impl-Trail-for_worker-loop-value-preserved-goal {𝓁}
+trail-impl-Trail-for_worker-loop-value-preserved known =
+    let new = known.if-value-eq3.value in
+    let (all, count) = known.loop-value.invariant in
+    let next : known.loop-value.value-iterator ≡ known.in-Some.field-0.now ∷ known.borrow-next.new = grind_qf in
+    let good : (new ≢ 1) × (new ≢ 2) = elim known.if-value-eq3.branch [
+      | inl way ↦ (λ is. omega only (is, way.value-is), λ is. omega only (is, way.value-is))
+      | inr way ↦ (λ is. omega only (is, way.value-is), λ is. omega only (is, way.value-is))
+    ] in
+    (subst AllFree (sym known.push.ensures.value) (free_push known.loop-value.values new all good.0 good.1),
+      omega only (ap length next, ap length known.push.ensures.value, length-append known.loop-value.values [ new ], count))
+
+pub trail-impl-Trail-for_worker-invariant_of-result {𝓁} : trail-impl-Trail-for_worker-invariant_of-result-goal {𝓁}
+trail-impl-Trail-for_worker-invariant_of-result known =
+    let (sized, small, _) = known.ranges.self-invariant.sized in
+    let trail : TrailValue = record {
+      values = known.loop-value.values; origins = known.vec!from_elem-origins.result; literals = known.new.result;
+      starts = known.new-2.result; done = 0 } in
+    let (all, count) = known.loop-value.invariant in
+    let none : length known.loop-value.value-iterator ≡ 0 = grind_qf in
+    let it = empty_is trail
+      (omega only (count, none, sized, known.vec!from_elem-origins.ensures.len, known.vec!len.ensures.value))
+      (omega only (count, none, small)) refl known.new.ensures.value known.new-2.ensures.value all in
+    record { sized = it.0; counted = it.1; placed = it.2; on_trail = it.3; levelled = it.4; starting = it.5 }
+
+pub trail-impl-Trail-is_free-returns {𝓁} : trail-impl-Trail-is_free-returns-goal {𝓁}
+trail-impl-Trail-is_free-returns known free = elim known.after-if-index-len.branch [
+  | inl way ↦
+    let values = known.args.self.now.values in
+    let literal = known.args.literal in
+    let found : get_elem? values literal ≡ Some way.element-value.value =
+      grind_qf only (way.element-value.is, way.deref.ensures.value, known.index.is) in
+    let found_again : get_elem? values literal ≡ Some way.element-value-2.value =
+      grind_qf only (way.element-value-2.is, way.deref-then-deref-ne1.ensures.value, known.index.is) in
+    (at_bound values literal found,
+      λ is. way.if-deref-ne1.is (sym (at_is values literal 0 found) ∙ is),
+      λ is. way.if-deref-ne2.is (sym (at_is values literal 0 found_again) ∙ is))
+  | inr way ↦ absurd (grind_qf only (way.value-is, free))
+]
+
+pub trail-impl-Trail-is_free-returns-clause-not {𝓁} : trail-impl-Trail-is_free-returns-clause-not-goal {𝓁}
+trail-impl-Trail-is_free-returns-clause-not known not_free within =
+    let values = known.args.self.now.values in
+    let literal = known.args.literal in
+    elim known.after-if-index-len.branch [
+      | inl way ↦ absurd (grind_qf only (way.value-is, not_free))
+      | inr way ↦ elim way.not-then-index-len.branch [
+        | inl past ↦ absurd (omega only (past.if-index-len.is, known.len.ensures.value, known.index.is, within))
+        | inr (inl is_true) ↦
+          let found : get_elem? values literal ≡ Some is_true.element-value.value =
+            grind_qf only (is_true.element-value.is, is_true.deref.ensures.value, known.index.is) in
+          inl (at_is values literal 0 found ∙ is_true.if-deref-ne1.is)
+        | inr (inr is_false) ↦
+          let found : get_elem? values literal ≡ Some is_false.element-value-2.value =
+            grind_qf only (is_false.element-value-2.is, is_false.deref-then-deref-ne1.ensures.value, known.index.is) in
+          inr (at_is values literal 0 found ∙ is_false.if-deref-ne2.is)
+      ]
+    ]
+
+pub trail-impl-Trail-level_of-returns {𝓁} : trail-impl-Trail-level_of-returns-goal {𝓁}
+trail-impl-Trail-level_of-returns known =
+    let found : get_elem? known.args.self.now.origins (known.args.literal / 2) ≡ Some known.element-value.value =
+      grind_qf only (known.element-value.is, known.deref.ensures.value, known.variable_of.ensures.value) in
+    ap (λ it. it.level) (sym (at_is known.args.self.now.origins (known.args.literal / 2) nowhere found))
+
+pub trail-impl-Trail-reason_of-returns {𝓁} : trail-impl-Trail-reason_of-returns-goal {𝓁}
+trail-impl-Trail-reason_of-returns known =
+    let found : get_elem? known.args.self.now.origins (known.args.literal / 2) ≡ Some known.element-value.value =
+      grind_qf only (known.element-value.is, known.deref.ensures.value, known.variable_of.ensures.value) in
+    ap (λ it. it.reason) (sym (at_is known.args.self.now.origins (known.args.literal / 2) nowhere found))
+
+pub trail-impl-Trail-place_of-returns {𝓁} : trail-impl-Trail-place_of-returns-goal {𝓁}
+trail-impl-Trail-place_of-returns known =
+    let found : get_elem? known.args.self.now.origins (known.args.literal / 2) ≡ Some known.element-value.value =
+      grind_qf only (known.element-value.is, known.deref.ensures.value, known.variable_of.ensures.value) in
+    ap (λ it. it.place) (sym (at_is known.args.self.now.origins (known.args.literal / 2) nowhere found))
+
+pub trail-impl-Trail-last_start-returns {𝓁} : trail-impl-Trail-last_start-returns-goal {𝓁}
+trail-impl-Trail-last_start-returns known =
+    let starts = known.args.self.now.starts in
+    elim known.match-last.branch [
+      | inl way ↦
+        let found : get_elem? starts (length starts - 1) ≡ Some known.match-last.value = grind_qf in
+        sym (at_is starts (length starts - 1) 0 found)
+      | inr way ↦
+        let none : length starts ≡ 0 = grind_qf in
+        way.value-is ∙ sym (get_or-eq_default starts 0 (let past : length starts ≤ length starts - 1 = omega only none in past))
+    ]
+
+pub trail-impl-Trail-assign-cast-origin {𝓁} : trail-impl-Trail-assign-cast-origin-goal {𝓁}
+trail-impl-Trail-assign-cast-origin known =
+    let it = known.ranges.self-invariant in
+    let few = levels_few known.args.self.old (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting) in
+    omega only (few, known.len.ensures.value)
+
+pub trail-impl-Trail-assign-in_bounds-value-2 {𝓁} : trail-impl-Trail-assign-in_bounds-value-2-goal {𝓁}
+trail-impl-Trail-assign-in_bounds-value-2 known =
+    let before = known.args.self.old in
+    let sized = known.ranges.self-invariant.sized.0 in
+    let below = negated_below (length before.origins) known.args.literal (omega only (known.requires.0, sized)) in
+    let size : length known.deref_mut-2.result.old ≡ length before.values = grind_qf only (known.deref_mut.ensures.before,
+      known.deref_mut.ensures.after, known.deref_mut-2.ensures.before, known.deref_mut.range-last_length) in
+    omega only (below, sized, size, known.negated.ensures.value)
+
+pub trail-impl-Trail-assign-invariant_of-self {𝓁} : trail-impl-Trail-assign-invariant_of-self-goal {𝓁}
+trail-impl-Trail-assign-invariant_of-self known =
+    let it = known.ranges.self-invariant in
+    let before = known.args.self.old in
+    let after : TrailValue = record {
+      values = known.borrow-deref_mut-2.new; origins = known.borrow-deref_mut-3.new; literals = known.borrow-push.new;
+      starts = before.starts; done = before.done } in
+    let assigned : Assigned before known.args.literal known.args.reason (length before.starts) after = (
+      grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
+        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value),
+      grind_qf only (known.deref_mut-3.ensures.before, known.deref_mut-3.ensures.after, known.end-value-3,
+        known.len.ensures.value, known.len-2.ensures.value, known.variable_of.ensures.value),
+      known.push.ensures.value, refl) in
+    let is = assigned_last before after known.args.literal known.args.reason
+      (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting) known.requires assigned refl in
+    record { sized = is.0; counted = is.1; placed = is.2; on_trail = is.3; levelled = is.4; starting = is.5 }
+
+pub trail-impl-Trail-assign-returns-clause-fewer {𝓁} : trail-impl-Trail-assign-returns-clause-fewer-goal {𝓁}
+trail-impl-Trail-assign-returns-clause-fewer known =
+    let it = known.ranges.self-invariant in
+    let before = known.args.self.old in
+    let after = known.args.self.new in
+    let values : after.values ≡ set (set before.values known.args.literal 1) (negated known.args.literal) 2 =
+      grind_qf only (known.end-self, known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
+        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value) in
+    assigned_fewer before after known.args.literal (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
+      known.requires values
+
+pub trail-impl-Trail-decide-cast-origin {𝓁} : trail-impl-Trail-decide-cast-origin-goal {𝓁}
+trail-impl-Trail-decide-cast-origin known =
+    let it = known.ranges.self-invariant in
+    let few = levels_few known.args.self.old (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting) in
+    omega only (few, known.len.ensures.value)
+
+pub trail-impl-Trail-decide-overflow_add-origin {𝓁} : trail-impl-Trail-decide-overflow_add-origin-goal {𝓁}
+trail-impl-Trail-decide-overflow_add-origin known =
+    let it = known.ranges.self-invariant in
+    let few = levels_few known.args.self.old (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting) in
+    omega only (few, known.len.ensures.value)
+
+pub trail-impl-Trail-decide-in_bounds-value-2 {𝓁} : trail-impl-Trail-decide-in_bounds-value-2-goal {𝓁}
+trail-impl-Trail-decide-in_bounds-value-2 known =
+    let before = known.args.self.old in
+    let sized = known.ranges.self-invariant.sized.0 in
+    let below = negated_below (length before.origins) known.args.literal (omega only (known.requires.0, sized)) in
+    let size : length known.deref_mut-2.result.old ≡ length before.values = grind_qf only (known.deref_mut.ensures.before,
+      known.deref_mut.ensures.after, known.deref_mut-2.ensures.before, known.deref_mut.range-last_length) in
+    omega only (below, sized, size, known.negated.ensures.value)
+
+pub trail-impl-Trail-decide-invariant_of-self {𝓁} : trail-impl-Trail-decide-invariant_of-self-goal {𝓁}
+trail-impl-Trail-decide-invariant_of-self known =
+    let it = known.ranges.self-invariant in
+    let before = known.args.self.old in
+    let after : TrailValue = record {
+      values = known.borrow-deref_mut-2.new; origins = known.borrow-deref_mut-3.new; literals = known.borrow-push-2.new;
+      starts = known.borrow-push.new; done = before.done } in
+    let assigned : Assigned before known.args.literal 4294967295 (length before.starts + 1) after = (
+      grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
+        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value),
+      grind_qf only (known.deref_mut-3.ensures.before, known.deref_mut-3.ensures.after, known.end-value-3,
+        known.len.ensures.value, known.len-place.ensures.value, known.variable_of.ensures.value),
+      known.push-2.ensures.value, refl) in
+    let starts : after.starts ≡ before.starts ++ [ length before.literals ] =
+      grind_qf only (known.push.ensures.value, known.len-place.ensures.value) in
+    let is = assigned_first before after known.args.literal 4294967295
+      (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting) known.requires assigned starts in
+    record { sized = is.0; counted = is.1; placed = is.2; on_trail = is.3; levelled = is.4; starting = is.5 }
+
+pub trail-impl-Trail-decide-returns-clause-fewer {𝓁} : trail-impl-Trail-decide-returns-clause-fewer-goal {𝓁}
+trail-impl-Trail-decide-returns-clause-fewer known =
+    let it = known.ranges.self-invariant in
+    let before = known.args.self.old in
+    let after = known.args.self.new in
+    let values : after.values ≡ set (set before.values known.args.literal 1) (negated known.args.literal) 2 =
+      grind_qf only (known.end-self, known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
+        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value) in
+    assigned_fewer before after known.args.literal (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
+      known.requires values
+
+pub trail-impl-Trail-below_last-index-requires {𝓁} : trail-impl-Trail-below_last-index-requires-goal {𝓁}
+trail-impl-Trail-below_last-index-requires known =
+    let it = known.ranges.self-invariant in
+    let trail = known.args.self.now in
+    let early = last_early trail (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting) in
+    elim known.if-len-eq0.branch [
+      | inl way ↦ grind_qf only (way.value-is, way.len-then-len-eq0.ensures.value, known.deref.ensures.value)
+      | inr way ↦ grind_qf only (way.value-is, way.last_start.ensures.value, known.deref.ensures.value, early)
+    ]
+
+pub trail-impl-Trail-grow-invariant_of-self {𝓁} : trail-impl-Trail-grow-invariant_of-self-goal {𝓁}
+trail-impl-Trail-grow-invariant_of-self known =
+    let it = known.ranges.self-invariant in
+    let before = known.args.self.old in
+    elim known.if-len-lt2147483648.branch [
+      | inl way ↦
+        let after : TrailValue = record {
+          values = known.if-len-lt2147483648.self-values; origins = known.if-len-lt2147483648.self-origins;
+          literals = before.literals; starts = before.starts; done = before.done } in
+        let is = grown_is before after (record { level = 0; reason = 4294967295; place = 0 })
+          (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
+          (omega only (way.if-len-lt2147483648.is, known.len.ensures.value))
+          (way.self-values-is ∙ way.push-then-len-lt2147483648.ensures.value
+            ∙ ap (λ one. one ++ [ 0 ]) way.push.ensures.value ∙ append_assoc before.values [ 0 ] [ 0 ])
+          (way.self-origins-is ∙ way.push-then-len-lt2147483648-2.ensures.value) refl refl refl in
+        record { sized = is.0; counted = is.1; placed = is.2; on_trail = is.3; levelled = is.4; starting = is.5 }
+      | inr way ↦ rw (way.self-values-is, way.self-origins-is) it
+    ]
+
+pub trail-impl-Trail-eliminate-in_bounds-value-2 {𝓁} : trail-impl-Trail-eliminate-in_bounds-value-2-goal {𝓁}
+trail-impl-Trail-eliminate-in_bounds-value-2 known =
+    let it = known.ranges.self-invariant in
+    let before = known.args.self.old in
+    let free = free_negated before known.wrapping_mul-positive.result
+      (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
+      (known.is_free.ensures.value known.if-is_free.is) in
+    let size : length known.deref_mut-then-is_free.result.old ≡ length before.values = grind_qf only (
+      known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.deref_mut-then-is_free.ensures.before,
+      known.deref_mut.range-last_length) in
+    omega only (free.0, size, known.negated.ensures.value)
+
+pub trail-impl-Trail-eliminate-invariant_of-self {𝓁} : trail-impl-Trail-eliminate-invariant_of-self-goal {𝓁}
+trail-impl-Trail-eliminate-invariant_of-self known =
+    let it = known.ranges.self-invariant in
+    let before = known.args.self.old in
+    let literal = known.wrapping_mul-positive.result in
+    elim known.if-is_free.branch [
+      | inl way ↦
+        let after : TrailValue = record {
+          values = known.if-is_free.self-values; origins = before.origins; literals = before.literals;
+          starts = before.starts; done = before.done } in
+        let values : after.values ≡ set (set before.values literal 3) (negated literal) 3 =
+          grind_qf only (way.self-values-is, way.deref_mut.ensures.before, way.deref_mut.ensures.after, way.end-value,
+            way.deref_mut-then-is_free.ensures.before, way.deref_mut-then-is_free.ensures.after, way.end-value-2,
+            way.negated.ensures.value) in
+        let is = eliminated_is before after literal (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
+          (known.is_free.ensures.value way.if-is_free.is) values refl refl refl refl in
+        record { sized = is.0; counted = is.1; placed = is.2; on_trail = is.3; levelled = is.4; starting = is.5 }
+      | inr way ↦ rw way.self-values-is it
+    ]
+
+pub trail-impl-Trail-undo-unassign-init {𝓁} : trail-impl-Trail-undo-unassign-init-goal {𝓁}
+trail-impl-Trail-undo-unassign-init known =
+    let it = known.ranges.self-invariant in
+    let before = known.args.self.old in
+    let start : known.element-value.value ≡ get_or before.starts known.args.level 0 =
+      sym (at_is before.starts known.args.level 0
+        (grind_qf only (known.deref-start.ensures.value, known.element-value.is))) in
+    ((it.sized.0, it.counted, it.placed, it.on_trail),
+      omega only (start, starts_early before known.args.level
+        (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
+        (omega only (known.if-level-len.is, known.len.ensures.value))),
+      sym (take-length before.literals))
+
+pub trail-impl-Trail-undo-in_bounds-value-2 {𝓁} : trail-impl-Trail-undo-in_bounds-value-2-goal {𝓁}
+unfolding Placed
+trail-impl-Trail-undo-in_bounds-value-2 known =
+    let last = length known.unassign.self-literals - 1 in
+    let found : get_elem? known.unassign.self-literals last ≡ Some known.in-Some.field-0 =
+      grind_qf only (known.pop-literal.ensures.last, known.in-Some.is) in
+    let within = (known.unassign.invariant.0.2 last known.in-Some.field-0 found).0 in
+    grind_qf only (within, known.deref_mut.ensures.before)
+
+pub trail-impl-Trail-undo-in_bounds-value-3 {𝓁} : trail-impl-Trail-undo-in_bounds-value-3-goal {𝓁}
+unfolding Placed
+trail-impl-Trail-undo-in_bounds-value-3 known =
+    let sized = known.unassign.invariant.0.0 in
+    let literal = known.in-Some.field-0 in
+    let last = length known.unassign.self-literals - 1 in
+    let found : get_elem? known.unassign.self-literals last ≡ Some literal =
+      grind_qf only (known.pop-literal.ensures.last, known.in-Some.is) in
+    let within = (known.unassign.invariant.0.2 last literal found).0 in
+    let below = negated_below (length known.args.self.old.origins) literal (omega only (within, sized)) in
+    let size : length known.deref_mut-2.result.old ≡ length known.unassign.self-values = grind_qf only (
+      known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.deref_mut-2.ensures.before,
+      known.deref_mut.range-last_length) in
+    omega only (below, sized, size, known.negated.ensures.value)
+
+pub trail-impl-Trail-undo-unassign-preserved {𝓁} : trail-impl-Trail-undo-unassign-preserved-goal {𝓁}
+trail-impl-Trail-undo-unassign-preserved known =
+    let origin_before = known.args.self.old in
+    let literals = known.unassign.self-literals in
+    let rest = known.borrow-pop.new in
+    let literal = known.in-Some.field-0 in
+    let before : TrailValue = record {
+      values = known.unassign.self-values; origins = origin_before.origins; literals = literals;
+      starts = origin_before.starts; done = origin_before.done } in
+    let after : TrailValue = record {
+      values = known.borrow-deref_mut-2.new; origins = origin_before.origins; literals = rest;
+      starts = origin_before.starts; done = origin_before.done } in
+    let (is_short, early, part) = known.unassign.invariant in
+    let last = length literals - 1 in
+    let some : 0 < length literals = omega only (known.unassign-test.is, known.len-2.ensures.value) in
+    let found : get_elem? literals last ≡ Some literal = grind_qf only (known.pop-literal.ensures.last, known.in-Some.is) in
+    let popped : literals ≡ rest ++ [ literal ] =
+      with_last literals last (omega only) found ∙ ap (λ it. it ++ [ literal ]) (sym known.pop-literal.ensures.rest) in
+    let values : after.values ≡ set (set before.values literal 0) (negated literal) 0 =
+      grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value,
+        known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after, known.end-value-2, known.negated.ensures.value) in
+    let size : length rest ≡ last = omega only (ap length popped, length-append rest [ literal ], some) in
+    (popped_is before after literal is_short popped refl values,
+      omega only (size, known.unassign-test.is, known.len-2.ensures.value),
+      known.pop-literal.ensures.rest ∙ ap (take last) part ∙ take-take last (length literals) origin_before.literals
+      ∙ ap (λ it. take it origin_before.literals) (omega only (size, some)))
+
+pub trail-impl-Trail-undo-invariant_of-self {𝓁} : trail-impl-Trail-undo-invariant_of-self-goal {𝓁}
+trail-impl-Trail-undo-invariant_of-self known =
+    let it = known.ranges.self-invariant in
+    let before = known.args.self.old in
+    let level = known.args.level in
+    let start = known.element-value.value in
+    let after : TrailValue = record {
+      values = known.unassign.self-values; origins = before.origins; literals = known.after-unassign.self-literals;
+      starts = known.borrow-truncate.new; done = start } in
+    let start_is : start ≡ get_or before.starts level 0 =
+      sym (at_is before.starts level 0 (grind_qf only (known.deref-start.ensures.value, known.element-value.is))) in
+    let (is_short, early, part) = known.unassign.invariant in
+    let (same, short) : (after.literals ≡ known.unassign.self-literals)
+        × (length known.unassign.self-literals ≤ start) =
+      elim known.after-unassign.branch [
+        | inl way ↦ absurd (omega only (way.pop-literal.ensures.some way.in-None.is, way.unassign-test.is,
+            known.len-2.ensures.value))
+        | inr way ↦ (way.self-literals-is, omega only (way.unassign-test.is, known.len-2.ensures.value))
+      ] in
+    let count : length known.unassign.self-literals ≡ get_or before.starts level 0 = omega only (start_is, early, short) in
+    let is = undone_is before after level (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
+      (omega only (known.if-level-len.is, known.len.ensures.value)) (rw same is_short) refl
+      (same ∙ part ∙ ap (λ it. take it before.literals) count) known.truncate.ensures.keeps start_is in
+    record { sized = is.0; counted = is.1; placed = is.2; on_trail = is.3; levelled = is.4; starting = is.5 }
+
+pub trail-impl-Trail-undo-returns {𝓁} : trail-impl-Trail-undo-returns-goal {𝓁}
+trail-impl-Trail-undo-returns known =
+    let before = known.args.self.old in
+    let level = known.args.level in
+    let start_is : known.element-value.value ≡ get_or before.starts level 0 =
+      sym (at_is before.starts level 0 (grind_qf only (known.deref-start.ensures.value, known.element-value.is))) in
+    let (is_short, early, part) = known.unassign.invariant in
+    let (same, short) : (known.after-unassign.self-literals ≡ known.unassign.self-literals)
+        × (length known.unassign.self-literals ≤ known.element-value.value) =
+      elim known.after-unassign.branch [
+        | inl way ↦ absurd (omega only (way.pop-literal.ensures.some way.in-None.is, way.unassign-test.is,
+            known.len-2.ensures.value))
+        | inr way ↦ (way.self-literals-is, omega only (way.unassign-test.is, known.len-2.ensures.value))
+      ] in
+    let count : length known.unassign.self-literals ≡ get_or before.starts level 0 = omega only (start_is, early, short) in
+    rw known.end-self
+      (refl, omega only (is_short.0, known.ranges.self-invariant.sized.0),
+        λ past. absurd (omega only (past, known.if-level-len.is, known.len.ensures.value)),
+        λ _. (same ∙ part ∙ ap (λ it. take it before.literals) count, known.truncate.ensures.keeps))
+
+pub trail-impl-Trail-renew-gone-init {𝓁} : trail-impl-Trail-renew-gone-init-goal {𝓁}
+trail-impl-Trail-renew-gone-init known =
+    let it = known.new-trail.range-invariant in
+    (empty_free known.new-trail.result (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
+        known.new-trail.ensures.value.1,
+      omega only (known.new-trail.ensures.value.0, known.literals-literals.ensures.value, known.facts.ensures.value.5),
+      it.sized.2)
+
+pub trail-impl-Trail-renew-gone-preserved {𝓁} : trail-impl-Trail-renew-gone-preserved-goal {𝓁}
+trail-impl-Trail-renew-gone-preserved known =
+    let values = known.gone.trail-values in
+    let (all, size, done) = known.gone.invariant in
+    elim known.if-deref-eq3.branch [
+      | inl way ↦
+        let is : known.if-deref-eq3.trail-values ≡ set values known.gone.i 3 = grind_qf only (way.trail-values-is,
+          way.deref_mut.ensures.before, way.deref_mut.ensures.after, way.end-value) in
+        rw is (free_set values known.gone.i 3 all (λ never. omega only never) (λ never. omega only never),
+          length-set values known.gone.i 3 ∙ size, done)
+      | inr way ↦ rw way.trail-values-is (all, size, done)
+    ]
+
+pub trail-impl-Trail-renew-known-init {𝓁} : trail-impl-Trail-renew-known-init-goal {𝓁}
+trail-impl-Trail-renew-known-init known =
+    let new = known.new-trail.result in
+    let sized = known.new-trail.range-invariant.sized in
+    let (all, size, done) = known.gone.invariant in
+    let (_, literals, starts) = known.new-trail.ensures.value in
+    let size_new : length new.values ≡ length known.args.kernel.now.is_fixed =
+      omega only (known.new-trail.ensures.value.0, known.literals-literals.ensures.value, known.facts.ensures.value.5) in
+    let trail : TrailValue = record {
+      values = known.gone.trail-values; origins = new.origins; literals = new.literals; starts = new.starts;
+      done = new.done } in
+    (empty_is trail (omega only (size, size_new, sized.0)) (omega only (size, size_new, sized.1))
+        (omega only (done, ap length literals)) literals starts all,
+      size, starts, λ literal is. absurd ((all literal).0 is))
+
+pub trail-impl-Trail-renew-known-preserved {𝓁} : trail-impl-Trail-renew-known-preserved-goal {𝓁}
+trail-impl-Trail-renew-known-preserved known =
+    let is_fixed = known.args.kernel.now.is_fixed in
+    let literal = known.in-Some.field-0.now in
+    let before = known.known.trail in
+    let (is_trail, size, starts, all) = known.known.invariant in
+    elim known.after-if-is_fixed.branch [
+      | inl way ↦
+        let after = way.borrow-assign.new in
+        let it = way.ranges-returned-trail.trail-invariant in
+        let free = way.is_free.ensures.value way.if-is_free.is in
+        let assigned = way.assign.ensures.value in
+        rw way.trail-is
+          ((it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting),
+            values_same before after literal 4294967295 (length before.starts) assigned ∙ size,
+            way.assign.ensures.same ∙ starts,
+            fixed_more is_fixed before after literal 4294967295 is_trail free assigned
+              (sym known.is_fixed.ensures.value ∙ way.if-is_fixed.is) all)
+      | inr way ↦ rw way.trail-is (is_trail, size, starts, all)
+    ]
+
+pub trail-impl-Trail-renew-fixed-preserved {𝓁} : trail-impl-Trail-renew-fixed-preserved-goal {𝓁}
+trail-impl-Trail-renew-fixed-preserved known =
+    let is_fixed = known.args.kernel.now.is_fixed in
+    let literal = known.fixed.literal in
+    let before = known.fixed.trail in
+    let (is_trail, size, starts, all, all_true) = known.fixed.invariant in
+    let next : (literal + 1) % (2 ^ 32) ≡ literal + 1 =
+      omega only (known.fixed-test.is, known.ranges-fixed.fixed-end) in
+    let within : literal < length before.values =
+      omega only (known.fixed-test.is, size, known.literals-literals.ensures.value) in
+    rw next elim known.after-if-is_fixed-2.branch [
+      | inl way ↦
+        let after = way.borrow-assign-then-is_free.new in
+        let it = way.ranges-returned-trail.trail-invariant in
+        let free = way.is_free-then-is_fixed.ensures.value way.if-is_free-then-is_fixed.is in
+        let assigned = way.assign-then-is_free.ensures.value in
+        let level = length before.starts in
+        rw way.trail-is
+          ((it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting),
+            values_same before after literal 4294967295 level assigned ∙ size,
+            way.assign-then-is_free.ensures.same ∙ starts,
+            fixed_more is_fixed before after literal 4294967295 is_trail free assigned
+              (sym known.is_fixed-2.ensures.value ∙ way.if-is_fixed-2.is) all,
+            true_more is_fixed after.values literal
+              (λ _. (assigned_new before after literal 4294967295 level is_trail free assigned).0)
+              (true_still is_fixed before after literal 4294967295 literal is_trail free assigned all_true))
+      | inr way ↦ rw way.trail-is (is_trail, size, starts, all, true_more is_fixed before.values literal
+          (λ fixed. elim way.not-then-is_fixed-2.branch [
+            | inl never ↦ absurd (grind_qf only (never.if-is_fixed-2.is, known.is_fixed-2.ensures.value, fixed))
+            | inr taken ↦ elim (taken.is_free-then-is_fixed.ensures.not taken.if-is_free-then-is_fixed.is within) [
+              | inl is ↦ is
+              | inr is ↦
+                let other = all (negated literal) (false_negated before literal is_trail is) in
+                absurd (grind_qf only (known.clashes.ensures.complete fixed other, known.if-clashes.is))
+            ]
+          ]) all_true)
+    ]
+
+pub trail-impl-Trail-renew-returns-clause-unnamed-2 {𝓁} : trail-impl-Trail-renew-returns-clause-unnamed-2-goal {𝓁}
+trail-impl-Trail-renew-returns-clause-unnamed-2 known it is =
+    let trail = known.fixed.trail in
+    let (is_trail, size, starts, all, all_true) = known.fixed.invariant in
+    let same : trail ≡ it = grind_qf only is in
+    rw (sym same)
+      (size, starts, knows_all known.args.kernel.now.is_fixed trail known.fixed.literal is_trail starts
+        (omega only (known.fixed-test.is, known.literals-literals.ensures.value)) all all_true)
+
+pub trail-impl-Trail-model-model-preserved {𝓁} : trail-impl-Trail-model-model-preserved-goal {𝓁}
+trail-impl-Trail-model-model-preserved known =
+    let values = known.args.self.now.values in
+    let model = known.model.model in
+    let (at, within, reads) = known.model.invariant in
+    let sized = known.ranges.self-invariant.sized.0 in
+    let found : get_elem? values (2 * length model) ≡ Some known.element-value.value =
+      grind_qf only (known.element-value.is, known.deref.ensures.value, at) in
+    let new = eqb known.element-value.value 1 in
+    (omega only (known.i.is, at, ap length known.push.ensures.value, length-append model [ new ]),
+      omega only (known.i.is, at, sized, known.model-test.is, known.len.ensures.value),
+      subst (Reads values) (sym known.push.ensures.value)
+        (reads_more values model new reads (ap (λ it. eqb it 1) (sym (at_is values (2 * length model) 0 found)))))
+
+pub trail-impl-Trail-model-returns-clause-agrees {𝓁} : trail-impl-Trail-model-returns-clause-agrees-goal {𝓁}
+trail-impl-Trail-model-returns-clause-agrees known literal is =
+    let it = known.ranges.self-invariant in
+    let (at, within, reads) = known.model.invariant in
+    model_agrees known.args.self.now known.model.model literal
+      (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
+      (omega only (at, within, known.model-test.is, known.len.ensures.value)) reads is
+
+-- ---- Watch
+
+-- What the compiler knows of a trail.
+is_trail {𝓁} : {trail : TrailValue} → trail-Trail-invariant-as-written {𝓁} trail → IsTrail trail
+is_trail it = (it.sized, it.counted, it.placed, it.on_trail, it.levelled, it.starting)
+
+pub propagate-impl-Watches-add-returns {𝓁} : propagate-impl-Watches-add-returns-goal {𝓁}
+propagate-impl-Watches-add-returns known =
+    let is = get_one known.deref_mut.result.old known.args.literal [] known.element-value.is in
+    grind_qf
+
+pub propagate-impl-Watches-reset-clear-init {𝓁} : propagate-impl-Watches-reset-clear-init-goal {𝓁}
+propagate-impl-Watches-reset-clear-init known =
+    let is = known.truncate.ensures.keeps in
+    let size = ap length is ∙ length-take known.args.literals known.args.self.old.lists in
+    (omega only (size, min_low known.args.literals (length known.args.self.old.lists)), omega only, λ at below.
+      absurd (omega only below))
+  where
+    min_low : (one other : ℕ) → min one other ≤ one
+    min_low one other = grind only
+
+pub propagate-impl-Watches-reset-clear-preserved {𝓁} : propagate-impl-Watches-reset-clear-preserved-goal {𝓁}
+propagate-impl-Watches-reset-clear-preserved known =
+    let lists = known.clear.self-lists in
+    let i = known.clear.i in
+    let after = known.borrow-deref_mut.new in
+    let (few, _, empty) = known.clear.invariant in
+    let below : i < length lists = grind_qf only (known.clear-test.is, known.len.ensures.value) in
+    let is : after ≡ set lists i [] = grind_qf in
+    let size = length-set lists i [] in
+    rw is (omega only (few, size), omega only (below, size, known.i.is), λ at before.
+      elim (before_or i at (omega only (before, known.i.is))) [
+        | inl same ↦ rw (← same) (get_or-set_same lists i [] [] below)
+        | inr earlier ↦
+          get_or-set-ne lists i at [] [] (λ same. omega only (same, earlier)) ∙ empty at earlier
+      ])
+  where
+    before_or : (i at : ℕ) → at < i + 1 → (i ≡ at) ⊎ (at < i)
+    before_or i at before = omega
+
+pub propagate-impl-Watches-reset-grow-init {𝓁} : propagate-impl-Watches-reset-grow-init-goal {𝓁}
+propagate-impl-Watches-reset-grow-init known =
+    let lists = known.clear.self-lists in
+    let (few, _, empty) = known.clear.invariant in
+    let ended : length lists ≤ known.clear.i = grind_qf only (known.clear-test.is, known.len.ensures.value) in
+    (few, λ at. elim (inside at (length lists)) [
+      | inl below ↦ empty at (omega only (below, ended))
+      | inr past ↦ get_or-eq_default lists [] past
+    ])
+  where
+    inside : (at count : ℕ) → (at < count) ⊎ (count ≤ at)
+    inside at count = omega
+
+pub propagate-impl-Watches-reset-grow-preserved {𝓁} : propagate-impl-Watches-reset-grow-preserved-goal {𝓁}
+propagate-impl-Watches-reset-grow-preserved known =
+    let lists = known.grow.self-lists in
+    let (_, empty) = known.grow.invariant in
+    let below : length lists < known.args.literals = grind_qf only (known.grow-test.is, known.len-2.ensures.value) in
+    let is : known.borrow-push.new ≡ lists ++ [ [] ] = grind_qf in
+    rw is (omega only (below, length-append lists [ [] ]), push_empty lists empty)
+
+pub propagate-impl-Watches-reset-returns {𝓁} : propagate-impl-Watches-reset-returns-goal {𝓁}
+propagate-impl-Watches-reset-returns known memory =
+    let lists = known.grow.self-lists in
+    let (few, empty) = known.grow.invariant in
+    let size : length lists ≡ known.args.literals = grind_qf only (few, known.grow-test.is, known.len-2.ensures.value) in
+    rw (known.end-self, ← size) (none_watched memory lists empty)
+
+pub propagate-impl-Watches-drop_watch-returns-then-clause-clause {𝓁} :
+    propagate-impl-Watches-drop_watch-returns-then-clause-clause-goal {𝓁}
+propagate-impl-Watches-drop_watch-returns-then-clause-clause known memory count watched =
+    let lists = known.args.self.old.lists in
+    let literal = known.args.literal in
+    let list = known.element-value.value in
+    let left = known.borrow-list.new in
+    let at : get_elem? lists literal ≡ Some list = grind_qf in
+    let is : known.args.self.new.lists ≡ set lists literal left = grind_qf in
+    let good : AllGood memory count literal left =
+      rw known.remove.ensures.rest
+        (cut_good memory count literal known.find.i list (list_good memory count literal lists watched at)) in
+    rw is (set_watched memory count literal lists left watched good)
+
+pub propagate-impl-Watches-drop_watch-returns {𝓁} : propagate-impl-Watches-drop_watch-returns-goal {𝓁}
+propagate-impl-Watches-drop_watch-returns known memory count watched =
+    let lists = known.args.self.old.lists in
+    let literal = known.args.literal in
+    let list = known.element-value.value in
+    let at : get_elem? lists literal ≡ Some list = grind_qf in
+    let is : known.args.self.new.lists ≡ set lists literal list = grind_qf in
+    rw is (set_watched memory count literal lists list watched (list_good memory count literal lists watched at))
+
+pub propagate-impl-Watches-attach-add-requires {𝓁} : propagate-impl-Watches-attach-add-requires-goal {𝓁}
+unfolding Watched
+propagate-impl-Watches-attach-add-requires known =
+    let kernel = known.args.kernel.now in
+    let one = known.element-literals.value in
+    let has : Contains one (literals_at kernel.memory known.args.place) = (0, grind_qf) in
+    let within = literal_within kernel known.args.place one known.facts.ensures.value known.requires.unnamed-1 has in
+    omega only (within, known.requires.watched.0)
+
+pub propagate-impl-Watches-attach-add-2-requires {𝓁} : propagate-impl-Watches-attach-add-2-requires-goal {𝓁}
+unfolding Watched
+propagate-impl-Watches-attach-add-2-requires known =
+    let kernel = known.args.kernel.now in
+    let lists = known.args.self.old.lists in
+    let other = known.element-literals-2.value in
+    let has : Contains other (literals_at kernel.memory known.args.place) = (1, grind_qf) in
+    let within = literal_within kernel known.args.place other known.facts.ensures.value known.requires.unnamed-1 has in
+    let size = length-set lists known.element-literals.value (get_or lists known.element-literals.value []
+      ++ [ record { blocker = other; clause = known.if-len-eq2.clause } ]) in
+    omega only (within, known.requires.watched.0, size, ap length known.add.ensures.value)
+
+pub propagate-impl-Watches-attach-returns {𝓁} : propagate-impl-Watches-attach-returns-goal {𝓁}
+propagate-impl-Watches-attach-returns known =
+    let kernel = known.args.kernel.now in
+    let count = length kernel.is_fixed in
+    let at = known.args.place in
+    let clause = known.if-len-eq2.clause in
+    let one = known.element-literals.value in
+    let other = known.element-literals-2.value in
+    let kind : ((length (literals_at kernel.memory at) ≡ 2) × (clause ≡ at + mark)) ⊎ (clause ≡ at) =
+      elim known.if-len-eq2.branch [ inl way ↦ inl (grind_qf, grind_qf) | inr way ↦ inr grind_qf ] in
+    let (first, second) = first_good kernel at one other clause known.facts.ensures.value known.requires.unnamed-1
+      grind_qf grind_qf kind in
+    rw known.add-2.ensures.value (add_watched kernel.memory count other known.borrow-add.new.lists
+      (record { blocker = one; clause = clause })
+      (rw known.add.ensures.value (add_watched kernel.memory count one known.args.self.old.lists
+        (record { blocker = other; clause = clause }) known.requires.watched first)) second)
+
+pub propagate-imply-returns {𝓁} : propagate-imply-returns-goal {𝓁}
+propagate-imply-returns known =
+    let kernel = known.args.kernel.old in
+    let kernel_after = known.args.kernel.new in
+    let before = known.args.trail.old in
+    let after = known.args.trail.new in
+    let literal = known.args.literal in
+    let at = known.args.clause in
+    let fits = known.requires.unnamed-1 in
+    let free = known.requires.free in
+    let implied = known.requires.implied in
+    let trail = is_trail {𝓁} known.ranges.trail-invariant in
+    let assigned = known.assign.ensures.value in
+    let starts = known.assign.ensures.same in
+    let trail_after = assigned_trail before after literal at trail free assigned starts known.assign.ensures.fewer in
+    elim known.if-level-eq0.branch [
+      | inl way ↦
+        let ground : length before.starts ≡ 0 = grind_qf only (way.if-level-eq0.is, known.level.ensures.value) in
+        let fixed = way.fix.ensures.fixed implied.0 (subst (λ it. literal < it) fits.0 free.0)
+          (ground_refuted kernel before at literal trail fits ground implied) in
+        fixed_fits kernel kernel_after before after literal at trail trail_after ground free
+          (subst (λ it. Assigned before literal at it after) ground assigned) starts fixed fits
+      | inr way ↦
+        let above : 1 ≤ length before.starts = grind only (way.if-level-eq0.is, known.level.ensures.value) in
+        rw way.end-kernel
+          (implied_fits kernel before after literal at trail trail_after above free implied assigned starts fits)
+    ]
+
+pub propagate-imply-returns-clause-same {𝓁} : propagate-imply-returns-clause-same-goal {𝓁}
+propagate-imply-returns-clause-same known =
+    let kernel = known.args.kernel.old in
+    let before = known.args.trail.old in
+    let literal = known.args.literal in
+    let at = known.args.clause in
+    let fits = known.requires.unnamed-1 in
+    let implied = known.requires.implied in
+    elim known.if-level-eq0.branch [
+      | inl way ↦
+        let ground : length before.starts ≡ 0 = grind_qf only (way.if-level-eq0.is, known.level.ensures.value) in
+        let fixed = way.fix.ensures.fixed implied.0 (subst (λ it. literal < it) fits.0 known.requires.free.0)
+          (ground_refuted kernel before at literal (is_trail {𝓁} known.ranges.trail-invariant) fits ground implied) in
+        (way.fix.ensures.value, way.fix.ensures.rest, ap length fixed ∙ length-set kernel.is_fixed literal true)
+      | inr way ↦ rw way.end-kernel (refl, refl, refl)
+    ]
+
+pub propagate-enter-in_bounds-value {𝓁} : propagate-enter-in_bounds-value-goal {𝓁}
+propagate-enter-in_bounds-value known =
+    let kernel = known.args.kernel.old in
+    let literal = known.element-clause.value in
+    let (marked, is) = known.clause-clause.ensures.lies known.in-Some.field-0 known.in-Some.is in
+    let has : Contains literal (literals_at kernel.memory known.args.place) = (0, rw is at known.element-clause.is) in
+    let within = literal_within kernel known.args.place literal known.facts.ensures.value marked has in
+    grind only (within, known.requires.unnamed-1.0, known.values-value.ensures.value)
+
+pub propagate-enter-returns-then-value-eq2-clause-right {𝓁} :
+    propagate-enter-returns-then-value-eq2-clause-right-goal {𝓁}
+propagate-enter-returns-then-value-eq2-clause-right known =
+    let clause = known.in-Some.field-0.now in
+    let literal = known.element-clause.value in
+    let values = known.args.trail.old.values in
+    let (marked, is) = known.clause-clause.ensures.lies known.in-Some.field-0 known.in-Some.is in
+    let short : length clause < 2 = grind_qf only (known.if-len-ge2.is, known.len.ensures.value) in
+    let is_false : value values literal ≡ 2 = get_one values literal 0 grind_qf in
+    rw (known.end-kernel, known.end-trail) (marked, λ other has.
+      ap (value values) (one_only clause literal short known.element-clause.is other (rw is has)) ∙ is_false)
+
+pub propagate-enter-imply-requires-clause-free {𝓁} : propagate-enter-imply-requires-clause-free-goal {𝓁}
+propagate-enter-imply-requires-clause-free known =
+    let literal = known.element-clause.value in
+    let values = known.args.trail.old.values in
+    let at : get_elem? values literal ≡ Some known.element-value.value = grind_qf in
+    let is = get_one values literal 0 at in
+    (at_bound values literal at, λ never. known.if-value-ne1.is (sym is ∙ never),
+      λ never. known.if-value-eq2.is (sym is ∙ never))
+
+pub propagate-enter-imply-requires-clause-implied {𝓁} : propagate-enter-imply-requires-clause-implied-goal {𝓁}
+propagate-enter-imply-requires-clause-implied known =
+    let clause = known.in-Some.field-0.now in
+    let literal = known.element-clause.value in
+    let (marked, is) = known.clause-clause.ensures.lies known.in-Some.field-0 known.in-Some.is in
+    let short : length clause < 2 = grind_qf only (known.if-len-ge2.is, known.len.ensures.value) in
+    (marked, (0, rw is at known.element-clause.is),
+      λ other has. inl (one_only clause literal short known.element-clause.is other (rw is has)))
+
+pub propagate-propagate-visit-requires-clause-unnamed-1 {𝓁} :
+    propagate-propagate-visit-requires-clause-unnamed-1-goal {𝓁}
+propagate-propagate-visit-requires-clause-unnamed-1 known =
+    same_fits known.queue.kernel known.queue.trail known.borrow-next.new known.next.ensures.value
+      known.queue.invariant.0
+
+pub propagate-propagate-visit-requires-clause-falsified {𝓁} :
+    propagate-propagate-visit-requires-clause-falsified-goal {𝓁}
+unfolding Placed
+propagate-propagate-visit-requires-clause-falsified known =
+    let trail = is_trail {𝓁} known.ranges-queue.trail-invariant in
+    let literal = known.in-Some.field-0 in
+    let (at, _) = known.next.ensures.found literal known.in-Some.is in
+    let is_false = (trail.2 known.queue.trail.done literal at).2 in
+    rw (known.next.ensures.value.0, known.negated.ensures.value) is_false
+
+pub propagate-propagate-returns {𝓁} : propagate-propagate-returns-goal {𝓁}
+propagate-propagate-returns known =
+    rw (known.end-kernel, known.end-trail)
+      (same_fits known.queue.kernel known.queue.trail known.borrow-next.new known.next.ensures.value
+        known.queue.invariant.0)
+
+pub notes-touch-returns-in_err-note_before-clause-remains {𝓁} :
+    notes-touch-returns-in_err-note_before-clause-remains-goal {𝓁}
+notes-touch-returns-in_err-note_before-clause-remains known = same_remains known.end-kernel
+
+pub notes-spend_round-returns-in_err-old-clause-remains {𝓁} :
+    notes-spend_round-returns-in_err-old-clause-remains-goal {𝓁}
+notes-spend_round-returns-in_err-old-clause-remains known = same_remains known.end-kernel
+
+pub notes-spend_round-returns-then-glue-le2-clause-remains {𝓁} :
+    notes-spend_round-returns-then-glue-le2-clause-remains-goal {𝓁}
+notes-spend_round-returns-then-glue-le2-clause-remains known = same_remains known.end-kernel
+
+pub notes-spend_round-returns-clause-remains {𝓁} : notes-spend_round-returns-clause-remains-goal {𝓁}
+notes-spend_round-returns-clause-remains known = same_remains known.end-kernel
+
+pub propagate-visit-in_bounds-value {𝓁} : propagate-visit-in_bounds-value-goal {𝓁}
+unfolding Watched
+propagate-visit-in_bounds-value known =
+    let below = false_within known.args.trail.old.values known.args.literal known.requires.falsified in
+    grind only (below, known.requires.unnamed-1.0, known.requires.watched.0, known.deref_mut.ensures.before)
+
+pub propagate-visit-scan-init {𝓁} : propagate-visit-scan-init-goal {𝓁}
+propagate-visit-scan-init known =
+    let kernel = known.args.kernel.old in
+    let count = length kernel.is_fixed in
+    let literal = known.args.literal in
+    let lists = known.args.watches.old.lists in
+    let list = known.element-value.value in
+    let at : get_elem? lists literal ≡ Some list = grind_qf in
+    let is : known.borrow-deref_mut.new ≡ set lists literal [] = grind_qf in
+    let good = list_good kernel.memory count literal lists known.requires.watched at in
+    ((known.requires.unnamed-1,
+        rw is (set_watched kernel.memory count literal lists [] known.requires.watched
+          (none_good kernel.memory count literal)),
+        (refl, refl, refl, refl, omega), refl, known.requires.falsified,
+        rw known.take-list.ensures.taken good),
+      omega, omega)
+
+pub propagate-visit-scan-preserved {𝓁} : propagate-visit-scan-preserved-goal {𝓁}
+propagate-visit-scan-preserved known =
+    let (visiting, kept, _) = known.scan.invariant in
+    let watch = known.watch.ensures in
+    (visit_looked known.args.kernel.old known.scan.kernel known.borrow-watch.new known.args.trail.old known.scan.trail
+        known.scan.watches.lists known.scan.list known.args.literal visiting watch.remains watch.value watch.rest.0
+        watch.rest.1,
+      omega only (kept, known.next.is), grind only (known.scan-test.is, known.len-2.ensures.value, known.next.is))
+
+pub propagate-visit-add-requires {𝓁} : propagate-visit-add-requires-goal {𝓁}
+unfolding Watched
+propagate-visit-add-requires known =
+    let (fits, watched, _, _, _, _) = known.scan.invariant.0 in
+    let found = (known.watch.ensures.watched known.in-Some.field-0 known.in-Some.is).1 in
+    let moved = rw (known.in-Moved.is, known.values.ensures.value) at found in
+    omega only (moved.1, fits.0, watched.0)
+
+pub propagate-visit-scan-preserved-2 {𝓁} : propagate-visit-scan-preserved-2-goal {𝓁}
+propagate-visit-scan-preserved-2 known =
+    let kernel = known.borrow-watch.new in
+    let count = length kernel.is_fixed in
+    let new = known.in-Moved.field-0 in
+    let other = known.in-Moved.field-1 in
+    let clause = known.element-value-2.value.clause in
+    let (visiting, kept, _) = known.scan.invariant in
+    let watch = known.watch.ensures in
+    let (fits, watched, goes_on, done, is_false, list_is_good) =
+      visit_looked known.args.kernel.old known.scan.kernel kernel known.args.trail.old known.scan.trail
+        known.scan.watches.lists known.scan.list known.args.literal visiting watch.remains watch.value watch.rest.0
+        watch.rest.1 in
+    let found = (watch.watched known.in-Some.field-0 known.in-Some.is).1 in
+    let moved = rw (known.in-Moved.is, known.values.ensures.value) at found in
+    let good = long_good kernel.memory count new other clause (omega only (moved.3, fits.0))
+      known.if-clause-lt2147483648.is in
+    ((fits, rw known.add.ensures.value (add_watched kernel.memory count new known.scan.watches.lists
+        (record { blocker = other; clause = clause }) watched good), goes_on, done, is_false,
+        list_is_good),
+      omega only (kept, known.next.is), grind only (known.scan-test.is, known.len-2.ensures.value, known.next.is))
+
+pub propagate-visit-prove {𝓁} : propagate-visit-prove-goal {𝓁}
+propagate-visit-prove known =
+    let kernel = known.scan.kernel in
+    let trail = known.scan.trail in
+    let values = trail.values in
+    let count = length kernel.is_fixed in
+    let literal = known.args.literal in
+    let list = known.scan.list in
+    let watch = known.element-value-2.value in
+    let clause = watch.clause in
+    let visiting = known.scan.invariant.0 in
+    elim known.if-clause-lt2147483648.branch [
+      | inl way ↦
+        let kernel_after = way.borrow-watch.new in
+        let looked = way.watch.ensures in
+        let short = way.if-clause-lt2147483648.is in
+        let (fits, watched, _, _, is_false, good) =
+          visit_looked known.args.kernel.old kernel kernel_after known.args.trail.old trail known.scan.watches.lists
+            list literal visiting looked.remains looked.value looked.rest.0 looked.rest.1 in
+        let (marked, found) = looked.watched way.in-Some.field-0 way.in-Some.is in
+        let same : clause % mark ≡ clause = omega only short in
+        elim way.match-watch-in-Some.branch [
+          | inl satisfied ↦
+            let other = satisfied.in-Satisfied.field-0 in
+            let (within, is_true) = rw (satisfied.in-Satisfied.is, way.values.ensures.value) at found in
+            rw (way.kernel-is, way.watch-blocker-is, satisfied.watch-blocker-is, way.value-is, satisfied.value-is)
+              (fits, watched, good,
+                long_good kernel_after.memory (length kernel_after.is_fixed) literal other clause
+                  (omega only (within, fits.0)) short,
+                sym is_true, λ never. absurd (never refl))
+          | inr forced ↦
+            let other = forced.in-Forced.field-0 in
+            let is_watched = rw (forced.in-Forced.is, way.values.ensures.value) at found in
+            let at : get_elem? values other ≡ Some forced.element-value-4.value = grind_qf in
+            rw (way.kernel-is, way.watch-blocker-is, forced.watch-blocker-is, way.value-is, forced.value-is, same)
+              (fits, watched, good,
+                long_good kernel_after.memory (length kernel_after.is_fixed) literal other clause
+                  (omega only (is_watched.1, fits.0)) short,
+                sym (get_one values other 0 at),
+                λ _. long_forces kernel.memory kernel_after.memory values clause literal other looked.remains marked
+                  is_watched is_false)
+        ]
+      | inr way ↦
+        let (fits, watched, _, _, is_false, good) = visiting in
+        let has : Contains watch list = (known.scan.next, grind_qf) in
+        let is_good = good watch has in
+        let pair = is_good.1 way.if-clause-lt2147483648.is in
+        let same : clause % mark ≡ clause - mark =
+          omega only (known.ranges-value-2.watch-clause, way.if-clause-lt2147483648.is) in
+        let at : get_elem? values watch.blocker ≡ Some known.element-value-3.value = grind_qf in
+        rw (way.kernel-is, way.watch-blocker-is, way.value-is, same)
+          (fits, watched, good, is_good, sym (get_one values watch.blocker 0 at),
+            λ _. pair_forces kernel.memory values (clause - mark) literal watch.blocker pair is_false)
+    ]
+
+pub propagate-visit-imply-requires-clause-implied {𝓁} : propagate-visit-imply-requires-clause-implied-goal {𝓁}
+propagate-visit-imply-requires-clause-implied known =
+    let looked = known.if-clause-lt2147483648 in
+    let at = known.element-value-2.value.clause % mark in
+    forces_implies looked.kernel.memory known.scan.trail at looked.watch-blocker
+      (is_trail {𝓁} known.ranges-scan.trail-invariant)
+      (known.prove.5 known.if-value-ne1-then-value-ne1.is)
+
+pub propagate-visit-scan-preserved-3 {𝓁} : propagate-visit-scan-preserved-3-goal {𝓁}
+propagate-visit-scan-preserved-3 known =
+    let start = known.args.kernel.old in
+    let before = known.args.trail.old in
+    let kernel = known.scan.kernel in
+    let trail = known.scan.trail in
+    let lists = known.scan.watches.lists in
+    let literal = known.args.literal in
+    let list = known.scan.list in
+    let watch = known.element-value-2.value in
+    let (visiting, kept, next) = known.scan.invariant in
+    let now = known.if-value-ne1 in
+    let new : WatchOf = record { blocker = now.watch-blocker; clause = watch.clause } in
+    let after : Visiting start now.kernel before now.trail lists list literal
+        × IsGood now.kernel.memory (length now.kernel.is_fixed) literal new = elim now.branch [
+      | inl way ↦
+        let looked = way.if-clause-lt2147483648 in
+        let (fits, _, _, is_good, is, _) = way.prove in
+        let same : (looked.kernel.problem ≡ kernel.problem) × (length looked.kernel.memory ≡ length kernel.memory)
+            × (looked.kernel.is_fixed ≡ kernel.is_fixed) × Remains kernel.memory looked.kernel.memory =
+          elim looked.branch [
+            | inl long ↦
+              let watch = long.watch.ensures in
+              rw long.kernel-is (watch.value, watch.rest.1, watch.rest.0, watch.remains)
+            | inr pair ↦ rw pair.kernel-is (refl, refl, refl, (same_remains {before = kernel} refl).0)
+          ] in
+        let visiting_on = visit_looked start kernel looked.kernel before trail lists list literal visiting same.3
+          same.0 same.2 same.1 in
+        elim way.if-value-ne1-then-value-ne1.branch [
+          | inl free ↦
+            let imply = free.imply.ensures in
+            let is_free : Free trail.values looked.watch-blocker =
+              (grind only (is_good.0, fits.0), λ never. free.if-value-ne1-then-value-ne1.is (is ∙ never),
+                λ never. way.if-value-eq2.is (is ∙ never)) in
+            let implied = visit_implied start looked.kernel free.borrow-imply.new before trail
+              free.borrow-imply-then-value-ne1.new lists list literal looked.watch-blocker (watch.clause % mark)
+              (length trail.starts) visiting_on (is_trail {𝓁} known.ranges-scan.trail-invariant) is_free imply.value
+              imply.same imply.assigned imply.starts imply.fewer in
+            rw (way.kernel-is, free.kernel-is, way.trail-is, free.trail-is, way.watch-blocker-is)
+              (implied, rw (imply.same.1, imply.same.2) is_good)
+          | inr settled ↦
+            rw (way.kernel-is, settled.kernel-is, way.trail-is, settled.trail-is, way.watch-blocker-is)
+              (visiting_on, is_good)
+        ]
+      | inr way ↦
+        let has : Contains watch list = (known.scan.next, grind_qf) in
+        rw (way.kernel-is, way.trail-is, way.watch-blocker-is) (visiting, visiting.5 watch has)
+    ] in
+    let is : known.borrow-deref_mut-2.new ≡ set list known.scan.kept new = grind_qf in
+    let size = length-set list known.scan.kept new in
+    let below : known.scan.next < length list = grind only (known.scan-test.is, known.len-2.ensures.value) in
+    rw is
+      (visit_written start now.kernel before now.trail lists list literal known.scan.kept new after.0 after.1,
+        omega only (kept, known.kept.is, known.next.is), omega only (below, size, known.next.is))
+
+pub propagate-visit-prove-2 {𝓁} : propagate-visit-prove-2-goal {𝓁}
+propagate-visit-prove-2 known =
+    let literal = known.args.literal in
+    let list = known.scan.list in
+    let (visiting, kept, next) = known.scan.invariant in
+    elim known.after-scan.branch [
+      | inl way ↦
+        let looked = way.if-clause-lt2147483648 in
+        let watch = way.element-value-2.value in
+        let new : WatchOf = record { blocker = looked.watch-blocker; clause = watch.clause } in
+        let is : way.borrow-deref_mut-then-value-eq2.new ≡ set list known.scan.kept new = grind_qf in
+        let size = length-set list known.scan.kept new in
+        let below : known.scan.next < length list = grind only (way.scan-test.is, known.len-2.ensures.value) in
+        rw (way.kernel-is, way.list-is, way.kept-is, way.next-is, is)
+          (way.prove.1,
+            write_good looked.kernel.memory (length looked.kernel.is_fixed) literal known.scan.kept list new way.prove.2
+              way.prove.3,
+            omega only (kept, way.kept.is, way.next.is), omega only (below, size, way.next.is))
+      | inr way ↦ rw (way.kernel-is, way.list-is, way.kept-is, way.next-is) (visiting.1, visiting.5, kept, next)
+    ]
+
+pub propagate-visit-rest-preserved {𝓁} : propagate-visit-rest-preserved-goal {𝓁}
+propagate-visit-rest-preserved known =
+    let kernel = known.after-scan.kernel in
+    let list = known.rest.list in
+    let new = known.element-value-2.value in
+    let (good, kept, _) = known.rest.invariant in
+    let has : Contains new list = (known.rest.next, grind_qf) in
+    let is : known.borrow-deref_mut-then-kept-next.new ≡ set list known.rest.kept new = grind_qf in
+    let below : known.rest.next < length list = grind only (known.rest-test.is, known.len-then-kept-next.ensures.value) in
+    rw is
+      (write_good kernel.memory (length kernel.is_fixed) known.args.literal known.rest.kept list new good (good new has),
+        omega only (kept, known.kept.is, known.next.is),
+        omega only (below, length-set list known.rest.kept new, known.next.is))
+
+pub propagate-visit-in_bounds-value-9 {𝓁} : propagate-visit-in_bounds-value-9-goal {𝓁}
+unfolding Watched
+propagate-visit-in_bounds-value-9 known =
+    let (fits, watched, _, _, is_false, _) = known.scan.invariant.0 in
+    let below = false_within known.scan.trail.values known.args.literal is_false in
+    grind only (below, fits.0, watched.0, known.deref_mut-3.ensures.before)
+
+pub propagate-visit-returns-clause-watched {𝓁} : propagate-visit-returns-clause-watched-goal {𝓁}
+propagate-visit-returns-clause-watched known =
+    let kernel = known.after-scan.kernel in
+    let count = length kernel.is_fixed in
+    let literal = known.args.literal in
+    let lists = known.scan.watches.lists in
+    let list = known.if-kept-next.list in
+    let (watched, after_scan, _, _) = known.prove-2 in
+    let good : AllGood kernel.memory count literal list = elim known.if-kept-next.branch [
+      | inl way ↦
+        rw (way.list-is, way.truncate.ensures.keeps)
+          λ watch has. way.rest.invariant.0 watch (in_take way.rest.kept way.rest.list has)
+      | inr way ↦ rw way.list-is after_scan
+    ] in
+    let is : known.args.watches.new.lists ≡ set lists literal list = grind_qf in
+    rw (known.end-kernel, is) (set_watched kernel.memory count literal lists list watched good)
+
+-- ---- Analyze
+
+pub analyze-impl-Analyzer-new-invariant_of-result {𝓁} : analyze-impl-Analyzer-new-invariant_of-result-goal {𝓁}
+analyze-impl-Analyzer-new-invariant_of-result known =
+    let it : Lists known.zeroed.result known.new.result =
+      rw (known.zeroed.ensures.elements, known.new.ensures.value) (lists_new known.count.result) in
+    record { listed = it.0; bounded = it.1 }
+
+pub analyze-impl-Analyzer-unmark-in_bounds-value {𝓁} : analyze-impl-Analyzer-unmark-in_bounds-value-goal {𝓁}
+analyze-impl-Analyzer-unmark-in_bounds-value known =
+    let (_, (_, bounded)) = known.unmark.invariant in
+    let found = sym known.pop-variable.ensures.last ∙ known.in-Some.is in
+    let small = bounded known.in-Some.field-0 (length known.unmark.self-seen - 1, found) in
+    let same : known.deref_mut.result.old ≡ known.unmark.self-is_seen = grind_qf only known.deref_mut.ensures.before in
+    omega only (small, ap length same)
+
+pub analyze-impl-Analyzer-unmark-unmark-preserved {𝓁} : analyze-impl-Analyzer-unmark-unmark-preserved-goal {𝓁}
+analyze-impl-Analyzer-unmark-unmark-preserved known =
+    let (sized, lists) = known.unmark.invariant in
+    let is_seen = known.unmark.self-is_seen in
+    let found = sym known.pop-variable.ensures.last ∙ known.in-Some.is in
+    let is : known.borrow-deref_mut.new ≡ set is_seen known.in-Some.field-0 false =
+      grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value) in
+    let less = lists_less is_seen known.unmark.self-seen known.in-Some.field-0 found lists in
+    rw (is, known.pop-variable.ensures.rest) (length-set is_seen known.in-Some.field-0 false ∙ sized, less)
+
+pub analyze-impl-Analyzer-see-loop-literal-preserved {𝓁} : analyze-impl-Analyzer-see-loop-literal-preserved-goal {𝓁}
+analyze-impl-Analyzer-see-loop-literal-preserved known =
+    let trail = known.args.trail.now in
+    let literal = known.in-Some.field-0.now in
+    let marks = known.loop-literal.self-is_seen in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
+    let why : ((origin trail.origins literal).level ≡ 0) ⊎ (get_or marks (literal / 2) false ≡ true) =
+      elim known.after-if-level-eq0-2.branch [
+        | inl way ↦ inl (omega only (way.if-level-eq0.is, known.level.is, known.level_of.ensures.value))
+        | inr way ↦ inr (
+          let same : way.deref.result.now ≡ marks = grind_qf only way.deref.ensures.value in
+          sym (ap (λ it. get_or it (literal / 2) false) same)
+          ∙ sym (ap (λ it. get_or way.deref.result.now it false) known.variable_of-variable.ensures.value)
+          ∙ element_is way.deref.result.now known.variable_of-variable.result false way.element-value.is
+          ∙ way.if-deref.is)
+      ] in
+    seeing_skip trail known.args.clause.now known.borrow-next.new known.args.self.old.is_seen marks
+      known.loop-literal.self-seen known.loop-literal.count literal why (rw next at known.loop-literal.invariant)
+
+pub analyze-impl-Analyzer-see-loop-literal-preserved-2 {𝓁} : analyze-impl-Analyzer-see-loop-literal-preserved-2-goal {𝓁}
+analyze-impl-Analyzer-see-loop-literal-preserved-2 known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let literal = known.in-Some.field-0.now in
+    let marks = known.loop-literal.self-is_seen in
+    let count = known.loop-literal.count in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
+    let half : known.variable_of-variable.result ≡ literal / 2 = known.variable_of-variable.ensures.value in
+    let level : known.level.result ≡ (origin trail.origins literal).level =
+      known.level.is ∙ known.level_of.ensures.value in
+    let free : get_or marks (literal / 2) false ≡ false =
+      let same : known.deref.result.now ≡ marks = grind_qf only known.deref.ensures.value in
+      sym (ap (λ it. get_or it (literal / 2) false) same)
+      ∙ sym (ap (λ it. get_or known.deref.result.now it false) half)
+      ∙ element_is known.deref.result.now known.variable_of-variable.result false known.element-value.is
+      ∙ known.if-deref.is in
+    let which
+        : (((origin trail.origins literal).level ≡ length trail.starts) × (known.if-level-level.count ≡ count + 1))
+        ⊎ (((origin trail.origins literal).level ≢ length trail.starts) × (known.if-level-level.count ≡ count)) =
+      elim known.if-level-level.branch [
+        | inl way ↦ inl (sym level ∙ way.if-level-level.is ∙ known.level-2.ensures.value, way.count-is ∙ way.count.is)
+        | inr way ↦ inr (λ same. way.if-level-level.is (level ∙ same ∙ sym known.level-2.ensures.value), way.count-is)
+      ] in
+    let is : known.borrow-deref_mut.new ≡ set marks (literal / 2) true =
+      grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.end-value, half) in
+    rw (is, known.push.ensures.value)
+      (seeing_one trail known.args.clause.now known.borrow-next.new known.args.self.old.is_seen marks
+        known.loop-literal.self-seen count known.if-level-level.count literal
+        (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting)
+        known.requires.sized (omega only (level, known.if-level-eq0.is)) free which
+        (rw next at known.loop-literal.invariant))
+
+pub analyze-impl-Analyzer-collect_implied-loop-other-preserved-2 {𝓁}
+    : analyze-impl-Analyzer-collect_implied-loop-other-preserved-2-goal {𝓁}
+analyze-impl-Analyzer-collect_implied-loop-other-preserved-2 known =
+    let (sized, lists) = known.loop-other.invariant in
+    let is_seen = known.loop-other.self-is_seen in
+    let half = known.in-Some.field-0.now / 2 in
+    let is : known.borrow-deref_mut.new ≡ set is_seen half true =
+      grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.put.ensures.value,
+        known.variable_of-2.ensures.value) in
+    let same : known.deref_mut.result.old ≡ is_seen = grind_qf only known.deref_mut.ensures.before in
+    let within : known.variable_of-2.result < length known.deref_mut.result.old =
+      grind_qf only (known.put.ensures.within, known.in_ok-put.is) in
+    let small : half < length is_seen = omega only (within, ap length same, known.variable_of-2.ensures.value) in
+    rw (is, known.push.ensures.value)
+      (length-set is_seen half true ∙ sized, lists_more is_seen known.loop-other.self-seen half small lists)
+
+pub analyze-impl-Analyzer-collect_implied-invariant_of-self-2 {𝓁}
+    : analyze-impl-Analyzer-collect_implied-invariant_of-self-2-goal {𝓁}
+analyze-impl-Analyzer-collect_implied-invariant_of-self-2 known =
+    let (_, lists) = known.loop-other.invariant in
+    let is_seen = known.loop-other.self-is_seen in
+    let half = known.args.literal / 2 in
+    let it : Lists known.if-not-at.self-is_seen known.if-not-at.self-seen = elim known.if-not-at.branch [
+      | inr way ↦ rw (way.self-is_seen-is, way.self-seen-is) lists
+      | inl way ↦
+        let is : known.if-not-at.self-is_seen ≡ set is_seen half true =
+          grind_qf only (way.deref_mut-then-not-at.ensures.before, way.deref_mut-then-not-at.ensures.after,
+            way.put-then-not-at.ensures.value, way.variable_of-then-not-at.ensures.value, way.self-is_seen-is) in
+        let same : way.deref_mut-then-not-at.result.old ≡ is_seen =
+          grind_qf only way.deref_mut-then-not-at.ensures.before in
+        let within : way.variable_of-then-not-at.result < length way.deref_mut-then-not-at.result.old =
+          grind_qf only (way.put-then-not-at.ensures.within, way.in_ok-put-2.is) in
+        let small : half < length is_seen =
+          omega only (within, ap length same, way.variable_of-then-not-at.ensures.value) in
+        rw (is, way.self-seen-is ∙ way.push-then-not-at.ensures.value)
+          (lists_more is_seen known.loop-other.self-seen half small lists)
+    ] in
+    record { listed = it.0; bounded = it.1 }
+
+pub analyze-impl-Analyzer-shrink_block-gone-init {𝓁} : analyze-impl-Analyzer-shrink_block-gone-init-goal {𝓁}
+analyze-impl-Analyzer-shrink_block-gone-init known = elim known.after-find.branch [
+  | inr way ↦
+    let given = way.ranges-returned-self.self-invariant in
+    let (sized, _, _) = way.loop-other.invariant in
+    rw way.self-is (way.collect_implied.ensures.value ∙ sized, (given.listed, given.bounded))
+  | inl way ↦
+    let (sized, lists) = known.find.invariant in
+    let is_seen = known.find.self.is_seen in
+    let half = known.in_ok-literal-2.field-0 / 2 in
+    rw way.self-is (elim way.if-not-at-then-open-le1.branch [
+      | inr same ↦ rw (same.self-is_seen-is, same.self-seen-is) (sized, lists)
+      | inl new ↦
+        let is : way.if-not-at-then-open-le1.self-is_seen ≡ set is_seen half true =
+          grind_qf only (new.deref_mut.ensures.before, new.deref_mut.ensures.after, new.put.ensures.value,
+            new.variable_of-then-not-at.ensures.value, new.self-is_seen-is) in
+        let same : new.deref_mut.result.old ≡ is_seen = grind_qf only new.deref_mut.ensures.before in
+        let within : new.variable_of-then-not-at.result < length new.deref_mut.result.old =
+          grind_qf only (new.put.ensures.within, new.in_ok-put.is) in
+        let small : half < length is_seen =
+          omega only (within, ap length same, new.variable_of-then-not-at.ensures.value) in
+        rw (is, new.self-seen-is ∙ new.push.ensures.value)
+          (length-set is_seen half true ∙ sized, lists_more is_seen known.find.self.seen half small lists)
+    ])
+]
+
+pub analyze-impl-Analyzer-note_use-returns-else-glue_of-clause-remains {𝓁}
+    : analyze-impl-Analyzer-note_use-returns-else-glue_of-clause-remains-goal {𝓁}
+analyze-impl-Analyzer-note_use-returns-else-glue_of-clause-remains known =
+    rw known.end-kernel (remains_itself known.args.kernel.old.memory, refl)
+
+pub analyze-impl-Analyzer-note_use-returns-clause-remains {𝓁}
+    : analyze-impl-Analyzer-note_use-returns-clause-remains-goal {𝓁}
+analyze-impl-Analyzer-note_use-returns-clause-remains known = elim known.if-old-gt2.branch [
+  | inl way ↦ way.touch.ensures.remains
+  | inr way ↦ rw way.end-kernel (remains_itself known.args.kernel.old.memory, refl)
+]
+
+pub analyze-arrange-level_of-its_level-requires {𝓁} : analyze-arrange-level_of-its_level-requires-goal {𝓁}
+analyze-arrange-level_of-its_level-requires known =
+    let memory = known.args.kernel.old.memory in
+    let small = known.facts.ensures.value.1 in
+    let clause = clause_below memory (length known.args.kernel.old.is_fixed) known.args.number small
+      known.requires.unnamed-1 in
+    let found = ap (λ it. get_elem? it known.look.place) (sym known.literals_of-clause.ensures.value)
+      ∙ known.element-clause.is in
+    let one = below_has (length known.args.kernel.old.is_fixed) (literals_at memory known.args.number)
+      known.element-clause.value clause (known.look.place, found) in
+    omega only (one, known.requires.sized)
+
+pub analyze-arrange-returns {𝓁} : analyze-arrange-returns-goal {𝓁}
+analyze-arrange-returns known other (at, found) =
+    let clause = literals_at known.args.kernel.old.memory known.args.number in
+    let size = ap length known.literals_of-clause.ensures.value in
+    known.look.invariant.0 at other
+      (omega only (at_bound clause at found, size, known.len.ensures.value, known.look-test.is)) found
+
+pub analyze-arrange-returns-clause-remains {𝓁} : analyze-arrange-returns-clause-remains-goal {𝓁}
+analyze-arrange-returns-clause-remains known = elim known.if-level-gt0.branch [
+  | inr way ↦ rw way.end-kernel (known.swap.ensures.remains, known.swap.ensures.rest.1)
+  | inl way ↦
+    (remains_twice known.args.kernel.old.memory known.borrow-swap.new.memory known.args.kernel.new.memory
+        known.swap.ensures.remains way.swap-then-level-gt0.ensures.remains,
+      way.swap-then-level-gt0.ensures.rest.1 ∙ known.swap.ensures.rest.1)
+]
+
+pub analyze-impl-Analyzer-try_derive-invariant_of-self {𝓁} : analyze-impl-Analyzer-try_derive-invariant_of-self-goal {𝓁}
+analyze-impl-Analyzer-try_derive-invariant_of-self known =
+    let given = known.ranges.self-invariant in
+    let is_seen = known.args.self.old.is_seen in
+    let same : known.deref_mut.result.old ≡ is_seen = grind_qf only known.deref_mut.ensures.before in
+    let large : length known.deref_mut.result.old ≤ known.variable_of.result =
+      grind_qf only (known.put.ensures.within, known.in_err-put.is) in
+    let is : known.borrow-deref_mut.new ≡ is_seen =
+      grind_qf only (known.deref_mut.ensures.after) ∙ known.put.ensures.value
+      ∙ set_of_length-le known.deref_mut.result.old known.variable_of.result true large ∙ same in
+    let it : Lists known.borrow-deref_mut.new known.args.self.old.seen = rw is (given.listed, given.bounded) in
+    record { listed = it.0; bounded = it.1 }
+
+pub analyze-impl-Analyzer-try_derive-invariant_of-self-in_err-clause {𝓁}
+    : analyze-impl-Analyzer-try_derive-invariant_of-self-in_err-clause-goal {𝓁}
+analyze-impl-Analyzer-try_derive-invariant_of-self-in_err-clause known =
+    let given = known.ranges.self-invariant in
+    let is_seen = known.args.self.old.is_seen in
+    let half = known.args.literal / 2 in
+    let marks = known.if-literal-ne4294967295 in
+    let it : Lists marks.self-is_seen marks.self-seen = elim marks.branch [
+      | inr way ↦ rw (way.self-is_seen-is, way.self-seen-is) (given.listed, given.bounded)
+      | inl way ↦
+        let is : marks.self-is_seen ≡ set is_seen half true =
+          grind_qf only (way.deref_mut.ensures.before, way.deref_mut.ensures.after, way.put.ensures.value,
+            way.variable_of.ensures.value, way.self-is_seen-is) in
+        let same : way.deref_mut.result.old ≡ is_seen = grind_qf only way.deref_mut.ensures.before in
+        let within : way.variable_of.result < length way.deref_mut.result.old =
+          grind_qf only (way.put.ensures.within, way.in_ok-put.is) in
+        let small : half < length is_seen = omega only (within, ap length same, way.variable_of.ensures.value) in
+        rw (is, way.self-seen-is ∙ way.push.ensures.value)
+          (lists_more is_seen known.args.self.old.seen half small (given.listed, given.bounded))
+    ] in
+    record { listed = it.0; bounded = it.1 }
+
+pub analyze-impl-Analyzer-try_derive-invariant_of-self-2 {𝓁}
+    : analyze-impl-Analyzer-try_derive-invariant_of-self-2-goal {𝓁}
+analyze-impl-Analyzer-try_derive-invariant_of-self-2 known =
+    let given = known.ranges.self-invariant in
+    let is_seen = known.args.self.old.is_seen in
+    let half = known.args.literal / 2 in
+    let marks = known.if-literal-ne4294967295 in
+    let it : Lists marks.self-is_seen marks.self-seen = elim marks.branch [
+      | inr way ↦ rw (way.self-is_seen-is, way.self-seen-is) (given.listed, given.bounded)
+      | inl way ↦
+        let is : marks.self-is_seen ≡ set is_seen half true =
+          grind_qf only (way.deref_mut.ensures.before, way.deref_mut.ensures.after, way.put.ensures.value,
+            way.variable_of.ensures.value, way.self-is_seen-is) in
+        let same : way.deref_mut.result.old ≡ is_seen = grind_qf only way.deref_mut.ensures.before in
+        let within : way.variable_of.result < length way.deref_mut.result.old =
+          grind_qf only (way.put.ensures.within, way.in_ok-put.is) in
+        let small : half < length is_seen = omega only (within, ap length same, way.variable_of.ensures.value) in
+        rw (is, way.self-seen-is ∙ way.push.ensures.value)
+          (lists_more is_seen known.args.self.old.seen half small (given.listed, given.bounded))
+    ] in
+    record { listed = it.0; bounded = it.1 }
+
+pub analyze-impl-Analyzer-try_derive-see-requires-clause-unnamed-1 {𝓁}
+    : analyze-impl-Analyzer-try_derive-see-requires-clause-unnamed-1-goal {𝓁}
+analyze-impl-Analyzer-try_derive-see-requires-clause-unnamed-1 known =
+    let kernel = known.args.kernel.old in
+    let (marked, is) = known.clause.ensures.lies known.in_ok-clause.field-0 known.in_ok-clause.is in
+    rw (is, known.requires.unnamed-1)
+      (clause_below kernel.memory (length kernel.is_fixed) known.args.clause known.facts.ensures.value.1 marked)
+
+pub analyze-impl-Analyzer-try_derive-see-in-Some-requires-clause-unnamed-1 {𝓁}
+    : analyze-impl-Analyzer-try_derive-see-in-Some-requires-clause-unnamed-1-goal {𝓁}
+analyze-impl-Analyzer-try_derive-see-in-Some-requires-clause-unnamed-1 known =
+    let kernel = known.args.kernel.old in
+    let (marked, is) = known.clause-in-Some.ensures.lies known.in_ok-clause-2.field-0 known.in_ok-clause-2.is in
+    rw (is, known.requires.unnamed-1)
+      (clause_below kernel.memory (length kernel.is_fixed) known.in-Some.field-0 known.facts.ensures.value.1 marked)
+
+pub analyze-impl-Analyzer-shorten-in_bounds-value {𝓁} : analyze-impl-Analyzer-shorten-in_bounds-value-goal {𝓁}
+analyze-impl-Analyzer-shorten-in_bounds-value known =
+    let t = known.ranges.trail-invariant in
+    let within = start_within known.args.trail.now
+      (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) known.requires.above in
+    grind_qf only (within, known.last_start-start.ensures.value, known.if-place-start.is,
+      known.literals-literal.ensures.value)
+
+pub analyze-impl-Analyzer-shorten-reason_of-reason-requires {𝓁}
+    : analyze-impl-Analyzer-shorten-reason_of-reason-requires-goal {𝓁}
+analyze-impl-Analyzer-shorten-reason_of-reason-requires known =
+    let t = known.ranges.trail-invariant in
+    let place = known.in-Some.field-0 in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    (literal_at known.args.trail.now place known.element-value.value
+      (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) found).0
+
+pub analyze-impl-Analyzer-shorten-remove-preserved-2 {𝓁} : analyze-impl-Analyzer-shorten-remove-preserved-2-goal {𝓁}
+analyze-impl-Analyzer-shorten-remove-preserved-2 known = elim known.after-if-reason-ne4294967295.branch [
+  | inr way ↦ rw way.kernel-is known.remove.invariant
+  | inl way ↦
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let (sized, knows, reasoned) = known.requires.unnamed-1 in
+    let kernel = known.args.kernel.old in
+    let before = known.remove.kernel in
+    let after = way.borrow-resolve.new in
+    let (problem, fixed, memory, derived, derives) = known.remove.invariant in
+    let place = known.in-Some.field-0 in
+    let literal = known.element-value.value in
+    let reason = known.reason_of-reason.result in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    let early : place < last_start trail = omega only (known.last_start-start.ensures.value, known.if-place-start.is) in
+    let opened : get_or before.is_open (negated literal) false ≡ true =
+      ap (λ it. get_or before.is_open it false) (sym way.negated.ensures.value)
+      ∙ sym way.is_open.ensures.value ∙ way.if-is_open.is in
+    let is = known.reason_of-reason.ensures.value in
+    let implied : Implies before.memory trail reason literal place =
+      rw (memory, is) (gone_reason kernel.memory trail before.is_open known.args.last place literal reasoned found
+        opened
+        (λ none. way.if-reason-ne4294967295.is (is ∙ none)) derives) in
+    let (_, _, is_false, _) = literal_at trail place literal is_trail found in
+    let small : negated literal < length before.is_fixed =
+      let one = assigned_small trail.values (negated literal) (omega only is_false) in
+      omega only (one, sized, ap length fixed) in
+    let (_, still, resolves) = way.resolve.ensures.resolves derived implied.0 small in
+    rw way.kernel-is
+      (way.resolve.ensures.value ∙ problem, way.resolve.ensures.rest.0 ∙ fixed, way.resolve.ensures.rest.1 ∙ memory,
+        still,
+        gone_one trail kernel.is_fixed (literals_at before.memory reason) before.is_open after.is_open
+          known.args.last place literal is_trail knows known.requires.above found early implied.2
+          (subst (λ it. Resolves (literals_at before.memory reason) literal it before.is_open after.is_open) fixed
+            resolves)
+          derives)
+]
+
+-- The first clause.
+
+pub analyze-impl-Analyzer-resolve-note_use-requires-clause-below {𝓁}
+    : analyze-impl-Analyzer-resolve-note_use-requires-clause-below-goal {𝓁}
+analyze-impl-Analyzer-resolve-note_use-requires-clause-below known =
+    let ((_, all_false), _) = known.requires.conflicts in
+    rw known.start.ensures.rest.1
+      (false_below known.args.trail.now.values (literals_at known.args.kernel.old.memory known.args.conflict) all_false)
+
+pub analyze-impl-Analyzer-resolve-literals_of-requires {𝓁} : analyze-impl-Analyzer-resolve-literals_of-requires-goal {𝓁}
+analyze-impl-Analyzer-resolve-literals_of-requires known =
+    remains_marked known.borrow-start.new.memory known.borrow-note_use.new.memory known.args.conflict
+      known.note_use.ensures.remains.0 (rw known.start.ensures.rest.1 known.requires.conflicts.0.0)
+
+pub analyze-impl-Analyzer-resolve-see-left-requires-clause-unnamed-1 {𝓁}
+    : analyze-impl-Analyzer-resolve-see-left-requires-clause-unnamed-1-goal {𝓁}
+analyze-impl-Analyzer-resolve-see-left-requires-clause-unnamed-1 known =
+    let ((marked, all_false), _) = known.requires.conflicts in
+    let remains = subst (λ it. Remains it known.borrow-note_use.new.memory) known.start.ensures.rest.1
+      known.note_use.ensures.remains.0 in
+    let (_, _, back) = remains_literals known.args.kernel.old.memory known.borrow-note_use.new.memory
+      known.args.conflict remains marked in
+    rw known.literals_of.ensures.value
+      (false_below known.args.trail.now.values (literals_at known.borrow-note_use.new.memory known.args.conflict)
+        λ literal within. all_false literal (back literal within))
+
+pub analyze-impl-Analyzer-resolve-resolve-init {𝓁} : analyze-impl-Analyzer-resolve-resolve-init-goal {𝓁}
+analyze-impl-Analyzer-resolve-resolve-init known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let kernel = known.args.kernel.old in
+    let noted = known.borrow-note_use.new in
+    let before = known.borrow-note_use-2.new.is_seen in
+    let after = known.borrow-see.new.is_seen in
+    let conflict = known.args.conflict in
+    let copy = known.literals_of.result.now in
+    let ((marked, all_false), last) = known.requires.conflicts in
+    let (_, knows, _) = known.requires.unnamed-1 in
+    let (_, derived, starts) = known.start.ensures.starts marked in
+    let remains = subst (λ it. Remains it noted.memory) known.start.ensures.rest.1 known.note_use.ensures.remains.0 in
+    let same = subst (SameLiterals (literals_at kernel.memory conflict)) (sym known.literals_of.ensures.value)
+      (remains_literals kernel.memory noted.memory conflict remains marked) in
+    let none : Listed before [] =
+      subst (λ it. Listed it []) (sym known.note_use.ensures.same.0)
+        (subst (Listed known.args.self.old.is_seen) known.requires.ready.1 known.ranges.self-invariant.listed) in
+    let first = resolving_first trail kernel.is_fixed (literals_at kernel.memory conflict) copy before after
+      known.borrow-start.new.is_open known.see-left.result is_trail knows known.requires.above all_false last
+      same none starts
+      known.see-left.ensures.sees known.see-left.ensures.counts in
+    let place : length trail.literals ≡ known.len-place.result =
+      sym (known.len-place.ensures.value ∙ ap length known.literals.ensures.value) in
+    (known.note_use.ensures.value.0 ∙ known.start.ensures.value,
+      known.note_use.ensures.value.1 ∙ known.start.ensures.rest.0,
+      remains,
+      known.note_use.ensures.remains.1 ∙ ap length known.start.ensures.rest.1,
+      known.note_use.ensures.derived.1 ∙ derived,
+      known.see-left.ensures.sized ∙ ap length known.note_use.ensures.same.0,
+      subst (λ it. Resolving trail after noted.is_open it known.see-left.result) place
+        (subst (λ it. Resolving trail after it (length trail.literals) known.see-left.result)
+          (sym known.note_use.ensures.derived.0) first))
+
+-- A turn of the loop.
+
+pub analyze-impl-Analyzer-resolve-overflow_sub-place {𝓁} : analyze-impl-Analyzer-resolve-overflow_sub-place-goal {𝓁}
+analyze-impl-Analyzer-resolve-overflow_sub-place known =
+    let from = resolving_starts known.args.trail.now known.resolve.self.is_seen known.resolve.kernel.is_open
+      known.resolve.place known.resolve.left known.resolve.invariant.6 in
+    omega only from
+
+pub analyze-impl-Analyzer-resolve-in_bounds-value {𝓁} : analyze-impl-Analyzer-resolve-in_bounds-value-goal {𝓁}
+analyze-impl-Analyzer-resolve-in_bounds-value known =
+    let (within, _, _, _, _, _) = resolving_next known.args.trail.now known.resolve.self.is_seen
+      known.resolve.kernel.is_open known.resolve.place known.place.result known.resolve.left
+      known.place.is known.resolve.invariant.6 in
+    omega only (within, ap length known.literals-literal.ensures.value)
+
+pub analyze-impl-Analyzer-resolve-in_bounds-value-2 {𝓁} : analyze-impl-Analyzer-resolve-in_bounds-value-2-goal {𝓁}
+analyze-impl-Analyzer-resolve-in_bounds-value-2 known =
+    let t = known.ranges.trail-invariant in
+    let place = known.place.result in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    let small = (literal_at known.args.trail.now place known.element-value.value
+      (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) found).0 in
+    let (_, _, _, _, _, sized, _) = known.resolve.invariant in
+    let same : known.deref.result.now ≡ known.resolve.self.is_seen = grind_qf only known.deref.ensures.value in
+    omega only (small, sized, ap length same, known.variable_of.ensures.value, known.requires.ready.0)
+
+pub analyze-impl-Analyzer-resolve-resolve-smaller {𝓁} : analyze-impl-Analyzer-resolve-resolve-smaller-goal {𝓁}
+analyze-impl-Analyzer-resolve-resolve-smaller known =
+    let from = resolving_starts known.args.trail.now known.resolve.self.is_seen known.resolve.kernel.is_open
+      known.resolve.place known.resolve.left known.resolve.invariant.6 in
+    omega only (from, known.place.is)
+
+pub analyze-impl-Analyzer-resolve-resolve-smaller-2 {𝓁} : analyze-impl-Analyzer-resolve-resolve-smaller-2-goal {𝓁}
+analyze-impl-Analyzer-resolve-resolve-smaller-2 known =
+    let from = resolving_starts known.args.trail.now known.resolve.self.is_seen known.resolve.kernel.is_open
+      known.resolve.place known.resolve.left known.resolve.invariant.6 in
+    omega only (from, known.place.is)
+
+pub analyze-impl-Analyzer-resolve-resolve-preserved {𝓁} : analyze-impl-Analyzer-resolve-resolve-preserved-goal {𝓁}
+analyze-impl-Analyzer-resolve-resolve-preserved known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let is_seen = known.resolve.self.is_seen in
+    let kernel = known.resolve.kernel in
+    let place = known.place.result in
+    let left = known.resolve.left in
+    let literal = known.element-value.value in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    let (problem, fixed, remains, size, derived, sized, resolving) = known.resolve.invariant in
+    let next = resolving_next trail is_seen kernel.is_open known.resolve.place place left known.place.is resolving in
+    let seen : get_or known.resolve.self.is_seen (literal / 2) false ≡ false =
+      let same : known.deref.result.now ≡ known.resolve.self.is_seen = grind_qf only known.deref.ensures.value in
+      sym (ap (λ it. get_or it (literal / 2) false) same)
+      ∙ sym (ap (λ it. get_or known.deref.result.now it false) known.variable_of.ensures.value)
+      ∙ element_is known.deref.result.now known.variable_of.result false known.element-value-2.is
+      ∙ known.if-not-deref.is in
+    (problem, fixed, remains, size, derived, sized,
+      resolving_skip trail is_seen kernel.is_open place left literal is_trail found seen next)
+
+pub analyze-impl-Analyzer-resolve-returns-then-left-le1 {𝓁}
+    : analyze-impl-Analyzer-resolve-returns-then-left-le1-goal {𝓁}
+analyze-impl-Analyzer-resolve-returns-then-left-le1 known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let is_seen = known.resolve.self.is_seen in
+    let kernel = known.resolve.kernel in
+    let place = known.place.result in
+    let left = known.resolve.left in
+    let literal = known.element-value.value in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    let (problem, fixed, remains, size, derived, sized, resolving) = known.resolve.invariant in
+    let next = resolving_next trail is_seen kernel.is_open known.resolve.place place left known.place.is resolving in
+    let seen : get_or known.resolve.self.is_seen (literal / 2) false ≡ true =
+      let same : known.deref.result.now ≡ known.resolve.self.is_seen = grind_qf only known.deref.ensures.value in
+      sym (ap (λ it. get_or it (literal / 2) false) same)
+      ∙ sym (ap (λ it. get_or known.deref.result.now it false) known.variable_of.ensures.value)
+      ∙ element_is known.deref.result.now known.variable_of.result false known.element-value-2.is
+      ∙ known.if-not-deref.is in
+    rw known.end-kernel
+      (resolving_done trail is_seen kernel.is_open place left literal is_trail known.requires.above found seen
+          known.if-left-le1.is next,
+        derived)
+
+pub analyze-impl-Analyzer-resolve-reason_of-reason-requires {𝓁}
+    : analyze-impl-Analyzer-resolve-reason_of-reason-requires-goal {𝓁}
+analyze-impl-Analyzer-resolve-reason_of-reason-requires known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let is_seen = known.resolve.self.is_seen in
+    let kernel = known.resolve.kernel in
+    let place = known.place.result in
+    let left = known.resolve.left in
+    let literal = known.element-value.value in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    (literal_at trail place literal is_trail found).0
+
+pub analyze-impl-Analyzer-resolve-note_use-2-requires-clause-unnamed-1 {𝓁}
+    : analyze-impl-Analyzer-resolve-note_use-2-requires-clause-unnamed-1-goal {𝓁}
+analyze-impl-Analyzer-resolve-note_use-2-requires-clause-unnamed-1 known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let is_seen = known.resolve.self.is_seen in
+    let kernel = known.resolve.kernel in
+    let place = known.place.result in
+    let left = known.resolve.left in
+    let literal = known.element-value.value in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    let (problem, fixed, remains, size, derived, sized, resolving) = known.resolve.invariant in
+    let next = resolving_next trail is_seen kernel.is_open known.resolve.place place left known.place.is resolving in
+    let seen : get_or known.resolve.self.is_seen (literal / 2) false ≡ true =
+      let same : known.deref.result.now ≡ known.resolve.self.is_seen = grind_qf only known.deref.ensures.value in
+      sym (ap (λ it. get_or it (literal / 2) false) same)
+      ∙ sym (ap (λ it. get_or known.deref.result.now it false) known.variable_of.ensures.value)
+      ∙ element_is known.deref.result.now known.variable_of.result false known.element-value-2.is
+      ∙ known.if-not-deref.is in
+    let reason = known.reason_of-reason.result in
+    let implied : Implies known.args.kernel.old.memory trail reason literal place =
+      rw known.reason_of-reason.ensures.value
+        (resolving_reason known.args.kernel.old.memory trail is_seen kernel.is_open place left literal is_trail
+          known.requires.unnamed-1.2 known.requires.above found seen known.if-left-le1.is next) in
+    let here = remains_implied known.args.kernel.old.memory kernel.memory trail reason literal place remains implied in
+    rw known.resolve-2.ensures.rest.1 here.0
+
+pub analyze-impl-Analyzer-resolve-note_use-2-requires-clause-below {𝓁}
+    : analyze-impl-Analyzer-resolve-note_use-2-requires-clause-below-goal {𝓁}
+analyze-impl-Analyzer-resolve-note_use-2-requires-clause-below known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let is_seen = known.resolve.self.is_seen in
+    let kernel = known.resolve.kernel in
+    let place = known.place.result in
+    let left = known.resolve.left in
+    let literal = known.element-value.value in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    let (problem, fixed, remains, size, derived, sized, resolving) = known.resolve.invariant in
+    let next = resolving_next trail is_seen kernel.is_open known.resolve.place place left known.place.is resolving in
+    let seen : get_or known.resolve.self.is_seen (literal / 2) false ≡ true =
+      let same : known.deref.result.now ≡ known.resolve.self.is_seen = grind_qf only known.deref.ensures.value in
+      sym (ap (λ it. get_or it (literal / 2) false) same)
+      ∙ sym (ap (λ it. get_or known.deref.result.now it false) known.variable_of.ensures.value)
+      ∙ element_is known.deref.result.now known.variable_of.result false known.element-value-2.is
+      ∙ known.if-not-deref.is in
+    let reason = known.reason_of-reason.result in
+    let implied : Implies known.args.kernel.old.memory trail reason literal place =
+      rw known.reason_of-reason.ensures.value
+        (resolving_reason known.args.kernel.old.memory trail is_seen kernel.is_open place left literal is_trail
+          known.requires.unnamed-1.2 known.requires.above found seen known.if-left-le1.is next) in
+    let here = remains_implied known.args.kernel.old.memory kernel.memory trail reason literal place remains implied in
+    rw known.resolve-2.ensures.rest.1
+      (implied_below kernel.memory trail reason literal place (literal_at trail place literal is_trail found).1 here)
+
+pub analyze-impl-Analyzer-resolve-literals_of-2-requires {𝓁}
+    : analyze-impl-Analyzer-resolve-literals_of-2-requires-goal {𝓁}
+analyze-impl-Analyzer-resolve-literals_of-2-requires known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let is_seen = known.resolve.self.is_seen in
+    let kernel = known.resolve.kernel in
+    let place = known.place.result in
+    let left = known.resolve.left in
+    let literal = known.element-value.value in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    let (problem, fixed, remains, size, derived, sized, resolving) = known.resolve.invariant in
+    let next = resolving_next trail is_seen kernel.is_open known.resolve.place place left known.place.is resolving in
+    let seen : get_or known.resolve.self.is_seen (literal / 2) false ≡ true =
+      let same : known.deref.result.now ≡ known.resolve.self.is_seen = grind_qf only known.deref.ensures.value in
+      sym (ap (λ it. get_or it (literal / 2) false) same)
+      ∙ sym (ap (λ it. get_or known.deref.result.now it false) known.variable_of.ensures.value)
+      ∙ element_is known.deref.result.now known.variable_of.result false known.element-value-2.is
+      ∙ known.if-not-deref.is in
+    let reason = known.reason_of-reason.result in
+    let implied : Implies known.args.kernel.old.memory trail reason literal place =
+      rw known.reason_of-reason.ensures.value
+        (resolving_reason known.args.kernel.old.memory trail is_seen kernel.is_open place left literal is_trail
+          known.requires.unnamed-1.2 known.requires.above found seen known.if-left-le1.is next) in
+    let here = remains_implied known.args.kernel.old.memory kernel.memory trail reason literal place remains implied in
+    let noted = known.borrow-note_use-3.new.memory in
+    let remains_after : Remains kernel.memory noted =
+      subst (λ it. Remains it noted) known.resolve-2.ensures.rest.1 known.note_use-2.ensures.remains.0 in
+    remains_marked kernel.memory noted reason remains_after here.0
+
+pub analyze-impl-Analyzer-resolve-see-requires-clause-unnamed-1 {𝓁}
+    : analyze-impl-Analyzer-resolve-see-requires-clause-unnamed-1-goal {𝓁}
+analyze-impl-Analyzer-resolve-see-requires-clause-unnamed-1 known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let is_seen = known.resolve.self.is_seen in
+    let kernel = known.resolve.kernel in
+    let place = known.place.result in
+    let left = known.resolve.left in
+    let literal = known.element-value.value in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    let (problem, fixed, remains, size, derived, sized, resolving) = known.resolve.invariant in
+    let next = resolving_next trail is_seen kernel.is_open known.resolve.place place left known.place.is resolving in
+    let seen : get_or known.resolve.self.is_seen (literal / 2) false ≡ true =
+      let same : known.deref.result.now ≡ known.resolve.self.is_seen = grind_qf only known.deref.ensures.value in
+      sym (ap (λ it. get_or it (literal / 2) false) same)
+      ∙ sym (ap (λ it. get_or known.deref.result.now it false) known.variable_of.ensures.value)
+      ∙ element_is known.deref.result.now known.variable_of.result false known.element-value-2.is
+      ∙ known.if-not-deref.is in
+    let reason = known.reason_of-reason.result in
+    let implied : Implies known.args.kernel.old.memory trail reason literal place =
+      rw known.reason_of-reason.ensures.value
+        (resolving_reason known.args.kernel.old.memory trail is_seen kernel.is_open place left literal is_trail
+          known.requires.unnamed-1.2 known.requires.above found seen known.if-left-le1.is next) in
+    let here = remains_implied known.args.kernel.old.memory kernel.memory trail reason literal place remains implied in
+    let noted = known.borrow-note_use-3.new.memory in
+    let remains_after : Remains kernel.memory noted =
+      subst (λ it. Remains it noted) known.resolve-2.ensures.rest.1 known.note_use-2.ensures.remains.0 in
+    let there = remains_implied kernel.memory noted trail reason literal place remains_after here in
+    rw known.literals_of-2.ensures.value
+      (implied_below noted trail reason literal place (literal_at trail place literal is_trail found).1 there)
+
+pub analyze-impl-Analyzer-resolve-overflow_add-left {𝓁} : analyze-impl-Analyzer-resolve-overflow_add-left-goal {𝓁}
+analyze-impl-Analyzer-resolve-overflow_add-left known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let is_seen = known.resolve.self.is_seen in
+    let kernel = known.resolve.kernel in
+    let place = known.place.result in
+    let left = known.resolve.left in
+    let literal = known.element-value.value in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    let (problem, fixed, remains, size, derived, sized, resolving) = known.resolve.invariant in
+    let next = resolving_next trail is_seen kernel.is_open known.resolve.place place left known.place.is resolving in
+    let seen : get_or known.resolve.self.is_seen (literal / 2) false ≡ true =
+      let same : known.deref.result.now ≡ known.resolve.self.is_seen = grind_qf only known.deref.ensures.value in
+      sym (ap (λ it. get_or it (literal / 2) false) same)
+      ∙ sym (ap (λ it. get_or known.deref.result.now it false) known.variable_of.ensures.value)
+      ∙ element_is known.deref.result.now known.variable_of.result false known.element-value-2.is
+      ∙ known.if-not-deref.is in
+    let reason = known.reason_of-reason.result in
+    let implied : Implies known.args.kernel.old.memory trail reason literal place =
+      rw known.reason_of-reason.ensures.value
+        (resolving_reason known.args.kernel.old.memory trail is_seen kernel.is_open place left literal is_trail
+          known.requires.unnamed-1.2 known.requires.above found seen known.if-left-le1.is next) in
+    let here = remains_implied known.args.kernel.old.memory kernel.memory trail reason literal place remains implied in
+    let noted = known.borrow-note_use-3.new.memory in
+    let remains_after : Remains kernel.memory noted =
+      subst (λ it. Remains it noted) known.resolve-2.ensures.rest.1 known.note_use-2.ensures.remains.0 in
+    let opened = known.borrow-resolve.new.is_open in
+    let is_fixed = known.args.kernel.old.is_fixed in
+    let after = known.borrow-see-2.new.is_seen in
+    let small : negated literal < length kernel.is_fixed =
+      let one = assigned_small trail.values (negated literal)
+        (omega only (literal_at trail place literal is_trail found).2) in
+      omega only (one, known.requires.unnamed-1.0, ap length fixed) in
+    let (_, still, resolves) = known.resolve-2.ensures.resolves derived here.0 small in
+    let marks = known.note_use-2.ensures.same.0 in
+    let step : Resolving trail after opened place (left - 1 + known.see.result) =
+      resolving_step known.args.kernel.old.memory kernel.memory noted trail is_fixed is_seen after kernel.is_open opened
+        place left known.see.result literal reason known.literals_of-2.result.now is_trail known.requires.unnamed-1.1
+        known.requires.above found seen known.if-left-le1.is implied remains remains_after
+        known.literals_of-2.ensures.value
+        (subst (λ it. Resolves (literals_at kernel.memory reason) literal it kernel.is_open opened) fixed resolves)
+        (subst (λ it. Sees known.literals_of-2.result.now trail.origins it after) marks known.see.ensures.sees)
+        (subst (λ it. Counts known.literals_of-2.result.now trail it after known.see.result) marks
+          known.see.ensures.counts)
+        next in
+    let few = resolving_small trail after opened place (left - 1 + known.see.result) is_trail step in
+    omega only (few, known.wide_words.address_space)
+
+pub analyze-impl-Analyzer-resolve-resolve-preserved-2 {𝓁} : analyze-impl-Analyzer-resolve-resolve-preserved-2-goal {𝓁}
+analyze-impl-Analyzer-resolve-resolve-preserved-2 known =
+    let trail = known.args.trail.now in
+    let t = known.ranges.trail-invariant in
+    let is_trail : IsTrail trail = (t.sized, t.counted, t.placed, t.on_trail, t.levelled, t.starting) in
+    let is_seen = known.resolve.self.is_seen in
+    let kernel = known.resolve.kernel in
+    let place = known.place.result in
+    let left = known.resolve.left in
+    let literal = known.element-value.value in
+    let found = ap (λ it. get_elem? it place) (sym known.literals-literal.ensures.value) ∙ known.element-value.is in
+    let (problem, fixed, remains, size, derived, sized, resolving) = known.resolve.invariant in
+    let next = resolving_next trail is_seen kernel.is_open known.resolve.place place left known.place.is resolving in
+    let seen : get_or known.resolve.self.is_seen (literal / 2) false ≡ true =
+      let same : known.deref.result.now ≡ known.resolve.self.is_seen = grind_qf only known.deref.ensures.value in
+      sym (ap (λ it. get_or it (literal / 2) false) same)
+      ∙ sym (ap (λ it. get_or known.deref.result.now it false) known.variable_of.ensures.value)
+      ∙ element_is known.deref.result.now known.variable_of.result false known.element-value-2.is
+      ∙ known.if-not-deref.is in
+    let reason = known.reason_of-reason.result in
+    let implied : Implies known.args.kernel.old.memory trail reason literal place =
+      rw known.reason_of-reason.ensures.value
+        (resolving_reason known.args.kernel.old.memory trail is_seen kernel.is_open place left literal is_trail
+          known.requires.unnamed-1.2 known.requires.above found seen known.if-left-le1.is next) in
+    let here = remains_implied known.args.kernel.old.memory kernel.memory trail reason literal place remains implied in
+    let noted = known.borrow-note_use-3.new.memory in
+    let remains_after : Remains kernel.memory noted =
+      subst (λ it. Remains it noted) known.resolve-2.ensures.rest.1 known.note_use-2.ensures.remains.0 in
+    let opened = known.borrow-resolve.new.is_open in
+    let is_fixed = known.args.kernel.old.is_fixed in
+    let after = known.borrow-see-2.new.is_seen in
+    let small : negated literal < length kernel.is_fixed =
+      let one = assigned_small trail.values (negated literal)
+        (omega only (literal_at trail place literal is_trail found).2) in
+      omega only (one, known.requires.unnamed-1.0, ap length fixed) in
+    let (_, still, resolves) = known.resolve-2.ensures.resolves derived here.0 small in
+    let marks = known.note_use-2.ensures.same.0 in
+    let step : Resolving trail after opened place (left - 1 + known.see.result) =
+      resolving_step known.args.kernel.old.memory kernel.memory noted trail is_fixed is_seen after kernel.is_open opened
+        place left known.see.result literal reason known.literals_of-2.result.now is_trail known.requires.unnamed-1.1
+        known.requires.above found seen known.if-left-le1.is implied remains remains_after
+        known.literals_of-2.ensures.value
+        (subst (λ it. Resolves (literals_at kernel.memory reason) literal it kernel.is_open opened) fixed resolves)
+        (subst (λ it. Sees known.literals_of-2.result.now trail.origins it after) marks known.see.ensures.sees)
+        (subst (λ it. Counts known.literals_of-2.result.now trail it after known.see.result) marks
+          known.see.ensures.counts)
+        next in
+    (known.note_use-2.ensures.value.0 ∙ known.resolve-2.ensures.value ∙ problem,
+      known.note_use-2.ensures.value.1 ∙ known.resolve-2.ensures.rest.0 ∙ fixed,
+      remains_twice known.args.kernel.old.memory kernel.memory noted remains remains_after,
+      known.note_use-2.ensures.remains.1 ∙ ap length known.resolve-2.ensures.rest.1 ∙ size,
+      known.note_use-2.ensures.derived.1 ∙ still,
+      known.see.ensures.sized ∙ ap length marks ∙ sized,
+      rw (known.note_use-2.ensures.derived.0, known.left.is) step)
+
+pub analyze-impl-Analyzer-learn-shorten-requires-clause-unnamed-1 {𝓁}
+    : analyze-impl-Analyzer-learn-shorten-requires-clause-unnamed-1-goal {𝓁}
+analyze-impl-Analyzer-learn-shorten-requires-clause-unnamed-1 known =
+    let resolved = known.resolve-last.ensures in
+    remains_fits known.args.kernel.old known.borrow-resolve.new known.args.trail.now resolved.remains.0 resolved.same.1
+      known.requires.unnamed-1
+
+pub analyze-impl-Analyzer-learn-literals_of-requires {𝓁} : analyze-impl-Analyzer-learn-literals_of-requires-goal {𝓁}
+analyze-impl-Analyzer-learn-literals_of-requires known =
+    let trail = known.args.trail.now in
+    let at = known.in_ok-clause.field-0 in
+    let last = known.resolve-last.result in
+    let (clause, marks, (remains, _, marked, is, size, room)) =
+      known.learn-clause.ensures.learned at known.in_ok-clause.is in
+    remains_marked known.borrow-learn.new.memory known.borrow-arrange.new.memory at
+      known.arrange-level.ensures.remains.0 marked
+
+pub analyze-impl-Analyzer-learn-glue-glue-requires {𝓁} : analyze-impl-Analyzer-learn-glue-glue-requires-goal {𝓁}
+analyze-impl-Analyzer-learn-glue-glue-requires known =
+    let trail = known.args.trail.now in
+    let at = known.in_ok-clause.field-0 in
+    let last = known.resolve-last.result in
+    let (clause, marks, (remains, _, marked, is, size, room)) =
+      known.learn-clause.ensures.learned at known.in_ok-clause.is in
+    let (_, _, back) = remains_literals known.borrow-learn.new.memory known.borrow-arrange.new.memory at
+      known.arrange-level.ensures.remains.0 marked in
+    let (_, _, _, all) = known.shorten.ensures.value.0 in
+    rw known.literals_of.ensures.value
+      (false_below trail.values (literals_at known.borrow-arrange.new.memory at) λ literal within.
+        (all literal (marks.0 literal (subst (Contains literal) is (back literal within)))).0)
+
+pub analyze-impl-Analyzer-learn-returns-clause-remains {𝓁} : analyze-impl-Analyzer-learn-returns-clause-remains-goal {𝓁}
+analyze-impl-Analyzer-learn-returns-clause-remains known =
+    let trail = known.args.trail.now in
+    let at = known.in_ok-clause.field-0 in
+    let last = known.resolve-last.result in
+    let (clause, marks, (remains, _, marked, is, size, room)) =
+      known.learn-clause.ensures.learned at known.in_ok-clause.is in
+    let first = known.args.kernel.old.memory in
+    let shortened = known.borrow-shorten.new.memory in
+    let learned = known.borrow-learn.new.memory in
+    let arranged = known.borrow-arrange.new.memory in
+    let new = known.args.kernel.new.memory in
+    let later : Remains learned new =
+      remains_twice learned arranged new known.arrange-level.ensures.remains.0 known.set_note.ensures.remains in
+    let early : Remains first shortened = rw known.shorten.ensures.same.2 known.resolve-last.ensures.remains.0 in
+    remains_twice first learned new (remains_twice first shortened learned early remains) later
+
+pub analyze-impl-Analyzer-learn-returns-clause-learned {𝓁} : analyze-impl-Analyzer-learn-returns-clause-learned-goal {𝓁}
+analyze-impl-Analyzer-learn-returns-clause-learned known it is_it =
+    let trail = known.args.trail.now in
+    let at = known.in_ok-clause.field-0 in
+    let last = known.resolve-last.result in
+    let (clause, marks, (remains, _, marked, is, size, room)) =
+      known.learn-clause.ensures.learned at known.in_ok-clause.is in
+    let first = known.args.kernel.old.memory in
+    let shortened = known.borrow-shorten.new.memory in
+    let learned = known.borrow-learn.new.memory in
+    let arranged = known.borrow-arrange.new.memory in
+    let new = known.args.kernel.new.memory in
+    let later : Remains learned new =
+      remains_twice learned arranged new known.arrange-level.ensures.remains.0 known.set_note.ensures.remains in
+    let lesson : Learned = record {
+      clause = at; literal = known.negated-2.result; level = known.arrange-level.result; glue = known.glue-glue.result;
+      work = known.borrow-glue.new.work } in
+    let (derives, _) = known.shorten.ensures.value in
+    let same = remains_literals learned new at later marked in
+    let is_first = known.negated.ensures.value in
+    let (lower, has, is_false, level, others) =
+      teaches trail known.borrow-shorten.new.is_open last known.arrange-level.result (literals_at learned at)
+        (literals_at new at) known.requires.above derives (rw is marks) same
+        (rw is_first at known.arrange-level.ensures.value) (rw is_first at known.arrange-level.ensures.least) in
+    let some : 1 ≤ length clause =
+      let (place, found) = marks.1 (negated last) derives.2 in omega only (at_bound clause place found) in
+    let before = ap length known.shorten.ensures.same.2 ∙ known.resolve-last.ensures.remains.1 in
+    let after = known.set_note.ensures.rest.1 ∙ known.arrange-level.ensures.remains.1 in
+    let teaches_it : Teaches new trail lesson × Grows first new =
+      (rw known.negated-2.ensures.value (remains_marked learned new at later marked, lower, has, is_false, level,
+          others),
+        (omega only (size, some, before, after), omega only (room, after))) in
+    let same_lesson : lesson ≡ it = grind only is_it in
+    subst (λ one. Teaches new trail one × Grows first new) same_lesson teaches_it
+
+-- ---- Steps
+
+pub highest_level-level_of-level-requires {𝓁} : highest_level-level_of-level-requires-goal {𝓁}
+highest_level-level_of-level-requires known =
+    let literal = known.in-Some.field-0.now in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
+    let (_, among, _) = rw next at known.loop-literal.invariant in
+    below_is (length known.args.trail.now.values) known.args.clause.now literal known.requires
+      (among literal (0, refl))
+
+pub highest_level-loop-literal-preserved {𝓁} : highest_level-loop-literal-preserved-goal {𝓁}
+highest_level-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let clause = known.args.clause.now in
+    let origins = known.args.trail.now.origins in
+    let left = known.borrow-next.new in
+    let highest = known.if-level-highest.highest in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let (passed, among, least) = rw next at known.loop-literal.invariant in
+    let level : known.level_of-level.result ≡ (origin origins literal).level = known.level_of-level.ensures.value in
+    let grows : known.loop-literal.highest ≤ highest = elim known.if-level-highest.branch [
+        | inl way ↦ omega only (way.if-level-highest.is, way.highest-is)
+        | inr way ↦ omega only way.highest-is
+      ] in
+    let enough : (origin origins literal).level ≤ highest = elim known.if-level-highest.branch [
+        | inl way ↦ omega only (way.highest-is, level)
+        | inr way ↦ omega only (way.if-level-highest.is, way.highest-is, level)
+      ] in
+    let reached : (highest ≡ 0) ⊎ ((it : ℕ) × Contains it clause × ((origin origins it).level ≡ highest)) =
+      elim known.if-level-highest.branch [
+        | inl way ↦ inr (literal, among literal (0, refl), sym level ∙ sym way.highest-is)
+        | inr way ↦ elim least [
+          | inl none ↦ inl (way.highest-is ∙ none)
+          | inr (it, has, is) ↦ inr (it, has, is ∙ sym way.highest-is)
+        ]
+      ] in
+    (passed_one clause left literal
+        (λ it. (origin origins it).level ≤ known.loop-literal.highest) (λ it. (origin origins it).level ≤ highest)
+        passed (λ it low. omega only (low, grows)) enough,
+      among_rest literal left clause among, reached)
+
+pub impl-Engine-a-new-invariant_of-result {𝓁} : impl-Engine-a-new-invariant_of-result-goal {𝓁}
+impl-Engine-a-new-invariant_of-result known =
+    let kernel = known.args.kernel in
+    let trail = known.in_ok-trail.field-0 in
+    let fixes = known.renew-trail.ensures.unnamed-2 trail known.in_ok-trail.is in
+    let fits = ground_new kernel trail (is_trail {𝓁} known.ranges-value-field-0.value-invariant) fixes in
+    let room = known.fit.ensures.value in
+    let even = known.facts.ensures.value.5 in
+    record {
+      fits = fits;
+      watched = subst (λ count. Watched kernel.memory count known.borrow-reset.new.lists)
+        known.literals-2.ensures.value (known.reset.ensures.value kernel.memory);
+      ready = (omega only (room.0, known.variables.is, known.literals.ensures.value, even, fits.0), room.1);
+    }
+
+pub impl-Engine-a-is_refuted_by-highest_level-requires {𝓁} : impl-Engine-a-is_refuted_by-highest_level-requires-goal {𝓁}
+impl-Engine-a-is_refuted_by-highest_level-requires known =
+    let is_false = rw known.fields_of-self.is at known.requires in
+    rw known.literals_of.ensures.value
+      (clause_fits known.fields_of-self.kernel known.fields_of-self.trail known.args.conflict
+        known.facts.ensures.value known.invariant_of-self.fits is_false.0)
+
+pub impl-Engine-a-set_note-invariant_of-self {𝓁} : impl-Engine-a-set_note-invariant_of-self-goal {𝓁}
+impl-Engine-a-set_note-invariant_of-self known =
+    let before = known.fields_of-self.kernel in
+    let after = known.borrow-set_note.new in
+    let is = known.invariant_of-self in
+    let extends : Extends before after = (known.set_note.ensures.remains, known.set_note.ensures.rest.0) in
+    record {
+      fits = extends_fits before after known.fields_of-self.trail extends is.fits;
+      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
+      ready = is.ready;
+    }
+
+pub impl-Engine-a-decide-invariant_of-self {𝓁} : impl-Engine-a-decide-invariant_of-self-goal {𝓁}
+impl-Engine-a-decide-invariant_of-self known =
+    let before = known.fields_of-self.trail in
+    let after = known.borrow-decide.new in
+    let is = known.invariant_of-self in
+    let decided = known.decide.ensures in
+    record {
+      fits = decided_fits known.fields_of-self.kernel before after known.args.literal
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        (known.is_free.ensures.value known.if-not-is_free.is) decided.value decided.starts is.fits;
+      watched = is.watched;
+      ready = ready_still known.fields_of-self.analyzer before.values after.values
+        (assigned_length before after known.args.literal _ _ decided.value) is.ready;
+    }
+
+pub impl-Engine-a-undo-invariant_of-self {𝓁} : impl-Engine-a-undo-invariant_of-self-goal {𝓁}
+impl-Engine-a-undo-invariant_of-self known =
+    let before = known.fields_of-self.trail in
+    let after = known.borrow-undo-3.new in
+    let is = known.invariant_of-self in
+    let undone = known.undo.ensures.value in
+    record {
+      fits = undone_fits known.fields_of-self.kernel before after known.args.level
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant) undone is.fits;
+      watched = is.watched;
+      ready = ready_still known.fields_of-self.analyzer before.values after.values undone.1 is.ready;
+    }
+
+-- ---- Steps: finish
+
+pub impl-Engine-a-finish-model-2-requires-clause-fixed {𝓁} : impl-Engine-a-finish-model-2-requires-clause-fixed-goal {𝓁}
+impl-Engine-a-finish-model-2-requires-clause-fixed known =
+    trail_fixes known.fields_of-self.kernel.is_fixed known.model.result known.fields_of-self.trail
+      known.invariant_of-self.fits.1 known.model.ensures.agrees
+
+pub impl-Engine-a-finish-loop-literal-init {𝓁} : impl-Engine-a-finish-loop-literal-init-goal {𝓁}
+impl-Engine-a-finish-loop-literal-init known = ((λ _ has. inl has), (λ _ has. has))
+
+pub impl-Engine-a-finish-loop-literal-preserved {𝓁} : impl-Engine-a-finish-loop-literal-preserved-goal {𝓁}
+impl-Engine-a-finish-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let clause = known.literals_of.result.now in
+    let values = known.fields_of-self.trail.values in
+    let left = known.borrow-next.new in
+    let at = known.in-Err.field-0 in
+    let first : known.into_iter.result ≡ clause = grind_qf only known.into_iter.ensures.value in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let (passed, among) = rw next at known.loop-literal.invariant in
+    let has_all : Contains literal known.into_iter.result = among literal (0, refl) in
+    let has : Contains literal clause = subst (Contains literal) first has_all in
+    let untrue = known.model-2.ensures.untrue at known.in-Err.is in
+    let has_at : Contains literal (literals_at known.fields_of-self.kernel.memory at) =
+      subst (Contains literal) known.literals_of.ensures.value has in
+    let within : literal < length values =
+      below_is (length values) (literals_at known.fields_of-self.kernel.memory at) literal
+        (clause_fits known.fields_of-self.kernel known.fields_of-self.trail at known.facts.ensures.value
+          known.invariant_of-self.fits untrue.0) has_at in
+    let is_false : value values literal ≡ 2 = elim (known.is_free.ensures.not known.if-is_free.is within) [
+        | inr was ↦ was
+        | inl holds ↦
+          let one = known.model.ensures.agrees literal holds in
+          let other = untrue.1 literal has_at in
+          absurd (grind_qf only (one, other))
+      ] in
+    let Done : ℕ → Type 0 = λ it. value values it ≡ 2 in
+    (passed_one known.into_iter.result left literal Done Done passed (λ _ was. was) is_false,
+      among_rest literal left known.into_iter.result among)
+
+pub impl-Engine-a-finish-invariant_of-self {𝓁} : impl-Engine-a-finish-invariant_of-self-goal {𝓁}
+impl-Engine-a-finish-invariant_of-self known =
+    let before = known.fields_of-self.trail in
+    let after = known.borrow-decide.new in
+    let literal = known.in-Some.field-0.now in
+    let is = known.invariant_of-self in
+    let decided = known.decide.ensures in
+    record {
+      fits = decided_fits known.fields_of-self.kernel before after literal
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        (known.is_free.ensures.value known.if-is_free.is) decided.value decided.starts is.fits;
+      watched = is.watched;
+      ready = ready_still known.fields_of-self.analyzer before.values after.values
+        (assigned_length before after literal _ _ decided.value) is.ready;
+    }
+
+pub impl-Engine-a-finish-returns-clause-missed {𝓁} : impl-Engine-a-finish-returns-clause-missed-goal {𝓁}
+impl-Engine-a-finish-returns-clause-missed known it returned =
+    let clause = known.literals_of.result.now in
+    let at = known.in-Err.field-0 in
+    let values = known.fields_of-self.trail.values in
+    let same : it ≡ at = grind only returned in
+    let first : known.into_iter.result ≡ clause = grind_qf only known.into_iter.ensures.value in
+    let last : known.loop-literal.literal-iterator ≡ [] = grind_qf in
+    let passed : Passed clause [] (λ literal. value values literal ≡ 2) =
+      rw (first, last) at known.loop-literal.invariant.0 in
+    let is_false : IsFalse known.fields_of-self.kernel.memory values at =
+      ((known.model-2.ensures.untrue at known.in-Err.is).0, λ literal has.
+        elim (passed literal (subst (Contains literal) (sym known.literals_of.ensures.value) has)) [
+          | inl none ↦ absurd (none_left literal none)
+          | inr was ↦ was
+        ]) in
+    rw (same, known.fields_of-self.is) (known.end-self ∙ known.fields_of-self.is, is_false)
+
+-- ---- Steps: learn
+
+pub impl-Engine-a-learn-highest_level-level-requires {𝓁} : impl-Engine-a-learn-highest_level-level-requires-goal {𝓁}
+impl-Engine-a-learn-highest_level-level-requires known =
+    let is_false = rw known.fields_of-self.is at known.requires in
+    rw known.literals_of.ensures.value
+      (clause_fits known.fields_of-self.kernel known.fields_of-self.trail known.args.conflict
+        known.facts.ensures.value known.invariant_of-self.fits is_false.0)
+
+pub impl-Engine-a-learn-returns-then-level-eq0-clause-refuted {𝓁}
+    : impl-Engine-a-learn-returns-then-level-eq0-clause-refuted-goal {𝓁}
+impl-Engine-a-learn-returns-then-level-eq0-clause-refuted known _ =
+    let is_false = rw known.fields_of-self.is at known.requires in
+    let trail = known.fields_of-self.trail in
+    let low = rw (known.literals_of.ensures.value, known.if-level-eq0.is) at known.highest_level-level.ensures.value in
+    let refuted = refuted_ground known.fields_of-self.kernel trail known.args.conflict
+      (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant) known.invariant_of-self.fits is_false low in
+    rw known.fields_of-self.is
+      (known.refutes.ensures.value (known.refutes.ensures.complete is_false.0 refuted))
+
+pub impl-Engine-a-learn-learn-requires-clause-unnamed-1 {𝓁}
+    : impl-Engine-a-learn-learn-requires-clause-unnamed-1-goal {𝓁}
+impl-Engine-a-learn-learn-requires-clause-unnamed-1 known =
+    undone_fits known.fields_of-self.kernel known.fields_of-self.trail known.borrow-undo-3.new
+      known.highest_level-level.result
+      (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+      (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+      known.undo.ensures.value known.invariant_of-self.fits
+
+pub impl-Engine-a-learn-learn-requires-clause-above {𝓁} : impl-Engine-a-learn-learn-requires-clause-above-goal {𝓁}
+impl-Engine-a-learn-learn-requires-clause-above known =
+    let is_false = rw known.fields_of-self.is at known.requires in
+    let before = known.fields_of-self.trail in
+    let after = known.borrow-undo-3.new in
+    let highest = rw known.literals_of.ensures.value at known.highest_level-level.ensures in
+    (conflict_here known.fields_of-self.kernel.memory before after known.highest_level-level.result known.args.conflict
+      (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+      (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+      known.undo.ensures.value known.if-level-eq0.is highest.value highest.least is_false).0
+
+pub impl-Engine-a-learn-learn-requires-clause-conflicts {𝓁}
+    : impl-Engine-a-learn-learn-requires-clause-conflicts-goal {𝓁}
+impl-Engine-a-learn-learn-requires-clause-conflicts known =
+    let is_false = rw known.fields_of-self.is at known.requires in
+    let before = known.fields_of-self.trail in
+    let after = known.borrow-undo-3.new in
+    let highest = rw known.literals_of.ensures.value at known.highest_level-level.ensures in
+    (conflict_here known.fields_of-self.kernel.memory before after known.highest_level-level.result known.args.conflict
+      (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+      (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+      known.undo.ensures.value known.if-level-eq0.is highest.value highest.least is_false).1
+
+-- There was no room.
+pub impl-Engine-a-learn-invariant_of-self {𝓁} : impl-Engine-a-learn-invariant_of-self-goal {𝓁}
+impl-Engine-a-learn-invariant_of-self known =
+    let before = known.fields_of-self.kernel in
+    let after = known.borrow-learn.new in
+    let trail = known.borrow-undo-3.new in
+    let extends : Extends before after = (known.learn.ensures.remains, known.learn.ensures.same.1) in
+    let fits = undone_fits before known.fields_of-self.trail trail known.highest_level-level.result
+      (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+      (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+      known.undo.ensures.value known.invariant_of-self.fits in
+    record {
+      fits = extends_fits before after trail extends fits;
+      watched = extends_watched before after known.fields_of-self.watches.lists extends known.invariant_of-self.watched;
+      ready = known.learn.ensures.ready;
+    }
+
+pub impl-Engine-a-learn-attach-requires-clause-watched {𝓁}
+    : impl-Engine-a-learn-attach-requires-clause-watched-goal {𝓁}
+impl-Engine-a-learn-attach-requires-clause-watched known =
+    extends_watched known.fields_of-self.kernel known.borrow-learn.new known.fields_of-self.watches.lists
+      (known.learn.ensures.remains, known.learn.ensures.same.1) known.invariant_of-self.watched
+
+pub impl-Engine-a-learn-imply-requires-clause-unnamed-1 {𝓁}
+    : impl-Engine-a-learn-imply-requires-clause-unnamed-1-goal {𝓁}
+impl-Engine-a-learn-imply-requires-clause-unnamed-1 known =
+    let first = known.fields_of-self.trail in
+    let second = known.borrow-undo-3.new in
+    let third = known.borrow-undo-6.new in
+    let before = known.fields_of-self.kernel in
+    let after = known.borrow-learn.new in
+    let is_second = is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant in
+    let fits = undone_fits before first second known.highest_level-level.result
+      (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant) is_second
+      known.undo.ensures.value known.invariant_of-self.fits in
+    undone_fits after second third known.in-Ok.field-0.level is_second
+      (is_trail {𝓁} known.ranges-returned-self-trail-2.self-trail-invariant) known.undo-2.ensures.value
+      (extends_fits before after second (known.learn.ensures.remains, known.learn.ensures.same.1) fits)
+
+pub impl-Engine-a-learn-imply-requires-clause-free {𝓁} : impl-Engine-a-learn-imply-requires-clause-free-goal {𝓁}
+impl-Engine-a-learn-imply-requires-clause-free known =
+    let before = known.borrow-undo-3.new in
+    let after = known.borrow-undo-6.new in
+    let lesson = known.in-Ok.field-0 in
+    lesson_frees known.borrow-learn.new.memory before after lesson
+      (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+      (is_trail {𝓁} known.ranges-returned-self-trail-2.self-trail-invariant)
+      known.undo-2.ensures.value (known.learn.ensures.learned lesson known.in-Ok.is).0
+
+pub impl-Engine-a-learn-imply-requires-clause-implied {𝓁}
+    : impl-Engine-a-learn-imply-requires-clause-implied-goal {𝓁}
+impl-Engine-a-learn-imply-requires-clause-implied known =
+    let before = known.borrow-undo-3.new in
+    let after = known.borrow-undo-6.new in
+    let lesson = known.in-Ok.field-0 in
+    lesson_implies known.borrow-learn.new.memory before after lesson
+      (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+      (is_trail {𝓁} known.ranges-returned-self-trail-2.self-trail-invariant)
+      known.undo-2.ensures.value (known.learn.ensures.learned lesson known.in-Ok.is).0
+
+pub impl-Engine-a-learn-invariant_of-self-2 {𝓁} : impl-Engine-a-learn-invariant_of-self-2-goal {𝓁}
+impl-Engine-a-learn-invariant_of-self-2 known =
+    let first = known.borrow-undo-3.new in
+    let second = known.borrow-undo-6.new in
+    let third = known.borrow-imply-2.new in
+    let before = known.fields_of-self.kernel in
+    let learned = known.borrow-learn.new in
+    let after = known.borrow-imply.new in
+    let lesson = known.in-Ok.field-0 in
+    let watches = known.if-len-ge2.self-watches in
+    let same = known.imply.ensures.same in
+    let watched : Watched learned.memory (length learned.is_fixed) watches.lists = elim known.if-len-ge2.branch [
+        | inl way ↦ rw way.self-watches-is way.attach.ensures.value
+        | inr way ↦ rw way.self-watches-is
+          (extends_watched before learned known.fields_of-self.watches.lists
+            (known.learn.ensures.remains, known.learn.ensures.same.1) known.invariant_of-self.watched)
+      ] in
+    record {
+      fits = known.imply.ensures.value;
+      watched = rw (same.1, same.2) watched;
+      ready = ready_still known.borrow-learn-3.new first.values third.values
+        (assigned_length second third lesson.literal lesson.clause (length second.starts) known.imply.ensures.assigned
+          ∙ known.undo-2.ensures.value.1) known.learn.ensures.ready;
+    }
+
+-- ---- Steps: accept and replace
+
+pub impl-Engine-a-accept-invariant_of-self {𝓁} : impl-Engine-a-accept-invariant_of-self-goal {𝓁}
+impl-Engine-a-accept-invariant_of-self known =
+    let before = known.fields_of-self.kernel in
+    let after = before in
+    let is = known.invariant_of-self in
+    let extends : Extends before after = (extends_same before before refl refl) in
+    record {
+      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        known.undo.ensures.value extends is.fits;
+      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
+      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
+        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
+    }
+
+pub impl-Engine-a-accept-invariant_of-self-else-accept {𝓁} : impl-Engine-a-accept-invariant_of-self-else-accept-goal {𝓁}
+impl-Engine-a-accept-invariant_of-self-else-accept known =
+    let before = known.fields_of-self.kernel in
+    let after = known.borrow-accept.new in
+    let is = known.invariant_of-self in
+    let extends : Extends before after =
+      extends_same before after (known.accept-place.ensures.missing known.in-None-accept.is)
+        known.accept-place.ensures.rest in
+    record {
+      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        known.undo.ensures.value extends is.fits;
+      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
+      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
+        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
+    }
+
+pub impl-Engine-a-accept-enter-requires-clause-unnamed-1 {𝓁}
+    : impl-Engine-a-accept-enter-requires-clause-unnamed-1-goal {𝓁}
+impl-Engine-a-accept-enter-requires-clause-unnamed-1 known =
+    let old = known.fields_of-self.kernel in
+    let accepted = known.borrow-accept.new in
+    let at = known.in-Some-accept.field-0 in
+    let new = known.accept-place.ensures.accepted at known.in-Some-accept.is in
+    let fixed = known.accept-place.ensures.rest in
+    let first : Extends old accepted = extends_new old accepted at known.args.clause.now new fixed in
+    let extends : Extends old known.after-if-is_longer.self-kernel = elim known.after-if-is_longer.branch [
+        | inl way ↦ let started = way.borrow-start.new in let learned = way.borrow-learn.new in
+          let after = way.after-match-learn in
+          rw way.self-kernel-is (elim after.branch [
+            | inl ok ↦
+              let (less, _, more) = way.learn.ensures.learned ok.in-Ok.field-0 ok.in-Ok.is in
+              rw ok.self-kernel-is
+                (extends_shorter old accepted started learned ok.borrow-remove.new at ok.in-Ok.field-0
+                  known.args.clause.now less new fixed way.start.ensures.rest more way.learn.ensures.rest
+                  ok.remove.ensures.remains ok.remove.ensures.rest.0)
+            | inr err ↦
+              rw err.self-kernel-is
+                (extends_twice old started learned
+                  (extends_twice old accepted started first
+                    (extends_same accepted started way.start.ensures.rest.1 way.start.ensures.rest.0))
+                  (extends_same started learned (way.learn.ensures.full err.in-Err.field-0 err.in-Err.is).0
+                    way.learn.ensures.rest))
+          ])
+        | inr way ↦ rw way.self-kernel-is (elim way.not-then-is_longer.branch [
+          | inl short ↦ rw short.self-kernel-is first
+          | inr failed ↦
+            let started = failed.borrow-start.new in
+            rw failed.self-kernel-is
+              (extends_twice old accepted started first
+                (extends_same accepted started failed.start.ensures.rest.1 failed.start.ensures.rest.0))
+        ])
+      ] in
+    returned_fits old known.after-if-is_longer.self-kernel known.fields_of-self.trail known.borrow-undo-3.new 0
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        known.undo.ensures.value extends known.invariant_of-self.fits
+
+pub impl-Engine-a-accept-enter-requires-clause-watched {𝓁}
+    : impl-Engine-a-accept-enter-requires-clause-watched-goal {𝓁}
+impl-Engine-a-accept-enter-requires-clause-watched known =
+    let old = known.fields_of-self.kernel in
+    let accepted = known.borrow-accept.new in
+    let at = known.in-Some-accept.field-0 in
+    let new = known.accept-place.ensures.accepted at known.in-Some-accept.is in
+    let fixed = known.accept-place.ensures.rest in
+    let first : Extends old accepted = extends_new old accepted at known.args.clause.now new fixed in
+    let extends : Extends old known.after-if-is_longer.self-kernel = elim known.after-if-is_longer.branch [
+        | inl way ↦ let started = way.borrow-start.new in let learned = way.borrow-learn.new in
+          let after = way.after-match-learn in
+          rw way.self-kernel-is (elim after.branch [
+            | inl ok ↦
+              let (less, _, more) = way.learn.ensures.learned ok.in-Ok.field-0 ok.in-Ok.is in
+              rw ok.self-kernel-is
+                (extends_shorter old accepted started learned ok.borrow-remove.new at ok.in-Ok.field-0
+                  known.args.clause.now less new fixed way.start.ensures.rest more way.learn.ensures.rest
+                  ok.remove.ensures.remains ok.remove.ensures.rest.0)
+            | inr err ↦
+              rw err.self-kernel-is
+                (extends_twice old started learned
+                  (extends_twice old accepted started first
+                    (extends_same accepted started way.start.ensures.rest.1 way.start.ensures.rest.0))
+                  (extends_same started learned (way.learn.ensures.full err.in-Err.field-0 err.in-Err.is).0
+                    way.learn.ensures.rest))
+          ])
+        | inr way ↦ rw way.self-kernel-is (elim way.not-then-is_longer.branch [
+          | inl short ↦ rw short.self-kernel-is first
+          | inr failed ↦
+            let started = failed.borrow-start.new in
+            rw failed.self-kernel-is
+              (extends_twice old accepted started first
+                (extends_same accepted started failed.start.ensures.rest.1 failed.start.ensures.rest.0))
+        ])
+      ] in
+    extends_watched old known.after-if-is_longer.self-kernel known.fields_of-self.watches.lists extends
+      known.invariant_of-self.watched
+
+pub impl-Engine-a-replace-invariant_of-self {𝓁} : impl-Engine-a-replace-invariant_of-self-goal {𝓁}
+impl-Engine-a-replace-invariant_of-self known =
+    let before = known.fields_of-self.kernel in
+    let after = before in
+    let is = known.invariant_of-self in
+    let extends : Extends before after = (extends_same before before refl refl) in
+    record {
+      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        known.undo.ensures.value extends is.fits;
+      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
+      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
+        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
+    }
+
+pub impl-Engine-a-replace-invariant_of-self-in_err-new {𝓁} : impl-Engine-a-replace-invariant_of-self-in_err-new-goal {𝓁}
+impl-Engine-a-replace-invariant_of-self-in_err-new known =
+    let before = known.fields_of-self.kernel in
+    let after = known.borrow-learn.new in
+    let is = known.invariant_of-self in
+    let extends : Extends before after =
+      extends_learned before known.borrow-learn.new known.learn.result known.learn.ensures.learned
+        (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
+    record {
+      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        known.undo.ensures.value extends is.fits;
+      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
+      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
+        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
+    }
+
+pub impl-Engine-a-replace-invariant_of-self-in_err-len {𝓁} : impl-Engine-a-replace-invariant_of-self-in_err-len-goal {𝓁}
+impl-Engine-a-replace-invariant_of-self-in_err-len known =
+    let before = known.fields_of-self.kernel in
+    let after = known.borrow-learn.new in
+    let is = known.invariant_of-self in
+    let extends : Extends before after =
+      extends_learned before known.borrow-learn.new known.learn.result known.learn.ensures.learned
+        (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
+    record {
+      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        known.undo.ensures.value extends is.fits;
+      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
+      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
+        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
+    }
+
+pub impl-Engine-a-replace-invariant_of-self-in_err-old {𝓁} : impl-Engine-a-replace-invariant_of-self-in_err-old-goal {𝓁}
+impl-Engine-a-replace-invariant_of-self-in_err-old known =
+    let before = known.fields_of-self.kernel in
+    let after = known.borrow-set_note.new in
+    let is = known.invariant_of-self in
+    let first : Extends before known.borrow-learn.new =
+      extends_learned before known.borrow-learn.new known.learn.result known.learn.ensures.learned
+        (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
+    let extends : Extends before after =
+      extends_twice before known.borrow-learn.new after first
+        (known.set_note.ensures.remains, known.set_note.ensures.rest.0) in
+    record {
+      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        known.undo.ensures.value extends is.fits;
+      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
+      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
+        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
+    }
+
+pub impl-Engine-a-replace-invariant_of-self-then-len-le2 {𝓁}
+    : impl-Engine-a-replace-invariant_of-self-then-len-le2-goal {𝓁}
+impl-Engine-a-replace-invariant_of-self-then-len-le2 known =
+    let before = known.fields_of-self.kernel in
+    let after = known.borrow-set_note.new in
+    let is = known.invariant_of-self in
+    let first : Extends before known.borrow-learn.new =
+      extends_learned before known.borrow-learn.new known.learn.result known.learn.ensures.learned
+        (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
+    let extends : Extends before after =
+      extends_twice before known.borrow-learn.new after first
+        (known.set_note.ensures.remains, known.set_note.ensures.rest.0) in
+    record {
+      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
+        (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        known.undo.ensures.value extends is.fits;
+      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
+      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
+        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
+    }
+
+pub impl-Engine-a-replace-invariant_of-self-then-not-remove {𝓁}
+    : impl-Engine-a-replace-invariant_of-self-then-not-remove-goal {𝓁}
+impl-Engine-a-replace-invariant_of-self-then-not-remove known =
+    let old = known.fields_of-self.kernel in
+    let noted = known.borrow-set_note.new in
+    let after = known.borrow-remove.new in
+    let trail = known.borrow-undo-3.new in
+    let first : Extends old known.borrow-learn.new =
+      extends_learned old known.borrow-learn.new known.learn.result known.learn.ensures.learned
+        (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
+    let extends : Extends old noted = extends_twice old known.borrow-learn.new noted first
+      (known.set_note.ensures.remains, known.set_note.ensures.rest.0) in
+    record {
+      fits = ground_fits noted after trail
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        (ground known.fields_of-self.trail trail known.undo.ensures.value) known.remove.ensures.rest.0
+        (returned_fits old noted known.fields_of-self.trail trail 0
+          (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+          (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+          known.undo.ensures.value extends known.invariant_of-self.fits);
+      watched = removed_watched noted after known.args.place known.in_ok-old.field-0.now known.borrow-detach.new.lists
+        known.remove.ensures.remains known.remove.ensures.rest.0
+        (known.clause-old.ensures.lies known.in_ok-old.field-0 known.in_ok-old.is)
+        (grind only (known.if-len-le2.is, known.len-2.ensures.value))
+        (known.detach.ensures.value noted.memory (length noted.is_fixed)
+          (extends_watched old noted known.fields_of-self.watches.lists extends known.invariant_of-self.watched));
+      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values trail.values
+        known.undo.ensures.value.1 known.invariant_of-self.ready;
+    }
+
+pub impl-Engine-a-replace-enter-requires-clause-unnamed-1 {𝓁}
+    : impl-Engine-a-replace-enter-requires-clause-unnamed-1-goal {𝓁}
+impl-Engine-a-replace-enter-requires-clause-unnamed-1 known =
+    let old = known.fields_of-self.kernel in
+    let noted = known.borrow-set_note.new in
+    let after = known.borrow-remove.new in
+    let trail = known.borrow-undo-3.new in
+    let first : Extends old known.borrow-learn.new =
+      extends_learned old known.borrow-learn.new known.learn.result known.learn.ensures.learned
+        (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
+    let extends : Extends old noted = extends_twice old known.borrow-learn.new noted first
+      (known.set_note.ensures.remains, known.set_note.ensures.rest.0) in
+    ground_fits noted after trail
+        (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+        (ground known.fields_of-self.trail trail known.undo.ensures.value) known.remove.ensures.rest.0
+        (returned_fits old noted known.fields_of-self.trail trail 0
+          (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
+          (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
+          known.undo.ensures.value extends known.invariant_of-self.fits)
+
+pub impl-Engine-a-replace-enter-requires-clause-watched {𝓁}
+    : impl-Engine-a-replace-enter-requires-clause-watched-goal {𝓁}
+impl-Engine-a-replace-enter-requires-clause-watched known =
+    let old = known.fields_of-self.kernel in
+    let noted = known.borrow-set_note.new in
+    let after = known.borrow-remove.new in
+    let trail = known.borrow-undo-3.new in
+    let first : Extends old known.borrow-learn.new =
+      extends_learned old known.borrow-learn.new known.learn.result known.learn.ensures.learned
+        (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
+    let extends : Extends old noted = extends_twice old known.borrow-learn.new noted first
+      (known.set_note.ensures.remains, known.set_note.ensures.rest.0) in
+    removed_watched noted after known.args.place known.in_ok-old.field-0.now known.borrow-detach.new.lists
+        known.remove.ensures.remains known.remove.ensures.rest.0
+        (known.clause-old.ensures.lies known.in_ok-old.field-0 known.in_ok-old.is)
+        (grind only (known.if-len-le2.is, known.len-2.ensures.value))
+        (known.detach.ensures.value noted.memory (length noted.is_fixed)
+          (extends_watched old noted known.fields_of-self.watches.lists extends known.invariant_of-self.watched))

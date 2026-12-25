@@ -1,0 +1,70 @@
+-- The DIMACS format. A file has comment lines, which start with `c`, the header `p cnf VARIABLES
+-- CLAUSES`, and then the clauses. A clause is a list of numbers that ends in 0. The number n stands for
+-- variable n - 1, and -n for its negation.
+
+from Rattle.core.specs.Numbers.Decimal use minus
+from Rattle.formula.types use End, InComment, InLine, LineStart, Literal, dimacs-Item as Item, dimacs-Place as Place
+from Rattle.formula.specs.Text use is_same, natural, words
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    List, None, Option, Some, [], cond, eqb, leb, length, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌∷◌
+
+pub record Formula : Type 0 where
+  pub variables : ℕ
+  pub clauses : List (List ℕ)
+
+abbrev pub after : (byte : ℕ) → Place
+after byte = cond (eqb byte 10) LineStart InLine
+
+abbrev pub without_comments : Place → (text : List ℕ) → List ℕ
+without_comments _ [] = []
+without_comments LineStart (byte ∷ rest) =
+    cond (eqb byte 99) (without_comments InComment rest) (byte ∷ without_comments (after byte) rest)
+without_comments InLine (byte ∷ rest) = byte ∷ without_comments (after byte) rest
+without_comments InComment (byte ∷ rest) =
+    without_comments (cond (eqb byte 10) LineStart InComment) rest
+
+abbrev pub item_of : (variables sign : ℕ) → Option ℕ → Option Item
+item_of _ _ None = None
+item_of _ _ (Some zero) = Some End
+item_of variables sign (Some (suc v)) = cond (leb (suc v) variables) (Some (Literal (2 * v + sign))) None
+
+abbrev pub item : (variables : ℕ) (word : List ℕ) → Option Item
+item _ [] = None
+item variables (byte ∷ rest) =
+    cond (eqb byte minus) (item_of variables 1 (natural rest)) (item_of variables 0 (natural (byte ∷ rest)))
+
+abbrev pub starting_with : List ℕ → Option (List (List ℕ)) → Option (List (List ℕ))
+starting_with _ None = None
+starting_with clause (Some others) = Some (clause ∷ others)
+
+-- The clauses in these words, of which the first starts with the literals in `clause`.
+abbrev pub clauses_after : (variables : ℕ) (clause : List ℕ) (text : List (List ℕ)) → Option (List (List ℕ))
+clauses_after _ [] [] = Some []
+clauses_after _ (_ ∷ _) [] = None
+clauses_after variables clause (word ∷ rest) = elim (item variables word) [
+  | None ↦ None
+  | Some End ↦ starting_with clause (clauses_after variables [] rest)
+  | Some (Literal it) ↦ clauses_after variables (clause ++ [ it ]) rest
+]
+
+abbrev pub counted : (variables count : ℕ) → Option (List (List ℕ)) → Option Formula
+counted _ _ None = None
+counted variables count (Some clauses) =
+    cond (eqb (length clauses) count) (Some (record { variables = variables; clauses = clauses })) None
+
+abbrev pub formula_of : (variables count : Option ℕ) (body : List (List ℕ)) → Option Formula
+formula_of (Some variables) (Some count) body =
+    counted variables count (clauses_after variables [] body)
+formula_of _ _ _ = None
+
+abbrev pub with_header : (text : List (List ℕ)) → Option Formula
+with_header (p ∷ cnf ∷ variables ∷ count ∷ body) =
+    cond (is_same p [ 112 ])
+      (cond (is_same cnf [ 99, 110, 102 ]) (formula_of (natural variables) (natural count) body) None)
+      None
+with_header _ = None
+
+-- The formula that a file describes, if it keeps to the format.
+abbrev pub parse : (text : List ℕ) → Option Formula
+parse text = with_header (words (without_comments LineStart text))

@@ -1,0 +1,578 @@
+//! Adds variables that stand for several literals (bounded variable addition, by Manthey, Heule and Biere). If
+//! each of some literals has a clause with each of some rests, then those clauses say that all the literals
+//! are true or all the rests are. A new variable that is true exactly if all the literals are says the same
+//! with one clause for each literal and one for each rest.
+
+use engine::checked::{NONE, at, put, small};
+use crate::occurrences::Occurrences;
+use engine::trail::Trail;
+use kernel::{Kernel, negated};
+
+/// Longer clauses aren't looked at, and neither are literals with more clauses.
+const LONGEST: usize = 30;
+const MOST_CLAUSES: u32 = 5000;
+/// Doesn't count paths if they go through more clauses than that.
+const MOST_PATHS: u64 = 100_000;
+const UNKNOWN: u64 = u64::MAX;
+
+/// The clause with this literal, `number`, has the same rest as the base clause of this column.
+#[derive(Clone, Copy)]
+struct Match {
+    literal: u32,
+    column: u32,
+    number: u32,
+}
+
+#[derive(Drop)]
+pub struct Factorer {
+    /// The clauses of the literal that we start from, one for each column, and whether we still use it.
+    base: Vec<u32>,
+    is_used: Vec<bool>,
+    /// Sorted by literal, and then by column.
+    matches: Vec<Match>,
+    keys: Vec<(u64, u32)>,
+    /// The chosen literals, but for the first one: where their matches start and end.
+    chosen: Vec<(usize, usize)>,
+    /// Those with the most columns.
+    ties: Vec<(usize, usize)>,
+    /// How many paths of two steps lead to each variable, and the variables that have any.
+    reach: Vec<u64>,
+    reached: Vec<u32>,
+    /// The paths to the literal of each group of matches, at the group's start.
+    paths: Vec<u64>,
+    schedule: Schedule,
+    pub added: u64,
+}
+
+impl Factorer {
+    pub fn new() -> Factorer {
+        Factorer {
+            base: Vec::new(),
+            is_used: Vec::new(),
+            matches: Vec::new(),
+            keys: Vec::new(),
+            chosen: Vec::new(),
+            ties: Vec::new(),
+            reach: Vec::new(),
+            reached: Vec::new(),
+            paths: Vec::new(),
+            schedule: Schedule::new(),
+            added: 0,
+        }
+    }
+
+    /// Goes through all literals, those with the most clauses first, until nothing more helps or the work
+    /// reaches the limit. A new variable has to save more than `least` clauses. Gives the number of variables.
+    pub fn run(
+        &mut self,
+        kernel: &mut Kernel<'_>,
+        trail: &mut Trail,
+        occurrences: &mut Occurrences,
+        marks: &mut Vec<bool>,
+        variables: u32,
+        least: usize,
+        limit: u64,
+    ) -> Option<u32>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        'room: while self.reach.len() < variables as usize {
+            self.reach.push(0);
+        }
+        let mut count = variables;
+        self.schedule.clear();
+        let mut literal = variables.checked_mul(2)?;
+        'schedule: while literal > 0 {
+            literal -= 1;
+            self.schedule.add(literal, occurrences.count_of(literal)?)?;
+        }
+        let mut steps_left = u64::MAX;
+        'literals: while let Some((literal, clauses)) = self.schedule.pop() {
+            steps_left = steps_left.checked_sub(1)?;
+            if occurrences.work >= limit || occurrences.conflict.is_some() {
+                break;
+            }
+            let now = occurrences.count_of(literal)?;
+            if now != clauses {
+                self.schedule.add(literal, now)?;
+                continue;
+            }
+            if self.find(kernel, occurrences, marks, literal, least, limit)? {
+                if self.replace(kernel, trail, occurrences, marks, literal)?.is_none() {
+                    break;
+                }
+                count = count.checked_add(1)?;
+            }
+        }
+        Some(count)
+    }
+
+    /// Chooses literals and columns for this literal. Says whether they save enough clauses.
+    fn find(
+        &mut self,
+        kernel: &Kernel<'_>,
+        occurrences: &mut Occurrences,
+        marks: &mut Vec<bool>,
+        literal: u32,
+        least: usize,
+        limit: u64,
+    ) -> Option<bool> {
+        self.base.clear();
+        self.is_used.clear();
+        self.keys.clear();
+        self.chosen.clear();
+        for &number in occurrences.list_of(literal)? {
+            if let Some(place) = occurrences.place_of(number) {
+                let len = kernel.clause(place)?.len();
+                if len > 1 && len <= LONGEST {
+                    self.base.push(number);
+                    self.is_used.push(true);
+                }
+            }
+        }
+        if self.base.len() < 2 {
+            return Some(false);
+        }
+        let mut column = 0;
+        'columns: while column < self.base.len() {
+            self.find_matches(kernel, occurrences, marks, literal, column)?;
+            column += 1;
+        }
+        self.keys.sort_unstable();
+        self.matches.clear();
+        self.paths.clear();
+        for &(key, number) in &self.keys {
+            let found = Match { literal: (key >> 32) as u32, column: (key & 0xffff_ffff) as u32, number };
+            // Two equal clauses are only one match.
+            let is_new = match self.matches.last() {
+                Some(last) => last.literal != found.literal || last.column != found.column,
+                None => true,
+            };
+            if is_new {
+                self.matches.push(found);
+            }
+        }
+        // Always add the literal with the most columns. In the end, keep as many as save the most.
+        let mut saved = 0usize;
+        let mut kept = 0usize;
+        let mut steps_left = u64::MAX;
+        'choose: while occurrences.work < limit {
+            steps_left = steps_left.checked_sub(1)?;
+            occurrences.work = occurrences.work.wrapping_add(1 + self.matches.len() as u64 / 4);
+            let Some((start, end, count)) = self.best(kernel, occurrences, literal)? else {
+                break;
+            };
+            self.keep_columns(start, end)?;
+            self.chosen.push((start, end));
+            let literals = self.chosen.len().wrapping_add(1);
+            let now = literals.wrapping_mul(count).saturating_sub(literals.wrapping_add(count));
+            if now > saved {
+                saved = now;
+                kept = self.chosen.len();
+            }
+        }
+        if saved <= least {
+            return Some(false);
+        }
+        self.chosen.truncate(kept);
+        let mut column = 0;
+        'reset: while column < self.is_used.len() {
+            self.is_used[column] = true;
+            column += 1;
+        }
+        let mut i = 0;
+        'keep: while let Some((start, end)) = at(&self.chosen, i) {
+            self.keep_columns(start, end)?;
+            i = i.wrapping_add(1);
+        }
+        Some(true)
+    }
+
+    /// Finds the clauses that differ from the column's clause only in having another literal for this one.
+    fn find_matches(
+        &mut self,
+        kernel: &Kernel<'_>,
+        occurrences: &mut Occurrences,
+        marks: &mut Vec<bool>,
+        literal: u32,
+        column: usize,
+    ) -> Option<()> {
+        let number = at(&self.base, column)?;
+        let clause = kernel.clause(occurrences.place_of(number)?)?;
+        let mut rarest = NONE;
+        let mut fewest = MOST_CLAUSES;
+        for &other in clause {
+            if other != literal {
+                let count = occurrences.count_of(other)?;
+                if count < fewest {
+                    fewest = count;
+                    rarest = other;
+                }
+            }
+        }
+        if rarest == NONE {
+            return Some(());
+        }
+        for &other in clause {
+            put(marks, other as usize, true)?;
+        }
+        // Without the literal, all others have to be in the clause.
+        put(marks, literal as usize, false)?;
+        let list = occurrences.list_of(rarest)?;
+        let mut work = 1 + list.len() as u64 / 4;
+        for &its_number in list {
+            let Some(place) = occurrences.place_of(its_number) else {
+                continue;
+            };
+            let its = kernel.clause(place)?;
+            work = work.wrapping_add(1);
+            if its_number == number || its.len() != clause.len() {
+                continue;
+            }
+            let mut more = 0usize;
+            let mut found = NONE;
+            for &other in its {
+                if !at(marks, other as usize)? {
+                    more = more.wrapping_add(1);
+                    found = other;
+                }
+            }
+            if more == 1 && found != literal && found != negated(literal) {
+                self.keys.push(((found as u64) << 32 | column as u64, its_number));
+            }
+        }
+        for &other in clause {
+            put(marks, other as usize, false)?;
+        }
+        occurrences.work = occurrences.work.wrapping_add(work);
+        Some(())
+    }
+
+    /// The literal with the most columns that are still used, among those that aren't chosen: where its matches
+    /// start and end, and how many columns it has. Of several, the one with the most paths from the given
+    /// literal, and then the one with the nearest number.
+    fn best(
+        &mut self,
+        kernel: &Kernel<'_>,
+        occurrences: &mut Occurrences,
+        literal: u32,
+    ) -> Option<Option<(usize, usize, usize)>> {
+        self.ties.clear();
+        let mut most = 1usize;
+        let mut start = 0;
+        'groups: while start < self.matches.len() {
+            let its = self.matches[start].literal;
+            let mut count = 0usize;
+            let mut end = start;
+            'group: while end < self.matches.len() && self.matches[end].literal == its {
+                if at(&self.is_used, self.matches[end].column as usize)? {
+                    count = count.wrapping_add(1);
+                }
+                end += 1;
+            }
+            if count > most && !self.is_chosen(start) {
+                most = count;
+                self.ties.clear();
+            }
+            if count == most && most > 1 && !self.is_chosen(start) {
+                self.ties.push((start, end));
+            }
+            // It has at least the match at its start.
+            if end <= start {
+                return None;
+            }
+            start = end;
+        }
+        let mut best = None;
+        let mut highest = 0;
+        let mut nearest = NONE;
+        let mut i = 0;
+        'ties: while let Some((start, end)) = at(&self.ties, i) {
+            i = i.wrapping_add(1);
+            let its = at(&self.matches, start)?.literal;
+            let paths = if self.ties.len() == 1 { 0 } else { self.paths_to(kernel, occurrences, literal, its, start)? };
+            let distance = if its < literal { literal - its } else { its - literal };
+            if best.is_none() || paths > highest || paths == highest && distance < nearest {
+                highest = paths;
+                nearest = distance;
+                best = Some((start, end, most));
+            }
+        }
+        Some(best)
+    }
+
+    /// How many paths of three steps lead from the first literal's variable to the second one's, where each step
+    /// goes to another variable in the same clause. This tells which literals belong together, whatever their
+    /// numbers are (Haberlandt, Green and Heule).
+    fn paths_to(
+        &mut self,
+        kernel: &Kernel<'_>,
+        occurrences: &mut Occurrences,
+        from: u32,
+        to: u32,
+        start: usize,
+    ) -> Option<u64> {
+        if self.paths.len() != self.matches.len() {
+            self.count_paths(kernel, occurrences, from)?;
+            self.paths.clear();
+            for _ in 0..self.matches.len() {
+                self.paths.push(UNKNOWN);
+            }
+        }
+        let known = at(&self.paths, start)?;
+        if known != UNKNOWN {
+            return Some(known);
+        }
+        let mut paths = 0u64;
+        let mut work = 0u64;
+        for its in [to, negated(to)] {
+            for &number in occurrences.list_of(its)? {
+                if let Some(place) = occurrences.place_of(number) {
+                    for &other in kernel.clause(place)? {
+                        if other / 2 != to / 2 {
+                            paths = paths.wrapping_add(at(&self.reach, (other / 2) as usize)?);
+                        }
+                    }
+                    work = work.wrapping_add(1);
+                }
+            }
+        }
+        occurrences.work = occurrences.work.wrapping_add(work);
+        put(&mut self.paths, start, paths)?;
+        Some(paths)
+    }
+
+    /// Counts the paths of two steps to each variable. If there are too many, it leaves all at 0.
+    fn count_paths(&mut self, kernel: &Kernel<'_>, occurrences: &mut Occurrences, from: u32) -> Option<()> {
+        self.forget_paths()?;
+        let mut work = 0u64;
+        for first in [from, negated(from)] {
+            for &number in occurrences.list_of(first)? {
+                let Some(place) = occurrences.place_of(number) else {
+                    continue;
+                };
+                for &middle in kernel.clause(place)? {
+                    if middle / 2 == from / 2 {
+                        continue;
+                    }
+                    for second in [middle, negated(middle)] {
+                        for &its_number in occurrences.list_of(second)? {
+                            let Some(its_place) = occurrences.place_of(its_number) else {
+                                continue;
+                            };
+                            work = work.wrapping_add(1);
+                            for &last in kernel.clause(its_place)? {
+                                let variable = (last / 2) as usize;
+                                if last / 2 != middle / 2 {
+                                    let old = at(&self.reach, variable)?;
+                                    if old == 0 {
+                                        self.reached.push(last / 2);
+                                    }
+                                    put(&mut self.reach, variable, old.wrapping_add(1))?;
+                                }
+                            }
+                        }
+                        if work > MOST_PATHS {
+                            occurrences.work = occurrences.work.wrapping_add(work);
+                            return self.forget_paths();
+                        }
+                    }
+                }
+            }
+        }
+        occurrences.work = occurrences.work.wrapping_add(work);
+        Some(())
+    }
+
+    fn forget_paths(&mut self) -> Option<()> {
+        'forget: while let Some(variable) = self.reached.pop() {
+            put(&mut self.reach, variable as usize, 0)?;
+        }
+        Some(())
+    }
+
+    fn is_chosen(&self, start: usize) -> bool {
+        for &(its, _) in &self.chosen {
+            if its == start {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Uses only the columns that these matches have.
+    fn keep_columns(&mut self, start: usize, end: usize) -> Option<()> {
+        let mut next = start;
+        let mut column = 0;
+        'columns: while column < self.is_used.len() {
+            let mut has = false;
+            'matches: while next < end {
+                let found = at(&self.matches, next)?;
+                if found.column as usize > column {
+                    break;
+                }
+                has = found.column as usize == column;
+                next += 1;
+            }
+            self.is_used[column] = self.is_used[column] && has;
+            column += 1;
+        }
+        Some(())
+    }
+
+    /// Defines a variable for the chosen literals, and replaces their clauses in the used columns. Gives its
+    /// positive literal, or `None` inside if there is no room.
+    fn replace(
+        &mut self,
+        kernel: &mut Kernel<'_>,
+        trail: &mut Trail,
+        occurrences: &mut Occurrences,
+        marks: &mut Vec<bool>,
+        literal: u32,
+    ) -> Option<Option<u32>>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let mut literals = Vec::new();
+        literals.push(literal);
+        for &(start, _) in &self.chosen {
+            literals.push(at(&self.matches, start)?.literal);
+        }
+        let mut place = kernel.end();
+        let Some(positive) = kernel.define(&literals) else {
+            return Some(None);
+        };
+        self.added = self.added.wrapping_add(1);
+        self.reach.push(0);
+        occurrences.grow();
+        trail.grow();
+        marks.push(false);
+        marks.push(false);
+        // The places of the clauses that say that the variable implies each literal.
+        let mut implied = Vec::new();
+        let mut i = 0;
+        'definition: while i < literals.len() {
+            occurrences.add(kernel, place)?;
+            implied.push(place);
+            place = kernel.entry(place)?.next;
+            i += 1;
+        }
+        // The last clause says that all the literals together imply the variable.
+        // The clauses to remove: the number, and the places of the two that imply it.
+        let mut gone = Vec::new();
+        let mut touched = Vec::new();
+        let mut column = 0;
+        'columns: while column < self.base.len() {
+            if at(&self.is_used, column)? {
+                if !kernel.start(place) {
+                    return None;
+                }
+                let number = at(&self.base, column)?;
+                if !kernel.resolve(occurrences.place_of(number)?, literal) {
+                    return None;
+                }
+                let first = gone.len();
+                gone.push((number, NONE, at(&implied, 0)?));
+                let mut i = 0;
+                'chosen: while let Some((start, end)) = at(&self.chosen, i) {
+                    i = i.wrapping_add(1);
+                    let found = self.find_match(start, end, column)?;
+                    if !kernel.resolve(occurrences.place_of(found.number)?, found.literal) {
+                        return None;
+                    }
+                    gone.push((found.number, NONE, at(&implied, i)?));
+                }
+                let new = occurrences.learn(kernel, trail)?;
+                let mut i = first;
+                'reasons: while i < gone.len() {
+                    gone[i].1 = new;
+                    i += 1;
+                }
+            }
+            column += 1;
+        }
+        // The formula doesn't need it, since the variable may as well be false.
+        if !kernel.remove(place, &[]) {
+            return None;
+        }
+        // All whose clauses change are worth another try.
+        'remove: while let Some((number, new, link)) = gone.pop() {
+            if let Some(its_place) = occurrences.place_of(number) {
+                for &other in kernel.clause(its_place)? {
+                    touched.push(other);
+                }
+                occurrences.remove(kernel, number, &[new, link])?;
+            }
+        }
+        touched.push(positive);
+        touched.push(negated(positive));
+        'touched: while let Some(other) = touched.pop() {
+            self.schedule.add(other, occurrences.count_of(other)?)?;
+        }
+        Some(Some(positive))
+    }
+
+    fn find_match(&self, start: usize, end: usize, column: usize) -> Option<Match> {
+        let mut i = start;
+        'find: while i < end {
+            let found = at(&self.matches, i)?;
+            if found.column as usize == column {
+                return Some(found);
+            }
+            i += 1;
+        }
+        None
+    }
+}
+
+/// The literals to try, by the number of their clauses.
+#[derive(Drop)]
+struct Schedule {
+    /// The literals with each number of clauses, as of when they were added.
+    literals: Vec<Vec<u32>>,
+    is_waiting: Vec<bool>,
+    /// No literal has more clauses than that.
+    most: usize,
+}
+
+impl Schedule {
+    fn new() -> Schedule {
+        Schedule { literals: Vec::new(), is_waiting: Vec::new(), most: 0 }
+    }
+
+    fn clear(&mut self) {
+        self.literals.clear();
+        self.is_waiting.clear();
+        self.most = 0;
+    }
+
+    /// Adds a literal, unless it is there or has too few or too many clauses.
+    fn add(&mut self, literal: u32, clauses: u32) -> Option<()> {
+        'known: while self.is_waiting.len() <= literal as usize {
+            self.is_waiting.push(false);
+        }
+        if clauses < 2 || clauses > MOST_CLAUSES || at(&self.is_waiting, literal as usize)? {
+            return Some(());
+        }
+        let clauses = clauses as usize;
+        'numbers: while self.literals.len() <= clauses {
+            self.literals.push(Vec::new());
+        }
+        self.literals[clauses].push(literal);
+        put(&mut self.is_waiting, literal as usize, true)?;
+        if clauses > self.most {
+            self.most = clauses;
+        }
+        Some(())
+    }
+
+    /// Takes a literal with the most clauses, and gives their number too.
+    fn pop(&mut self) -> Option<(u32, u32)> {
+        'numbers: while self.most > 0 && self.most < self.literals.len() {
+            if let Some(literal) = self.literals[self.most].pop() {
+                put(&mut self.is_waiting, literal as usize, false)?;
+                return Some((literal, small(self.most)?));
+            }
+            self.most -= 1;
+        }
+        None
+    }
+}

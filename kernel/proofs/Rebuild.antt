@@ -1,0 +1,287 @@
+-- What `rebuild` and `untrue_clause` do, and why that gives a model of the original formula. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.formula.specs use given_by, is_true, satisfies, satisfies_clause
+from Rattle.kernel.crate.proofs.Logic use same_clause
+from Rattle.kernel.crate.proofs.Memory use below_first, below_or
+from Rattle.kernel.crate.proofs.Needed use marked_within
+from Rattle.kernel.crate.proofs.Symmetry use take_shorter
+from Rattle.kernel.specs use Agree, Contains, Shaped, below, end_of, literals_at, mark, word
+from Rattle.kernel.specs.Back use
+    AllBelow, Fits, IsNeeded, NoneEmpty, Rebuilds, Returns, rebuilt, repaired, spare, stacked, with_true
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, drop, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
+    ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use
+    drop_left, get_elem?, get_or, get_or-append_right, get_or-eq_default, get_or-set-ne, get_or-set_same, get_or-take,
+    length-append, length-set, length-take_of_le, set, take-length, take_left
+from std.List use append_assoc
+from std.Path use ap, fun_ext, subst, sym, ◌∙◌
+
+-- ---- The stack of removed clauses
+
+-- The entry on top is where its length says.
+pub top : (words : List ℕ) (end : ℕ) (left : List (List ℕ))
+    → 0 < end → end ≤ length words → take end words ≡ stacked left → NoneEmpty left
+    → (entry : List ℕ) × (older : List (List ℕ)) × (left ≡ entry ∷ older)
+      × (word words (end - 1) ≡ length entry) × (0 < length entry) × (length entry < end)
+      × (drop (end - 1 - length entry) (take (end - 1) words) ≡ entry)
+      × (take (end - 1 - length entry) words ≡ stacked older)
+top words end [] some within is _ =
+    let size : end ≡ 0 = sym (length-take_of_le end words within) ∙ ap length is in absurd (omega only (some, size))
+top words end (entry ∷ older) some within is full =
+    let front = stacked older in
+    let count = length entry in
+    let split : take end words ≡ (front ++ entry) ++ [ count ] = is ∙ sym (append_assoc front entry [ count ]) in
+    let both : length (front ++ entry) ≡ length front + count = length-append front entry in
+    let size : end ≡ length (front ++ entry) + 1 =
+      sym (length-take_of_le end words within) ∙ ap length split ∙ length-append (front ++ entry) [ count ] in
+    let last : end - 1 ≡ length (front ++ entry) = omega only size in
+    let start : end - 1 - count ≡ length front = omega only (size, both) in
+    let none : end - 1 - length (front ++ entry) ≡ 0 = omega only last in
+    let value : word words (end - 1) ≡ count =
+      sym (get_or-take end words (end - 1) 0 (omega only some)) ∙ ap (λ it. word it (end - 1)) split
+      ∙ get_or-append_right (front ++ entry) [ count ] 0 (end - 1) (omega only last)
+      ∙ ap (word [ count ]) none in
+    let whole : take (end - 1) words ≡ front ++ entry =
+      sym (take_shorter (end - 1) end words omega) ∙ ap (take (end - 1)) split
+      ∙ ap (λ it. take it ((front ++ entry) ++ [ count ])) last ∙ take_left (front ++ entry) [ count ] in
+    let rest : take (end - 1 - count) words ≡ front =
+      sym (take_shorter (end - 1 - count) end words omega) ∙ ap (take (end - 1 - count)) is
+      ∙ ap (λ it. take it (front ++ (entry ++ [ count ]))) start ∙ take_left front (entry ++ [ count ]) in
+    (entry, older, refl, value, full entry (0, refl), omega only (size, both),
+      ap (drop (end - 1 - count)) whole ∙ ap (λ it. drop it (front ++ entry)) start ∙ drop_left front entry, rest)
+
+-- ---- Repairing one clause
+
+-- These values are those with the clause repaired, if its variables have values.
+abbrev pub Repaired : (clause : List ℕ) (before after : List Bool) → Type 0
+Repaired clause before after =
+    (length after ≡ length before)
+    × (below (2 * length before) clause ≡ true → given_by after ≡ repaired clause (given_by before))
+
+-- A true clause needs no repair.
+pub repaired_not : (clause : List ℕ) (values : List Bool)
+    → satisfies_clause (given_by values) clause ≡ true → Repaired clause values values
+repaired_not [] _ never = (refl, λ _. refl)
+repaired_not (first ∷ rest) values holds =
+    (refl, λ _. sym (ap (λ it. cond it (given_by values) (with_true first (given_by values))) holds))
+
+-- Writing the variable's value makes the literal true.
+written : (values : List Bool) (literal : ℕ)
+    → literal / 2 < length values
+    → given_by (set values (literal / 2) (eqb (literal % 2) 0)) ≡ with_true literal (given_by values)
+written values literal within = fun_ext λ variable. elim (same_or_not (literal / 2) variable) [
+  | inl same ↦
+    let value = eqb (literal % 2) 0 in
+    let is : eqb variable (literal / 2) ≡ true = grind only same in
+    ap (λ it. get_or (set values (literal / 2) value) it false) (sym same)
+    ∙ get_or-set_same values (literal / 2) value false within
+    ∙ sym (ap (λ it. cond it value (given_by values variable)) is)
+  | inr differs ↦
+    let value = eqb (literal % 2) 0 in
+    let is : eqb variable (literal / 2) ≡ false = grind only differs in
+    get_or-set-ne values (literal / 2) variable value false differs
+    ∙ sym (ap (λ it. cond it value (given_by values variable)) is)
+]
+
+-- A false clause gets its first literal true.
+repaired_false : (first : ℕ) (rest : List ℕ) (assignment : ℕ → Bool)
+    → satisfies_clause assignment (first ∷ rest) ≡ false
+    → repaired (first ∷ rest) assignment ≡ with_true first assignment
+repaired_false first _ assignment fails = ap (λ it. cond it assignment (with_true first assignment)) fails
+
+-- `rebuild` does that by writing the variable's value.
+pub repaired_first : (clause : List ℕ) (values : List Bool) (first : ℕ)
+    → get_elem? clause 0 ≡ Some first
+    → satisfies_clause (given_by values) clause ≡ false
+    → first / 2 < length values
+    → Repaired clause values (set values (first / 2) (eqb (first % 2) 0))
+repaired_first [] _ _ found _ _ = absurd (grind only found)
+repaired_first (literal ∷ rest) values first found fails within =
+    let same : literal ≡ first = grind only found in
+    let changed : given_by (set values (first / 2) (eqb (first % 2) 0)) ≡ with_true literal (given_by values) =
+      written values first within ∙ ap (λ it. with_true it (given_by values)) (sym same) in
+    (length-set values (first / 2) (eqb (first % 2) 0),
+      λ _. changed ∙ sym (repaired_false literal rest (given_by values) fails))
+
+-- This happens only to words that aren't such a stack.
+pub repaired_outside : (clause : List ℕ) (values : List Bool) (first : ℕ)
+    → get_elem? clause 0 ≡ Some first
+    → length values ≤ first / 2
+    → Repaired clause values values
+repaired_outside [] _ _ found _ = absurd (grind only found)
+repaired_outside (literal ∷ rest) values first found outside =
+    (refl, λ small.
+      let same : literal ≡ first = grind only found in
+      let (within, _) = below_first (2 * length values) literal rest small in
+      absurd (omega only (same, within, outside)))
+
+-- ---- Repairing all of them
+
+-- For any entries that the words stand for, the first `end` words are the entries that are left, and repairing those
+-- gives the same as repairing all entries from the start.
+abbrev pub Repairs : (words : List ℕ) (before values : List Bool) (end : ℕ) → Type 0
+Repairs words before values end =
+    (length values ≡ length before)
+    × (end ≤ length words)
+    × ((entries : List (List ℕ)) → words ≡ stacked entries → AllBelow (2 * length before) entries → NoneEmpty entries
+      → (left : List (List ℕ)) × (take end words ≡ stacked left) × AllBelow (2 * length before) left
+        × NoneEmpty left × (rebuilt left (given_by values) ≡ rebuilt entries (given_by before)))
+
+-- At the start, all entries are left.
+pub repairs_first : (words : List ℕ) (before : List Bool) (end : ℕ)
+    → end ≡ length words → Repairs words before before end
+repairs_first words before end all =
+    (refl, omega only all, λ entries is small full.
+      (entries, ap (λ it. take it words) all ∙ take-length words ∙ is, small, full, refl))
+
+-- With the last clause repaired, the entries below it are left.
+pub repairs_one : (words : List ℕ) (before values after : List Bool) (end start : ℕ) (clause : List ℕ)
+    → 0 < end
+    → start ≡ end - 1 - word words (end - 1)
+    → clause ≡ drop start (take (end - 1) words)
+    → Repaired clause values after
+    → Repairs words before values end
+    → Repairs words before after start
+repairs_one words before values after end start clause some starts is (size, repairs) (same, within, all) =
+    (size ∙ same, omega only (starts, within), λ entries stands small full.
+      let (left, lies, left_small, left_full, agrees) = all entries stands small full in
+      let (entry, older, split, value, _, _, here, rest) = top words end left some within lies left_full in
+      let place : start ≡ end - 1 - length entry = starts ∙ ap (λ it. end - 1 - it) value in
+      let clause_is : clause ≡ entry = is ∙ ap (λ it. drop it (take (end - 1) words)) place ∙ here in
+      let entry_small : below (2 * length values) clause ≡ true =
+        ap (below (2 * length values)) clause_is ∙ ap (λ it. below (2 * it) entry) same
+        ∙ left_small entry (0, ap (λ it. get_elem? it 0) split) in
+      (older, ap (λ it. take it words) place ∙ rest,
+        λ it (at, found). left_small it (suc at, ap (λ it. get_elem? it (suc at)) split ∙ found),
+        λ it (at, found). left_full it (suc at, ap (λ it. get_elem? it (suc at)) split ∙ found),
+        ap (rebuilt older) (repairs entry_small ∙ ap (λ it. repaired it (given_by values)) clause_is)
+        ∙ sym (ap (λ it. rebuilt it (given_by values)) split) ∙ agrees))
+
+-- When it stops, no entry is left. The values beyond the original variables are cut off.
+pub repairs_all : (words : List ℕ) (variables : ℕ) (before values after : List Bool) (end : ℕ)
+    → (end ≡ 0) ⊎ (0 < end × ((word words (end - 1) ≡ 0) ⊎ (end ≤ word words (end - 1))))
+    → after ≡ take variables values
+    → Repairs words before values end
+    → Rebuilds words variables before after
+repairs_all words variables before values after end stops cut (same, within, all) entries stands small full fewer =
+    let (left, lies, _, left_full, agrees) = all entries stands small full in
+    let fewer_values : variables ≤ length values = omega only (fewer, same) in
+    let first : (variable : ℕ) → variable < variables → given_by after variable ≡ given_by values variable =
+      λ variable early. ap (λ it. given_by it variable) cut ∙ get_or-take variables values variable false early in
+    let nothing : left ≡ [] = elim stops [
+      | inl none ↦ empty left (sym lies ∙ ap (λ it. take it words) none)
+      | inr (some, wrong) ↦
+        let (_, _, _, value, positive, less, _, _) = top words end left some within lies left_full in
+        absurd (elim wrong [
+          | inl zero_length ↦ omega only (value, positive, zero_length)
+          | inr long ↦ omega only (value, less, long)
+        ])
+    ] in
+    (ap length cut ∙ length-take_of_le variables values fewer_values,
+      λ variable early. first variable early
+        ∙ ap (λ it. rebuilt it (given_by values) variable) (sym nothing) ∙ ap (λ it. it variable) agrees)
+  where
+    empty : (left : List (List ℕ)) → stacked left ≡ [] → left ≡ []
+    empty [] _ = refl
+    empty (entry ∷ older) none =
+        let some = length-append (stacked older) (entry ++ [ length entry ]) in
+        let more = length-append entry [ length entry ] in
+        let no : length (stacked older ++ (entry ++ [ length entry ])) ≡ 0 = ap length none in
+        absurd (omega only (some, more, no))
+
+-- ---- Checking the needed clauses
+
+-- The needed clauses before this place are satisfied.
+abbrev pub FitsBefore : (end : ℕ) (assignment : ℕ → Bool) (memory : List ℕ) → Type 0
+FitsBefore end assignment memory =
+    (at : ℕ) → at < end → IsNeeded memory at → satisfies_clause assignment (literals_at memory at) ≡ true
+
+-- No clause starts at a word without a mark.
+pub fits_gap : (assignment : ℕ → Bool) (memory : List ℕ) (at : ℕ)
+    → word memory at < mark
+    → FitsBefore at assignment memory
+    → FitsBefore (at + 1) assignment memory
+fits_gap _ _ at small fits place early needed = elim (same_or_not place at) [
+  | inl same ↦ absurd (grind only (same, small, needed.0))
+  | inr differs ↦ fits place (omega only (early, differs)) needed
+]
+
+-- No other clause starts within this one, so the next place to look at is its end.
+pub fits_one : (assignment : ℕ → Bool) (memory : List ℕ) (at : ℕ)
+    → Shaped memory
+    → mark ≤ word memory at
+    → (word memory (at + 1) < spare → satisfies_clause assignment (literals_at memory at) ≡ true)
+    → FitsBefore at assignment memory
+    → FitsBefore (end_of memory at) assignment memory
+unfolding Shaped
+fits_one assignment memory at shaped marked holds fits place early needed = elim (below_or place at) [
+  | inl before ↦ fits place before needed
+  | inr after ↦ elim (same_or_not at place) [
+    | inl same ↦
+      let small : word memory (at + 1) < spare = rw same needed.1 in
+      ap (λ it. satisfies_clause assignment (literals_at memory it)) (sym same) ∙ holds small
+    | inr differs ↦
+      let inside = (shaped at marked).1 place (omega only (after, differs)) early in
+      absurd (omega only (inside, needed.0))
+  ]
+]
+
+-- ---- A model of the original formula
+
+-- With the same values for the first variables, a formula on them has the same value.
+pub same_formula : (shared : ℕ) (one other : ℕ → Bool) (clauses : List (List ℕ))
+    → Agree shared one other
+    → AllBelow (2 * shared) clauses
+    → satisfies one clauses ≡ satisfies other clauses
+same_formula _ _ _ [] _ _ = refl
+same_formula shared one other (clause ∷ rest) agree small =
+    let first = same_clause shared one other clause agree (small clause (0, refl)) in
+    let later = same_formula shared one other rest agree λ it (at, found). small it (suc at, found) in
+    λ i. first i && later i
+
+-- What the first items contain, the list contains.
+pub in_whole : {A : Type 0} (count : ℕ) (list : List A) (item : A) → Contains item (take count list) → Contains item list
+in_whole zero _ _ (_, found) = absurd (grind only found)
+in_whole (suc _) [] _ inside = inside
+in_whole (suc _) (_ ∷ _) _ (zero, found) = (0, found)
+in_whole (suc count) (_ ∷ rest) item (suc at, found) =
+    let (place, is) = in_whole count rest item (at, found) in (suc place, is)
+
+-- The values that `rebuild` makes of a model of the needed clauses are a model of the original formula.
+pub returned : (original : List (List ℕ)) (variables needed : ℕ) (memory : List ℕ) (is_fixed : List Bool)
+    (removed : List ℕ)
+    → AllBelow (2 * variables) original
+    → 2 * variables ≤ length is_fixed
+    → Returns (take needed original) memory is_fixed removed
+    → (before after : List Bool) → length is_fixed ≡ 2 * length before
+    → Fits (given_by before) memory is_fixed
+    → Rebuilds removed variables before after
+    → (length after ≡ variables) × (satisfies (given_by after) (take needed original) ≡ true)
+returned original variables needed memory is_fixed removed small fewer (entries, stands, entries_small, full, returns)
+    before after size fits rebuilds =
+    let (length_is, agrees) =
+      rebuilds entries stands (subst (λ it. AllBelow it entries) size entries_small) full (omega only (fewer, size)) in
+    (length_is,
+      same_formula variables (given_by after) (rebuilt entries (given_by before)) (take needed original) agrees
+        (λ clause inside. small clause (in_whole needed original clause inside))
+      ∙ returns (given_by before) fits)
+
+-- So are they if a formula's clauses stand for the needed clauses and the fixed literals, as after `Kernel::pour`.
+pub brought :
+    (original : List (List ℕ)) (variables needed count : ℕ) (memory : List ℕ) (is_fixed : List Bool)
+    (removed : List ℕ) (clauses : List (List ℕ)) (required : ℕ)
+    → AllBelow (2 * variables) original
+    → 2 * variables ≤ length is_fixed
+    → length is_fixed ≡ 2 * count
+    → Returns (take needed original) memory is_fixed removed
+    → ((assignment : ℕ → Bool) → satisfies assignment (take required clauses) ≡ true → Fits assignment memory is_fixed)
+    → (before after : List Bool) → length before ≡ count
+    → satisfies (given_by before) (take required clauses) ≡ true
+    → Rebuilds removed variables before after
+    → (length after ≡ variables) × (satisfies (given_by after) (take needed original) ≡ true)
+brought original variables needed _ memory is_fixed removed _ _ small fewer size returns fits before after count_is holds =
+    returned original variables needed memory is_fixed removed small fewer returns before after
+      (size ∙ ap (λ it. 2 * it) (sym count_is)) (fits (given_by before) holds)

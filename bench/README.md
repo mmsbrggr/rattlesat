@@ -1,0 +1,88 @@
+# Benchmarks
+
+This folder compares RattleSAT with other solvers and tests it on random formulas. You need GCC, make, git, curl, zlib, Python 3 and about 1 GB of disk space.
+
+```sh
+bench/bench.py run --set smoke --solvers rattlesat   # small instances with known answers
+bench/bench.py baseline                              # all solvers on all instances, takes hours
+bench/fuzz.py                                        # 2000 random formulas
+```
+
+`bench.py` builds the other solvers, downloads the instances and verifies their checksums. If you stop it, the same command continues where it was. Everything it downloads or builds goes to `bench/work/`, which git ignores.
+
+## Results
+
+These are the 40 development instances with a limit of 300 seconds, measured on 24 and 25 December 2026. PAR-2 is the mean time in seconds, where an unsolved instance counts as 600.
+
+| Solver | Solved | PAR-2 | easy (11) | medium (8) | structure (8) | old (13) |
+|---|--:|--:|--:|--:|--:|--:|
+| MiniSat 2.2 | 19 | 333.0 | 5 | 1 | 0 | 13 |
+| CaDiCaL 3.1.1 | 22 | 289.9 | 7 | 3 | 0 | 12 |
+| Kissat 4.0.5 | 29 | 201.8 | 11 | 4 | 1 | 13 |
+| RattleSAT | 32 | 150.9 | 10 | 5 | 4 | 13 |
+| RattleSAT, 6 threads | 34 | 119.9 | 10 | 7 | 4 | 13 |
+
+With 6 threads, the wall time counts instead of the CPU time. This isn't a fair comparison with the others, since it uses 4.9 times as much CPU time as one thread in total.
+
+No solver gave a wrong answer. The raw data is in `results/`, and `bench.py report FILE` prints the tables for a file.
+
+### How to read them
+
+RattleSAT was tuned on these 40 instances. The 20 held-out instances haven't been run with it yet.
+
+The version that was timed is slightly older than the current one. When both do the same fixed amount of work on the 40 instances, they give the same answers and take the same time to within 1%. The instance `linear-equations` was timed separately, after a special solver written only for it had been removed. No solver solves it now.
+
+Its lead over Kissat comes from eight instances that are settled by symmetries or parity constraints. RattleSAT solves all eight in 0.1 seconds on average, and Kissat solves three. On the other 32, Kissat solves 26 with a PAR-2 of 158.2, and RattleSAT solves 24 with 188.6. There are 26 instances that both solve, and Kissat needs 793 seconds for them in total and RattleSAT 945.
+
+The choice of instances matters too. The group "structure" was chosen because Kissat is bad at it. Instances that MiniSat solves within a minute are left out of the competition, so the group "old" adds some back.
+
+A limit of 300 seconds is much shorter than the competition's 5000, which hides techniques that pay off late. And 40 instances are few: Kissat needed 297 seconds for one of its solves and RattleSAT 291 for one of its own, so a difference of one or two means nothing.
+
+On satisfiable formulas, the gain from more threads is mostly luck. On the unsatisfiable ones that take one thread at least 5 seconds, 6 threads are 2.1 times as fast in the median.
+
+[experiments.md](experiments.md) has the measurements made during development.
+
+## Instances
+
+`instances.csv` lists every instance with its checksum, its known answer and its set.
+
+| Set | Contents | Purpose |
+|---|---|---|
+| `smoke` | 29 small instances, including 8 edge cases written by hand | Quick check after a change |
+| `dev` | 40 competition instances | Tuning |
+| `heldout` | 20 competition instances | Reporting only, never tuning |
+
+The 60 competition instances were drawn at random with a fixed seed from four groups. The first three groups are from SAT Competition 2026 and are defined by its official results. No family appears twice, so the held-out set shares no family with the development set.
+
+| Group | dev + heldout | Definition |
+|---|---|---|
+| easy | 11 + 5 | Kissat needed at most 100 s |
+| medium | 8 + 4 | Kissat needed 100 to 1000 s |
+| structure | 8 + 4 | Kissat needed over 1000 s or failed, and a solver with special reasoning needed at most 100 s |
+| old | 13 + 7 | From the main tracks of 2018 to 2025, solved by MiniSat within a minute |
+
+## Method
+
+Each run is pinned to its own physical core and limited to 300 seconds of CPU time and 8 GiB of memory. With several threads, each thread gets a physical core and the limit is on the wall time.
+
+Every answer is compared with the known one, and `check_model.c` checks each assignment against the input. A wrong answer counts as unsolved and is listed.
+
+The machine is a laptop with an Intel i7-10750H, so expect a few percent of noise. The column `other_cpu` in the raw data shows how many CPU threads other programs kept busy during a run. Runs above 0.5 were repeated. The harness refuses to run while Rattle builds.
+
+Runs are done one at a time, because they slow each other down. With two at once, Kissat and MiniSat ran at 0.88 to 0.95 of their speed, and with four at 0.77 to 0.87.
+
+## Solvers
+
+`solvers.json` pins each solver to a commit. `minisat` has a one-line patch so that current versions of GCC accept it. `cadical-core` and `kissat-core` are the same solvers without simplification. `rattlesat` is the result of `bazel build -c opt //rattlesat`, and `rattlesat-6` is the same with 6 threads. [cake_lpr](https://github.com/tanyongkiam/cake_lpr) is built as well, to check proofs of unsatisfiability.
+
+## Fuzzing
+
+`fuzz.py` runs RattleSAT and CaDiCaL on small random formulas and compares the answers. It checks each assignment against the formula, and checks CaDiCaL's proof with cake_lpr when the formula is unsatisfiable. Use `--seed` and `--count` to choose the formulas.
+
+## Other scripts
+
+| Script | Purpose |
+|---|---|
+| `test_bench.py` | Tests the harness with fake solvers that lie, crash or never stop |
+| `speed.py`, `solve.py`, `copies.py` | Compare development versions of RattleSAT |
+| `select_instances.py`, `freeze_instances.py` | Rebuild `instances.csv` |

@@ -1,0 +1,563 @@
+//! Learns a clause from a conflict. It resolves the false clause with the reasons of its literals until
+//! only one literal of the current level is left (the first unique implication point, from GRASP).
+
+use crate::checked::{NONE, at, put, small, variable_of};
+use crate::notes::{BEST_GLUE, TEMPORARY, first_note, glue_of, touch};
+use crate::order::Order;
+use crate::trail::Trail;
+use kernel::{Kernel, negated};
+
+ghost { from Rattle.kernel.specs use Contains, IsFull, Listed, Remains, literals_at, mark, word };
+ghost { from Rattle.kernel.specs use below as kernel_below };
+ghost { from native.List use get_or };
+
+#[derive(Drop)]
+pub struct Analyzer {
+    /// By variable: whether it is, or was, in the clause that we are deriving, or follows from it.
+    is_seen: Vec<bool>,
+    seen: Vec<u32>,
+    /// By level: when we last counted it.
+    counted: Vec<u32>,
+    count: u32,
+    /// As in `Counts`, for this conflict.
+    work: u64,
+    /// Used for shrinking: the clause's literals by level, the places of the literals to resolve away, those
+    /// for one level, and the variables that follow from the literal that replaces a level's.
+    blocks: Vec<u64>,
+    gone: Vec<u32>,
+    gone_here: Vec<u32>,
+    is_shrunk: Vec<bool>,
+    shrunk: Vec<u32>,
+    ghost listed: { Listed is_seen seen },
+    ghost bounded: { (variable : ℕ) → Contains variable seen → variable < length is_seen },
+}
+
+#[derive(Clone, Copy)]
+pub struct Learned {
+    pub clause: u32,
+    /// The only literal that isn't false after going back to `level`. It is at place 0.
+    pub literal: u32,
+    pub level: usize,
+    pub glue: u32,
+    pub work: u64,
+}
+
+impl Analyzer {
+    pub fn new(variables: u32) -> Analyzer
+        ensures { (length result.is_seen ≡ variables) × (result.seen ≡ []) }
+    {
+        let count = variables as usize;
+        Analyzer {
+            is_seen: Vec::zeroed(count),
+            seen: Vec::new(),
+            counted: Vec::zeroed(count.wrapping_add(1)),
+            count: 0,
+            work: 0,
+            blocks: Vec::new(),
+            gone: Vec::new(),
+            gone_here: Vec::new(),
+            is_shrunk: Vec::zeroed(count),
+            shrunk: Vec::new(),
+        }
+    }
+
+    /// Has room for so many variables, and no marks.
+    pub fn fit(&mut self, variables: u32)
+        ensures { (length self.new.is_seen ≡ variables) × (self.new.seen ≡ []) }
+    {
+        if self.is_seen.len() != variables as usize || self.seen.len() > 0 {
+            *self = Analyzer::new(variables);
+        }
+    }
+
+    /// Learns a clause from one whose literals are all false, one of them since the current level, which isn't 0.
+    /// If there is no room, it gives back the clause.
+    #[inline(never)]
+    pub fn learn(
+        &mut self,
+        kernel: &mut Kernel<'_>,
+        trail: &Trail,
+        order: &mut Order,
+        conflict: u32,
+    ) -> Result<Learned, Vec<u32>>
+        requires { specs.Fits kernel.old trail.now }
+        requires ready { specs.IsReady self.old trail.now.values }
+        requires above { 1 ≤ length trail.now.starts }
+        requires conflicts {
+            specs.IsFalse kernel.old.memory trail.now.values conflict
+              × ((literal : ℕ) × Contains literal (literals_at kernel.old.memory conflict)
+                × ((specs.origin trail.now.origins literal).level ≡ length trail.now.starts))
+        }
+        ensures ready { specs.IsReady self.new trail.now.values }
+        ensures same { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
+        ensures remains { Remains kernel.old.memory kernel.new.memory }
+        ensures learned {
+            (it : _) → result ≡ Ok it
+              → specs.Teaches kernel.new.memory trail.now it × specs.Grows kernel.old.memory kernel.new.memory
+        }
+        ensures full { (it : _) → result ≡ Err it → IsFull kernel.new.memory it }
+    {
+        self.work = 0;
+        let last = self.resolve(kernel, trail, conflict);
+        order.bump(&self.seen);
+        self.find_gone(kernel, trail);
+        self.unmark(0);
+        self.shorten(kernel, trail, last);
+        let clause = kernel.learn(TEMPORARY)?;
+        let level = arrange(kernel, trail, clause, negated(last));
+        let glue = self.glue(kernel.literals_of(clause), trail);
+        kernel.set_note(clause, first_note(glue));
+        Ok(Learned { clause, literal: negated(last), level, glue, work: self.work })
+    }
+
+    /// Derives a clause with one false literal of the current level, and gives its negation.
+    fn resolve(&mut self, kernel: &mut Kernel<'_>, trail: &Trail, conflict: u32) -> u32
+        requires { specs.Fits kernel.old trail.now }
+        requires ready { specs.IsReady self.old trail.now.values }
+        requires above { 1 ≤ length trail.now.starts }
+        requires conflicts {
+            specs.IsFalse kernel.old.memory trail.now.values conflict
+              × ((literal : ℕ) × Contains literal (literals_at kernel.old.memory conflict)
+                × ((specs.origin trail.now.origins literal).level ≡ length trail.now.starts))
+        }
+        ensures { specs.Derives kernel.new.is_open trail.now result × (kernel.new.is_deriving ≡ true) }
+        ensures sized { length self.new.is_seen ≡ length self.old.is_seen }
+        ensures same { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
+        ensures remains {
+            Remains kernel.old.memory kernel.new.memory × (length kernel.new.memory ≡ length kernel.old.memory)
+        }
+    {
+        kernel.facts();
+        kernel.start(conflict);
+        self.note_use(kernel, trail, conflict);
+        let mut left = self.see(kernel.literals_of(conflict), trail);
+        let mut place = trail.literals().len();
+        'resolve: loop {
+            place -= 1;
+            let literal = trail.literals()[place];
+            if !self.is_seen[variable_of(literal)] {
+                continue;
+            }
+            if left <= 1 {
+                return literal;
+            }
+            let reason = trail.reason_of(literal);
+            kernel.resolve(reason, literal);
+            self.note_use(kernel, trail, reason);
+            left = left - 1 + self.see(kernel.literals_of(reason), trail);
+        }
+    }
+
+    /// Notes that a conflict used this clause.
+    #[inline]
+    fn note_use(&mut self, kernel: &mut Kernel<'_>, trail: &Trail, clause: u32)
+        requires { mark ≤ word kernel.old.memory clause }
+        requires below { kernel_below (length trail.now.values) (literals_at kernel.old.memory clause) ≡ true }
+        ensures { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
+        ensures derived {
+            (kernel.new.is_open ≡ kernel.old.is_open) × (kernel.new.is_deriving ≡ kernel.old.is_deriving)
+        }
+        ensures remains {
+            Remains kernel.old.memory kernel.new.memory × (length kernel.new.memory ≡ length kernel.old.memory)
+        }
+        ensures same { (self.new.is_seen ≡ self.old.is_seen) × (self.new.seen ≡ self.old.seen) }
+    {
+        let Some(old) = glue_of(kernel, clause) else {
+            return;
+        };
+        if old > BEST_GLUE {
+            let glue = self.glue(kernel.literals_of(clause), trail);
+            touch(kernel, clause, glue);
+        }
+    }
+
+    /// Leaves out the literals that `find_gone` found, from the last assigned to the first, so that none comes back.
+    fn shorten(&mut self, kernel: &mut Kernel<'_>, trail: &Trail, last: u32)
+        requires { specs.Fits kernel.old trail.now }
+        requires above { 1 ≤ length trail.now.starts }
+        requires derives { specs.Derives kernel.old.is_open trail.now last × (kernel.old.is_deriving ≡ true) }
+        ensures { specs.Derives kernel.new.is_open trail.now last × (kernel.new.is_deriving ≡ true) }
+        ensures kept { (self.new.is_seen ≡ self.old.is_seen) × (self.new.seen ≡ self.old.seen) }
+        ensures same {
+            (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed)
+              × (kernel.new.memory ≡ kernel.old.memory)
+        }
+    {
+        kernel.facts();
+        let start = trail.last_start();
+        'remove: while let Some(place) = self.gone.pop() {
+            if place as usize >= start {
+                continue;
+            }
+            let literal = trail.literals()[place as usize];
+            let reason = trail.reason_of(literal);
+            if reason != NONE && kernel.is_open(negated(literal)) {
+                kernel.resolve(reason, literal);
+            }
+        }
+    }
+
+    /// Resolves a false clause, or one that implies `literal`, with the reasons of its other literals until only
+    /// decisions are left. Does so only if the result has less than `len` literals, and says whether it has.
+    /// `None` never happens, but the caller has to allow for it.
+    pub fn derive_from_decisions(
+        &mut self,
+        kernel: &mut Kernel<'_>,
+        trail: &Trail,
+        clause: u32,
+        literal: u32,
+        len: usize,
+    ) -> Option<bool>
+        requires { length trail.now.values ≡ length kernel.old.is_fixed }
+        requires ready { specs.IsReady self.old trail.now.values }
+        ensures { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
+        ensures remains { kernel.new.memory ≡ kernel.old.memory }
+        ensures ready { specs.IsReady self.new trail.now.values }
+    {
+        let result = self.try_derive(kernel, trail, clause, literal, len);
+        // Marks are left if it gave up.
+        self.unmark(0);
+        result
+    }
+
+    /// Does the work of `derive_from_decisions`, but leaves marks.
+    fn try_derive(
+        &mut self,
+        kernel: &mut Kernel<'_>,
+        trail: &Trail,
+        clause: u32,
+        literal: u32,
+        len: usize,
+    ) -> Option<bool>
+        requires { length trail.now.values ≡ length kernel.old.is_fixed }
+        requires sized { 2 * length self.old.is_seen ≡ length trail.now.values }
+        ensures { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
+        ensures remains { kernel.new.memory ≡ kernel.old.memory }
+        ensures sized { length self.new.is_seen ≡ length self.old.is_seen }
+    {
+        kernel.facts();
+        self.gone.clear();
+        let mut left = 0usize;
+        if literal != NONE {
+            left = 1;
+            put(&mut self.is_seen, variable_of(literal), true)?;
+            self.seen.push(literal / 2);
+        }
+        self.see(kernel.clause(clause)?, trail);
+        let mut place = trail.literals().len();
+        // Below this are the literals of level 0.
+        let end = if trail.level() == 0 { place } else { trail.find_place(trail.decision_of(1)?)? as usize };
+        'follow: while place > end {
+            place -= 1;
+            let other = trail.literal_at(place)?;
+            if other == literal || !at(&self.is_seen, variable_of(other))? {
+                continue;
+            }
+            match trail.find_reason(other) {
+                Some(reason) => {
+                    self.gone.push(small(place)?);
+                    self.see(kernel.clause(reason)?, trail);
+                }
+                None => left = left.wrapping_add(1),
+            }
+        }
+        if left >= len {
+            return Some(false);
+        }
+        if !kernel.start(clause) {
+            return None;
+        }
+        let mut i = 0;
+        'remove: while let Some(place) = at(&self.gone, i) {
+            let other = trail.literal_at(place as usize)?;
+            if !kernel.resolve(trail.find_reason(other)?, other) {
+                return None;
+            }
+            i = i.wrapping_add(1);
+        }
+        Some(true)
+    }
+
+    /// Marks the clause's variables, and counts the new ones of the current level. All of them are assigned.
+    fn see(&mut self, clause: &[u32], trail: &Trail) -> usize
+        requires { kernel_below (length trail.now.values) clause.now ≡ true }
+        requires sized { 2 * length self.old.is_seen ≡ length trail.now.values }
+        ensures sized { length self.new.is_seen ≡ length self.old.is_seen }
+        ensures sees { specs.Sees clause.now trail.now.origins self.old.is_seen self.new.is_seen }
+        ensures counts { specs.Counts clause.now trail.now self.old.is_seen self.new.is_seen result }
+    {
+        let mut count = 0;
+        self.work = self.work.wrapping_add(1 + clause.len() as u64 / 4);
+        for &literal in clause {
+            let variable = variable_of(literal);
+            let level = trail.level_of(literal) as usize;
+            if level == 0 || self.is_seen[variable] {
+                continue;
+            }
+            self.is_seen[variable] = true;
+            self.seen.push(literal / 2);
+            if level == trail.level() {
+                count += 1;
+            }
+        }
+        count
+    }
+
+    /// Looks for literals that the derived clause doesn't need, one level at a time. If the literals of a level all follow from one
+    /// literal of that level and from the others, that one replaces them (shrinking, by Fleury and Biere).
+    /// Otherwise it leaves out those that the others imply (as in MiniSat, by Sörensson and Biere).
+    ///
+    /// The places of those literals go to `gone`. These are only hints, as `shorten` checks what matters.
+    fn find_gone(&mut self, kernel: &Kernel<'_>, trail: &Trail) -> Option<()>
+        ensures { length self.new.is_seen ≡ length self.old.is_seen }
+    {
+        self.gone.clear();
+        self.count_levels(trail)?;
+        // The clause's literals below the current level: the level, the place in the trail.
+        self.blocks.clear();
+        let mut i = 0;
+        'collect: while i < self.seen.len() {
+            let literal = self.seen[i].checked_mul(2)?;
+            let level = trail.find_level(literal)?;
+            if level as usize != trail.level() {
+                self.blocks.push((level as u64) << 32 | trail.find_place(literal)? as u64);
+            }
+            i += 1;
+        }
+        self.blocks.sort_unstable();
+        let mut end = self.blocks.len();
+        'blocks: while end > 0 {
+            let level = at(&self.blocks, end - 1)? >> 32;
+            let mut start = end - 1;
+            'block: while start > 0 && at(&self.blocks, start - 1)? >> 32 == level {
+                start -= 1;
+            }
+            // A single literal of its level can't be left out.
+            if end - start > 1 && !self.shrink_block(kernel, trail, start, end)? {
+                let mut i = start + 1;
+                'minimize: while i < end {
+                    let place = at(&self.blocks, i)? & 0xffff_ffff;
+                    self.collect_implied(kernel, trail, trail.literal_at(place as usize)?)?;
+                    i += 1;
+                }
+            }
+            end = start;
+        }
+        self.gone.sort_unstable();
+        Some(())
+    }
+
+    /// Looks for the literal that replaces those of one level. If there is one, notes the places of the
+    /// literals to resolve away.
+    fn shrink_block(&mut self, kernel: &Kernel<'_>, trail: &Trail, start: usize, end: usize) -> Option<bool>
+        requires { start < end }
+        ensures { length self.new.is_seen ≡ length self.old.is_seen }
+    {
+        let marked = self.shrunk.len();
+        let mut i = start;
+        'mark: while i < end {
+            let literal = trail.literal_at((at(&self.blocks, i)? & 0xffff_ffff) as usize)?;
+            self.mark_shrunk(literal)?;
+            i += 1;
+        }
+        let level = (at(&self.blocks, start)? >> 32) as u32;
+        let mut place = (at(&self.blocks, end - 1)? & 0xffff_ffff) as usize;
+        let mut open = end - start;
+        let is_one = 'find: loop {
+            let literal = trail.literal_at(place)?;
+            if !at(&self.is_shrunk, variable_of(literal))? {
+                place = place.checked_sub(1)?;
+                continue;
+            }
+            if open <= 1 {
+                // It may be new in the clause.
+                if !at(&self.is_seen, variable_of(literal))? {
+                    put(&mut self.is_seen, variable_of(literal), true)?;
+                    self.seen.push(literal / 2);
+                }
+                break true;
+            }
+            let reason = trail.find_reason(literal)?;
+            for &other in kernel.clause(reason)? {
+                let its_level = trail.find_level(other)?;
+                if its_level == 0 || other == literal {
+                    continue;
+                }
+                if its_level == level {
+                    if !at(&self.is_shrunk, variable_of(other))? {
+                        self.mark_shrunk(other)?;
+                        open = open.checked_add(1)?;
+                    }
+                } else if !at(&self.is_seen, variable_of(other))? && !self.collect_implied(kernel, trail, other)? {
+                    break 'find false;
+                }
+            }
+            open -= 1;
+            self.gone_here.push(small(place)?);
+            place = place.checked_sub(1)?;
+        };
+        if is_one {
+            let mut i = 0;
+            'gone: while i < self.gone_here.len() {
+                self.gone.push(self.gone_here[i]);
+                i += 1;
+            }
+        }
+        self.gone_here.clear();
+        'unmark: while self.shrunk.len() > marked {
+            let variable = self.shrunk.pop()?;
+            put(&mut self.is_shrunk, variable as usize, false)?;
+        }
+        Some(is_one)
+    }
+
+    #[inline]
+    fn mark_shrunk(&mut self, literal: u32) -> Option<()>
+        ensures { (self.new.is_seen ≡ self.old.is_seen) × (self.new.seen ≡ self.old.seen) }
+    {
+        put(&mut self.is_shrunk, variable_of(literal), true)?;
+        self.shrunk.push(literal / 2);
+        Some(())
+    }
+
+    /// Notes which levels the marked variables have.
+    fn count_levels(&mut self, trail: &Trail) -> Option<()>
+        ensures { (self.new.is_seen ≡ self.old.is_seen) × (self.new.seen ≡ self.old.seen) }
+    {
+        self.count = self.count.wrapping_add(1);
+        let mut i = 0;
+        'levels: while i < self.seen.len() {
+            let level = trail.find_level(self.seen[i].checked_mul(2)?)?;
+            put(&mut self.counted, level as usize, self.count)?;
+            i += 1;
+        }
+        Some(())
+    }
+
+    /// Whether marked variables imply this one. If so, adds its place and those of the variables between,
+    /// which are marked too.
+    fn collect_implied(
+        &mut self,
+        kernel: &Kernel<'_>,
+        trail: &Trail,
+        literal: u32,
+    ) -> Option<bool>
+        ensures { length self.new.is_seen ≡ length self.old.is_seen }
+    {
+        if trail.find_reason(literal).is_none() || at(&self.counted, trail.find_level(literal)? as usize)? != self.count {
+            return Some(false);
+        }
+        let marked = self.seen.len();
+        let mut next = marked;
+        let mut current = literal;
+        'follow: loop {
+            let reason = trail.find_reason(current)?;
+            let clause = kernel.clause(reason)?;
+            for &other in clause {
+                let level = trail.find_level(other)?;
+                if level == 0 || at(&self.is_seen, variable_of(other))? {
+                    continue;
+                }
+                // A decision, or a level where no marked variable could imply it.
+                if trail.find_reason(other).is_none() || at(&self.counted, level as usize)? != self.count {
+                    self.unmark(marked);
+                    return Some(false);
+                }
+                put(&mut self.is_seen, variable_of(other), true)?;
+                self.seen.push(other / 2);
+            }
+            let Some(variable) = at(&self.seen, next) else {
+                break;
+            };
+            next = next.wrapping_add(1);
+            current = variable.checked_mul(2)?;
+        }
+        self.gone.push(trail.find_place(literal)?);
+        let mut i = marked;
+        'gone: while i < self.seen.len() {
+            let place = trail.find_place(self.seen[i].checked_mul(2)?)?;
+            self.gone.push(place);
+            i += 1;
+        }
+        if !at(&self.is_seen, variable_of(literal))? {
+            put(&mut self.is_seen, variable_of(literal), true)?;
+            self.seen.push(literal / 2);
+        }
+        Some(true)
+    }
+
+    /// Unmarks all variables but the first few.
+    fn unmark(&mut self, count: usize)
+        ensures { length self.new.is_seen ≡ length self.old.is_seen }
+        ensures cleared { count ≡ 0 → self.new.seen ≡ [] }
+    {
+        'unmark: while self.seen.len() > count {
+            let Some(variable) = self.seen.pop() else {
+                break;
+            };
+            self.is_seen[variable as usize] = false;
+        }
+    }
+
+    /// How many levels the clause's literals have. Few is good (Glucose).
+    fn glue(&mut self, clause: &[u32], trail: &Trail) -> u32
+        requires { kernel_below (length trail.now.values) clause.now ≡ true }
+        ensures { (self.new.is_seen ≡ self.old.is_seen) × (self.new.seen ≡ self.old.seen) }
+    {
+        self.count = self.count.wrapping_add(1);
+        let mut glue = 0u32;
+        for &literal in clause {
+            let level = trail.level_of(literal) as usize;
+            if level < self.counted.len() && self.counted[level] != self.count {
+                self.counted[level] = self.count;
+                glue = glue.wrapping_add(1);
+            }
+        }
+        glue
+    }
+}
+
+/// Puts this literal at place 0, and one of the highest level among the others at place 1. Gives that level.
+fn arrange(kernel: &mut Kernel<'_>, trail: &Trail, number: u32, first: u32) -> usize
+    requires { mark ≤ word kernel.old.memory number }
+    requires sized { length trail.now.values ≡ length kernel.old.is_fixed }
+    ensures {
+        (other : ℕ) → Contains other (literals_at kernel.old.memory number)
+          → (other ≡ first) ⊎ ((specs.origin trail.now.origins other).level ≤ result)
+    }
+    ensures least {
+        (result ≡ 0)
+          ⊎ ((other : ℕ) × Contains other (literals_at kernel.old.memory number) × (other ≢ first)
+            × ((specs.origin trail.now.origins other).level ≡ result))
+    }
+    ensures same { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
+    ensures remains {
+        Remains kernel.old.memory kernel.new.memory × (length kernel.new.memory ≡ length kernel.old.memory)
+    }
+{
+    kernel.facts();
+    let clause = kernel.literals_of(number);
+    let mut first_place = 0;
+    let mut second_place = 0;
+    let mut level = 0;
+    let mut place = 0;
+    'look: while place < clause.len() {
+        let literal = clause[place];
+        if literal == first {
+            first_place = place;
+        } else {
+            let its_level = trail.level_of(literal);
+            if its_level > level {
+                level = its_level;
+                second_place = place;
+            }
+        }
+        place += 1;
+    }
+    kernel.swap(number, 0, first_place);
+    if level > 0 {
+        // The first swap may have moved it.
+        kernel.swap(number, 1, if second_place == 0 { first_place } else { second_place });
+    }
+    level as usize
+}

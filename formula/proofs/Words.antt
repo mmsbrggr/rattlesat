@@ -1,0 +1,105 @@
+-- Lemmas about words and numbers.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Numbers.Decimal use value_after
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, is_nil, take_next
+from Rattle.core.specs.Lemmas.Numbers.Decimal use value_grows
+from Rattle.formula.specs.Text use are_digits, is_empty, is_same, is_space, natural, words, words_after
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], drop, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.Bool use eqb-eq-true_iff
+from native.List use get_elem?, length-drop
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- The text is empty, or its first byte isn't a space.
+abbrev pub StartsWord : List ℕ → Type 0
+StartsWord [] = Unit {0}
+StartsWord (byte ∷ _) = is_space byte ≡ false
+
+-- It is empty, or its first byte is a space.
+abbrev pub EndsWord : List ℕ → Type 0
+EndsWord [] = Unit {0}
+EndsWord (byte ∷ _) = is_space byte ≡ true
+
+pub skip_space : (byte : ℕ) (rest : List ℕ) → is_space byte ≡ true → words (byte ∷ rest) ≡ words rest
+skip_space byte rest is = grind_qf only is
+
+pub words_ended : (word later : List ℕ)
+    → word ≢ [] → EndsWord later → words_after word later ≡ word ∷ words later
+words_ended [] _ not_empty _ = absurd (not_empty refl)
+words_ended (_ ∷ _) [] _ _ = refl
+words_ended (_ ∷ _) (byte ∷ rest) _ is = grind_qf only is
+
+pub natural_is : (word : List ℕ) (n : ℕ)
+    → length word ≢ 0 → are_digits word ≡ true → value_after 0 word ≡ n → natural word ≡ Some n
+natural_is [] _ not_empty _ _ = absurd (not_empty refl)
+natural_is (byte ∷ rest) n _ all is = grind_qf only (all, is)
+
+-- What the next digit gives is no more than the whole number.
+pub digit_grows : (word : List ℕ) (n value byte : ℕ) (rest : List ℕ)
+    → natural word ≡ Some n
+    → value_after value (byte ∷ rest) ≡ value_after 0 word
+    → value * 10 + (byte - 48) ≤ n
+digit_grows [] _ _ _ _ is _ = absurd (cc only is)
+digit_grows (first ∷ word) n value byte rest is same =
+    let whole : value_after 0 (first ∷ word) ≡ n = grind_qf only is in
+    omega only (value_grows (value * 10 + (byte - 48)) rest, same, whole)
+
+both : (a b : Bool) → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
+both true _ is = (refl, is)
+both false _ is = absurd (cc only is)
+
+pub true_or_false : (a : Bool) → (a ≡ true) ⊎ (a ≡ false)
+true_or_false true = inl refl
+true_or_false false = inr refl
+
+pub same_is : (a b : List ℕ) → is_same a b ≡ true → a ≡ b
+same_is [] [] _ = refl
+same_is [] (_ ∷ _) is = absurd (cc only is)
+same_is (_ ∷ _) [] is = absurd (cc only is)
+same_is (x ∷ a) (y ∷ b) is =
+    let (first, rest) = both (eqb x y) (is_same a b) is in
+    λ i. (eqb-eq-true_iff x y).0 first i ∷ same_is a b rest i
+
+-- ---- Scanning a word, `size` bytes of which are known
+
+one_byte : (word : List ℕ) (byte : ℕ) (rest : List ℕ)
+    → is_space byte ≡ false → words_after word (byte ∷ rest) ≡ words_after (word ++ [ byte ]) rest
+one_byte word byte rest is = grind_qf only is
+
+pub scan_on : (text : List ℕ) (size byte : ℕ)
+    → get_elem? text size ≡ Some byte
+    → is_space byte ≡ false
+    → words_after (take (size + 1) text) (drop (size + 1) text)
+      ≡ words_after (take size text) (drop size text)
+scan_on text size byte at is =
+    ap (λ it. words_after it (drop (size + 1) text)) (take_next text size at)
+    ∙ sym (one_byte (take size text) byte (drop (size + 1) text) is)
+    ∙ ap (words_after (take size text)) (sym (drop_next text size at))
+
+abbrev pub Stops : (text : List ℕ) (size : ℕ) → Type 0
+Stops text size =
+    ((byte : ℕ) × (get_elem? text size ≡ Some byte) × (is_space byte ≡ true)) ⊎ (length text ≤ size)
+
+ends_there : (text : List ℕ) (size : ℕ) → Stops text size → EndsWord (drop size text)
+ends_there text size (inl (byte, at, is)) = subst EndsWord (sym (drop_next text size at)) is
+ends_there text size (inr all) =
+    subst EndsWord (sym (is_nil (drop size text) (length-drop size text ∙ omega))) tt
+
+abbrev pub Splits : (text word later : List ℕ) → Type 0
+Splits text word later =
+    ((word ≡ []) × (words text ≡ [])) ⊎ ((word ≢ []) × (words text ≡ word ∷ words later))
+
+pub scan_off : (text : List ℕ) (size : ℕ)
+    → StartsWord text
+    → words_after (take size text) (drop size text) ≡ words text
+    → Stops text size
+    → Splits text (take size text) (drop size text)
+scan_off [] size _ _ _ = inl (grind, refl)
+scan_off (first ∷ rest) zero starts _ (inl (byte, at, is)) = absurd (grind_qf only (at, is, starts))
+scan_off (first ∷ rest) zero _ _ (inr all) = absurd omega
+scan_off (first ∷ rest) (suc size) _ scanned stops =
+    inr (λ is. cc only is,
+      sym scanned
+      ∙ words_ended (first ∷ take size rest) (drop size rest) (λ is. cc only is)
+          (ends_there (first ∷ rest) (suc size) stops))

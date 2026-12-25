@@ -1,0 +1,143 @@
+//! When to go back and decide anew. Two modes take turns, since the first is better at formulas without a model
+//! and the second, the calm one, at those with one (CaDiCaL):
+//! - often, when the clauses learned lately have more glue than usual (Glucose)
+//! - rarely, after 1, 1, 2, 1, 1, 2, 4, .. times a fixed number of conflicts (Luby)
+
+use core::num::MaybeNan;
+
+type Average = MaybeNan<f64>;
+
+const LEAST_CONFLICTS: u64 = 2;
+const LUBY_CONFLICTS: u64 = 1024;
+const FIRST_TURN: u64 = 1000;
+const MARGIN: f64 = 1.1;
+const FAST: f64 = 0.03;
+const SLOW: f64 = 0.00001;
+
+/// A moving average. `weight` is how much of it comes from numbers, and not from the 0 at the start.
+#[derive(Clone, Copy)]
+struct Moving {
+    value: Average,
+    weight: Average,
+}
+
+impl Moving {
+    fn new() -> Moving {
+        Moving { value: Average::from(0.0), weight: Average::from(0.0) }
+    }
+
+    fn add(self, number: Average, share: f64) -> Moving {
+        let share = Average::from(share);
+        let one = Average::from(1.0);
+        Moving {
+            value: self.value + share * (number - self.value),
+            weight: self.weight + share * (one - self.weight),
+        }
+    }
+
+    fn get(self) -> Average {
+        self.value / self.weight
+    }
+}
+
+#[derive(Clone, Drop)]
+pub struct Restarts {
+    fast: Moving,
+    slow: Moving,
+    conflicts: u64,
+    since_restart: u64,
+    is_calm: bool,
+    /// Whether it stays in this mode.
+    stays: bool,
+    /// The work that the first turn took, and when the current one ends. Work is measured in visited watches.
+    unit: u64,
+    end: u64,
+    turns: u64,
+    /// Luby's sequence, by Knuth: `length` is the current term.
+    step: u64,
+    length: u64,
+}
+
+impl Restarts {
+    pub fn new() -> Restarts {
+        Restarts {
+            fast: Moving::new(),
+            slow: Moving::new(),
+            conflicts: 0,
+            since_restart: 0,
+            is_calm: false,
+            stays: false,
+            unit: 0,
+            end: 0,
+            turns: 0,
+            step: 1,
+            length: 1,
+        }
+    }
+
+    /// Has only this mode from now on.
+    pub fn stay(&mut self, is_calm: bool) {
+        self.is_calm = is_calm;
+        self.stays = true;
+    }
+
+    pub fn count(&mut self, glue: u32) {
+        self.conflicts = self.conflicts.wrapping_add(1);
+        self.since_restart = self.since_restart.wrapping_add(1);
+        if !self.is_calm {
+            let glue = Average::from(glue as f64);
+            self.fast = self.fast.add(glue, FAST);
+            self.slow = self.slow.add(glue, SLOW);
+        }
+    }
+
+    /// Changes the mode if its turn is over. Says whether it did.
+    pub fn change_mode(&mut self, work: u64) -> bool {
+        if self.stays {
+            return false;
+        }
+        if self.turns == 0 {
+            if self.conflicts < FIRST_TURN {
+                return false;
+            }
+            self.unit = work;
+        } else if work < self.end {
+            return false;
+        }
+        self.turns = self.turns.wrapping_add(1);
+        self.is_calm = !self.is_calm;
+        // Both modes get the same time, and each pair of turns more than the last.
+        let round = (self.turns / 2).wrapping_add(1);
+        self.end = work.wrapping_add(self.unit.wrapping_mul(round).wrapping_mul(round));
+        self.since_restart = 0;
+        self.step = 1;
+        self.length = 1;
+        true
+    }
+
+    /// If so, it starts to count again.
+    pub fn is_due(&mut self) -> bool {
+        let is_due = if self.is_calm { self.is_luby_due() } else { self.is_glue_high() };
+        if is_due {
+            self.since_restart = 0;
+        }
+        is_due
+    }
+
+    fn is_glue_high(&self) -> bool {
+        self.since_restart >= LEAST_CONFLICTS && self.fast.get() > Average::from(MARGIN) * self.slow.get()
+    }
+
+    fn is_luby_due(&mut self) -> bool {
+        if self.since_restart < self.length.wrapping_mul(LUBY_CONFLICTS) {
+            return false;
+        }
+        if self.step & self.step.wrapping_neg() == self.length {
+            self.step = self.step.wrapping_add(1);
+            self.length = 1;
+        } else {
+            self.length = self.length.wrapping_mul(2);
+        }
+        true
+    }
+}

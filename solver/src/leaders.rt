@@ -1,0 +1,278 @@
+//! Picks the leaders of the rounds that break symmetries. "The leader, or not the other" is worth the most when
+//! it gives units, as in orbitopal fixing (Anders, Codel and Heule):
+//! - The clause "not the leader, or not the other" then gives "not the other".
+//! - A clause that has only the leader and others then gives the leader, and with it what that implies.
+//!
+//! We look for those units here, only to pick the next leader. The search derives them again. A leader that gives
+//! none isn't worth its clauses: they made two of our instances harder, `or_randxor` and `coloring`.
+
+use engine::checked::{at, put};
+use crate::graph::Graph;
+use crate::partition::Partition;
+use engine::trail::{FALSE, TRUE, UNSET};
+use kernel::negated;
+use std::collections::BinaryHeap;
+
+const MOST_GAIN: u64 = 0xf_ffff;
+const MOST_CLOSE: u64 = 0xfff;
+/// With at least one unit.
+const LEAST_KEY: u64 = 1 << 44;
+const CANDIDATES: usize = 16;
+
+#[derive(Drop)]
+pub struct Leaders {
+    /// By literal, for the units that the rounds give.
+    values: Vec<u8>,
+    assigned: Vec<u32>,
+    done: usize,
+    /// By vertex: whether the clause has a variable of a leader.
+    is_close: Vec<bool>,
+    /// Literals that stand for their cells: how many units they give, how many clauses they share with earlier
+    /// leaders, and the literal, with lower ones first.
+    heap: BinaryHeap<u64>,
+    pub work: u64,
+}
+
+impl Leaders {
+    pub fn new(graph: &Graph) -> Leaders {
+        Leaders {
+            values: Vec::zeroed(graph.literals as usize),
+            assigned: Vec::new(),
+            done: 0,
+            is_close: Vec::zeroed(graph.vertices as usize),
+            heap: BinaryHeap::new(),
+            work: 0,
+        }
+    }
+
+    /// Takes note of a cell, unless it has only one vertex.
+    pub fn add(&mut self, graph: &Graph, partition: &Partition, cell: u32) -> Option<()> {
+        if partition.length_of(cell)? < 2 {
+            return Some(());
+        }
+        let literal = partition.first(cell)?;
+        if literal < graph.literals && at(&self.values, literal as usize)? == UNSET {
+            let key = self.key(graph, partition, literal)?;
+            if key >= LEAST_KEY {
+                self.heap.push(key);
+            }
+        }
+        Some(())
+    }
+
+    /// The next leader, if there is one. Its cell has other vertices. Of the candidates that promise the most,
+    /// this takes the one that gives the most units, and if several do, one from the smallest cell. That leaves the
+    /// most symmetries for later leaders.
+    pub fn next(&mut self, graph: &Graph, partition: &Partition) -> Option<Option<u32>> {
+        let mut candidates = Vec::new();
+        let mut steps_left = u64::MAX;
+        'candidates: while candidates.len() < CANDIDATES {
+            steps_left = steps_left.checked_sub(1)?;
+            let Some(key) = self.heap.pop() else {
+                break;
+            };
+            let literal = literal_in(key);
+            if at(&self.values, literal as usize)? != UNSET || partition.length_of(partition.cell_of(literal)?)? < 2 {
+                continue;
+            }
+            // Its cell may have changed since then.
+            let now = self.key(graph, partition, literal)?;
+            if now == key {
+                candidates.push(key);
+            } else if now >= LEAST_KEY {
+                self.heap.push(now);
+            }
+        }
+        let mut best = None;
+        let mut most = 0;
+        let mut least = 0;
+        for &key in &candidates {
+            let literal = literal_in(key);
+            let before = self.assigned.len();
+            self.predict(graph, partition, literal)?;
+            // There are none if the prediction ends in a conflict.
+            let promised = key >> 44;
+            let units = (self.assigned.len().wrapping_sub(before) as u64).max(promised);
+            self.undo(before)?;
+            let length = partition.length_of(partition.cell_of(literal)?)?;
+            if units > most || units == most && length < least {
+                most = units;
+                least = length;
+                best = Some(key);
+            }
+        }
+        for &key in &candidates {
+            if best != Some(key) {
+                self.heap.push(key);
+            }
+        }
+        Some(match best {
+            Some(key) => Some(literal_in(key)),
+            None => None,
+        })
+    }
+
+    fn key(&mut self, graph: &Graph, partition: &Partition, literal: u32) -> Option<u64> {
+        let cell = partition.cell_of(literal)?;
+        let mut gain: u64 = 0;
+        if self.is_implied(graph, partition, literal)? {
+            gain = 1;
+        }
+        let is_implied = gain > 0;
+        let mut close: u64 = 0;
+        for &clause in self.clauses(graph, negated(literal))? {
+            if at(&self.is_close, clause as usize)? {
+                close = close.wrapping_add(1);
+            }
+            if let [one, other] = graph.neighbours(clause)? {
+                let implied = if *one == negated(literal) { *other } else { *one };
+                if at(&self.values, implied as usize)? == UNSET
+                    && (is_implied || partition.cell_of(negated(implied))? == cell)
+                {
+                    gain = gain.wrapping_add(1);
+                }
+            }
+        }
+        for &clause in self.clauses(graph, literal)? {
+            if at(&self.is_close, clause as usize)? {
+                close = close.wrapping_add(1);
+            }
+        }
+        let gain = if gain < MOST_GAIN { gain } else { MOST_GAIN };
+        let close = if close < MOST_CLOSE { close } else { MOST_CLOSE };
+        Some(gain << 44 | close << 32 | (u32::MAX - literal) as u64)
+    }
+
+    /// The clauses that have the literal. The graph has its negation first.
+    fn clauses<'a>(&mut self, graph: &'a Graph, literal: u32) -> Option<&'a [u32]> {
+        let neighbours = graph.neighbours(literal)?;
+        self.work = self.work.wrapping_add(neighbours.len() as u64);
+        neighbours.get(1..)
+    }
+
+    /// Whether some clause has only this literal and others of its cell, or the negation is in the cell too.
+    fn is_implied(&mut self, graph: &Graph, partition: &Partition, literal: u32) -> Option<bool> {
+        let cell = partition.cell_of(literal)?;
+        if partition.cell_of(negated(literal))? == cell {
+            return Some(true);
+        }
+        'clauses: for &clause in self.clauses(graph, literal)? {
+            let mut is_inside = true;
+            'literals: for &other in graph.neighbours(clause)? {
+                let value = at(&self.values, other as usize)?;
+                if value == TRUE || value == UNSET && partition.cell_of(other)? != cell {
+                    is_inside = false;
+                    break;
+                }
+            }
+            if is_inside {
+                return Some(true);
+            }
+        }
+        Some(false)
+    }
+
+    /// Takes this leader. This is for the cells before the leader leaves its own.
+    pub fn choose(&mut self, graph: &Graph, partition: &Partition, leader: u32) -> Option<()> {
+        for literal in [leader, negated(leader)] {
+            for &clause in self.clauses(graph, literal)? {
+                put(&mut self.is_close, clause as usize, true)?;
+            }
+        }
+        self.predict(graph, partition, leader)
+    }
+
+    /// Assigns what follows from the leader's clauses, which is what the search finds if it tries the literals of
+    /// the cell.
+    fn predict(&mut self, graph: &Graph, partition: &Partition, leader: u32) -> Option<()> {
+        // Each literal of the cell implies the leader.
+        let members = partition.members(partition.cell_of(leader)?)?;
+        let before = self.assigned.len();
+        self.work = self.work.wrapping_add(members.len() as u64);
+        self.assign(leader)?;
+        let is_possible = self.propagate(graph)?;
+        let mut wrong = Vec::new();
+        for &literal in members {
+            if !is_possible || at(&self.values, literal as usize)? == FALSE {
+                wrong.push(negated(literal));
+            }
+        }
+        self.undo(before)?;
+        for &literal in &wrong {
+            self.assign(literal)?;
+        }
+        if !self.propagate(graph)? {
+            return self.undo(before);
+        }
+        // If the leader is false, all of them are.
+        let known = self.assigned.len();
+        for &literal in members {
+            self.assign(negated(literal))?;
+        }
+        let is_possible = at(&self.values, leader as usize)? == FALSE && self.propagate(graph)?;
+        self.undo(known)?;
+        if is_possible {
+            return Some(());
+        }
+        self.assign(leader)?;
+        // There may be a conflict in the end. Then the leaders refute the formula, or the symmetries don't reach the
+        // whole cell. We can't tell yet, and go on as if this leader gave nothing.
+        if self.propagate(graph)? { Some(()) } else { self.undo(before) }
+    }
+
+    fn assign(&mut self, literal: u32) -> Option<()> {
+        if at(&self.values, literal as usize)? == UNSET {
+            put(&mut self.values, literal as usize, TRUE)?;
+            put(&mut self.values, negated(literal) as usize, FALSE)?;
+            self.assigned.push(literal);
+        }
+        Some(())
+    }
+
+    /// Takes back all assignments but this many.
+    fn undo(&mut self, count: usize) -> Option<()> {
+        'undo: while self.assigned.len() > count {
+            let literal = self.assigned.pop()?;
+            put(&mut self.values, literal as usize, UNSET)?;
+            put(&mut self.values, negated(literal) as usize, UNSET)?;
+        }
+        self.done = count;
+        Some(())
+    }
+
+    /// Says whether there is no conflict.
+    fn propagate(&mut self, graph: &Graph) -> Option<bool> {
+        let mut steps_left = u64::MAX;
+        'propagate: while let Some(literal) = at(&self.assigned, self.done) {
+            steps_left = steps_left.checked_sub(1)?;
+            self.done = self.done.wrapping_add(1);
+            'clauses: for &clause in self.clauses(graph, negated(literal))? {
+                let mut left = None;
+                let mut is_settled = false;
+                'literals: for &other in graph.neighbours(clause)? {
+                    self.work = self.work.wrapping_add(1);
+                    let value = at(&self.values, other as usize)?;
+                    if value == TRUE || value == UNSET && left.is_some() {
+                        is_settled = true;
+                        break;
+                    }
+                    if value == UNSET {
+                        left = Some(other);
+                    }
+                }
+                if is_settled {
+                    continue;
+                }
+                let Some(implied) = left else {
+                    return Some(false);
+                };
+                self.assign(implied)?;
+            }
+        }
+        Some(true)
+    }
+}
+
+fn literal_in(key: u64) -> u32 {
+    u32::MAX - (key & 0xffff_ffff) as u32
+}

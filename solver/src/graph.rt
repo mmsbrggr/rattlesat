@@ -1,0 +1,131 @@
+//! The original clauses as a graph. The first vertices are the literals, by number, and then come the clauses.
+//! A literal is next to its clauses and its negation. So the graph's symmetries are those of the clauses.
+
+use engine::checked::{NONE, at, put, small};
+use engine::notes::is_original;
+use kernel::{Kernel, negated};
+
+#[derive(Drop)]
+pub struct Graph {
+    pub literals: u32,
+    pub vertices: u32,
+    /// By vertex: where its neighbours start, and where the last ones end.
+    starts: Vec<u32>,
+    neighbours: Vec<u32>,
+    /// By clause: its place in the kernel.
+    places: Vec<u32>,
+    /// Clauses by the hash of their literals, each at the first free place from there on, and `NONE`. Of clauses
+    /// with the same hash, only the first is here.
+    table: Vec<u32>,
+    /// By clause: the hash.
+    hashes: Vec<u64>,
+}
+
+impl Graph {
+    /// `None` also if there are too many clauses.
+    pub fn new(kernel: &Kernel<'_>, variables: u32) -> Option<Graph> {
+        let literals = variables.checked_mul(2)?;
+        // The negation counts as one neighbour.
+        let mut counts: Vec<u32> = vec![1; literals as usize];
+        let mut places = Vec::new();
+        let mut place = 0;
+        'count: while let Some(entry) = kernel.entry(place) {
+            if entry.is_clause && is_original(kernel, place)? {
+                for &literal in kernel.clause(place)? {
+                    let count = at(&counts, literal as usize)?;
+                    put(&mut counts, literal as usize, count.checked_add(1)?)?;
+                }
+                places.push(place);
+            }
+            place = entry.next;
+        }
+        let mut starts = Vec::new();
+        let mut total: u32 = 0;
+        for &count in &counts {
+            starts.push(total);
+            total = total.checked_add(count)?;
+        }
+        let mut neighbours: Vec<u32> = vec![0; total as usize];
+        // From here on, `counts` has the next free place of each literal.
+        for literal in 0..literals {
+            let start = at(&starts, literal as usize)?;
+            put(&mut neighbours, start as usize, negated(literal))?;
+            put(&mut counts, literal as usize, start.checked_add(1)?)?;
+        }
+        let mut vertex = literals;
+        let mut hashes = Vec::new();
+        for &place in &places {
+            starts.push(small(neighbours.len())?);
+            let mut hash: u64 = 0;
+            for &literal in kernel.clause(place)? {
+                let next = at(&counts, literal as usize)?;
+                put(&mut neighbours, next as usize, vertex)?;
+                put(&mut counts, literal as usize, next.checked_add(1)?)?;
+                neighbours.push(literal);
+                hash = hash.wrapping_add(hash_of(literal));
+            }
+            hashes.push(hash);
+            vertex = vertex.checked_add(1)?;
+        }
+        starts.push(small(neighbours.len())?);
+        let size = places.len().checked_mul(2)?.checked_next_power_of_two()?;
+        let mut graph = Graph { literals, vertices: vertex, starts, neighbours, places, table: vec![NONE; size], hashes };
+        let mut i = 0;
+        'fill: while let Some(hash) = at(&graph.hashes, i) {
+            let place = graph.look_up(hash)?;
+            if at(&graph.table, place)? == NONE {
+                put(&mut graph.table, place, small(i)?)?;
+            }
+            i = i.wrapping_add(1);
+        }
+        Some(graph)
+    }
+
+    /// Where a clause with this hash is in the table, or would be.
+    fn look_up(&self, hash: u64) -> Option<usize> {
+        let last = self.table.len().checked_sub(1)?;
+        let mut place = (hash >> 32) as usize & last;
+        let mut steps_left = u64::MAX;
+        'look: loop {
+            steps_left = steps_left.checked_sub(1)?;
+            let clause = at(&self.table, place)?;
+            if clause == NONE || at(&self.hashes, clause as usize)? == hash {
+                return Some(place);
+            }
+            place = place.wrapping_add(1) & last;
+        }
+    }
+
+    /// A clause for which the hashes of the literals add up to this one.
+    pub fn clause_with(&self, hash: u64) -> Option<Option<u32>> {
+        let clause = at(&self.table, self.look_up(hash)?)?;
+        if clause == NONE { Some(None) } else { Some(Some(self.literals.checked_add(clause)?)) }
+    }
+
+    /// How many neighbours all vertices have together.
+    pub fn size(&self) -> u64 {
+        self.neighbours.len() as u64
+    }
+
+    #[inline]
+    pub fn neighbours(&self, vertex: u32) -> Option<&[u32]> {
+        let start = at(&self.starts, vertex as usize)? as usize;
+        let end = at(&self.starts, (vertex as usize).wrapping_add(1))? as usize;
+        if start <= end && end <= self.neighbours.len() { Some(&self.neighbours[start..end]) } else { None }
+    }
+
+    pub fn place_of(&self, vertex: u32) -> Option<u32> {
+        at(&self.places, vertex.checked_sub(self.literals)? as usize)
+    }
+
+    /// Whether the literal's variable is in some clause.
+    pub fn is_used(&self, literal: u32) -> Option<bool> {
+        Some(self.neighbours(literal)?.len() > 1 || self.neighbours(negated(literal))?.len() > 1)
+    }
+}
+
+#[inline]
+pub fn hash_of(literal: u32) -> u64 {
+    let mixed = (literal as u64).wrapping_add(1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    (mixed ^ mixed >> 29).wrapping_mul(0xbf58_476d_1ce4_e5b9)
+}

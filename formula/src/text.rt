@@ -1,0 +1,57 @@
+//! Words and numbers.
+
+ghost { from Rattle.formula.specs.Text use is_space as is_a_space, natural as natural_of, words };
+
+/// Takes the next word off the text. It is empty only at the end.
+#[total]
+pub fn next_word<'a>(text: &mut &'a [u8]) -> &'a [u8]
+    ensures shorter { length text.new.now + length result.now ≤ length text.old.now }
+    ensures {
+        ((result.now ≡ []) × (words text.old.now ≡ []))
+        ⊎ ((result.now ≢ []) × (words text.old.now ≡ result.now ∷ words text.new.now))
+    }
+{
+    let mut rest = *text;
+    'skip: while let [byte, later @ ..] = rest {
+        if !is_space(*byte) {
+            break;
+        }
+        rest = later;
+    }
+    let mut size = 0;
+    'scan: while size < rest.len() {
+        if is_space(rest[size]) {
+            break;
+        }
+        size += 1;
+    }
+    let (word, later) = rest.split_at(size);
+    *text = later;
+    word
+}
+
+#[total]
+fn is_space(byte: u8) -> bool
+    ensures { result ≡ is_a_space byte }
+{
+    byte == b' ' || byte == b'\t' || byte == b'\n' || byte == b'\r'
+}
+
+/// `None` if it isn't a number, or doesn't fit.
+#[total]
+pub fn natural(word: &[u8]) -> Option<u32>
+    ensures { (n : ℕ) → result ≡ Some n → natural_of word.now ≡ Some n }
+    ensures large { result ≡ None → (n : ℕ) → natural_of word.now ≡ Some n → 2 ^ 32 ≤ n }
+{
+    if word.len() == 0 {
+        return None;
+    }
+    let mut value = 0u32;
+    for &byte in word {
+        if byte < b'0' || byte > b'9' {
+            return None;
+        }
+        value = value.checked_mul(10)?.checked_add((byte - b'0') as u32)?;
+    }
+    Some(value)
+}

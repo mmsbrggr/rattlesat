@@ -1,0 +1,80 @@
+//! Turns a model of the needed clauses into one of the original formula (Järvisalo and Biere). Some clauses were
+//! removed although the others don't imply them. Each of those is kept with a literal that is safe to make true if the
+//! clause is false, and the last one is repaired first.
+
+use crate::{HEAD, MARK, SPARE};
+use formula::satisfies_clause;
+
+ghost { from Rattle.formula.specs use given_by, satisfies_clause };
+ghost { from Rattle.kernel.specs.Back use IsNeeded, Rebuilds };
+
+/// What is left to do once a formula that came out of `Kernel::pour` has a model.
+#[derive(Drop)]
+pub struct Removed {
+    /// As in `Kernel`.
+    pub(crate) words: Vec<u32>,
+    /// How many variables the original formula has.
+    pub(crate) variables: u32,
+}
+
+impl Removed {
+    /// Turns a model of the poured formula into one of the original formula.
+    pub fn rebuild(&self, values: &mut Vec<bool>)
+        ensures { Rebuilds self.now.words self.now.variables values.old values.new }
+    {
+        rebuild(&self.words, self.variables, values);
+    }
+}
+
+/// Repairs the clauses, and leaves out the values of the variables that the original formula doesn't have.
+pub fn rebuild(words: &[u32], variables: u32, values: &mut Vec<bool>)
+    ensures { Rebuilds words.now variables values.old values.new }
+{
+    let mut end = words.len();
+    'repair: while end > 0 {
+        let len = words[end - 1] as usize;
+        if len == 0 || len >= end {
+            break;
+        }
+        let start = end - 1 - len;
+        let clause = &words[start..end - 1];
+        if !satisfies_clause(values, clause) {
+            let first = clause[0];
+            let variable = (first / 2) as usize;
+            if variable < values.len() {
+                values[variable] = first % 2 == 0;
+            }
+        }
+        end = start;
+    }
+    values.truncate(variables as usize);
+}
+
+/// The place of a needed clause that the values don't make true, if there is one.
+pub fn untrue_clause(memory: &[u32], values: &[bool]) -> Option<u32>
+    requires { specs.Shaped memory.now × length memory.now ≤ specs.mark }
+    ensures all_true {
+        result ≡ None → (at : ℕ) → IsNeeded memory.now at
+          → satisfies_clause (given_by values.now) (specs.literals_at memory.now at) ≡ true
+    }
+    ensures untrue {
+        (it : _) → result ≡ Some it
+          → (specs.mark ≤ specs.word memory.now it)
+            × (satisfies_clause (given_by values.now) (specs.literals_at memory.now it) ≡ false)
+    }
+{
+    let mut at = 0;
+    'clauses: while at < memory.len() {
+        let word = memory[at];
+        if word < MARK {
+            at += 1;
+            continue;
+        }
+        let end = at + HEAD + (word - MARK) as usize;
+        if memory[at + 1] < SPARE && !satisfies_clause(values, &memory[at + HEAD..end]) {
+            return Some(at as u32);
+        }
+        at = end;
+    }
+    None
+}

@@ -1,0 +1,249 @@
+//! Simplifies the formula between turns of the search, always at level 0.
+
+use engine::checked::at;
+use crate::clauses::clean;
+use crate::congruence::close;
+use crate::eliminate::Eliminator;
+use crate::factor::Factorer;
+use engine::notes::is_original;
+use crate::occurrences::Occurrences;
+use engine::Outcome;
+use crate::substitute::Substituter;
+use crate::subsume::subsume;
+use engine::trail::Trail;
+use kernel::Kernel;
+
+/// The first time may take this much work, and later ones a share of what the search did in between.
+const FIRST_LIMIT: u64 = 50_000_000;
+const SHARE: u64 = 10;
+/// How much more the search does before each next time, in conflicts.
+const INTERVAL: u64 = 4000;
+const LARGEST_BOUND: usize = 16;
+/// How often it looks again for equal literals.
+const ROUNDS: u32 = 3;
+
+#[derive(Clone, Copy)]
+pub struct Simplified {
+    pub outcome: Outcome,
+    pub work: u64,
+    /// How many variables there are now.
+    pub variables: u32,
+}
+
+#[derive(Drop)]
+pub struct Simplifier {
+    /// How many variables the formula has. Later ones are those that we added.
+    original: u32,
+    occurrences: Occurrences,
+    eliminator: Eliminator,
+    factorer: Factorer,
+    substituter: Substituter,
+    marks: Vec<bool>,
+    next: u64,
+    turns: u64,
+    pub merged: u64,
+    /// The search's work until the last time.
+    before: u64,
+}
+
+impl Simplifier {
+    pub fn new(variables: u32) -> Simplifier {
+        Simplifier {
+            original: variables,
+            occurrences: Occurrences::new(variables),
+            eliminator: Eliminator::new(),
+            factorer: Factorer::new(),
+            substituter: Substituter::new(),
+            marks: Vec::zeroed((variables as usize).wrapping_mul(2)),
+            next: 0,
+            turns: 0,
+            merged: 0,
+            before: 0,
+        }
+    }
+
+    /// For a worker that goes on with the simplified formula, which has this many variables. Nothing is removed yet
+    /// that its models would lack.
+    pub fn for_worker(&self, variables: u32) -> Simplifier {
+        let mut simplifier = Simplifier::new(variables);
+        simplifier.original = self.original;
+        simplifier.eliminator.bound = self.eliminator.bound;
+        simplifier.next = self.next;
+        simplifier.turns = self.turns;
+        simplifier.before = self.before;
+        simplifier
+    }
+
+    pub fn is_due(&self, conflicts: u64) -> bool {
+        conflicts >= self.next
+    }
+
+    pub fn eliminated(&self) -> u64 {
+        self.eliminator.eliminated
+    }
+
+    pub fn added(&self) -> u64 {
+        self.factorer.added
+    }
+
+    pub fn substituted(&self) -> u64 {
+        self.substituter.substituted
+    }
+
+    /// Replaces equal literals, compares clauses, eliminates variables and adds some. The clauses
+    /// may have assigned literals afterwards.
+    pub fn run(
+        &mut self,
+        kernel: &mut Kernel<'_>,
+        trail: &mut Trail,
+        variables: u32,
+        conflicts: u64,
+        work: u64,
+    ) -> Option<Simplified>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let limit = if self.turns == 0 { FIRST_LIMIT } else { work.wrapping_sub(self.before) / SHARE };
+        self.turns = self.turns.wrapping_add(1);
+        self.next = conflicts.wrapping_add(self.turns.wrapping_mul(INTERVAL));
+        self.occurrences.work = 0;
+        let mut rounds = ROUNDS;
+        'equal: loop {
+            if let Outcome::Conflict(clause) = self.substitute(kernel, trail, variables)? {
+                return Some(Simplified { outcome: Outcome::Conflict(clause), work: 0, variables });
+            }
+            self.occurrences.collect(kernel, variables)?;
+            self.occurrences.settle(kernel, trail)?;
+            if rounds == 0 || self.occurrences.conflict.is_some() {
+                break;
+            }
+            rounds -= 1;
+            let merged = close(kernel, &self.occurrences, &mut self.marks, variables)?;
+            if merged == 0 {
+                break;
+            }
+            self.merged = self.merged.wrapping_add(merged);
+        }
+        subsume(kernel, trail, &mut self.occurrences, &mut self.marks, limit / 2)?;
+        // Eliminating them again would give more clauses than that.
+        let least = self.eliminator.bound;
+        let factoring_limit = self.occurrences.work.wrapping_add(limit / 2);
+        let variables = self.factorer.run(
+            kernel,
+            trail,
+            &mut self.occurrences,
+            &mut self.marks,
+            variables,
+            least,
+            factoring_limit,
+        )?;
+        self.occurrences.settle(kernel, trail)?;
+        // Eliminating a new variable would only undo that, as soon as more clauses are allowed.
+        self.eliminate(kernel, trail, self.original, limit)?;
+        self.occurrences.settle(kernel, trail)?;
+        remove_eliminated(kernel, trail)?;
+        let took = self.occurrences.work;
+        self.before = work.wrapping_add(took);
+        let outcome = match self.occurrences.conflict {
+            Some(clause) => Outcome::Conflict(clause),
+            None => Outcome::Settled,
+        };
+        self.occurrences.clear();
+        Some(Simplified { outcome, work: took, variables })
+    }
+
+    /// Replaces equal literals as long as there are some.
+    fn substitute(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail, variables: u32) -> Option<Outcome>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let mut rounds = ROUNDS;
+        'substitute: while rounds > 0 {
+            rounds -= 1;
+            // Leaves out what is fixed.
+            clean(kernel, variables)?;
+            let (outcome, is_changed) =
+                self.substituter.run(kernel, trail, &mut self.occurrences, variables)?;
+            if let Outcome::Conflict(clause) = outcome {
+                return Some(Outcome::Conflict(clause));
+            }
+            if !is_changed {
+                return Some(Outcome::Settled);
+            }
+        }
+        clean(kernel, variables)?;
+        Some(Outcome::Settled)
+    }
+
+    /// Tries all variables that lost a clause, those with the fewest clauses first, until none is left.
+    fn eliminate(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail, variables: u32, limit: u64) -> Option<()>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        kernel.count();
+        let mut ranks = Vec::new();
+        let mut steps_left = u64::MAX;
+        'rounds: loop {
+            steps_left = steps_left.checked_sub(1)?;
+            ranks.clear();
+            for variable in 0..variables {
+                if self.occurrences.is_touched(variable)? {
+                    let positive = variable.wrapping_mul(2);
+                    let one = self.occurrences.count_of(positive)? as u64;
+                    let other = self.occurrences.count_of(positive.wrapping_add(1))? as u64;
+                    let clauses = one.wrapping_mul(other);
+                    ranks.push((if clauses < 0xffff_ffff { clauses } else { 0xffff_ffff }) << 32 | variable as u64);
+                }
+            }
+            ranks.sort_unstable();
+            let mut is_changed = false;
+            let mut i = 0;
+            'variables: while let Some(rank) = at(&ranks, i) {
+                if self.occurrences.conflict.is_some() || self.occurrences.work >= limit {
+                    return Some(());
+                }
+                i = i.wrapping_add(1);
+                let variable = (rank & 0xffff_ffff) as u32;
+                self.occurrences.take_touched(variable)?;
+                let is_gone = self.eliminator.eliminate(
+                    kernel,
+                    trail,
+                    &mut self.occurrences,
+                    &mut self.marks,
+                    variable,
+                )?;
+                if is_gone {
+                    is_changed = true;
+                    self.occurrences.settle(kernel, trail)?;
+                    subsume(kernel, trail, &mut self.occurrences, &mut self.marks, limit)?;
+                }
+            }
+            if !is_changed {
+                break;
+            }
+        }
+        // Nothing is left to try with this bound.
+        if self.eliminator.bound < LARGEST_BOUND {
+            self.eliminator.bound = if self.eliminator.bound == 0 { 1 } else { self.eliminator.bound.wrapping_mul(2) };
+            self.occurrences.touch_all();
+        }
+        Some(())
+    }
+}
+
+/// Removes the learned clauses that have an eliminated variable.
+fn remove_eliminated(kernel: &mut Kernel<'_>, trail: &Trail) -> Option<()>
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+{
+    let mut place = 0;
+    'sweep: while let Some(entry) = kernel.entry(place) {
+        if entry.is_clause && !is_original(kernel, place)? {
+            let mut is_gone = false;
+            for &literal in kernel.clause(place)? {
+                is_gone = is_gone || trail.is_eliminated(literal)?;
+            }
+            if is_gone && !kernel.remove(place, &[]) {
+                return None;
+            }
+        }
+        place = entry.next;
+    }
+    Some(())
+}
