@@ -42,7 +42,7 @@ You don't have to read the code or the proofs to know what was proved, but you d
 - [`rattlesat/specs/Lib.antt`](../rattlesat/specs/Lib.antt) defines what the program may open, read, write and print.
 - [`rattlesat/specs/Arguments.antt`](../rattlesat/specs/Arguments.antt) defines what the command line asks for.
 
-The two other files in `formula/specs/` describe how the program reads and stores a formula. The theorem doesn't depend on them.
+The theorem doesn't depend on the other files in `formula/specs/`. They describe how the program reads and stores a formula, and name the lemmas that other folders may use.
 
 ## What is not proved
 

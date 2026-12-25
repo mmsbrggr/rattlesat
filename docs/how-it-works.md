@@ -10,7 +10,7 @@ RattleSAT is a CDCL solver. It guesses values for variables, follows what they i
 | [`solver`](../solver) | Heuristics, simplification, symmetries, parity constraints and threads |
 | [`rattlesat`](../rattlesat) | The command line program |
 
-Each folder has the code in `src/`, the specification in `specs/` and the proofs in `proofs/`. `kernel/lemmas/` has lemmas for the proofs of other folders.
+Each folder has the code in `src/`, the specification in `specs/` and the proofs in `proofs/`. `formula` and `kernel` also have `lemmas/`, which the proofs of other folders use.
 
 ## The kernel
 
