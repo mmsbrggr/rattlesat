@@ -5,6 +5,7 @@ from Rattle.core.specs.Numbers.Decimal use minus
 from Rattle.formula.specs use InRange
 from Rattle.formula.specs.Dimacs use
     Formula, clauses_after, counted, formula_of, item, item_of, parse, starting_with, with_header, without_comments
+from Rattle.formula.specs.Lemmas.Lists use some_same
 from Rattle.formula.specs.Text use is_same, natural, words
 from Rattle.formula.types use End, LineStart, Literal, dimacs-Item as Item
 from RattleGenerated.Prelude use
@@ -14,9 +15,6 @@ from std.Path use ap, subst, sym, ◌∙◌
 
 AreSmall : (variables : ℕ) (clause : List ℕ) → Type 0
 AreSmall variables clause = (place literal : ℕ) → get_elem? clause place ≡ Some literal → literal < 2 * variables
-
-some_same : {A : Type 0} {one two : A} → Some one ≡ Some two → one ≡ two
-some_same same = cc
 
 item_of_small : (variables sign : ℕ) (number : Option ℕ) (it : ℕ) → sign ≤ 1
     → item_of variables sign number ≡ Some (Literal it) → it < 2 * variables

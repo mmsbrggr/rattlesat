@@ -1,24 +1,24 @@
 -- Lemmas about a text that comes in pieces.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Numbers.Decimal use minus, value_after
 from Rattle.core.specs.Lemmas.Numbers.Decimal use value_grows
 from Rattle.core.specs.Lemmas.Unsafe.Elements use is_nil
+from Rattle.core.specs.Numbers.Decimal use minus, value_after
 from Rattle.formula.crate.proofs.Joining use joined_one
 from Rattle.formula.crate.proofs.Words use natural_is
 from Rattle.formula.specs.Clauses use are_smaller, end
 from Rattle.formula.specs.Dimacs use Formula, clauses_after, counted, item, item_of, without_comments
 from Rattle.formula.specs.Reading use
-    Fits, IsHeader, IsTooLarge, IsWord, Reader, Reads, ReadsIn, after_format, after_header, after_nothing, after_problem, after_stage, after_variables,
-    is_comment, item_from, joined, next_place, place_of, sign, taking, with_item, with_word, words_from
-from Rattle.formula.specs.Text use are_digits, is_empty, is_space, natural, words_after
+    Fits, IsHeader, IsTooLarge, IsWord, Reader, Reads, ReadsIn, after_format, after_header, after_nothing,
+    after_problem, after_stage, after_variables, is_comment, item_from, joined, next_place, place_of, sign, taking,
+    with_item, with_word, words_from
+from Rattle.formula.specs.Text use are_digits, is_space, natural, words_after
 from Rattle.formula.types use
     At, Count, Digits, End, Format, InComment, InLine, LineStart, Literal, Minus, Number, Problem, Refused, Variables,
-    dimacs-Item as Item, dimacs-Place as Place,
-    dimacs-Spot as Spot, dimacs-Stage as Stage
+    dimacs-Item as Item, dimacs-Place as Place, dimacs-Spot as Spot, dimacs-Stage as Stage
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, refl, true, ℕ, ⊤, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌,
-    ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], cond, false, inl, inr, leb, length, refl, true, ℕ, ⊤, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
+    ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from std.List use append-nil, append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 
@@ -460,14 +460,6 @@ to_header Count _ _ _ _ found = found
 to_header Number reader _ _ (place, at, none) found =
     (reader.word, subst (λ it. IsWord reader.variables it reader.word) (sym at) none, found)
 to_header Refused _ _ _ never _ = absurd never
-
-pub header_has_room : (stage : Stage) (reader : Reader) → IsHeader stage → HasRoom stage reader
-header_has_room Problem _ _ = tt
-header_has_room Format _ _ = tt
-header_has_room Variables _ _ = tt
-header_has_room Count _ _ = tt
-header_has_room Number _ never = absurd never
-header_has_room Refused _ never = absurd never
 
 -- What is left of the formula doesn't depend on the spot or on the start of a word.
 pub same_after : (stage : Stage) (reader other : Reader) (words : List (List ℕ))

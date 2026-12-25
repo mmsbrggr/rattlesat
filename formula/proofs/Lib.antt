@@ -10,41 +10,42 @@ pub mod Refutation
 pub mod Reading
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
-from Rattle.formula.crate.proofs.Joining use joined_nothing, joined_one
-from Rattle.formula.crate.needs use
-    text-natural-returns-in_err-checked_mul-clause-large-goal, text-natural-returns-in_err-value-clause-large-goal
-from Rattle.formula.crate.proofs.Ranged use parsed_in_range
-from Rattle.formula.crate.proofs.Words use digit_grows, natural_is, same_is, skip_space, true_or_false
 from Rattle.core.specs.Numbers.Decimal use value_after
-from RattleGenerated.Prelude use List, None, Some, [], drop, false, inl, inr, leb, length, refl, take, ◌&&◌, ◌*◌, ◌-◌, ◌<◌, ◌⊎◌, ◌+◌, ◌++◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ℕ, Option
-from std.Path use ap, subst, sym, ◌∙◌
-from std.List use append-nil, append_assoc
-
-from Rattle.formula.crate.proofs.Clauses use IsEnded, no_more_clauses, pass, pushed, pushed_ended, stop
 from Rattle.formula.crate.needs use
     clauses-impl-Clauses-push-invariant_of-self-goal, clauses-impl-Clauses-push-overflow_add-count-goal,
     clauses-impl-Clauses-push-returns-goal, clauses-impl-Iter-a-next-returns-then-words-eq4294967295-clause-some-goal,
-    clauses-impl-Iter-a-next-scan-preserved-goal
-from Rattle.formula.specs.Clauses use clauses_from, clauses_in, end
-from native.List use drop-drop, lengths
-from Rattle.formula.crate.needs use
-    dimacs-impl-Reader-end_item-invariant_of-self-goal,
+    clauses-impl-Iter-a-next-scan-preserved-goal, dimacs-impl-Reader-end_item-invariant_of-self-goal,
     dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong-goal, dimacs-impl-Reader-finish-returns-goal,
     dimacs-impl-Reader-finish-returns-in_err-end_item-goal, dimacs-impl-Reader-finish-returns-in_err-end_word-goal,
     dimacs-impl-Reader-into_formula-returns-goal, dimacs-impl-Reader-read_clauses-loop-byte-preserved-2-goal,
     dimacs-impl-Reader-read_clauses-returns-else-byte-eq45-goal, dimacs-impl-Reader-read_clauses-returns-else-spot-goal,
-    dimacs-impl-Reader-read_clauses-returns-then-value-variables-goal, dimacs-impl-Reader-read_header-returns-goal
+    dimacs-impl-Reader-read_clauses-returns-then-value-variables-goal, dimacs-impl-Reader-read_header-returns-goal,
+    text-natural-returns-in_err-checked_mul-clause-large-goal, text-natural-returns-in_err-value-clause-large-goal
+from Rattle.formula.crate.proofs.Clauses use IsEnded, no_more_clauses, pass, pushed, pushed_ended, stop
+from Rattle.formula.crate.proofs.Joining use joined_nothing, joined_one
+from Rattle.formula.crate.proofs.Ranged use parsed_in_range
 from Rattle.formula.crate.proofs.Reading use
-    ReadsOn, after_word, at_spot, ending_item, ending_minus, ending_word, finished, from_header, goes_on, IsInNumber, is_minus, item_smaller, kept_numbers, nothing, nothing_after,
-    reads_comment, reads_digit, reads_minus, reads_space, reads_wrong, same_after, smaller_more, value_at
+    IsInNumber, ReadsOn, after_word, at_spot, ending_item, ending_minus, ending_word, finished, from_header, goes_on,
+    is_minus, item_smaller, kept_numbers, nothing, nothing_after, reads_comment, reads_digit, reads_minus, reads_space,
+    reads_wrong, same_after, smaller_more, value_at
+from Rattle.formula.crate.proofs.Words use digit_grows, natural_is, same_is
+from Rattle.formula.specs.Clauses use clauses_from, clauses_in, end
 from Rattle.formula.specs.Dimacs use Formula, parse, without_comments
+from Rattle.formula.specs.Lemmas.Truth use true_or_false
 from Rattle.formula.specs.Reading use
-    Follows, IsHeader, IsRead, IsTooLarge, Reader, Reads, ReadsIn, after_header, after_stage, is_comment, next_place, place_of, with_item, with_word, words_from
+    Follows, IsHeader, IsTooLarge, Reader, Reads, ReadsIn, after_stage, is_comment, next_place, place_of, with_item,
+    with_word
 from Rattle.formula.specs.Text use is_same, words_after
 from Rattle.formula.types use
-    At, Count, Digits, Format, InComment, InLine, Minus, Number, Problem, Refused, Variables, dimacs-Spot as Spot, dimacs-Stage as Stage
+    At, Count, Digits, Format, InComment, Minus, Number, Problem, Refused, Variables, dimacs-Stage as Stage
+from RattleGenerated.Prelude use
+    List, Option, Some, [], drop, false, inl, inr, leb, length, refl, take, ℕ, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌,
+    ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use drop-drop, lengths
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
 
-pub ruleset default_tactic = (with_elements, append-nil, append_assoc, joined_nothing, joined_one, skip_space, natural_is)
+pub ruleset default_tactic = (with_elements, append-nil, append_assoc, joined_nothing, joined_one, natural_is)
 
 pub text-natural-returns-in_err-checked_mul-clause-large {𝓁} : text-natural-returns-in_err-checked_mul-clause-large-goal {𝓁}
 text-natural-returns-in_err-checked_mul-clause-large known _ n is =

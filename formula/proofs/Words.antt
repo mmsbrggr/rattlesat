@@ -1,18 +1,11 @@
 -- Lemmas about words and numbers.
 
-from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Numbers.Decimal use value_after
-from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, is_nil, take_next
 from Rattle.core.specs.Lemmas.Numbers.Decimal use value_grows
-from Rattle.formula.specs.Text use are_digits, is_empty, is_same, is_space, natural, words, words_after
-from RattleGenerated.Prelude use
-    Bool, List, Some, [], drop, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from Rattle.formula.specs.Lemmas.Truth use both
+from Rattle.formula.specs.Text use are_digits, is_same, natural
+from RattleGenerated.Prelude use List, Some, [], eqb, length, refl, true, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌
 from native.Bool use eqb-eq-true_iff
-from native.List use get_elem?, length-drop
-from std.Path use ap, subst, sym, ◌∙◌
-
-pub skip_space : (byte : ℕ) (rest : List ℕ) → is_space byte ≡ true → words (byte ∷ rest) ≡ words rest
-skip_space byte rest is = grind_qf only is
 
 pub natural_is : (word : List ℕ) (n : ℕ)
     → length word ≢ 0 → are_digits word ≡ true → value_after 0 word ≡ n → natural word ≡ Some n
@@ -28,14 +21,6 @@ digit_grows [] _ _ _ _ is _ = absurd (cc only is)
 digit_grows (first ∷ word) n value byte rest is same =
     let whole : value_after 0 (first ∷ word) ≡ n = grind_qf only is in
     omega only (value_grows (value * 10 + (byte - 48)) rest, same, whole)
-
-both : (a b : Bool) → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
-both true _ is = (refl, is)
-both false _ is = absurd (cc only is)
-
-pub true_or_false : (a : Bool) → (a ≡ true) ⊎ (a ≡ false)
-true_or_false true = inl refl
-true_or_false false = inr refl
 
 pub same_is : (a b : List ℕ) → is_same a b ≡ true → a ≡ b
 same_is [] [] _ = refl
