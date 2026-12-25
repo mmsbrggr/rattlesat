@@ -50,7 +50,7 @@ Termination is proved for `solve`, not for the whole program. The operating syst
 
 The claim about files is about the calls that the program makes. It doesn't say what the file system does with the bytes, or what other programs do to the files in the meantime. The claim that a proof is right is about the definition in `Proof.antt`. That checkers like drat-trim accept the same files was only tested.
 
-The proof assumes that the machine doesn't run out of memory or stack. If it does, the program aborts without an answer. For termination with several threads, it also assumes that no thread is starved.
+The proof assumes that the machine doesn't run out of memory or stack. If it does, the program aborts without an answer. How much memory the program needs isn't proved, except for two bounds: the clause memory never has more than 2^31 words, and the lists of gates in the congruence closure never have more entries than the gates have inputs. For termination with several threads, it also assumes that no thread is starved.
 
 Nothing is proved about speed. Some loops in the heuristics have a counter that stops them after 2^64 steps, which makes their termination easy to prove. If that ever happened, the solver would carry on and still give a right answer.
 
