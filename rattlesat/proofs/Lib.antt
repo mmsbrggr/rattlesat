@@ -14,11 +14,13 @@ use Rattle.rattlesat.crate.needs as needs
 from Rattle.rattlesat.crate.needs use
     arguments-asked_by-returns-goal,
     arguments-asked_by-returns-in_err-asked-goal,
+    arguments-text_asked_by-returns-then-eq-goal,
     arguments-is_path-returns-goal,
     arguments-is_path-returns-then-byte-eq0-goal,
     arguments-with_path-returns-goal,
     arguments-with_path-returns-then-eq-goal,
     in_words-returns-goal,
+    main-print-done-always-goal,
     main-returns-goal,
     open-returns-goal,
     open_input-open-always-goal,
@@ -56,11 +58,12 @@ from Rattle.rattlesat.crate.needs use
 from Rattle.rattlesat.crate.proofs.Arguments use proof_request, stays_none, zero_comes_early
 from Rattle.rattlesat.crate.proofs.Events use read_more, read_whole, still_reads, writes_on
 from Rattle.rattlesat.crate.proofs.Runs use
-    Tells, answering, given_up, gives_up, input_is_open, is_not_a_formula, is_opening_input, is_opening_proof,
-    is_proving, is_reading, is_refusing, is_working, loads, needs_no_proof, proof_is_open, proof_is_shut
+    Finishes, Tells, answering, ends_with_error, given_up, gives_up, has_printed, has_run, input_is_open,
+    is_not_a_formula, is_opening_input, is_opening_proof, is_printing, is_proving, is_reading, is_refusing, is_working,
+    loads, needs_no_proof, proof_is_open, proof_is_shut
 from Rattle.formula.specs.Proof use IsProof
 from Rattle.formula.specs.Reading use Follows, IsRead
-from Rattle.rattlesat.specs.Arguments use asked_by as asked_for, looks_like_formula
+from Rattle.rattlesat.specs.Arguments use asked_by as asked_for, help, looks_like_formula, text_asked_by
 from Rattle.rattlesat.specs use
     Answers, Exits, GivesUp, HasOpened, OnlyProves, bytes_to, makes_no_sense, model_text, no_file, no_proof,
     satisfiable, unknown, unsatisfiable
@@ -311,6 +314,11 @@ arguments-asked_by-returns known = grind_qf (known.loop-arguments.invariant)
 pub arguments-asked_by-returns-in_err-asked {𝓁} : arguments-asked_by-returns-in_err-asked-goal {𝓁}
 arguments-asked_by-returns-in_err-asked known = grind (stays_none, known.loop-arguments.invariant)
 
+pub arguments-text_asked_by-returns-then-eq {𝓁} : arguments-text_asked_by-returns-then-eq-goal {𝓁}
+arguments-text_asked_by-returns-then-eq known =
+    let text : known.to_vec.result ≡ help = equal_clones _ _ known.to_vec.ensures.value in
+    rw text grind_qf
+
 -- ---- The whole
 
 pub run-give_up-always {𝓁} : run-give_up-always-goal {𝓁}
@@ -435,15 +443,32 @@ run-returns known =
             known.deref.ensures.value wrote));
     }
 
+pub main-print-done-always {𝓁} : main-print-done-always-goal {𝓁}
+main-print-done-always known =
+    let given = arguments known.this-call.ends in
+    let is : text_asked_by given ≡ Some known.deref.result.now =
+      ap text_asked_by (sym known.args-1.ensures.value) ∙ sym known.text_asked_by.ensures.value ∙ known.in-Some.is
+      ∙ ap Some (sym known.deref.ensures.value) in
+    own_steps λ _ wrote. is_printing given is wrote
+
 pub main-returns {𝓁} : main-returns-goal {𝓁}
-main-returns known _ ends = rw (only_own ends) (elim known.match-run.branch [
-  | inl way ↦
-      let exits = rw way.in-Ok.is at known.run.ensures.io in
-      record {
-        plain = tt;
-        io = subst (λ status. Exits (asked_for (arguments known.this-call.ends)) status known.run.io) (sym way.value-is)
-          (subst (λ asked. Exits asked way.in-Ok.field-0 known.run.io)
-            (known.asked_by.ensures.value ∙ ap asked_for known.args-1.ensures.value) exits);
-      }
-  | inr way ↦ record { plain = tt; io = inl (way.value-is, inl (rw way.in-Err.is at known.run.ensures.io)) }
-])
+main-returns known _ ends =
+    let given = arguments known.this-call.ends in
+    let asks : text_asked_by given ≡ known.text_asked_by.result =
+      ap text_asked_by (sym known.args-1.ensures.value) ∙ sym known.text_asked_by.ensures.value in
+    let finished : Finishes given known.match-text_asked_by.done known.match-text_asked_by.io =
+      elim known.match-text_asked_by.branch [
+        | inl way ↦
+            let is : text_asked_by given ≡ Some way.deref.result.now =
+              asks ∙ way.in-Some.is ∙ ap Some (sym way.deref.ensures.value) in
+            rw (way.done-is, way.io-is) (has_printed given is way.print-done.result way.print-done.ensures.io)
+        | inr way ↦
+            let same : way.asked_by.result ≡ asked_for given =
+              way.asked_by.ensures.value ∙ ap asked_for way.args-in-None.ensures.value in
+            rw (way.done-is, way.io-is)
+              (has_run given way.run-done.result (asks ∙ way.in-None.is) (rw same at way.run-done.ensures.io))
+      ] in
+    rw (only_own ends) (elim known.match-done.branch [
+      | inl way ↦ record { plain = tt; io = rw way.value-is (rw way.in-Ok.is at finished) }
+      | inr way ↦ record { plain = tt; io = ends_with_error given way.value-is (rw way.in-Err.is at finished) }
+    ])

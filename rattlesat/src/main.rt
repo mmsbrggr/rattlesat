@@ -9,7 +9,7 @@
 
 mod arguments;
 
-use arguments::{Asked, asked_by, looks_like_formula};
+use arguments::{Asked, asked_by, looks_like_formula, text_asked_by};
 use formula::dimacs::{Formula, Reader};
 use solver::prover::{Prover, Step};
 use solver::{Answer, Plan};
@@ -22,7 +22,6 @@ ghost { from Rattle.formula.specs use InRange };
 ghost { from Rattle.formula.specs.Dimacs use Formula as FormulaOf };
 ghost { from Rattle.formula.specs.Proof use IsProof };
 ghost { from Rattle.formula.specs.Reading use IsRead };
-ghost { from Rattle.rattlesat.specs.Arguments use asked_by as asked_for };
 ghost { from Rattle.solver.specs use IsAnswer };
 ghost { from Rattle.solver.types use Satisfiable, Unsatisfiable };
 ghost { from Rattle.std.specs.System.Io use WritesOn, bytes_in, is_transfer };
@@ -49,6 +48,7 @@ const TO_WRITE: u32 = O_CLOEXEC | O_NOCTTY | O_WRONLY | O_CREAT | O_TRUNC;
 const TO_WRITE_NEW: u32 = TO_WRITE | O_EXCL;
 
 /// The exit statuses.
+const PRINTED: u8 = 0;
 const UNKNOWN: u8 = 0;
 const FAILED: u8 = 1;
 const SATISFIABLE: u8 = 10;
@@ -56,13 +56,30 @@ const UNSATISFIABLE: u8 = 20;
 
 #[never_panics]
 fn main() -> u8
-    always io { specs.Own (specs.Solving (asked_for this-call.inputs.arguments)) io.log }
-    ensures io { specs.Exits (asked_for this-call.inputs.arguments) result (specs.all_calls io.log) }
+    always io { specs.Own (specs.Running this-call.inputs.arguments) io.log }
+    ensures io { specs.Ends this-call.inputs.arguments result (specs.all_calls io.log) }
 {
-    match run(asked_by(env::args())) {
+    let done = match text_asked_by(env::args()) {
+        Some(text) => print(&text),
+        None => run(asked_by(env::args())),
+    };
+    match done {
         Ok(status) => status,
         Err(_) => FAILED,
     }
+}
+
+fn print(text: &[u8]) -> Result<u8, Errno>
+    always io { specs.Own (λ calls. (left : List ℕ) × WritesOn 1 text.now io.old calls left) io.log }
+    ensures io {
+        elim result [
+          | Ok status ↦ (status ≡ 0) × WritesOn 1 text.now io.old io.new []
+          | Err _ ↦ specs.HasFailed io.new
+        ]
+    }
+{
+    write_all(OUTPUT, text)?;
+    Ok(PRINTED)
 }
 
 fn run(asked: Option<Asked>) -> Result<u8, Errno>

@@ -30,17 +30,19 @@ elim result [
 
 If `solve` gives up, it returns its clause memory and the clause that didn't fit, and together they need all 2^31 words, which is 8 GB. It is also proved that `solve` terminates. Both facts hold for any number of threads and however they are scheduled.
 
+If the only argument is `-h`, `--help` or `--version`, the program only prints the help or the version, with status 0, and doesn't open or read anything. The lines of an answer start with `s` or `v` and a space, and it is proved that these two texts have no such line.
+
 The program also has no undefined behaviour and never panics. The proofs use no axioms, and there is no foreign code and no part that is left unproved.
 
 ## Checking the statement yourself
 
-You don't have to read the code or the proofs to know what was proved, but you do have to read the specification. It is about 550 lines long:
+You don't have to read the code or the proofs to know what was proved, but you do have to read the specification. It is about 600 lines long:
 
 - [`formula/specs/Lib.antt`](../formula/specs/Lib.antt) defines formulas and when an assignment satisfies them.
 - [`formula/specs/Dimacs.antt`](../formula/specs/Dimacs.antt) and [`Text.antt`](../formula/specs/Text.antt) define which formula a file describes.
 - [`formula/specs/Proof.antt`](../formula/specs/Proof.antt) defines when the bytes of a file are a proof for a formula.
 - [`rattlesat/specs/Lib.antt`](../rattlesat/specs/Lib.antt) defines what the program may open, read, write and print.
-- [`rattlesat/specs/Arguments.antt`](../rattlesat/specs/Arguments.antt) defines what the command line asks for.
+- [`rattlesat/specs/Arguments.antt`](../rattlesat/specs/Arguments.antt) defines what the command line asks for, and has the help text.
 
 The theorem doesn't depend on the other files in `formula/specs/`. They describe how the program reads and stores a formula, and name the lemmas that other folders may use.
 

@@ -1,5 +1,5 @@
--- What RattleSAT claims. In `formula/specs`, `Dimacs` and `Lib` say what a file and a formula mean, and `Proof` what
--- a proof is. `Arguments` says what the command line asks for.
+-- What RattleSAT claims. `Running` and `Ends`, at the end, are the whole claim. In `formula/specs`, `Dimacs` and `Lib`
+-- say what a file and a formula mean, and `Proof` what a proof is. `Arguments` says what the command line asks for.
 
 pub mod Arguments
 
@@ -8,7 +8,7 @@ from Rattle.core.specs.Numbers.Decimal use minus, of_natural
 from Rattle.formula.specs use Unsatisfiable, given_by, satisfies
 from Rattle.formula.specs.Dimacs use Formula, parse
 from Rattle.formula.specs.Proof use IsProof
-from Rattle.rattlesat.specs.Arguments use is_dash, looks_like_formula
+from Rattle.rattlesat.specs.Arguments use asked_by, is_dash, looks_like_formula, text_asked_by
 from Rattle.rattlesat.types use arguments-Asked as Asked
 pub from Rattle.std.specs.System.Io use Own, all_calls
 from Rattle.std.specs.System.Io use Exchange, bytes_in, bytes_out, is_transfer
@@ -226,3 +226,20 @@ abbrev pub Exits : (asked : Option Asked) (status : ℕ) → List Exchange → T
 Exits asked status calls =
     ((status ≡ 1) × (HasFailed calls ⊎ Refusing asked calls []))
     ⊎ ((it : Asked) × (asked ≡ Some it) × Answering it calls status [])
+
+-- ---- The whole claim
+
+-- At any moment. If the command line asks for a text, then it has only written the start of that to standard output, and
+-- hasn't opened or read anything.
+abbrev pub Running : (arguments : List (List ℕ)) → List Exchange → Type 0
+Running arguments calls = elim (text_asked_by arguments) [
+  | Some text ↦ (left : List ℕ) × HasWritten 1 text left calls
+  | None ↦ Solving (asked_by arguments) calls
+]
+
+-- When it exits. After a text, the status is 0.
+abbrev pub Ends : (arguments : List (List ℕ)) (status : ℕ) → List Exchange → Type 0
+Ends arguments status calls = elim (text_asked_by arguments) [
+  | Some text ↦ ((status ≡ 1) × HasFailed calls) ⊎ ((status ≡ 0) × HasWritten 1 text [] calls)
+  | None ↦ Exits (asked_by arguments) status calls
+]

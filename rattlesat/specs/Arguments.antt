@@ -2,16 +2,45 @@
 --
 --     -f, --force     Also write the proof over a file whose name looks like a formula's.
 --     --threads=N     Search with 1 to 99 threads.
+--
+-- Or only one of these, which print a text:
+--
+--     -h, --help
+--     --version
 
 from Rattle.core.specs.Sequences.Search use ends_with, starts_with
 from Rattle.core.specs.Traits.Cmp use list_eq
 from Rattle.formula.specs.Text use natural
-from Rattle.rattlesat.types use arguments-Asked as Asked
+from Rattle.rattlesat.types use arguments-Asked as Asked, arguments-VERSION as version
 from Rattle.std.specs.System.Linux use is_string
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, drop, eqb, false, leb, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌
 from RattleLanguage.Options use any
 from text.TextBytes use bytes
+
+abbrev pub help : List ℕ
+help = bytes "usage: rattlesat [-f] [--threads=N] [formula.cnf [proof.out]]\n"
+    ++ bytes "       rattlesat -h | --help | --version\n"
+    ++ bytes "\n"
+    ++ bytes "Says whether a formula in the DIMACS format has a model. It reads standard input\n"
+    ++ bytes "if there is no path, or if the path is -. With a second path, it also writes a\n"
+    ++ bytes "proof there if the formula has no model, in the binary DRAT format. It then uses\n"
+    ++ bytes "only one thread.\n"
+    ++ bytes "\n"
+    ++ bytes "  -f, --force   overwrite the proof's file even if its name is like a formula's\n"
+    ++ bytes "  --threads=N   search with 1 to 99 threads\n"
+    ++ bytes "  -h, --help    print this text\n"
+    ++ bytes "  --version     print the version\n"
+    ++ bytes "\n"
+    ++ bytes "The exit status is 10 for satisfiable, 20 for unsatisfiable, 0 for unknown and\n"
+    ++ bytes "1 for an error.\n"
+
+-- The text that the command line asks for instead of an answer. The option has to be the only argument, as in Kissat.
+abbrev pub text_asked_by : (arguments : List (List ℕ)) → Option (List ℕ)
+text_asked_by (_ ∷ option ∷ []) =
+    cond (list_eq eqb option (bytes "-h") || list_eq eqb option (bytes "--help")) (Some help)
+      (cond (list_eq eqb option (bytes "--version")) (Some version) None)
+text_asked_by _ = None
 
 -- A formula from standard input, and no proof.
 abbrev pub nothing_asked : Asked
@@ -53,7 +82,7 @@ with_arguments asked [] = asked
 with_arguments None (_ ∷ _) = None
 with_arguments (Some asked) (argument ∷ rest) = with_arguments (with_argument asked argument) rest
 
--- What the command line asks for, if it makes sense. The first argument is the program's own name.
+-- What the command line asks for otherwise, if it makes sense. The first argument is the program's own name.
 abbrev pub asked_by : (arguments : List (List ℕ)) → Option Asked
 asked_by arguments = with_arguments (Some nothing_asked) (drop 1 arguments)
 

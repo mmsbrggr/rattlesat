@@ -1,7 +1,7 @@
 -- Examples that pin down the specification. Each holds by computing both sides.
 
 from Rattle.rattlesat.specs use for_input, for_proof, model_text, unknown_line, unsatisfiable_line, value_line
-from Rattle.rattlesat.specs.Arguments use asked_by, looks_like_formula, nothing_asked
+from Rattle.rattlesat.specs.Arguments use asked_by, help, looks_like_formula, nothing_asked, text_asked_by
 from RattleGenerated.Prelude use None, Some, [], false, refl, true, ◌∷◌, ◌≡◌
 from text.TextBytes use bytes
 
@@ -43,6 +43,18 @@ unknown_option = refl
 
 no_threads : asked_by [ bytes "rattlesat", bytes "--threads=0" ] ≡ None
 no_threads = refl
+
+only_help : text_asked_by [ bytes "rattlesat", bytes "--help" ] ≡ Some help
+only_help = refl
+
+help_and_formula : text_asked_by [ bytes "rattlesat", bytes "-h", bytes "a.cnf" ] ≡ None
+help_and_formula = refl
+
+formula_and_help : asked_by [ bytes "rattlesat", bytes "a.cnf", bytes "-h" ] ≡ None
+formula_and_help = refl
+
+no_text : text_asked_by [ bytes "rattlesat" ] ≡ None
+no_text = refl
 
 same_file_twice : asked_by [ bytes "rattlesat", bytes "a", bytes "a" ] ≡ None
 same_file_twice = refl

@@ -6,6 +6,26 @@ use std::env::Args;
 ghost { use Rattle.rattlesat.specs.Arguments as described };
 ghost { from Rattle.std.specs.System.Linux use is_string };
 
+const HELP: &[u8] = b"usage: rattlesat [-f] [--threads=N] [formula.cnf [proof.out]]
+       rattlesat -h | --help | --version
+
+Says whether a formula in the DIMACS format has a model. It reads standard input
+if there is no path, or if the path is -. With a second path, it also writes a
+proof there if the formula has no model, in the binary DRAT format. It then uses
+only one thread.
+
+  -f, --force   overwrite the proof's file even if its name is like a formula's
+  --threads=N   search with 1 to 99 threads
+  -h, --help    print this text
+  --version     print the version
+
+The exit status is 10 for satisfiable, 20 for unsatisfiable, 0 for unknown and
+1 for an error.
+";
+
+/// `pack.sh` only packs a release with this number.
+const VERSION: [u8; 6] = *b"0.2.0\n";
+
 #[derive(Drop)]
 pub struct Asked {
     /// A path, or `-` or none for standard input.
@@ -16,6 +36,21 @@ pub struct Asked {
 
     ghost input_is_path: { (path : List ℕ) → input ≡ Some path → is_string (path ++ [ 0 ]) ≡ true },
     ghost proof_is_path: { (path : List ℕ) → proof ≡ Some path → is_string (path ++ [ 0 ]) ≡ true },
+}
+
+/// The text to print instead of an answer, if there is only an option that asks for one.
+pub fn text_asked_by(mut arguments: Args) -> Option<Vec<u8>>
+    ensures { result ≡ described.text_asked_by arguments }
+{
+    let _program = arguments.next_bytes();
+    let option = arguments.next_bytes()?;
+    if arguments.next_bytes().is_some() {
+        return None;
+    }
+    if option == b"-h" || option == b"--help" {
+        return Some(HELP.to_vec());
+    }
+    if option == b"--version" { Some(VERSION.to_vec()) } else { None }
 }
 
 /// `None` if it makes no sense.

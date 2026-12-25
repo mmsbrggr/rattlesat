@@ -70,6 +70,8 @@ With a second path, as in `rattlesat example.cnf proof.out`, RattleSAT also writ
 
 The exit status is 10 for satisfiable, 20 for unsatisfiable, 0 for unknown and 1 for an error.
 
+`rattlesat --help` lists the options, and `rattlesat --version` prints the version.
+
 ## Performance
 
 Instances solved within 300 seconds on one thread, out of 40 from the SAT Competitions:

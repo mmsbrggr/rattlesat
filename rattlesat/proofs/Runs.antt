@@ -4,16 +4,18 @@ from Rattle.formula.specs.Dimacs use Formula, parse
 from Rattle.formula.specs.Proof use IsProof
 from Rattle.rattlesat.crate.proofs.Events use writes_since
 from Rattle.rattlesat.specs use
-    Answering, Answers, Exits, GivesUp, HasFailed, HasLoaded, HasOpened, HasRead, IsRefused, OnlyProves, Opens,
-    Refusing, Solving, Working, bytes_to, cannot_read, cannot_write, for_input, for_proof, no_file, no_formula,
-    no_input, no_proof, one_file, opens_input, opens_proof, or_standard, proves, reads, refusal, text_in
+    Answering, Answers, Ends, Exits, GivesUp, HasFailed, HasLoaded, HasOpened, HasRead, HasWritten, IsRefused,
+    OnlyProves, Opens, Refusing, Running, Solving, Working, bytes_to, cannot_read, cannot_write, for_input, for_proof,
+    no_file, no_formula, no_input, no_proof, one_file, opens_input, opens_proof, or_standard, proves, reads, refusal,
+    text_in
+from Rattle.rattlesat.specs.Arguments use asked_by, text_asked_by
 from Rattle.rattlesat.types use arguments-Asked as Asked
 from Rattle.std.specs.System.Io use Exchange, WritesOn, bytes_in, is_transfer
 from Rattle.std.specs.System.Linux use Appends
 from Rattle.std.types use io-Errno as Errno
 from RattleDenotation.Platform use SystemRequest
 from RattleGenerated.Prelude use
-    Err, List, None, Ok, Option, Result, Some, [], inl, inr, pos, refl, true, ℕ, ℤ, ◌++◌, ◌∷◌, ◌<◌, ◌≡◌, ◌≢◌, ◌≤◌
+    Err, List, None, Ok, Option, Result, Some, [], inl, inr, pos, refl, true, ℕ, ℤ, ◌++◌, ◌∷◌, ◌<◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from RattleIntegers.Integer use negsuc
 from RattleLanguage.Options use all
 from std.List use append-nil
@@ -212,3 +214,45 @@ answering asked formula {loading = loading} it {text = text} is_input same parse
       is_right = answers;
       written = written;
     }
+
+-- ---- The command line
+
+-- What `main` learns from `print` or `run`.
+abbrev pub Finishes : (arguments : List (List ℕ)) (result : Result ℕ Errno) (calls : List Exchange) → Type 0
+Finishes arguments (Ok status) calls = Ends arguments status calls
+Finishes _ (Err _) calls = HasFailed calls
+
+mod _ (arguments : List (List ℕ)) {text : List ℕ} (is : text_asked_by arguments ≡ Some text) where
+  pub is_printing : {calls : List Exchange} → (left : List ℕ) × WritesOn 1 text [] calls left → Running arguments calls
+  is_printing (left, wrote) =
+      let (writes, same, written) = writes_since wrote in
+      rw is (left, subst (HasWritten 1 text left) same written)
+
+  pub has_printed : {calls : List Exchange} (result : Result ℕ Errno)
+      → elim result as (λ _. Type 0) [
+        | Ok status ↦ (status ≡ 0) × WritesOn 1 text [] calls []
+        | Err _ ↦ HasFailed calls
+      ]
+      → Finishes arguments result calls
+  has_printed (Ok _) (ends, wrote) =
+      let (writes, same, written) = writes_since wrote in
+      rw is (inr (ends, subst (HasWritten 1 text []) same written))
+  has_printed (Err _) failed = failed
+
+pub has_run : (arguments : List (List ℕ)) {calls : List Exchange} (result : Result ℕ Errno)
+    → text_asked_by arguments ≡ None
+    → elim result as (λ _. Type 0) [ Ok status ↦ Exits (asked_by arguments) status calls | Err _ ↦ HasFailed calls ]
+    → Finishes arguments result calls
+has_run _ (Ok _) none exits = rw none exits
+has_run _ (Err _) _ failed = failed
+
+pub ends_with_error : (arguments : List (List ℕ)) {status : ℕ} {calls : List Exchange} → status ≡ 1 → HasFailed calls
+    → Ends arguments status calls
+ends_with_error arguments {status} {calls} is failed = go (text_asked_by arguments)
+  where
+    go : (text : Option (List ℕ)) → elim text as (λ _. Type 0) [
+      | Some text ↦ ((status ≡ 1) × HasFailed calls) ⊎ ((status ≡ 0) × HasWritten 1 text [] calls)
+      | None ↦ Exits (asked_by arguments) status calls
+    ]
+    go (Some _) = inl (is, failed)
+    go None = inl (is, inl failed)

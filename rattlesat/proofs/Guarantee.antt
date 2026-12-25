@@ -2,6 +2,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Guarantee ⦃this_target : ThisTarget⦄ where
 
+from Rattle.core.specs.Sequences.Search use starts_with
 from Rattle.formula.specs.Dimacs use Formula, parse
 from Rattle.formula.specs.Lemmas.Lists use some_same
 from Rattle.formula.specs.Lemmas.Truth use both
@@ -10,17 +11,17 @@ from Rattle.rattlesat.crate.proofs.Events use are_reads, in_parts
 from Rattle.rattlesat.crate.proofs.Runs use not_asked
 from Rattle.rattlesat.contracts use main-guarantee
 from Rattle.rattlesat.specs use
-    Answering, Answers, Exits, GivesUp, HasLoaded, HasOpened, OnlyProves, Opens, Refusing, cannot_read, cannot_write,
-    makes_no_sense, no_formula, Solving, bytes_to, for_input, for_proof, one_file, no_file, opening, or_standard
-from Rattle.rattlesat.specs.Arguments use asked_by, is_dash
-from Rattle.rattlesat.types use arguments-Asked as Asked
+    Answering, Answers, Ends, GivesUp, HasLoaded, HasOpened, OnlyProves, Opens, Refusing, Running, cannot_read,
+    cannot_write, makes_no_sense, no_formula, bytes_to, for_input, for_proof, one_file, no_file, opening, or_standard
+from Rattle.rattlesat.specs.Arguments use help, is_dash, text_asked_by
+from Rattle.rattlesat.types use arguments-Asked as Asked, arguments-VERSION as version
 from Rattle.std.specs.Lemmas.Claims use AlwaysOfCalls, EndsOfCalls
 from Rattle.std.specs.System.Io use Exchange, bytes_in, bytes_out, input_of, is_transfer, joined, output_of
 from Prim.Native.Nat use Ordering, suc, zero
 from Prim.Native.String use String, compare
 from RattleGenerated.Logic.Special use Both
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], cond, eqb, false, refl, true, ℕ, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌
+    Bool, List, None, Option, Some, [], cond, eqb, false, refl, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌
 from RattleDenotation.Platform use SystemRequest
 from RattleGuarantees.Calls use is_named
 from RattleGuarantees.Guarantee use Claim
@@ -30,13 +31,14 @@ from RattleLanguage.Options use all
 from std.List use append-nil, map
 from std.Option use none
 from std.Path use ap, subst, sym, ◌∙◌
+from text.TextBytes use bytes
 from text.TextEquality use path_by_compare
 
 abbrev Solves {𝓁} : (arguments : List (List ℕ)) → Claim {0, 0}
 Solves arguments = record {
-  always = AlwaysOfCalls (Solving (asked_by arguments));
-  ensures = EndsOfCalls (Solving (asked_by arguments)) λ status calls.
-    Both {𝓁, _, _} (Unit {0}) (Exits (asked_by arguments) status calls);
+  always = AlwaysOfCalls (Running arguments);
+  ensures = EndsOfCalls (Running arguments) λ status calls.
+    Both {𝓁, _, _} (Unit {0}) (Ends arguments status calls);
   may_panic = false;
   total = none;
   detaches = true;
@@ -230,3 +232,23 @@ refusals_print_nothing (earlier, writes, in_order, _, reason, (only_writes, _)) 
             (file_is_quiet (output_of 1) (λ _ _ _ _. refl) (for_input asked) (input_opens asked) opened)
         ∙ opening_is_quiet (output_of 1) (λ _ _ _ _. refl) call (proof_opens asked _ is)
     before (no_formula _ _ it _) = loading_is_quiet 1 it
+
+-- Whether there is a line break and then the start of an answer's line.
+abbrev has_answer : (text : List ℕ) → Bool
+has_answer [] = false
+has_answer (byte ∷ rest) =
+    eqb byte 10 && (starts_with eqb rest (bytes "s ") || starts_with eqb rest (bytes "v ")) || has_answer rest
+
+-- So nobody can take the help or the version for an answer.
+texts_have_no_answer : (arguments : List (List ℕ)) (text : List ℕ) → text_asked_by arguments ≡ Some text
+    → has_answer (10 ∷ text) ≡ false
+texts_have_no_answer [] _ never = absurd (cc only never)
+texts_have_no_answer (_ ∷ []) _ never = absurd (cc only never)
+texts_have_no_answer (_ ∷ _ ∷ _ ∷ _) _ never = absurd (cc only never)
+texts_have_no_answer (_ ∷ option ∷ []) text is = go _ _ is
+  where
+    go : (helps tells : Bool) → cond helps (Some help) (cond tells (Some version) None) ≡ Some text
+        → has_answer (10 ∷ text) ≡ false
+    go true _ is = subst (λ text. has_answer (10 ∷ text) ≡ false) (some_same is) refl
+    go false true is = subst (λ text. has_answer (10 ∷ text) ≡ false) (some_same is) refl
+    go false false never = absurd (cc only never)
