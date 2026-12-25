@@ -1,0 +1,133 @@
+//! The symmetries that were found, and the rounds that break them.
+//!
+//! A symmetry may move all variables and pair up all clauses, and thousands of leaders may reach thousands of
+//! literals each. So there is a limit for all of it together.
+
+use engine::checked::{at, put, small};
+use kernel::symmetry::{Round, Step, Symmetry};
+
+/// How many words of four bytes all these lists take. So that is at most 256 MB, or twice that with the room that they
+/// keep for more. Of our practice instances, the largest needs 2.3 million words. A formula for 200 pigeons, which
+/// takes all the work that a search for symmetries may take, needs 46 million.
+const MOST_WORDS: usize = 1 << 26;
+
+#[derive(Drop)]
+pub struct Symmetries {
+    list: Vec<Symmetry>,
+    /// By variable: the symmetries that move it, and which of their moves it is.
+    movers: Vec<Vec<(u32, u32)>>,
+    rounds: Vec<Round>,
+    /// For each round, the leader and then the other literals that symmetries make of it.
+    orbits: Vec<Vec<u32>>,
+    /// How many more words fit, and whether something was left out because it didn't fit.
+    room: usize,
+    is_full: bool,
+    ghost bounded: {
+        2 * specs.symmetry_entries list + 2 * specs.entries movers + 3 * specs.step_entries rounds
+          + specs.entries orbits + room ≤ types.symmetries-MOST_WORDS
+    },
+}
+
+impl Symmetries {
+    pub fn new(variables: u32) -> Symmetries {
+        let mut movers = Vec::new();
+        for _ in 0..variables {
+            movers.push(Vec::new());
+        }
+        Symmetries {
+            list: Vec::new(),
+            movers,
+            rounds: Vec::new(),
+            orbits: Vec::new(),
+            room: MOST_WORDS,
+            is_full: false,
+        }
+    }
+
+    pub fn is_full(&self) -> bool {
+        self.is_full
+    }
+
+    /// Makes room for this many words, if there is any.
+    fn reserve(&mut self, words: usize) -> bool
+        ensures rest {
+            self.new.list ≡ self.old.list × self.new.movers ≡ self.old.movers × self.new.rounds ≡ self.old.rounds
+              × self.new.orbits ≡ self.old.orbits
+        }
+        ensures room { result ≡ true → self.new.room + words ≡ self.old.room }
+    {
+        if words > self.room {
+            self.is_full = true;
+            return false;
+        }
+        self.room -= words;
+        true
+    }
+
+    /// Leaves it out if there is no room. `None` if it moves an unknown variable.
+    pub fn add(&mut self, symmetry: Symmetry) -> Option<()> {
+        let number = small(self.list.len())?;
+        let entries = symmetry.moves.len().checked_mul(2)?.checked_add(symmetry.pairs.len())?;
+        if !self.reserve(entries.checked_mul(2)?) {
+            return Some(());
+        }
+        let mut i = 0;
+        for &change in &symmetry.moves {
+            let variable = change.variable as usize;
+            if variable >= self.movers.len() {
+                return None;
+            }
+            self.movers[variable].push((number, i));
+            i = i.wrapping_add(1);
+        }
+        self.list.push(symmetry);
+        Some(())
+    }
+
+    /// Goes from the leader to each literal of its orbit. The stamp says which ones it has reached.
+    pub fn add_round(&mut self, leader: u32, stamps: &mut [u32], stamp: u32) -> Option<()> {
+        let mut reached = Vec::new();
+        let mut steps = Vec::new();
+        reached.push(leader);
+        put(stamps, leader as usize, stamp)?;
+        let mut place = 0;
+        'reach: while let Some(literal) = at(&reached, place) {
+            if reached.len() > self.room / 4 {
+                self.is_full = true;
+                return Some(());
+            }
+            let variable = (literal / 2) as usize;
+            if variable >= self.movers.len() {
+                return None;
+            }
+            for &(symmetry, number) in &self.movers[variable] {
+                let change = at(&self.list.get(symmetry as usize)?.moves, number as usize)?;
+                let image = change.image ^ (literal % 2);
+                if at(stamps, image as usize)? != stamp {
+                    put(stamps, image as usize, stamp)?;
+                    steps.push(Step { symmetry, number, place: small(place)? });
+                    reached.push(image);
+                }
+            }
+            place = place.wrapping_add(1);
+        }
+        if steps.len() > 0 { self.push_round(Round { leader, steps }, reached) } else { Some(()) }
+    }
+
+    fn push_round(&mut self, round: Round, orbit: Vec<u32>) -> Option<()> {
+        let words = round.steps.len().checked_mul(3)?.checked_add(orbit.len())?;
+        if self.reserve(words) {
+            self.rounds.push(round);
+            self.orbits.push(orbit);
+        }
+        Some(())
+    }
+
+    /// The symmetries, the rounds and their orbits. The last leader's round was added first, and now it comes last.
+    pub fn into_parts(self) -> (Vec<Symmetry>, Vec<Round>, Vec<Vec<u32>>) {
+        let Symmetries { list, mut rounds, mut orbits, .. } = self;
+        rounds.reverse();
+        orbits.reverse();
+        (list, rounds, orbits)
+    }
+}

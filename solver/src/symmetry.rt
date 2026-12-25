@@ -5,11 +5,12 @@
 //! (saucy, by Darga, Sakallah and Markov). Mostly, a guess gives it earlier: a literal in the same cell of both
 //! partitions stays, and the clauses of the others tell which one goes where.
 
-use engine::checked::{NONE, at, put, small};
+use engine::checked::{NONE, at, put};
 use crate::graph::{Graph, hash_of};
 use crate::leaders::Leaders;
 use crate::partition::{Partition, Refiner, Trace};
-use kernel::symmetry::{Move, Pair, Round, Step, Symmetry};
+use crate::symmetries::Symmetries;
+use kernel::symmetry::{Move, Pair, Round, Symmetry};
 use kernel::{Kernel, negated};
 
 /// How much work this may take: at least this much, more for each neighbour in the graph, and at most this much.
@@ -72,12 +73,7 @@ struct Finder {
     /// Cells of literals that may differ, and by number, whether a cell is there.
     open: Vec<u32>,
     is_open: Vec<bool>,
-    symmetries: Vec<Symmetry>,
-    rounds: Vec<Round>,
-    /// For each round, the leader and then the other literals that symmetries make of it.
-    orbits: Vec<Vec<u32>>,
-    /// By variable: the symmetries that move it, and which of their moves it is.
-    movers: Vec<Vec<(u32, u32)>>,
+    symmetries: Symmetries,
     /// By literal: another one in the same orbit, up to one that stands for all.
     parents: Vec<u32>,
     /// By literal: the leader for which its orbit was tried in vain.
@@ -157,13 +153,9 @@ fn find(graph: Graph) -> Option<Found> {
     let levels = descend(&graph, &mut left, &mut refiner, &mut leaders, &mut trace, limit)?;
     let mut parents = Vec::new();
     let mut images = Vec::new();
-    let mut movers = Vec::new();
     for literal in 0..graph.literals {
         parents.push(literal);
         images.push(literal);
-        if literal % 2 == 0 {
-            movers.push(Vec::new());
-        }
     }
     let mut finder = Finder {
         right: left.copy(),
@@ -175,10 +167,7 @@ fn find(graph: Graph) -> Option<Found> {
         later: Trace::new(),
         open: Vec::new(),
         is_open: Vec::zeroed(graph.literals as usize),
-        symmetries: Vec::new(),
-        rounds: Vec::new(),
-        orbits: Vec::new(),
-        movers,
+        symmetries: Symmetries::new(graph.literals / 2),
         parents,
         failed: vec![u32::MAX; graph.literals as usize],
         stamps: Vec::zeroed(graph.vertices as usize),
@@ -194,15 +183,14 @@ fn find(graph: Graph) -> Option<Found> {
     let mut steps_left = u64::MAX;
     'ascend: while let Some(level) = finder.levels.pop() {
         steps_left = steps_left.checked_sub(1)?;
-        if finder.work() >= limit {
+        if finder.is_over() {
             break;
         }
         finder.search(level)?;
     }
     let work = finder.work();
-    let Finder { symmetries, mut rounds, mut orbits, .. } = finder;
-    rounds.reverse();
-    orbits.reverse();
+    let Finder { symmetries, .. } = finder;
+    let (symmetries, rounds, orbits) = symmetries.into_parts();
     Some(Found { symmetries, rounds, orbits, work })
 }
 
@@ -251,6 +239,11 @@ impl Finder {
         self.refiner.work.wrapping_add(self.leaders.work)
     }
 
+    /// Whether it has done as much as it may, or found as much.
+    fn is_over(&self) -> bool {
+        self.work() >= self.refiner.limit || self.symmetries.is_full()
+    }
+
     fn tick(&mut self) -> Option<u32> {
         self.clock = self.clock.checked_add(1)?;
         Some(self.clock)
@@ -281,7 +274,7 @@ impl Finder {
         targets.extend_from_copies(self.right.members(self.right.cell_of(leader)?)?);
         let mut failures = 0;
         'targets: for &target in &targets {
-            if failures >= MOST_FAILURES || self.work() >= self.refiner.limit {
+            if failures >= MOST_FAILURES || self.is_over() {
                 break;
             }
             let root = self.root(target)?;
@@ -296,7 +289,8 @@ impl Finder {
             self.right.undo(level.before)?;
         }
         self.first.record(level.trace);
-        self.add_round(leader)
+        let done = self.tick()?;
+        self.symmetries.add_round(leader, &mut self.stamps, done)
     }
 
     /// Splits the partitions alike, with the target in place of the leader, until they give a symmetry. Says
@@ -489,11 +483,7 @@ impl Finder {
         if missing.is_some() {
             return Some(missing);
         }
-        let number = small(self.symmetries.len())?;
-        let mut i = 0;
         for &change in &moves {
-            self.movers.get_mut(change.variable as usize)?.push((number, i));
-            i = i.wrapping_add(1);
             let positive = change.variable.wrapping_mul(2);
             for (from, to) in [(positive, change.image), (negated(positive), negated(change.image))] {
                 let one = self.root(from)?;
@@ -501,7 +491,7 @@ impl Finder {
                 put(&mut self.parents, one as usize, other)?;
             }
         }
-        self.symmetries.push(Symmetry { moves, pairs });
+        self.symmetries.add(Symmetry { moves, pairs })?;
         Some(None)
     }
 
@@ -581,33 +571,6 @@ impl Finder {
             }
         }
         Some(Some(other))
-    }
-
-    /// Goes from the leader to each literal of its orbit.
-    fn add_round(&mut self, leader: u32) -> Option<()> {
-        let done = self.tick()?;
-        let mut reached = Vec::new();
-        let mut steps = Vec::new();
-        reached.push(leader);
-        put(&mut self.stamps, leader as usize, done)?;
-        let mut place = 0;
-        'reach: while let Some(literal) = at(&reached, place) {
-            for &(symmetry, number) in self.movers.get((literal / 2) as usize)? {
-                let change = at(&self.symmetries.get(symmetry as usize)?.moves, number as usize)?;
-                let image = change.image ^ (literal % 2);
-                if at(&self.stamps, image as usize)? != done {
-                    put(&mut self.stamps, image as usize, done)?;
-                    steps.push(Step { symmetry, number, place: small(place)? });
-                    reached.push(image);
-                }
-            }
-            place = place.wrapping_add(1);
-        }
-        if steps.len() > 0 {
-            self.rounds.push(Round { leader, steps });
-            self.orbits.push(reached);
-        }
-        Some(())
     }
 }
 

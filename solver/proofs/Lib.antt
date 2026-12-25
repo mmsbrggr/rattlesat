@@ -48,6 +48,10 @@ from Rattle.solver.crate.needs use
     solve-returns-else-new-goal,
     solve-returns-goal,
     solve-returns-in-Model-goal,
+    symmetries-impl-Symmetries-add-invariant_of-self-2-goal,
+    symmetries-impl-Symmetries-add-loop-change-preserved-goal,
+    symmetries-impl-Symmetries-new-loop-movers-preserved-goal,
+    symmetries-impl-Symmetries-push_round-invariant_of-self-goal,
     uses-impl-Uses-hand_on-invariant_of-self-goal,
     uses-impl-Uses-new-loop-lists-preserved-goal,
     uses-impl-Uses-new-loop-literal-preserved-goal,
@@ -68,9 +72,11 @@ from Rattle.solver.crate.proofs.Said use last_of, says_all, says_more, says_noth
 from Rattle.solver.crate.proofs.Pace use
     fewer_free, first_paced, grown, learned_less, round_paced, same_paced, traded, went_back
 from Rattle.solver.crate.proofs.Uses use
-    changed, entries_append, entries_last, entries_set, no_longer, popped, row_entries_append, row_entries_set
+    changed, entries_append, entries_last, entries_set, no_longer, popped, row_entries_append, row_entries_set,
+    step_entries_append, symmetry_entries_append
 from Rattle.solver.specs use
-    HasSaid, HasStarted, HasToTrade, IsOnTrack, IsRight, IsStep, Paced, Proving, entries, potential
+    HasSaid, HasStarted, HasToTrade, IsOnTrack, IsRight, IsStep, Paced, Proving, entries, potential,
+    symmetry_entries
 use Rattle.solver.types as types
 from Rattle.solver.types use
     Done, Found, Model, Paused, search-Progress as Progress, search-Search as Search, worker-Start as Start
@@ -832,3 +838,31 @@ parity-impl-Rows-forget_uses-forget-preserved known =
     let last = known.in-Some.field-0 in
     let found : get_elem? uses (length uses - 1) ≡ Some last = grind_qf only (known.pop.ensures.last, known.in-Some.is) in
     grind_qf (entries_last uses found)
+
+-- ---- The room for symmetries
+
+pub symmetries-impl-Symmetries-new-loop-movers-preserved {𝓁} :
+    symmetries-impl-Symmetries-new-loop-movers-preserved-goal {𝓁}
+symmetries-impl-Symmetries-new-loop-movers-preserved known =
+    grind_qf (entries_append known.loop-movers.movers known.new.result)
+
+pub symmetries-impl-Symmetries-add-loop-change-preserved {𝓁} :
+    symmetries-impl-Symmetries-add-loop-change-preserved-goal {𝓁}
+symmetries-impl-Symmetries-add-loop-change-preserved known =
+    let one_more = changed known.deref_mut.ensures.before known.deref_mut.ensures.after known.end-value
+      known.element-value.is in
+    let longer = ap length known.push.ensures.value
+      ∙ length-append known.element-value.value [ (known.in_ok-number.field-0, known.loop-change.i) ] in
+    grind only (one_more, longer, known.loop-change.invariant, known.next.ensures.value, known.in-Some.is)
+
+pub symmetries-impl-Symmetries-add-invariant_of-self-2 {𝓁} : symmetries-impl-Symmetries-add-invariant_of-self-2-goal {𝓁}
+symmetries-impl-Symmetries-add-invariant_of-self-2 known =
+    let list = known.borrow-reserve.new.list in
+    let one_more = ap symmetry_entries known.push-2.ensures.value ∙ symmetry_entries_append list known.args.symmetry in
+    record { bounded = omega only (one_more, known.loop-change.invariant); }
+
+pub symmetries-impl-Symmetries-push_round-invariant_of-self {𝓁} :
+    symmetries-impl-Symmetries-push_round-invariant_of-self-goal {𝓁}
+symmetries-impl-Symmetries-push_round-invariant_of-self known =
+    let self = known.args.self.old in
+    grind_qf (step_entries_append self.rounds known.args.round, entries_append self.orbits known.args.orbit)

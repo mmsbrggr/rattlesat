@@ -92,8 +92,10 @@ from Rattle.solver.crate.given use
     symmetry-break_symmetries-given,
     symmetry-descend-given,
     symmetry-different-given,
+    symmetries-impl-Symmetries-add-given,
+    symmetries-impl-Symmetries-add_round-given,
+    symmetries-impl-Symmetries-new-given,
     symmetry-find-given,
-    symmetry-impl-Finder-add_round-given,
     symmetry-impl-Finder-choose-given,
     symmetry-impl-Finder-guess-given,
     symmetry-impl-Finder-match_up-given,
@@ -113,8 +115,8 @@ from Rattle.solver.crate.given use
     worker-trade-given
 from Rattle.formula.specs.Clauses use are_smaller
 from Rattle.kernel.specs use AllEntailed
-from Rattle.solver.specs use HasStarted, Paced, SamePace, entries, potential, row_entries
-from Rattle.solver.types use matches-MOST_MATCHES as MOST_MATCHES, parity-MOST_ENTRIES as MOST_ENTRIES
+from Rattle.solver.specs use HasStarted, Paced, SamePace, entries, potential, row_entries, step_entries, symmetry_entries
+from Rattle.solver.types use matches-MOST_MATCHES as MOST_MATCHES, parity-MOST_ENTRIES as MOST_ENTRIES, symmetries-MOST_WORDS as MOST_WORDS
 from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
 
 abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
@@ -682,8 +684,19 @@ symmetry-find = record {
   loop-literal = λ _. ⊤;
 }
 
-abbrev pub symmetry-impl-Finder-add_round {𝓁} : symmetry-impl-Finder-add_round-given {𝓁, _}
-symmetry-impl-Finder-add_round = record {
+abbrev pub symmetries-impl-Symmetries-new {𝓁} : symmetries-impl-Symmetries-new-given {𝓁, _}
+symmetries-impl-Symmetries-new = record { loop-movers = λ now. entries now.movers ≡ 0; }
+
+abbrev pub symmetries-impl-Symmetries-add {𝓁} : symmetries-impl-Symmetries-add-given {𝓁, _}
+symmetries-impl-Symmetries-add = record {
+  loop-change = λ now.
+    2 * symmetry_entries now.self.old.list + 2 * entries now.self.old.movers + 3 * step_entries now.self.old.rounds
+      + entries now.self.old.orbits + now.self.old.room + 2 * length now.change-iterator
+      + 2 * (length now.symmetry.moves + length now.symmetry.pairs) ≤ MOST_WORDS;
+}
+
+abbrev pub symmetries-impl-Symmetries-add_round {𝓁} : symmetries-impl-Symmetries-add_round-given {𝓁, _}
+symmetries-impl-Symmetries-add_round = record {
   reach = λ _. ⊤;
   reach-measure = λ now. 2 ^ 64 - now.place;
   loop-symmetry = λ _. ⊤;

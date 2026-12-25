@@ -6,6 +6,7 @@ from Rattle.formula.specs.Proof use IsProof, begin
 from Rattle.kernel.specs use IsFull, Problem, Snapshot, mark
 from Rattle.kernel.specs.Back use AllBelow
 from Rattle.kernel.specs.Proof use IsRefuted, Knows, Leads
+from Rattle.kernel.types use symmetry-Round as Round, symmetry-Symmetry as Symmetry
 use Rattle.solver.types as types
 from Rattle.solver.types use
     Answer, Done, Found, Full, Lines, Model, OutOfRoom, Paused, Refuted, Satisfiable,
@@ -123,10 +124,18 @@ HasStarted start search engine =
 -- ---- Memory
 
 -- How many entries these lists have together.
-abbrev pub entries : (lists : List (List ℕ)) → ℕ
+abbrev pub entries {ℓ} : {A : Type ℓ} (lists : List (List A)) → ℕ
 entries [] = 0
 entries (list ∷ rest) = length list + entries rest
 
 abbrev pub row_entries : (rows : List Row) → ℕ
 row_entries [] = 0
 row_entries (row ∷ rest) = length row.variables + row_entries rest
+
+abbrev pub symmetry_entries : (symmetries : List Symmetry) → ℕ
+symmetry_entries [] = 0
+symmetry_entries (symmetry ∷ rest) = length symmetry.moves + length symmetry.pairs + symmetry_entries rest
+
+abbrev pub step_entries : (rounds : List Round) → ℕ
+step_entries [] = 0
+step_entries (round ∷ rest) = length round.steps + step_entries rest
