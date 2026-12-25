@@ -3,10 +3,11 @@
 use crate::checked::{NONE, at, variable_of};
 use crate::order::Order;
 use crate::phases::Phases;
-use kernel::{Kernel, negated};
+use kernel::{Kernel, Refutation, negated};
 
 ghost { from Rattle.kernel.specs use Contains, mark };
-ghost { from Rattle.formula.specs use Unsatisfiable, given_by, is_true };
+ghost { from Rattle.kernel.specs.Proof use IsRefuted };
+ghost { from Rattle.formula.specs use given_by, is_true };
 ghost { from native.List use get_elem?, get_or };
 
 pub const UNSET: u8 = 0;
@@ -65,11 +66,11 @@ impl Trail {
     }
 
     /// The fixed literals of the kernel, those that are here in the same order. The same variables are eliminated.
-    /// `None` if a literal and its negation are both fixed.
-    pub fn renew(&self, kernel: &Kernel<'_>) -> Option<Trail>
-        ensures none { result ≡ None → Unsatisfiable kernel.now.problem.clauses }
+    /// It fails if a literal and its negation are both fixed.
+    pub fn renew(&self, kernel: &Kernel<'_>) -> Result<Trail, Refutation>
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.now.problem it.lines }
         ensures {
-            (it : _) → result ≡ Some it
+            (it : _) → result ≡ Ok it
               → (length it.values ≡ length kernel.now.is_fixed) × (it.starts ≡ [])
                 × specs.KnowsFixed kernel.now.is_fixed it
         }
@@ -90,14 +91,14 @@ impl Trail {
             }
         }
         'fixed: for literal in 0..literals as u32 {
-            if kernel.clashes(literal) {
-                return None;
+            if let Some(refutation) = kernel.clashes(literal) {
+                return Err(refutation);
             }
             if kernel.is_fixed(literal) && trail.is_free(literal) {
                 trail.assign(literal, NONE, NONE);
             }
         }
-        Some(trail)
+        Ok(trail)
     }
 
     /// For a worker that goes on with the simplified formula. Its variables are unassigned, or eliminated.

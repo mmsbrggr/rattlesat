@@ -22,7 +22,7 @@ use core::marker::Model;
 
 use analyze::Analyzer;
 use checked::{NONE, small};
-use kernel::{Full, Kernel, negated};
+use kernel::{Full, Kernel, Refutation, negated};
 use notes::{TEMPORARY, glue_of, new_note};
 use order::Order;
 use phases::Phases;
@@ -32,8 +32,9 @@ use trail::{FALSE, TRUE, Trail};
 pub use analyze::Learned;
 pub use propagate::Outcome;
 
-ghost { from Rattle.formula.specs use Unsatisfiable, given_by, satisfies };
-ghost { from Rattle.kernel.specs use Contains, Entails, IsFull, below };
+ghost { from Rattle.formula.specs use given_by, satisfies };
+ghost { from Rattle.kernel.specs use Contains, Entails, IsFull, Snapshot, below };
+ghost { from Rattle.kernel.specs.Proof use IsRefuted, Leads };
 
 /// All but the kernel. The next engine goes on with it.
 #[derive(Drop)]
@@ -72,7 +73,7 @@ pub enum Lesson {
     /// It has a new clause, and has assigned one of its literals.
     Learned(Learned),
     /// The formula has no model.
-    Refuted,
+    Refuted(Refutation),
     /// There is no room for this clause.
     Full(Vec<u32>),
 }
@@ -126,10 +127,10 @@ impl Parts {
 }
 
 impl<'a> Engine<'a> {
-    /// Knows the fixed literals, but watches no clause yet. `None` if the formula has no model.
-    pub fn new(kernel: Kernel<'a>, parts: Parts) -> Option<Engine<'a>>
-        ensures { (it : _) → result ≡ Some it → (it.problem ≡ kernel.problem) × (it.memory ≡ kernel.memory) }
-        ensures refuted { result ≡ None → Unsatisfiable kernel.problem.clauses }
+    /// Knows the fixed literals, but watches no clause yet. It fails if the formula has no model.
+    pub fn new(kernel: Kernel<'a>, parts: Parts) -> Result<Engine<'a>, Refutation>
+        ensures { (it : _) → result ≡ Ok it → (it.problem ≡ kernel.problem) × (it.memory ≡ kernel.memory) }
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
     {
         kernel.facts();
         let Parts { trail: old, mut watches, mut analyzer, mut order, mut phases } = parts;
@@ -139,16 +140,16 @@ impl<'a> Engine<'a> {
         analyzer.fit(variables);
         phases.fit(variables);
         order.fit(variables);
-        Some(Engine { kernel, trail, watches, analyzer, order, phases })
+        Ok(Engine { kernel, trail, watches, analyzer, order, phases })
     }
 
-    /// Watches all clauses, and propagates. `None` if the formula has no model.
-    pub fn begin(kernel: Kernel<'a>, parts: Parts) -> Option<Engine<'a>>
+    /// Watches all clauses, and propagates. It fails if the formula has no model.
+    pub fn begin(kernel: Kernel<'a>, parts: Parts) -> Result<Engine<'a>, Refutation>
         ensures {
-            (it : _) → result ≡ Some it
+            (it : _) → result ≡ Ok it
               → (it.problem ≡ kernel.problem) × (length it.memory ≡ length kernel.memory)
         }
-        ensures refuted { result ≡ None → Unsatisfiable kernel.problem.clauses }
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
     {
         let mut engine = Engine::new(kernel, parts)?;
         let mut outcome = attach_all(&mut engine.kernel, &mut engine.trail, &mut engine.watches);
@@ -156,20 +157,23 @@ impl<'a> Engine<'a> {
             outcome = engine.propagate();
         }
         if let Outcome::Conflict(place) = outcome {
-            if engine.is_refuted_by(place) {
-                return None;
+            if let Some(refutation) = engine.refuted_by(place) {
+                return Err(refutation);
             }
         }
-        Some(engine)
+        Ok(engine)
     }
 
     /// Whether this clause, whose literals are all false, is so at level 0. Then the formula has no model.
-    fn is_refuted_by(&self, conflict: u32) -> bool
+    fn refuted_by(&self, conflict: u32) -> Option<Refutation>
         requires { specs.IsFalse self.now.memory self.now.values conflict }
-        ensures { result ≡ true → Unsatisfiable self.now.problem.clauses }
+        ensures { (it : _) → result ≡ Some it → IsRefuted self.now.problem it.lines }
     {
         self.kernel.facts();
-        highest_level(self.kernel.literals_of(conflict), &self.trail) == 0 && self.kernel.refutes(conflict)
+        if highest_level(self.kernel.literals_of(conflict), &self.trail) > 0 {
+            return None;
+        }
+        self.kernel.refutes(conflict)
     }
 
     /// Goes back, and hands out all.
@@ -179,6 +183,20 @@ impl<'a> Engine<'a> {
         self.undo(0);
         let Engine { kernel, trail, watches, analyzer, order, phases } = self;
         (kernel, Parts { trail, watches, analyzer, order, phases })
+    }
+
+    /// As in `Kernel`.
+    pub fn take_lines(&mut self) -> Option<Vec<u8>>
+        ensures rest { (self.new.memory ≡ self.old.memory) × (self.new.values ≡ self.old.values) }
+        ensures none { result ≡ None → (self.old.problem.told_from ≡ None) × (self.new.problem ≡ self.old.problem) }
+        ensures {
+            (it : _) → result ≡ Some it
+              → (before after : Snapshot) × (self.old.problem.told_from ≡ Some before)
+                × (self.new.problem ≡ record self.old.problem { told_from = Some after })
+                × Leads before it after
+        }
+    {
+        self.kernel.take_lines()
     }
 
     /// Hands out the memory of the kernel, with a clause that didn't fit.
@@ -357,15 +375,16 @@ impl<'a> Engine<'a> {
         requires { specs.IsFalse self.old.memory self.old.values conflict }
         ensures { self.new.problem ≡ self.old.problem }
         ensures learned { (it : _) → result ≡ types.Learned it → specs.Grows self.old.memory self.new.memory }
-        ensures refuted { result ≡ types.Refuted → Unsatisfiable self.old.problem.clauses }
+        ensures refuted { (it : _) → result ≡ types.Refuted it → IsRefuted self.old.problem it.lines }
         ensures full { (it : _) → result ≡ types.Full it → IsFull self.new.memory it }
     {
         self.kernel.facts();
         let level = highest_level(self.kernel.literals_of(conflict), &self.trail);
         if level == 0 {
-            // This only says that it does.
-            self.kernel.refutes(conflict);
-            return Lesson::Refuted;
+            let Some(refutation) = self.kernel.refutes(conflict) else {
+                unreachable!()
+            };
+            return Lesson::Refuted(refutation);
         }
         // All levels below were propagated, so this is the current one already.
         self.trail.undo(level, &mut self.order, &mut self.phases);

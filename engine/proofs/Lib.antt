@@ -45,14 +45,14 @@ from Rattle.engine.crate.needs use
     impl-Engine-a-accept-invariant_of-self-goal, impl-Engine-a-decide-invariant_of-self-goal,
     impl-Engine-a-finish-invariant_of-self-goal, impl-Engine-a-finish-loop-literal-init-goal,
     impl-Engine-a-finish-loop-literal-preserved-goal, impl-Engine-a-finish-model-2-requires-clause-fixed-goal,
-    impl-Engine-a-finish-returns-clause-missed-goal, impl-Engine-a-is_refuted_by-highest_level-requires-goal,
+    impl-Engine-a-finish-returns-clause-missed-goal, impl-Engine-a-refuted_by-highest_level-requires-goal,
     impl-Engine-a-learn-attach-requires-clause-watched-goal, impl-Engine-a-learn-highest_level-level-requires-goal,
     impl-Engine-a-learn-imply-requires-clause-free-goal, impl-Engine-a-learn-imply-requires-clause-implied-goal,
     impl-Engine-a-learn-imply-requires-clause-unnamed-1-goal, impl-Engine-a-learn-invariant_of-self-2-goal,
     impl-Engine-a-learn-invariant_of-self-goal, impl-Engine-a-learn-learn-requires-clause-above-goal,
     impl-Engine-a-learn-learn-requires-clause-conflicts-goal,
     impl-Engine-a-learn-learn-requires-clause-unnamed-1-goal,
-    impl-Engine-a-learn-returns-then-level-eq0-clause-refuted-goal, impl-Engine-a-new-invariant_of-result-goal,
+    impl-Engine-a-learn-unreachable!abort-allowed-goal, impl-Engine-a-new-invariant_of-result-goal,
     impl-Engine-a-replace-enter-requires-clause-unnamed-1-goal,
     impl-Engine-a-replace-enter-requires-clause-watched-goal, impl-Engine-a-replace-invariant_of-self-goal,
     impl-Engine-a-replace-invariant_of-self-in_err-len-goal, impl-Engine-a-replace-invariant_of-self-in_err-new-goal,
@@ -627,7 +627,7 @@ trail-impl-Trail-renew-fixed-preserved known =
               | inl is ↦ is
               | inr is ↦
                 let other = all (negated literal) (false_negated before literal is_trail is) in
-                absurd (grind_qf only (known.clashes.ensures.complete fixed other, known.if-clashes.is))
+                absurd (known.clashes.ensures.complete fixed other known.in-None-clashes.is)
             ]
           ]) all_true)
     ]
@@ -1946,8 +1946,8 @@ impl-Engine-a-new-invariant_of-result known =
       ready = (omega only (room.0, known.variables.is, known.literals.ensures.value, even, fits.0), room.1);
     }
 
-pub impl-Engine-a-is_refuted_by-highest_level-requires {𝓁} : impl-Engine-a-is_refuted_by-highest_level-requires-goal {𝓁}
-impl-Engine-a-is_refuted_by-highest_level-requires known =
+pub impl-Engine-a-refuted_by-highest_level-requires {𝓁} : impl-Engine-a-refuted_by-highest_level-requires-goal {𝓁}
+impl-Engine-a-refuted_by-highest_level-requires known =
     let is_false = rw known.fields_of-self.is at known.requires in
     rw known.literals_of.ensures.value
       (clause_fits known.fields_of-self.kernel known.fields_of-self.trail known.args.conflict
@@ -2079,16 +2079,14 @@ impl-Engine-a-learn-highest_level-level-requires known =
       (clause_fits known.fields_of-self.kernel known.fields_of-self.trail known.args.conflict
         known.facts.ensures.value known.invariant_of-self.fits is_false.0)
 
-pub impl-Engine-a-learn-returns-then-level-eq0-clause-refuted {𝓁}
-    : impl-Engine-a-learn-returns-then-level-eq0-clause-refuted-goal {𝓁}
-impl-Engine-a-learn-returns-then-level-eq0-clause-refuted known _ =
+pub impl-Engine-a-learn-unreachable!abort-allowed {𝓁} : impl-Engine-a-learn-unreachable!abort-allowed-goal {𝓁}
+impl-Engine-a-learn-unreachable!abort-allowed known _ =
     let is_false = rw known.fields_of-self.is at known.requires in
     let trail = known.fields_of-self.trail in
     let low = rw (known.literals_of.ensures.value, known.if-level-eq0.is) at known.highest_level-level.ensures.value in
     let refuted = refuted_ground known.fields_of-self.kernel trail known.args.conflict
       (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant) known.invariant_of-self.fits is_false low in
-    rw known.fields_of-self.is
-      (known.refutes.ensures.value (known.refutes.ensures.complete is_false.0 refuted))
+    absurd (known.refutes-refutation.ensures.complete is_false.0 refuted known.in-None.is)
 
 pub impl-Engine-a-learn-learn-requires-clause-unnamed-1 {𝓁}
     : impl-Engine-a-learn-learn-requires-clause-unnamed-1-goal {𝓁}
