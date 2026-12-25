@@ -1,6 +1,6 @@
 # Experiments during development
 
-These are the measurements that decided how the solver was built, in the order in which they were made. Each one describes the solver as it was at that time. Except for the baselines, all of them use development instances. [README.md](README.md) has the results of the finished solver.
+These are the measurements that decided how the solver was built, in the order in which they were made. Each one describes the solver as it was at that time. Except for the baselines, all of them use development instances. [README.md](README.md) has the results of the finished solver. `solve.py`, `copies.py` and `speed.py`, which some of them name, were replaced by `compare.py` and are only in the history of the repository.
 
 ## Baselines
 

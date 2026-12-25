@@ -3,6 +3,7 @@
 import csv, pathlib, random, subprocess, tempfile, unittest
 
 import bench
+import compare
 import fuzz
 
 LIAR_SAT = "#!/bin/sh\necho 's SATISFIABLE'\necho 'v -1 -2 0'\nexit 10\n"
@@ -143,6 +144,30 @@ class Harness(unittest.TestCase):
         self.assertIsNone(check())
         proof.write_text("0\n")  # Only the empty clause is left.
         self.assertEqual(check(), "drat-trim refuses the proof")
+
+    def test_a_copy_is_the_same_formula(self):
+        rng = random.Random(1)
+        clauses = [[rng.choice((1, -1)) * x for x in rng.sample(range(1, 7), 3)] for _ in range(15)]
+        text = "c a comment\n" + "\n".join(fuzz.lines_of(6, clauses)) + "\n"
+
+        def models(text):
+            clauses = [list(map(int, line.split()[:-1])) for line in text.splitlines() if line[0] not in "cp"]
+            return sum(all(any((bits >> abs(x) - 1 & 1) == (x > 0) for x in c) for c in clauses) for bits in range(64))
+        copy = compare.renumbered(text, 1)
+        self.assertNotEqual(copy, text)
+        self.assertEqual(copy, compare.renumbered(text, 1))
+        self.assertEqual(models(copy), models(text))
+
+    def test_versions_are_compared(self):
+        paths = []
+        for name, script in {"fast": "echo 'c work 30000000' >&2; exit 10", "slow": '[ "$2" -ge 200 ] && exit 10; exit 0',
+                             "liar": "exit 20", "broken": "exit 3"}.items():
+            paths.append(self.dir / name)
+            paths[-1].write_text(f"#!/bin/sh\n{script}\n")
+            paths[-1].chmod(0o755)
+        results = compare.compared(paths, self.row, 1, 600, None)
+        self.assertEqual([(status, needed) for status, needed, _ in results], [("sat", 30), ("-", 120), ("WRONG", 120), ("exit 3", 120)])
+        self.assertTrue(compare.summary(results[:1] * 3, results[1:2] * 3).startswith("+0 -3, 3.90 times (3.90 to 3.90) on 3"))
 
     def test_the_checksum_is_enforced(self):
         with self.assertRaises(SystemExit):

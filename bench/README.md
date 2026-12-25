@@ -77,7 +77,7 @@ Runs are done one at a time, because they slow each other down. With two at once
 
 ## Solvers
 
-`solvers.json` pins each solver to a commit. `minisat` has a one-line patch so that current versions of GCC accept it. `cadical-core` and `kissat-core` are the same solvers without simplification. `rattlesat` is the result of `bazel build //rattlesat`, and `rattlesat-6` is the same with 6 threads. `cadical-lrat` is CaDiCaL writing a proof for each unsatisfiable formula, which [cake_lpr](https://github.com/tanyongkiam/cake_lpr) then checks. `isasat` is the version of [IsaSAT](https://github.com/IsaFoL/IsaFoL) from SAT Competition 2026. It needs clang, and it crashes on `no-variables`, a formula without clauses.
+`solvers.json` pins each solver to a commit. `minisat` has a one-line patch so that current versions of GCC accept it. `cadical-core` is CaDiCaL without simplification. `rattlesat` is the result of `bazel build //rattlesat`, and `rattlesat-6` is the same with 6 threads. `cadical-lrat` is CaDiCaL writing a proof for each unsatisfiable formula, which [cake_lpr](https://github.com/tanyongkiam/cake_lpr) then checks. `isasat` is the version of [IsaSAT](https://github.com/IsaFoL/IsaFoL) from SAT Competition 2026. It needs clang, and it crashes on `no-variables`, a formula without clauses.
 
 ## Fuzzing
 
@@ -95,14 +95,12 @@ To see what a change does to the speed, compare test binaries. `//solver/try` is
 bazel build //solver/try
 cp bazel-bin/solver/try/try before
 # change something, build again, and copy the result to `after`
-bench/solve.py --work 500 before after
+bench/compare.py before after
 ```
 
-All three scripts use the development instances only:
+`compare.py` runs both on the 29 development instances that MiniSat, CaDiCaL or Kissat solved, and on three renumbered copies of each, which show how much is luck. It checks each answer. At the end, it says what each version solves, and how many times the work of the first one it needs, with a range. If 1 is in the range, the difference may be luck.
 
-- `solve.py` counts the solved instances among the 29 that MiniSat, CaDiCaL or Kissat solved, and checks each answer. With `--work N` the limit is N million steps of work instead of seconds. The result is then the same however busy the machine is, but it says nothing about speed.
-- `copies.py` compares with Kissat on those 29 and on renumbered copies of them, both under the same load. This shows how much is luck.
-- `speed.py` compares propagations per CPU second with `cadical-core`, instance by instance.
+By default, it counts steps of work. Their number is the same however busy the machine is, but it says nothing about how long a step takes. For that, use `--seconds 60`, on a machine that does nothing else. `--copies` and `--only` make a comparison shorter.
 
 ## Other scripts
 
