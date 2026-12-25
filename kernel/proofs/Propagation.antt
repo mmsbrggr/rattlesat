@@ -3,45 +3,21 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
 from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
+from Rattle.formula.specs.Lemmas.Literals use negated_twice
+from Rattle.formula.specs.Lemmas.Truth use and_both, both, either, or_left, or_right, true_or_false
 from Rattle.formula.specs.Proof use
     Refutes, conflicts as conflicts_there, has, implies as implies_there, is_alike, is_always_true, is_among, is_within
 from Rattle.kernel.crate.proofs.Logic use decide, keeps_more, negated_is, negated_true
 from Rattle.kernel.crate.proofs.Users use Collected, collected_all
 from Rattle.kernel.specs use
     Added, Contains, Everywhere, Grows, Keeps, Listed, Models, Opened, Refuted, Shaped, literals_at, mark, negated, word
+from Rattle.kernel.specs.Back use WithinBut
 from Rattle.kernel.specs.Proof use Derived, Derives, clashes, conflicts, holds, implies
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], bit_xor, eqb, false, inl, inr, length, not, refl, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌,
-    ◌+◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], bit_xor, eqb, false, inl, inr, length, not, refl, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
+    ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use get_elem?, get_or
 from std.Path use ap, subst, sym, ◌∙◌
-
--- ---- Truth values
-
-pub both : (one other : Bool) → (one && other) ≡ true → (one ≡ true) × (other ≡ true)
-both true _ is = (refl, is)
-both false _ is = absurd (grind_qf only is)
-
-pub and_both : (one other : Bool) → one ≡ true → other ≡ true → (one && other) ≡ true
-and_both _ _ first second = grind_qf only (first, second)
-
-pub either : (one other : Bool) → (one || other) ≡ true → (one ≡ true) ⊎ (other ≡ true)
-either true _ _ = inl refl
-either false _ is = inr is
-
-pub or_left : (one other : Bool) → one ≡ true → (one || other) ≡ true
-or_left _ _ is = grind_qf only is
-
-pub or_right : (one other : Bool) → other ≡ true → (one || other) ≡ true
-or_right true _ _ = refl
-or_right false _ is = is
-
-pub known : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
-known true = inl refl
-known false = inr refl
-
-pub not_both : (it : Bool) → it ≡ true → it ≡ false → ⊥
-not_both _ one other = absurd (grind_qf only (one, other))
 
 -- ---- Literals of a clause
 
@@ -50,12 +26,6 @@ same one other is = grind only is
 
 pub itself : (one : ℕ) → eqb one one ≡ true
 itself one = grind
-
-pub negated_twice : (literal : ℕ) → negated (negated literal) ≡ literal
-negated_twice literal = omega only (negated_is literal, negated_is (negated literal))
-
-pub negated_other : (literal : ℕ) → negated literal ≢ literal
-negated_other literal is = absurd (omega only (negated_is literal, is))
 
 pub has_first : (literal : ℕ) (rest : List ℕ) → has literal (literal ∷ rest) ≡ true
 has_first literal rest = or_left (eqb literal literal) (has literal rest) (itself literal)
@@ -242,6 +212,44 @@ derived_resolved memory is_fixed before after at literal marked kept opened deri
               (within other (one_within other wrong (opens other still)))
         ]))
 
+-- The resolvent of two clauses, of which only the first has the literal and only the second one its negation.
+pub derives_resolvent : (memory : List ℕ) (is_fixed : List Bool) (one other literal : ℕ) (clause : List ℕ)
+    → mark ≤ word memory one
+    → mark ≤ word memory other
+    → ((it : ℕ) → Contains it (literals_at memory one) → it ≢ negated literal)
+    → ((it : ℕ) → Contains it (literals_at memory other) → it ≢ literal)
+    → WithinBut (literal / 2) is_fixed (literals_at memory one) clause
+    → WithinBut (literal / 2) is_fixed (literals_at memory other) clause
+    → Derives memory is_fixed clause
+derives_resolvent memory is_fixed one other literal clause marked marked_other never never_other within_one_of within_other =
+    joined memory is_fixed (literals_at memory one) [ literal ] clause
+      (λ it is.
+        let within = has_contains it (literals_at memory one) is in
+        elim (within_one_of it within) [
+          | inl of_it ↦
+            let here : it ≡ literal = omega only (of_it, never it within, negated_is literal) in
+            inl (ap (λ x. has x [ literal ]) here ∙ has_first literal [])
+          | inr (inl fixed) ↦ inr (inr fixed)
+          | inr (inr there) ↦ inr (inl (contains_has it clause there))
+        ])
+      λ more within settled. implies one literal more marked
+        (is_within_all (literals_at memory one) (literal ∷ more) λ it is. elim (settled it is) [
+          | inl excepted ↦ elim (has_cases it literal [] excepted) [
+            | inl here ↦ ap (λ x. has x (literal ∷ more)) here ∙ has_first literal more
+            | inr none ↦ absurd (grind_qf only none)
+          ]
+          | inr there ↦ has_more it literal more there
+        ])
+        (fallen memory is_fixed other (negated literal ∷ more) marked_other λ it is.
+          let there = has_contains it (literals_at memory other) is in
+          elim (within_other it there) [
+            | inl of_it ↦
+              let here : it ≡ negated literal = omega only (of_it, never_other it there, negated_is literal) in
+              inl (ap (λ x. has x (negated literal ∷ more)) here ∙ has_first (negated literal) more)
+            | inr (inl fixed) ↦ inr fixed
+            | inr (inr among) ↦ inl (has_more it (negated literal) more (within it (contains_has it clause among)))
+          ])
+
 pub derived_on : (before after : List ℕ) (is_fixed grown is_open : List Bool)
     → ((at : ℕ) → mark ≤ word before at
       → (mark ≤ word after at) × Within (literals_at after at) (literals_at before at))
@@ -339,7 +347,7 @@ unfolding Everywhere
 derives_true assignment _ _ wrong _ (clashes literal _ is) =
     let (one, rest) = both (has literal wrong) (is_within [ negated literal ] wrong) is in
     let other = one_within (negated literal) wrong rest in
-    elim (known (is_true assignment literal)) [
+    elim (true_or_false (is_true assignment literal)) [
       | inl so ↦ has_true assignment literal wrong one so
       | inr so ↦ has_true assignment (negated literal) wrong other (negated_true assignment literal ∙ ap not so)
     ]

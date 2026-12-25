@@ -844,12 +844,6 @@ solve = record {
   alone-measure = λ now. potential 2000 now.search now.engine;
 }
 
-abbrev pub prover-copy_one {𝓁} : given.prover-copy_one-given {𝓁, _}
-prover-copy_one = record {
-  find = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  find-measure = λ now. 2 ^ 64 - now.place;
-}
-
 abbrev pub search-spare_places {𝓁} : search-spare_places-given {𝓁, _}
 search-spare_places = record {
   places = λ _. ⊤;

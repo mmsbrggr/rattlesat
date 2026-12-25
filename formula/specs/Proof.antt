@@ -1,10 +1,10 @@
--- What it means that a file proves a formula unsatisfiable. The format is DRAT in its binary form, as Kissat and CaDiCaL
--- write it. Each new clause has to follow by reverse unit propagation (Goldberg and Novikov), which every checker of
--- DRAT tries first.
+-- What it means that a file proves a formula unsatisfiable. The format is DRAT (Wetzler, Heule and Hunt) in its binary
+-- form, as Kissat and CaDiCaL write it. Each new clause has to follow by reverse unit propagation (Goldberg and
+-- Novikov), or it has to be redundant because of its first literal (Järvisalo, Heule and Biere).
 
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
-    Bool, List, [], bit_xor, cond, eqb, false, ltb, not, true, ℕ, ⊤, ◌%◌, ◌&&◌, ◌++◌, ◌+◌, ◌/◌, ◌||◌, ◌∷◌, ◌≡◌
+    Bool, List, [], bit_xor, cond, eqb, false, ltb, not, true, ℕ, ⊤, ◌%◌, ◌&&◌, ◌++◌, ◌+◌, ◌/◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
 
 -- ---- Clauses
 
@@ -67,21 +67,51 @@ pub data Step : Type 0 where
   adds : (clause : List ℕ) → Step
   deletes : (clause : List ℕ) → Step
 
--- The clauses that a checker has after these steps.
-abbrev pub after : (clauses : List (List ℕ)) (steps : List Step) → List (List ℕ)
-after clauses [] = clauses
-after clauses (adds clause ∷ rest) = after (clause ∷ clauses) rest
-after clauses (deletes clause ∷ rest) = after (without clause clauses) rest
+-- Most checkers keep a clause that they should delete if a literal follows from it. So we also track all the clauses
+-- that were ever there.
+pub record Checker : Type 0 where
+  pub clauses : List (List ℕ)
+  pub seen : List (List ℕ)
+
+abbrev pub begin : List (List ℕ) → Checker
+begin clauses = record { clauses = clauses; seen = clauses }
+
+-- What a checker has after these steps.
+abbrev pub after : (checker : Checker) (steps : List Step) → Checker
+after it [] = it
+after it (adds clause ∷ rest) = after (record { clauses = clause ∷ it.clauses; seen = clause ∷ it.seen }) rest
+after it (deletes clause ∷ rest) = after (record { clauses = without clause it.clauses; seen = it.seen }) rest
+
+-- All literals but this one.
+abbrev pub all_but : (literal : ℕ) (clause : List ℕ) → List ℕ
+all_but _ [] = []
+all_but literal (first ∷ rest) = cond (eqb literal first) (all_but literal rest) (first ∷ all_but literal rest)
+
+-- Resolving this clause with each of the others on this literal gives one that is always true or follows.
+abbrev pub AllFollow : (clauses : List (List ℕ)) (literal : ℕ) (clause : List ℕ) (others : List (List ℕ)) → Type 0
+AllFollow _ _ _ [] = ⊤
+AllFollow clauses literal clause (other ∷ rest) =
+    let resolvent : List ℕ = clause ++ all_but (negated literal) other in
+    ((has (negated literal) other ≡ false) ⊎ (is_always_true resolvent ≡ true) ⊎ Refutes clauses resolvent)
+      × AllFollow clauses literal clause rest
+
+-- If the formula has a model, there is also one that satisfies this clause: whoever doesn't can make its first literal
+-- true. So this is how new variables get their meaning. The clause has to be redundant for checkers that ignored a
+-- deletion, too.
+abbrev pub IsRedundant : (checker : Checker) (clause : List ℕ) → Type 0
+IsRedundant _ [] = ⊥
+IsRedundant it (first ∷ rest) = AllFollow it.clauses first (first ∷ rest) it.seen
 
 -- Checkers may refuse a new clause that is always true. If the first literal comes again, then those of DPR and DSR read
 -- the rest as a witness. They ignore that a clause with one literal is deleted. So none of this is allowed.
-abbrev pub Allowed : (clauses : List (List ℕ)) (steps : List Step) → Type 0
+abbrev pub Allowed : (checker : Checker) (steps : List Step) → Type 0
 Allowed _ [] = ⊤
-Allowed clauses (adds clause ∷ rest) =
-    (is_always_true clause ≡ false) × (has_repeats clause ≡ false) × Refutes clauses clause
-      × Allowed (clause ∷ clauses) rest
-Allowed clauses (deletes clause ∷ rest) =
-    (is_long clause ≡ true) × (is_among clause clauses ≡ true) × Allowed (without clause clauses) rest
+Allowed it (adds clause ∷ rest) =
+    (is_always_true clause ≡ false) × (has_repeats clause ≡ false)
+      × (Refutes it.clauses clause ⊎ IsRedundant it clause)
+      × Allowed (after it [ adds clause ]) rest
+Allowed it (deletes clause ∷ rest) =
+    (is_long clause ≡ true) × (is_among clause it.clauses ≡ true) × Allowed (after it [ deletes clause ]) rest
 
 -- ---- The file
 
@@ -112,6 +142,6 @@ lines (step ∷ rest) = line step ++ lines rest
 -- After some steps, the empty clause follows, and the last line adds it.
 pub record IsProof (clauses : List (List ℕ)) (bytes : List ℕ) : Type 0 where
   pub steps : List Step
-  pub allowed : Allowed clauses steps
-  pub ends : Refutes (after clauses steps) []
+  pub allowed : Allowed (begin clauses) steps
+  pub ends : Refutes (after (begin clauses) steps).clauses []
   pub written : lines steps ++ line (adds []) ≡ bytes

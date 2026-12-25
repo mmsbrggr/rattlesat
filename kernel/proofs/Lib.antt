@@ -6,6 +6,7 @@ pub mod Checker
 pub mod Definitions
 pub mod Propagation
 pub mod Eliminated
+pub mod Introduced
 pub mod Lines
 pub mod Eliminate
 pub mod Gaps
@@ -59,6 +60,11 @@ from Rattle.kernel.crate.needs use
     parity-add_up-loop-source-preserved-goal, parity-add_up-loop-sum-preserved-goal,
     parity-merge-merge-preserved-goal, parity-merge-returns-goal, parity-says-returns-clause-said-goal,
     parity-says-returns-clause-same-goal, parity-says-returns-then-len-eq0-clause-said-goal,
+    add_definition-loop-literal-init-goal, add_definition-tell_learned-requires-clause-below-goal,
+    add_definition-tell_learned-2-requires-clause-below-goal, add_definition-returns-clause-told-goal,
+    impl-Kernel-define-add_definition-requires-clause-listed-goal,
+    eliminate-add_resolvents-tell_learned-requires-clause-below-goal,
+    eliminate-take_away-tell_removed-requires-clause-below-goal,
     add-returns-goal, add_definition-loop-literal-preserved-goal, clause_at-returns-clause-lies-goal,
     clause_at-returns-clause-small-goal,  impl-Kernel-define-invariant_of-self-2-goal,
     impl-Kernel-fix-invariant_of-self-goal, impl-Kernel-learn-collect-preserved-goal,
@@ -85,8 +91,9 @@ from Rattle.kernel.crate.needs use
 from Rattle.kernel.crate.proofs.Count use
     Has, adds_one, all_passed, has_counts, names_all, names_one, takes_one, tallied_clause, uses_needed, uses_spare
 from Rattle.kernel.crate.proofs.Needed use kept_note, marked_within
-from Rattle.kernel.specs.Back use stacked, saved,
-    AllBelow, AreAll, Appended, Defines, Fits, Follows as FollowsOthers, IsLeft, IsNeeded, Joined, Rebuilds, block, occurrences, spare, tally, total, uses
+from Rattle.kernel.specs.Back use
+    stacked, saved, AllBelow, AreAll, Appended, Defines, Fits, Follows as FollowsOthers, IsInBut, IsLeft, IsNeeded,
+    Joined, Rebuilds, block, occurrences, spare, tally, total, uses
 from Rattle.kernel.crate.proofs.Definitions use defines_one, keeps_defined, listed_old, within_defined
 from Rattle.kernel.crate.proofs.Eliminate use
     appended_is, below_pushed, collecting_pushed, collecting_skipped, counted_less, counted_more, extended_by, growing_more,
@@ -98,13 +105,15 @@ from Rattle.kernel.crate.proofs.Logic use
     listed_added, listed_cleared, listed_popped, marks_more, passed_marked, passed_one, still_marked
 from Rattle.kernel.crate.proofs.Checker use
     copied_one, copied_skip, copies_appended, copies_removed, derived_alike, ending, in_pair, knows_fewer, leads_adds, leads_deletes,
-    leads_ends, leads_fixes, leads_none, leads_past, leads_unit, told_again, told_alike, told_fixed, told_last,
-    told_learned, told_on, told_removed, untold
+    copies_more, leads_ends, leads_fixes, leads_none, leads_unit, told_again, told_alike, told_fixed, told_last,
+    told_copy, told_from_one, told_learned, told_next, told_on, told_removed, same_before, untold
 from Rattle.kernel.crate.proofs.Propagation use
-    derived_on, derived_resolved, derived_started, derives_clash, derives_none, derives_fixed, gathered, has_contains,
-    contains_has, has_first, has_more, keeps_derived, none_derived
-from Rattle.kernel.crate.proofs.Lines use code_last, code_next, fits, once_one, opens_first, opens_last, opens_one
-from Rattle.kernel.specs.Proof use AreLast, Derives, before_of, is_copy
+    derived_on, derived_resolved, derived_started, derives_clash, derives_none, derives_fixed, derives_resolvent,
+    gathered, has_contains, contains_has, has_first, has_more, keeps_derived, none_derived
+from Rattle.kernel.crate.proofs.Lines use
+    code_last, code_next, fits, once_one, open_pushed, opens_first, opens_last, opens_one, still_once_one
+from Rattle.kernel.specs.Proof use
+    AreLast, Derives, Knows, before_of, copies, is_copy, learned, more_lines, removed as removed_line
 from Rattle.kernel.crate.proofs.Memory use
     Same, added, below_append, below_is, below_more, carries_first, carries_one, copies_one, copies_first, ends_within, everywhere_first,
     literals_small, no_ends, literals_swapped, literals_watched, noted, part_is, passes_at, removed, second_is_word, second_small, second_word_small, borrowed, literals_length, starts_at, within_end, word_is
@@ -116,6 +125,8 @@ from Rattle.kernel.crate.proofs.Reason use
     passed_all, skipped, within_more
 from Rattle.kernel.types use One
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, is_nil, same_or_not
+from Rattle.kernel.crate.proofs.Introduced use
+    Introduces, introduced_long, introduced_none, introduced_pair, introduced_past, long_below, pair_below, pair_plain
 from Rattle.kernel.crate.proofs.Eliminated use eliminated, other_side_stays, still_there
 from Rattle.kernel.crate.proofs.Returns use
     needed_counted, removed_counted, removed_uncounted, poured_one, poured_skip, poured_spare,
@@ -134,17 +145,18 @@ from Rattle.kernel.crate.proofs.Symmetry use get_elem?-get_or,
     unmoved_more, use_added
 from Rattle.kernel.crate.needs use
     lines-push_number-digits-init-goal, lines-push_number-digits-preserved-goal, lines-push_number-returns-goal,
+    lines-tell_first-returns-then-are_distinct-clause-told-goal, lines-are_distinct-loop-literal-init-goal,
+    lines-are_distinct-loop-literal-preserved-goal, lines-are_distinct-returns-goal,
     lines-is_always_true-loop-literal-init-goal, lines-is_always_true-in_bounds-value-2-goal,
     lines-is_always_true-loop-literal-preserved-goal, lines-is_always_true-returns-goal,
     impl-Kernel-accept-returns-clause-accepted-goal, impl-Kernel-learn-returns-clause-learned-goal,
     impl-Kernel-learn-returns-else-add-clause-full-goal, impl-Kernel-remove-returns-clause-remains-goal,
     impl-Kernel-remove-returns-then-deref-lt2147483648-clause-remains-goal,
-    impl-Kernel-remove-returns-then-not-is_fine-clause-remains-goal,
-    impl-Kernel-resolve-returns-clause-resolves-goal, impl-Kernel-set_note-returns-clause-remains-goal,
+    impl-Kernel-remove-returns-then-not-is_fine-clause-remains-goal, impl-Kernel-resolve-returns-clause-resolves-goal,
+    impl-Kernel-set_note-returns-clause-remains-goal,
     impl-Kernel-set_note-returns-then-deref-lt524288-clause-remains-goal,
-    impl-Kernel-set_note-returns-then-note-ge32768-clause-remains-goal,
-    impl-Kernel-start-returns-clause-starts-goal, impl-Kernel-swap-returns-clause-remains-goal,
-    impl-Kernel-swap-returns-then-deref-lt2147483648-clause-remains-goal,
+    impl-Kernel-set_note-returns-then-note-ge32768-clause-remains-goal, impl-Kernel-start-returns-clause-starts-goal,
+    impl-Kernel-swap-returns-clause-remains-goal, impl-Kernel-swap-returns-then-deref-lt2147483648-clause-remains-goal,
     impl-Kernel-swap-returns-then-other-len-clause-remains-goal, impl-Kernel-watch-returns-clause-remains-goal,
     impl-Kernel-watch-returns-clause-watched-goal,
     impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains-goal, is_refuted-loop-literal-preserved-goal,
@@ -156,17 +168,20 @@ from Rattle.kernel.crate.proofs.Users use
     remains_others, remains_same, resolves_with, starts_with
 from Rattle.kernel.specs use Everywhere, HasNew, IsWatched, Resolves, Settled, Starts
 from Rattle.formula.specs use given_by, satisfies_clause
-from Rattle.formula.specs.Proof use code_within
+from Rattle.formula.specs.Proof use adds, code_within, is_alike, line
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front
+from Rattle.formula.specs.Lemmas.Literals use negated_twice
+from Rattle.formula.specs.Lemmas.Truth use never_both
 from Rattle.kernel.specs use
     AllHold, Spelled,
     Added, Poured, AllMarked, AllReachable, AllStay, Checked, Choosable, ClauseAt, Complete, Contains, Covered, Defined,
     Follows, Grows, KeepsClauses, KeepsFixed, KeepsMarks, Listed, Opened, Ordering, Rearranged, Refuted, Shaped, Small, Stays,
-    below, end_of, image, literals_at, mark, negated, word
+    below, end_of, image, literals_at, mark, negated, negations, word
 from Rattle.kernel.types use symmetry-Group as Group, symmetry-Move as Move
 from RattleGenerated.Prelude use Bool, Option
 from RattleGenerated.Prelude use
-    List, None, Some, [], bit_xor, drop, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌,
-    ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    List, None, Some, [], bit_xor, cond, drop, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
+    ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use
     get_elem?, get_elem?-eq-get_or, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-append, length-set, lengths, set
 from std.List use append-nil, append_assoc
@@ -612,7 +627,7 @@ impl-Kernel-eliminate-invariant_of-self-then-not-add_resolvents known =
       sound = keeps_more it.shared it.original.1 it.memory after it.is_fixed implied invariant.sound;
       listed = λ literal marked. absurd (grind only (adds.closed literal, marked));
       derived = λ never. absurd (grind only never);
-      told = untold it.lines after it.is_fixed (nothing_there known.is_some.ensures.value known.if-is_some.is);
+      told = (rw known.deref-2.ensures.value at adds.told) invariant.told;
     }
 
 pub impl-Kernel-eliminate-save-requires-clause-marked {𝓁} : impl-Kernel-eliminate-save-requires-clause-marked-goal {𝓁}
@@ -637,7 +652,7 @@ impl-Kernel-eliminate-invariant_of-self-2 known =
     let has_gate = known.after-if-len-gt0.has_gate in
     let middle = known.borrow-add_resolvents.new in
     let thinner = known.borrow-take_away.new in
-    let after = known.borrow-take_away-4.new in
+    let after = known.borrow-take_away-7.new in
     let implied = rw known.deref-2.ensures.value at adds.implied in
     let resolved = rw known.deref-2.ensures.value at (adds.resolved known.if-not-add_resolvents.is) in
     let thins = known.take_away.ensures.thinned in
@@ -687,7 +702,7 @@ impl-Kernel-eliminate-invariant_of-self-2 known =
           (adds.counted invariant.counted));
       limited = omega only (thins.4, thins_again.4, adds.extended.2 invariant.limited);
       shaped = thins_again.0;
-      sized = adds.sized ∙ known.close_all.ensures.sized ∙ elim known.after-if-len-gt0.branch [
+      sized = known.take_away-2.ensures.sized ∙ known.take_away.ensures.sized ∙ adds.sized ∙ known.close_all.ensures.sized ∙ elim known.after-if-len-gt0.branch [
         | inl way ↦ ap length way.self-is_open-is ∙ way.define.ensures.sized ∙ invariant.sized
         | inr way ↦ ap length way.self-is_open-is ∙ elim way.not-then-len-gt0.branch [
             | inl one ↦ ap length one.self-is_open-is ∙ invariant.sized
@@ -701,9 +716,10 @@ impl-Kernel-eliminate-invariant_of-self-2 known =
       sound = keeps_same it.shared it.original.1 middle after it.is_fixed
         (λ assignment holds. thins_again.1 (satisfies_clause assignment) (thins.1 (satisfies_clause assignment) holds))
         (keeps_more it.shared it.original.1 it.memory middle it.is_fixed implied invariant.sound);
-      listed = λ it marked. absurd (grind only (adds.closed it, marked));
+      listed = known.take_away-2.ensures.listed;
       derived = λ never. absurd (grind only never);
-      told = untold it.lines after it.is_fixed (nothing_there known.is_some.ensures.value known.if-is_some.is);
+      told = known.take_away-2.ensures.told it.is_fixed (known.take_away.ensures.told it.is_fixed
+        ((rw known.deref-2.ensures.value at adds.told) invariant.told));
     }
 
 pub impl-Kernel-compact-compact-init {𝓁} : impl-Kernel-compact-compact-init-goal {𝓁}
@@ -990,7 +1006,7 @@ impl-Kernel-define-invariant_of-self-2 known =
       subst (λ positive. Defined it.memory positive literals after) count known.add_definition.ensures.value in
     let marks_are : marks ≡ it.is_fixed ++ [ false, false ] =
       grind only (append_assoc, known.push.ensures.value, known.push-2.ensures.value) in
-    let opens_are : opens ≡ it.is_open ++ [ false, false ] =
+    let opens_are : opens ≡ known.borrow-are_distinct.new ++ [ false, false ] =
       grind only (append_assoc, known.push-3.ensures.value, known.push-4.ensures.value) in
     let size : length marks ≡ length it.is_fixed + 2 =
       ap length marks_are ∙ length-append it.is_fixed [ false, false ] in
@@ -1013,16 +1029,25 @@ impl-Kernel-define-invariant_of-self-2 known =
       limited = known.add_definition.ensures.extended.2 invariant.limited;
       shaped = (defined invariant.shaped).0;
       bounded = rw size (omega only invariant.bounded);
-      sized = ap length opens_are ∙ length-append it.is_open [ false, false ]
-        ∙ ap (λ size. size + 2) invariant.sized ∙ sym size;
+      sized = known.add_definition.ensures.sized ∙ ap length opens_are
+        ∙ length-append known.borrow-are_distinct.new [ false, false ]
+        ∙ ap (λ size. size + 2) (known.are_distinct.ensures.sized ∙ invariant.sized) ∙ sym size;
       within = rw size (within_defined it.memory (length it.is_fixed) literals after invariant.shaped small
         invariant.within defined);
       sound = rw marks_are (keeps_defined it.shared it.original.1 it.memory after it.is_fixed literals invariant.shaped even
         small invariant.within defined invariant.bounded invariant.sound);
-      listed = rw opens_are (listed_old it.is_open it.members invariant.listed);
+      listed = known.add_definition.ensures.listed;
       derived = λ never. absurd (grind only never);
-      told = untold it.lines after marks (nothing_there known.is_some.ensures.value known.if-is_some.is);
+      told = rw marks_are (known.add_definition.ensures.told it.is_fixed (sym count) invariant.told);
     }
+
+pub impl-Kernel-define-add_definition-requires-clause-listed {𝓁} :
+    impl-Kernel-define-add_definition-requires-clause-listed-goal {𝓁}
+impl-Kernel-define-add_definition-requires-clause-listed known =
+    let opens_are : known.borrow-push-4.new ≡ known.borrow-are_distinct.new ++ [ false, false ] =
+      grind only (append_assoc, known.push-3.ensures.value, known.push-4.ensures.value) in
+    rw opens_are (listed_old known.borrow-are_distinct.new known.borrow-are_distinct-else-not-are_below.new
+      known.are_distinct.ensures.listed)
 
 pub add_definition-loop-literal-preserved {𝓁} : add_definition-loop-literal-preserved-goal {𝓁}
 add_definition-loop-literal-preserved known =
@@ -1032,11 +1057,92 @@ add_definition-loop-literal-preserved known =
     let adds = rw known.negated-negative.ensures.value at known.add.ensures.value in
     let pushed : known.borrow-push-2.new ≡ known.loop-literal.all ++ [ negated literal ] =
       known.push-2.ensures.value ∙ ap (λ it. known.loop-literal.all ++ [ it ]) known.negated.ensures.value in
-    let (defines, extended) = rw next at known.loop-literal.invariant in
-    (rw pushed (defines_one known.args.memory.old known.args.positive known.args.literals.now known.loop-literal.memory
-        known.loop-literal.all left known.borrow-add.new literal defines adds),
-      extended_by known.args.memory.old known.loop-literal.memory known.borrow-add.new [ known.negated-negative.result, literal ]
-        0 known.add.result extended known.add.ensures.appended)
+    let (defines, extended, _, sized, from, told) = rw next at known.loop-literal.invariant in
+    let positive = known.args.positive in
+    let literals = known.args.literals.now in
+    let memory = known.loop-literal.memory in
+    let after = known.borrow-add.new in
+    let more = defines_one known.args.memory.old positive literals memory known.loop-literal.all left after literal
+      defines adds in
+    let here : Contains literal literals = defines.1 literal (0, refl) in
+    let clause : List ℕ = [ negated positive, literal ] in
+    let value = rw known.negated-negative.ensures.value at known.tell_learned.ensures.value in
+    (rw pushed more,
+      extended_by known.args.memory.old memory after [ known.negated-negative.result, literal ] 0 known.add.result extended
+        known.add.ensures.appended,
+      known.tell_learned.ensures.listed,
+      known.tell_learned.ensures.sized ∙ sized,
+      ap before_of value ∙ same_before known.loop-literal.lines (learned clause) ∙ from,
+      λ is_fixed size first. rw value
+        (told_next known.loop-literal.lines clause (Introduces positive literals memory is_fixed)
+          (Introduces positive literals after is_fixed)
+          (λ always. absurd (never_both always
+            (pair_plain positive literals literal known.requires.below here)))
+          (λ _ it now. introduced_pair positive literals memory after is_fixed literal it size known.requires.even
+            known.requires.below here
+            (λ other. copies_more memory 0 clause after known.add.result other (defines.2 known.requires.shaped).0
+              (more.2 known.requires.shaped).0
+              (rw known.negated-negative.ensures.value at known.add.ensures.appended)) now)
+          (told is_fixed size first)))
+
+pub add_definition-loop-literal-init {𝓁} : add_definition-loop-literal-init-goal {𝓁}
+add_definition-loop-literal-init known =
+    let all : known.into_iter.result ≡ known.args.literals.now = grind_qf in
+    let first : known.borrow-push.new ≡ [ known.args.positive ] = grind_qf in
+    rw (all, first)
+      ((refl, λ _ is. is, λ shaped. (shaped, λ _ holds _. holds)),
+        ([], sym (append-nil known.args.memory.old), λ small. small),
+        known.requires.listed, refl, refl,
+        λ is_fixed size first. told_from_one known.args.lines.old
+          (λ it. Knows it (record { memory = known.args.memory.old; is_fixed = is_fixed }))
+          (Introduces known.args.positive known.args.literals.now known.args.memory.old is_fixed)
+          (λ it. introduced_none known.args.positive known.args.literals.now known.args.memory.old is_fixed it size) first)
+
+pub add_definition-tell_learned-requires-clause-below {𝓁} : add_definition-tell_learned-requires-clause-below-goal {𝓁}
+add_definition-tell_learned-requires-clause-below known =
+    let positive = known.args.positive in
+    let literal = known.in-Some.field-0.now in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
+    let ((_, among, _), _, _, sized, _, _) = rw next at known.loop-literal.invariant in
+    let (at, found) = among literal (0, refl) in
+    let small = below_is positive known.args.literals.now at literal known.requires.below found in
+    let size : length known.loop-literal.is_open ≡ positive + 2 = sized ∙ known.requires.sized in
+    rw (size, known.negated-negative.ensures.value) (pair_below positive literal small)
+
+pub add_definition-tell_learned-2-requires-clause-below {𝓁} : add_definition-tell_learned-2-requires-clause-below-goal {𝓁}
+add_definition-tell_learned-2-requires-clause-below known =
+    let positive = known.args.positive in
+    let done : known.loop-literal.literal-iterator ≡ [] = grind_qf in
+    let ((is, _, _), _, _, sized, _, _) = rw done at known.loop-literal.invariant in
+    let whole : known.loop-literal.all ≡ positive ∷ negations known.args.literals.now =
+      sym (append-nil known.loop-literal.all) ∙ is in
+    rw (known.deref-2.ensures.value, whole, sized ∙ known.requires.sized)
+      (long_below positive known.args.literals.now known.requires.below)
+
+pub add_definition-returns-clause-told {𝓁} : add_definition-returns-clause-told-goal {𝓁}
+add_definition-returns-clause-told known is_fixed size first =
+    let positive = known.args.positive in
+    let literals = known.args.literals.now in
+    let memory = known.loop-literal.memory in
+    let after = known.args.memory.new in
+    let clause : List ℕ = positive ∷ negations literals in
+    let done : known.loop-literal.literal-iterator ≡ [] = grind_qf in
+    let ((is, _, defines), _, _, _, _, told) = rw done at known.loop-literal.invariant in
+    let whole : known.loop-literal.all ≡ clause = sym (append-nil known.loop-literal.all) ∙ is in
+    let shaped = (defines known.requires.shaped).0 in
+    let adds = rw (known.deref.ensures.value, whole) at known.add-2.ensures.value in
+    let more : (other : List ℕ) → copies after other ≤ copies memory other + cond (is_alike other clause) 1 0 =
+      λ other. copies_more memory 32767 clause after known.add-2.result other shaped (adds shaped).0
+      (rw (known.deref.ensures.value, whole) at known.add-2.ensures.appended) in
+    let value : known.args.lines.new ≡ more_lines known.loop-literal.lines (learned clause) =
+      rw (known.deref-2.ensures.value, whole) at known.tell_learned-2.ensures.value in
+    rw value
+      (told_next known.loop-literal.lines clause (Introduces positive literals memory is_fixed)
+        (λ it. Knows it (record { memory = after; is_fixed = is_fixed ++ [ false, false ] }))
+        (λ always it. introduced_past positive literals memory after is_fixed it always more)
+        (λ plain it. introduced_long positive literals memory after is_fixed it size known.requires.even known.requires.below
+          known.requires.once plain more)
+        (told is_fixed size first))
 
 pub impl-Kernel-learn-collect-preserved {𝓁} : impl-Kernel-learn-collect-preserved-goal {𝓁}
 impl-Kernel-learn-collect-preserved known =
@@ -1142,9 +1248,9 @@ impl-Kernel-learn-invariant_of-self-2 known =
         | inr way ↦ rw way.self-lines-is
             (untold it.lines after it.is_fixed (nothing_there known.is_some.ensures.value way.if-is_some.is))
         | inl way ↦ rw (way.self-lines-is, way.tell_learned.ensures.value, way.deref-then-is_some.ensures.value)
-            (told_learned it.lines it.memory after it.is_fixed clause derives once.0
-              (λ other. rw (sym is) at (copies_appended it.memory known.args.note clause other invariant.shaped
-                (rw is at shaped_after))) invariant.told)
+            (told_learned it.lines it.memory after it.is_fixed clause derives once.0 small
+              (λ other. omega only (rw (sym is) at (copies_appended it.memory known.args.note clause other invariant.shaped
+                (rw is at shaped_after)))) invariant.told)
       ];
     }
 
@@ -2518,7 +2624,7 @@ eliminate-collect-loop-literal-preserved known =
     let literal = known.in-Some.field-0.now in
     let left = known.borrow-next.new in
     let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
-    let (collecting, among, listed, sized, within) = rw next at known.loop-literal.invariant in
+    let (collecting, among, listed, sized, within, passed, still, opens) = rw next at known.loop-literal.invariant in
     let negation : known.negation.result ≡ negated literal = known.negation.is ∙ known.negated.ensures.value in
     let which : (literal / 2 ≡ variable) ⊎ (get_or is_fixed (negated literal) false ≡ true) =
       elim known.after-if-literal-variable-2.branch [
@@ -2528,7 +2634,10 @@ eliminate-collect-loop-literal-preserved known =
       ] in
     (collecting_skipped source left variable is_fixed known.args.collected.old collected literal collecting
         (skipped_never is_fixed variable literal collected which),
-      among_rest literal left source among, listed, sized, within)
+      among_rest literal left source among, listed, sized, within,
+      passed_one source left literal (IsInBut variable is_fixed collected) (IsInBut variable is_fixed collected) passed
+        (λ _ is. is) (elim which [ inl of_it ↦ inl of_it | inr fixed ↦ inr (inl fixed) ]),
+      still, opens)
 
 pub eliminate-collect-returns-then-deref {𝓁} : eliminate-collect-returns-then-deref-goal {𝓁}
 eliminate-collect-returns-then-deref known =
@@ -2539,7 +2648,7 @@ eliminate-collect-returns-then-deref known =
     let literal = known.in-Some.field-0.now in
     let left = known.borrow-next.new in
     let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
-    let (collecting, among, listed, _, _) = rw next at known.loop-literal.invariant in
+    let (collecting, among, listed, _, _, _, _, _) = rw next at known.loop-literal.invariant in
     let negation : known.negation.result ≡ negated literal = known.negation.is ∙ known.negated.ensures.value in
     let which : (get_or is_fixed literal false ≡ true) ⊎ Contains (negated literal) collected =
       elim known.after-if-index-len-2.branch [
@@ -2561,14 +2670,17 @@ eliminate-collect-loop-literal-preserved-2 known =
     let literal = known.in-Some.field-0.now in
     let left = known.borrow-next.new in
     let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
-    let (collecting, among, listed, sized, within) = rw next at known.loop-literal.invariant in
+    let (collecting, among, listed, sized, within, passed, still, opens) = rw next at known.loop-literal.invariant in
     let marked : get_or known.loop-literal.is_open literal false ≡ true =
       marked_at known.loop-literal.is_open known.index.result literal
         (rw known.deref-then-index-len.ensures.value at known.element-value.is) known.if-deref-then-index-len.is
         known.index.is in
     (collecting_skipped source left variable is_fixed known.args.collected.old collected literal collecting
         (skipped_again is_fixed variable literal collected (listed literal marked)),
-      among_rest literal left source among, listed, sized, within)
+      among_rest literal left source among, listed, sized, within,
+      passed_one source left literal (IsInBut variable is_fixed collected) (IsInBut variable is_fixed collected) passed
+        (λ _ is. is) (inr (inr (listed literal marked))),
+      still, opens)
 
 pub eliminate-collect-loop-literal-preserved-3 {𝓁} : eliminate-collect-loop-literal-preserved-3-goal {𝓁}
 eliminate-collect-loop-literal-preserved-3 known =
@@ -2579,8 +2691,12 @@ eliminate-collect-loop-literal-preserved-3 known =
     let literal = known.in-Some.field-0.now in
     let left = known.borrow-next.new in
     let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
-    let (collecting, among, listed, sized, within) = rw next at known.loop-literal.invariant in
+    let (collecting, among, listed, sized, within, passed, still, opens) = rw next at known.loop-literal.invariant in
+    let is_fixed = known.args.is_fixed.now in
+    let variable = known.args.variable in
     let here : Contains literal source = among 0 literal refl in
+    let stays : (it : ℕ) → Contains it collected → Contains it (collected ++ [ literal ]) =
+      λ it (at, is). (at, at_front collected [ literal ] at (at_bound collected at is) ∙ is) in
     let opened : Listed after (collected ++ [ literal ]) × (length after ≡ length is_open) =
       elim known.if-index-len-2.branch [
         | inl way ↦
@@ -2592,7 +2708,27 @@ eliminate-collect-loop-literal-preserved-3 known =
       (collecting_pushed source left known.args.variable known.args.is_fixed.now known.args.collected.old collected literal
           collecting here known.if-literal-variable.is,
         among_rest literal left source among, opened.0, opened.1 ∙ sized,
-        λ limit old small. below_pushed limit source collected literal here small (within limit old small))
+        λ limit old small. below_pushed limit source collected literal here small (within limit old small),
+        passed_one source left literal (IsInBut variable is_fixed collected)
+          (IsInBut variable is_fixed (collected ++ [ literal ])) passed
+          (λ it is. elim is [
+            | inl of_it ↦ inl of_it
+            | inr (inl fixed) ↦ inr (inl fixed)
+            | inr (inr there) ↦ inr (inr (stays it there))
+          ])
+          (inr (inr (length collected, at_end collected literal))),
+        λ it was. stays it (still it was),
+        λ small before. elim known.if-index-len-2.branch [
+          | inr way ↦
+            let (at, found) = here in
+            absurd (omega only (below_is (length known.args.is_open.old) source at literal small found, sized,
+              way.if-index-len-2.is, known.index.is, known.len-3.ensures.value))
+          | inl way ↦
+            let new : after ≡ set is_open literal true = grind_qf in
+            let inside : literal < length is_open = grind_qf in
+            let closed : get_or is_open literal false ≡ false = grind (get_elem?-eq-get_or is_open false {n = literal}) in
+            rw new (open_pushed is_open collected literal inside closed (opens small before))
+        ])
 
 pub eliminate-resolve-loop-literal-preserved {𝓁} : eliminate-resolve-loop-literal-preserved-goal {𝓁}
 eliminate-resolve-loop-literal-preserved known =
@@ -2648,7 +2784,7 @@ eliminate-take_away-loop-place-preserved known =
     let place = known.in-Some.field-0.now in
     let left = known.borrow-next.new in
     let next : known.loop-place.place-iterator ≡ place ∷ left = grind_qf in
-    let (removing, sized, still) = rw next at known.loop-place.invariant in
+    let (removing, sized, still, listed, opens_sized, from, told) = rw next at known.loop-place.invariant in
     let (shaped, _, others, stays, among, _) = removing in
     let same = known.deref.ensures.value in
     elim known.after-match-clause_at.branch [
@@ -2656,7 +2792,9 @@ eliminate-take_away-loop-place-preserved known =
         let missing : word memory place < mark =
           rw same at (known.clause_at.ensures.missing way.in-None.is) in
         rw (way.memory-is, way.counts-is, way.is_counted-is)
-          (removing_skipped before places left memory place removing missing, sized, still)
+          (removing_skipped before places left memory place removing missing, sized, still,
+            rw (way.is_open-is, way.members-is) listed, ap length way.is_open-is ∙ opens_sized,
+            ap before_of way.lines-is ∙ from, λ is_fixed first. rw way.lines-is (told is_fixed first))
       | inl way ↦
         let clause = way.in-Some-clause_at.field-0.now in
         let lies : ClauseAt memory place clause =
@@ -2684,8 +2822,28 @@ eliminate-take_away-loop-place-preserved known =
                   (counted_less known.loop-place.counts it.borrow-count_out.new memory clause place value shaped needed small
                     lies.1 (it.count_out.ensures.value it.if-count_out.is)
                     (still all_needed right it.if-is_counted.is))
-            ])
+            ],
+            rw (way.is_open-is, way.members-is) way.tell_removed.ensures.listed,
+            ap length way.is_open-is ∙ way.tell_removed.ensures.sized ∙ opens_sized,
+            ap before_of (way.lines-is ∙ way.tell_removed.ensures.value)
+              ∙ same_before known.loop-place.lines (removed_line clause) ∙ from,
+            λ is_fixed first. rw (way.lines-is, way.tell_removed.ensures.value, lies.1)
+              (told_removed known.loop-place.lines memory (set memory place value) is_fixed place lies.0
+                (λ it. copies_removed memory place value it shaped lies.0 small) (told is_fixed first)))
     ]
+
+pub eliminate-take_away-tell_removed-requires-clause-below {𝓁} :
+    eliminate-take_away-tell_removed-requires-clause-below-goal {𝓁}
+eliminate-take_away-tell_removed-requires-clause-below known =
+    let memory = known.loop-place.memory in
+    let place = known.in-Some.field-0.now in
+    let limit = length known.args.is_open.old in
+    let ((_, still, _, _, _, _), _, _, _, sized, _, _) = known.loop-place.invariant in
+    let lies : ClauseAt memory place known.in-Some-clause_at.field-0.now =
+      rw known.deref.ensures.value at
+        (known.clause_at.ensures.lies known.in-Some-clause_at.field-0 known.in-Some-clause_at.is) in
+    rw sized (passes_at (below limit) memory place known.in-Some-clause_at.field-0.now lies
+      (still (below limit) known.requires.within))
 
 pub eliminate-add_resolvents-loop-other-preserved {𝓁} : eliminate-add_resolvents-loop-other-preserved-goal {𝓁}
 eliminate-add_resolvents-loop-other-preserved known =
@@ -2696,7 +2854,8 @@ eliminate-add_resolvents-loop-other-preserved known =
     let other = known.in-Some-next.field-0.now in
     let left = known.borrow-next-2.new in
     let next : known.loop-other.other-iterator ≡ other ∷ left = grind_qf in
-    let (growing, closed, sized, numbered, still, among, settling) = rw next at known.loop-other.invariant in
+    let (growing, closed, sized, numbered, still, among, settling, from, told) =
+      rw next at known.loop-other.invariant in
     let never : Matters known.args.gate.now known.args.has_gate one other → ⊥ =
       elim known.after-if-has_gate.branch [
         | inr way ↦ absurd (grind only (way.is_free-is, known.if-is_free.is))
@@ -2709,7 +2868,8 @@ eliminate-add_resolvents-loop-other-preserved known =
     (growing, closed, sized, numbered, still, among_rest other left against among,
       settling_one before memory known.args.is_fixed.now (known.args.literal / 2) known.args.with.now known.borrow-next.new
         against left known.args.gate.now known.args.has_gate one other [] memory settling growing.1 growing.1
-        (sym (append-nil memory)) (λ matters. absurd (never matters)))
+        (sym (append-nil memory)) (λ matters. absurd (never matters)),
+      from, told)
 
 pub eliminate-add_resolvents-loop-other-preserved-2 {𝓁} : eliminate-add_resolvents-loop-other-preserved-2-goal {𝓁}
 eliminate-add_resolvents-loop-other-preserved-2 known =
@@ -2728,8 +2888,8 @@ eliminate-add_resolvents-loop-other-preserved-2 known =
     let left = known.borrow-next-2.new in
     let next_one : known.loop-one.one-iterator ≡ one ∷ left_with = grind_qf in
     let next : known.loop-other.other-iterator ≡ other ∷ left = grind_qf in
-    let (_, _, _, _, _, among_with, _) = rw next_one at known.loop-one.invariant in
-    let (growing, _, sized, numbered, still, among, settling) = rw next at known.loop-other.invariant in
+    let (_, _, _, _, _, among_with, _, _, _) = rw next_one at known.loop-one.invariant in
+    let (growing, _, sized, numbered, still, among, settling, from, told) = rw next at known.loop-other.invariant in
     let here : Contains one with = among_with 0 one refl in
     let here_other : Contains other against = among 0 other refl in
     let is_one : known.in-Some-2.field-0.now ≡ literals_at before one =
@@ -2744,11 +2904,12 @@ eliminate-add_resolvents-loop-other-preserved-2 known =
     elim known.after-match-resolvent.branch [
       | inr way ↦
         let none = rw way.in-None-resolvent.is at resolvent in
-        rw (way.memory-is, way.counts-is, way.is_counted-is)
+        rw (way.memory-is, way.counts-is, way.is_counted-is, way.is_open-is, way.lines-is)
           (growing, known.resolve-resolvent.ensures.closed, sized_after, numbered, still, among_left,
             settling_one before memory is_fixed variable with left_with against left gate known.args.has_gate one other []
               memory settling growing.1 growing.1 (sym (append-nil memory))
-              (λ _. settles_none before memory is_fixed variable one other none))
+              (λ _. settles_none before memory is_fixed variable one other none),
+            from, told)
       | inl way ↦
         let clause = way.in-Some-resolvent.field-0 in
         let is = way.in-Some-resolvent.is in
@@ -2762,8 +2923,32 @@ eliminate-add_resolvents-loop-other-preserved-2 known =
         let grown = growing_more before memory is_fixed with against literal one other clause way.borrow-add.new growing
           known.requires.with known.requires.against here here_other some small adds new
           few in
-        rw (way.memory-is, way.counts-is, way.is_counted-is)
-          (grown, known.resolve-resolvent.ensures.closed, sized_after,
+        let (marked_one, now_one) = rw known.deref.ensures.value at
+          (known.clause_at.ensures.lies known.in-Some-2.field-0 known.in-Some-2.is) in
+        let (marked_other, now_other) = rw known.deref-2.ensures.value at
+          (known.clause_at-2.ensures.lies known.in-Some-3.field-0 known.in-Some-3.is) in
+        let parents = known.resolve-resolvent.ensures.literals clause is in
+        let derives : Derives memory is_fixed clause =
+          derives_resolvent memory is_fixed one other literal clause marked_one marked_other
+            (rw (sym is_one ∙ now_one) at (known.requires.with.1 one here).2)
+            (λ it there same. (rw (sym is_other ∙ now_other) at (known.requires.against.1 other here_other).2) it there
+              (same ∙ sym (negated_twice literal)))
+            (rw now_one at parents.0) (rw now_other at parents.1) in
+        let limit = length known.args.is_open.old in
+        let below_one : below limit (literals_at before one) ≡ true =
+          passes_at (below limit) before one (literals_at before one) ((known.requires.with.1 one here).0.0, refl)
+            known.requires.within in
+        let below_other : below limit (literals_at before other) ≡ true =
+          passes_at (below limit) before other (literals_at before other)
+            ((known.requires.against.1 other here_other).0.0, refl) known.requires.within in
+        let once = known.resolve-resolvent.ensures.once clause is (rw (is_one, sized) below_one)
+          (rw (is_other, sized) below_other) in
+        let within : below (length is_fixed) clause ≡ true =
+          rw known.requires.marks (small limit below_one below_other) in
+        let said = rw way.deref-in-Some-2.ensures.value at way.tell_learned.ensures.value in
+        rw (way.memory-is, way.counts-is, way.is_counted-is, way.is_open-is, way.lines-is)
+          (grown, way.tell_learned.ensures.closed known.resolve-resolvent.ensures.closed,
+            way.tell_learned.ensures.sized ∙ sized_after,
             elim way.after-if-is_counted.branch [
               | inl it ↦ ap length it.counts-is ∙ it.count_in.ensures.sized ∙ numbered
               | inr it ↦ ap length it.counts-is ∙ elim it.not-then-is_counted.branch [
@@ -2781,8 +2966,39 @@ eliminate-add_resolvents-loop-other-preserved-2 known =
             among_left,
             settling_one before memory is_fixed variable with left_with against left gate known.args.has_gate one other
               (block 0 clause) way.borrow-add.new settling growing.1 grown.1 new
-              (λ _. settles_new before memory is_fixed variable one other clause way.borrow-add.new growing.2 some new))
+              (λ _. settles_new before memory is_fixed variable one other clause way.borrow-add.new growing.2 some new),
+            ap before_of said ∙ same_before known.loop-other.lines (learned clause) ∙ from,
+            λ first. rw said
+              (told_learned known.loop-other.lines memory way.borrow-add.new is_fixed clause derives once within
+                (λ it. omega only (rw (sym new) at (copies_appended memory 0 clause it growing.1 (rw new at grown.1))))
+                (told first)))
     ]
+
+pub eliminate-add_resolvents-tell_learned-requires-clause-below {𝓁} :
+    eliminate-add_resolvents-tell_learned-requires-clause-below-goal {𝓁}
+eliminate-add_resolvents-tell_learned-requires-clause-below known =
+    let before = known.args.memory.old in
+    let memory = known.loop-other.memory in
+    let one = known.in-Some.field-0.now in
+    let other = known.in-Some-next.field-0.now in
+    let next_one : known.loop-one.one-iterator ≡ one ∷ known.borrow-next.new = grind_qf in
+    let next : known.loop-other.other-iterator ≡ other ∷ known.borrow-next-2.new = grind_qf in
+    let (_, _, _, _, _, among_with, _, _, _) = rw next_one at known.loop-one.invariant in
+    let (growing, _, sized, _, _, among, _, _, _) = rw next at known.loop-other.invariant in
+    let needed = (known.requires.with.1 one (among_with 0 one refl)).0.0 in
+    let needed_other = (known.requires.against.1 other (among 0 other refl)).0.0 in
+    let is_one : known.in-Some-2.field-0.now ≡ literals_at before one =
+      (rw known.deref.ensures.value at (known.clause_at.ensures.lies known.in-Some-2.field-0 known.in-Some-2.is)).1
+      ∙ old_literals before memory known.args.is_fixed.now one growing needed in
+    let is_other : known.in-Some-3.field-0.now ≡ literals_at before other =
+      (rw known.deref-2.ensures.value at (known.clause_at-2.ensures.lies known.in-Some-3.field-0 known.in-Some-3.is)).1
+      ∙ old_literals before memory known.args.is_fixed.now other growing needed_other in
+    let limit = length known.args.is_open.old in
+    rw (known.deref-in-Some-2.ensures.value, known.resolve-resolvent.ensures.sized, sized)
+      (known.resolve-resolvent.ensures.within known.in-Some-resolvent.field-0 known.in-Some-resolvent.is limit
+        (rw is_one (passes_at (below limit) before one (literals_at before one) (needed, refl) known.requires.within))
+        (rw is_other (passes_at (below limit) before other (literals_at before other) (needed_other, refl)
+          known.requires.within)))
 
 pub eliminate-add_resolvents-loop-one-preserved {𝓁} : eliminate-add_resolvents-loop-one-preserved-goal {𝓁}
 eliminate-add_resolvents-loop-one-preserved known =
@@ -2791,11 +3007,12 @@ eliminate-add_resolvents-loop-one-preserved known =
     let left = known.borrow-next.new in
     let next : known.loop-one.one-iterator ≡ one ∷ left = grind_qf in
     let done : known.loop-other.other-iterator ≡ [] = grind_qf in
-    let (_, _, _, _, _, among, _) = rw next at known.loop-one.invariant in
-    let (growing, closed, sized, numbered, still, _, settling) = rw done at known.loop-other.invariant in
+    let (_, _, _, _, _, among, _, _, _) = rw next at known.loop-one.invariant in
+    let (growing, closed, sized, numbered, still, _, settling, from, told) = rw done at known.loop-other.invariant in
     (growing, closed, sized, numbered, still, among_rest one left with among,
       settling_last known.args.memory.old known.loop-other.memory known.args.is_fixed.now (known.args.literal / 2) with left
-        known.args.against.now known.args.gate.now known.args.has_gate one settling)
+        known.args.against.now known.args.gate.now known.args.has_gate one settling,
+      from, told)
 
 -- ---- For those who use the kernel
 
@@ -3132,6 +3349,61 @@ lines-push_number-returns known =
     let (left, _, is) = known.digits.invariant in
     known.push-2.ensures.value ∙ ap (λ it. known.digits.bytes ++ it) (sym (code_last left known.digits.rest known.digits-test.is))
     ∙ is
+
+pub lines-tell_first-returns-then-are_distinct-clause-told {𝓁} :
+    lines-tell_first-returns-then-are_distinct-clause-told-goal {𝓁}
+unfolding Everywhere
+lines-tell_first-returns-then-are_distinct-clause-told known is_fixed size told =
+    let memory = known.args.memory.now in
+    let at = known.find.at in
+    let clause = known.in-Some-clause_at.field-0 in
+    let (marked, is) = known.clause_at.ensures.lies clause known.in-Some-clause_at.is in
+    let (plain, once) = rw is at (known.are_distinct.ensures.value known.if-are_distinct.is) in
+    let within : below (length is_fixed) (literals_at memory at) ≡ true = rw size (known.requires.within at marked) in
+    let new : known.args.lines.new ≡ more_lines known.args.lines.old (line (adds (literals_at memory at))) =
+      rw (known.end-lines-2, known.end-lines, known.in-Some.is, known.fields_of-lines.is,
+        known.push_line.ensures.value, is) refl in
+    rw new (told_copy known.args.lines.old memory is_fixed at marked plain once within told)
+
+pub lines-are_distinct-loop-literal-init {𝓁} : lines-are_distinct-loop-literal-init-goal {𝓁}
+lines-are_distinct-loop-literal-init known =
+    let all : known.into_iter.result ≡ known.args.literals.now = grind_qf in
+    rw all (refl, known.close_all.ensures.listed, known.close_all.ensures.sized, λ _ is. is,
+      opens_first known.args.literals.now known.borrow-close_all-2.new known.close_all.ensures.closed, λ once _. once)
+
+pub lines-are_distinct-loop-literal-preserved {𝓁} : lines-are_distinct-loop-literal-preserved-goal {𝓁}
+lines-are_distinct-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let clause = known.args.literals.now in
+    let before = known.loop-literal.is_open in
+    let left = known.borrow-next.new in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let (_, listed, sized, within, opens, once) = known.loop-literal.invariant in
+    let marked : known.borrow-deref_mut.new ≡ set before literal true = grind_qf in
+    let inside : literal < length before = grind_qf in
+    let closed : get_or before literal false ≡ false = grind (get_elem?-eq-get_or before false {n = literal}) in
+    let free : get_or before (negated literal) false ≡ false = elim known.not-then-negation-len.branch [
+      | inl outside ↦ get_or-eq_default before false {n = negated literal} grind_qf
+      | inr inside ↦ grind (get_elem?-eq-get_or before false {n = negated literal})
+    ] in
+    rw (marked, known.push.ensures.value)
+      (refl, listed_added before known.loop-literal.members literal listed, length-set before literal true ∙ sized,
+        λ other is. within other (rw next (has_more other literal left is)),
+        opens_one clause left before literal (within literal (rw next (has_first literal left))) inside free
+          (rw next at opens),
+        still_once_one clause left before literal inside closed (rw next at once))
+
+pub lines-are_distinct-returns {𝓁} : lines-are_distinct-returns-goal {𝓁}
+lines-are_distinct-returns known holds =
+    let clause = known.args.literals.now in
+    let (_, _, _, _, opens, once) = known.loop-literal.invariant in
+    elim known.after-loop-literal.branch [
+      | inl way ↦ absurd (grind only (way.are-is, holds))
+      | inr way ↦
+        let none : known.loop-literal.literal-iterator ≡ [] = grind_qf in
+        (opens_last clause known.loop-literal.is_open (rw none at opens),
+          (rw none at once) refl λ _ never. absurd (grind_qf only never))
+    ]
 
 pub lines-is_always_true-loop-literal-init {𝓁} : lines-is_always_true-loop-literal-init-goal {𝓁}
 lines-is_always_true-loop-literal-init known =

@@ -1,8 +1,8 @@
 -- Lines after lines.
 
-from Rattle.formula.specs.Proof use Allowed, IsProof, Refutes, Step, adds, after, deletes, line, lines, without
+from Rattle.formula.specs.Proof use Allowed, Checker, Refutes, Step, adds, after, deletes, line, lines
 from Rattle.kernel.specs use Snapshot
-from Rattle.kernel.specs.Proof use Knows, Ends, Leads
+from Rattle.kernel.specs.Proof use Ends, Leads, LeadsTo
 from RattleGenerated.Prelude use List, [], refl, ℕ, ◌++◌, ◌∷◌, ◌≡◌
 from std.List use append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
@@ -12,41 +12,38 @@ lines_then [] _ = refl
 lines_then (step ∷ rest) other =
     ap (λ it. line step ++ it) (lines_then rest other) ∙ sym (append_assoc (line step) (lines rest) (lines other))
 
-pub after_then : (clauses : List (List ℕ)) (one other : List Step)
-    → after clauses (one ++ other) ≡ after (after clauses one) other
+pub after_then : (it : Checker) (one other : List Step) → after it (one ++ other) ≡ after (after it one) other
 after_then _ [] _ = refl
-after_then clauses (adds clause ∷ rest) other = after_then (clause ∷ clauses) rest other
-after_then clauses (deletes clause ∷ rest) other = after_then (without clause clauses) rest other
+after_then it (adds clause ∷ rest) other = after_then (after it [ adds clause ]) rest other
+after_then it (deletes clause ∷ rest) other = after_then (after it [ deletes clause ]) rest other
 
-pub allowed_then : (clauses : List (List ℕ)) (one other : List Step)
-    → Allowed clauses one → Allowed (after clauses one) other → Allowed clauses (one ++ other)
+pub allowed_then : (it : Checker) (one other : List Step)
+    → Allowed it one → Allowed (after it one) other → Allowed it (one ++ other)
 allowed_then _ [] _ _ second = second
-allowed_then clauses (adds clause ∷ rest) other (plain, once, follows, more) second =
-    (plain, once, follows, allowed_then (clause ∷ clauses) rest other more second)
-allowed_then clauses (deletes clause ∷ rest) other (long, among, more) second =
-    (long, among, allowed_then (without clause clauses) rest other more second)
+allowed_then it (adds clause ∷ rest) other (plain, once, follows, more) second =
+    (plain, once, follows, allowed_then (after it [ adds clause ]) rest other more second)
+allowed_then it (deletes clause ∷ rest) other (long, among, more) second =
+    (long, among, allowed_then (after it [ deletes clause ]) rest other more second)
 
-pub leads_then : (first middle last : Snapshot) (one other : List ℕ)
-    → Leads first one middle → Leads middle other last → Leads first (one ++ other) last
-leads_then _ _ last_is one other first second clauses covers =
-    let (steps, written, allowed, then) = first clauses covers in
-    let (more, written_more, allowed_more, last) = second (after clauses steps) then in
+pub leads_then : (first middle : Snapshot) (goal : Checker → Type 0) (one other : List ℕ)
+    → Leads first one middle → LeadsTo middle other goal → LeadsTo first (one ++ other) goal
+leads_then _ _ goal one other first second checker knows =
+    let (steps, written, allowed, then) = first checker knows in
+    let (more, written_more, allowed_more, last) = second (after checker steps) then in
     (steps ++ more,
       lines_then steps more ∙ ap (λ it. it ++ lines more) written ∙ ap (λ it. one ++ it) written_more,
-      allowed_then clauses steps more allowed allowed_more,
-      subst (λ it. Knows it last_is) (sym (after_then clauses steps more)) last)
+      allowed_then checker steps more allowed allowed_more,
+      subst goal (sym (after_then checker steps more)) last)
 
 pub ends_then : (first middle : Snapshot) (one other : List ℕ)
     → Leads first one middle → Ends middle other → Ends first (one ++ other)
-ends_then _ _ one other first second clauses covers =
-    let (steps, written, allowed, then) = first clauses covers in
-    let last = second (after clauses steps) then in
-    record {
-      steps = steps ++ last.steps;
-      allowed = allowed_then clauses steps last.steps allowed last.allowed;
-      ends = subst (λ it. Refutes it []) (sym (after_then clauses steps last.steps)) last.ends;
-      written = ap (λ it. it ++ line (adds [])) (lines_then steps last.steps)
-        ∙ append_assoc (lines steps) (lines last.steps) (line (adds []))
-        ∙ ap (λ it. it ++ (lines last.steps ++ line (adds []))) written
-        ∙ ap (λ it. one ++ it) last.written;
-    }
+ends_then _ _ one other first second checker knows =
+    let (steps, written, allowed, then) = first checker knows in
+    let (more, written_more, allowed_more, last) = second (after checker steps) then in
+    (steps ++ more,
+      ap (λ it. it ++ line (adds [])) (lines_then steps more)
+        ∙ append_assoc (lines steps) (lines more) (line (adds []))
+        ∙ ap (λ it. it ++ (lines more ++ line (adds []))) written
+        ∙ ap (λ it. one ++ it) written_more,
+      allowed_then checker steps more allowed allowed_more,
+      subst (λ it. Refutes it.clauses []) (sym (after_then checker steps more)) last)

@@ -124,11 +124,9 @@ impl Simplifier {
         self.turns = self.turns.wrapping_add(1);
         self.next = conflicts.wrapping_add(self.turns.wrapping_mul(INTERVAL));
         self.occurrences.work = 0;
-        // A proof file can't have the other steps yet.
-        let is_told = kernel.is_told();
-        let mut rounds = if is_told { 0 } else { ROUNDS };
+        let mut rounds = ROUNDS;
         'equal: loop {
-            if !is_told && let Outcome::Conflict(clause) = self.substitute(kernel, trail, variables)? {
+            if let Outcome::Conflict(clause) = self.substitute(kernel, trail, variables)? {
                 return Some(Simplified { outcome: Outcome::Conflict(clause), work: 0, variables });
             }
             // The substitution writes many clauses anew, and the lists don't exist yet, so this is the time to close gaps.
@@ -146,9 +144,6 @@ impl Simplifier {
             self.merged = self.merged.wrapping_add(merged);
         }
         subsume(kernel, trail, &mut self.occurrences, &mut self.marks, limit / 2)?;
-        if is_told {
-            return self.end(kernel, trail, variables, work);
-        }
         // Eliminating them again would give more clauses than that.
         let least = self.eliminator.bound;
         let factoring_limit = self.occurrences.work.wrapping_add(limit / 2);

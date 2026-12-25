@@ -2,12 +2,14 @@
 
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.formula.specs.Lemmas.Literals use negated_other, negated_twice
+from Rattle.formula.specs.Lemmas.Truth use either, never_both, true_or_false
 from Rattle.formula.specs.Proof use code_within, has, has_repeats, is_always_true, is_within
 from Rattle.kernel.crate.proofs.Checker use fair_within
-from Rattle.kernel.crate.proofs.Propagation use Within, has_cases, negated_other, negated_twice, not_both
+from Rattle.kernel.crate.proofs.Propagation use Within, contains_has, has_cases, has_contains, same
 from Rattle.kernel.crate.proofs.Logic use marked_before, marks_more
 from Rattle.kernel.specs use negated
-from Rattle.kernel.specs.Back use Closed
+from Rattle.kernel.specs.Back use AreOpen, Closed
 from RattleGenerated.Prelude use
     Bool, List, [], cond, eqb, false, inl, inr, length, ltb, refl, true, ℕ, ◌%◌, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
 from native.List use get_or, get_or-set-ne, get_or-set_same, set
@@ -49,9 +51,9 @@ Opens clause left is_open =
 
 pub opens_first : (clause : List ℕ) (is_open : List Bool) → Closed is_open → Opens clause clause is_open
 opens_first _ is_open closed =
-    (λ literal is. absurd (not_both (get_or is_open literal false) is (closed literal)),
+    (λ literal is. absurd (never_both is (closed literal)),
       λ _ is. inl is,
-      λ literal is _. not_both (get_or is_open literal false) is (closed literal))
+      λ literal is _. never_both is (closed literal))
 
 pub opens_one : (clause left : List ℕ) (is_open : List Bool) (literal : ℕ)
     → has literal clause ≡ true
@@ -75,14 +77,13 @@ opens_one clause left is_open literal there within free (within_clause, all, apa
       λ other one two. elim (marked_before is_open literal other one) [
         | inl same ↦ elim (marked_before is_open literal (negated other) two) [
           | inl also ↦ absurd (negated_other other (sym also ∙ same))
-          | inr before ↦ not_both (get_or is_open (negated literal) false)
-              (ap (λ it. get_or is_open (negated it) false) same ∙ before) free
+          | inr before ↦ never_both (ap (λ it. get_or is_open (negated it) false) same ∙ before) free
         ]
         | inr before ↦ elim (marked_before is_open literal (negated other) two) [
           | inr also ↦ apart other before also
           | inl same ↦
             let is : negated literal ≡ other = ap negated same ∙ negated_twice other in
-            not_both (get_or is_open (negated literal) false) (ap (λ it. get_or is_open it false) is ∙ before) free
+            never_both (ap (λ it. get_or is_open it false) is ∙ before) free
         ]
       ])
 
@@ -94,6 +95,32 @@ opens_last clause is_open (_, all, apart) =
     is_marked literal is = elim (all literal is) [ inl never ↦ absurd (grind_qf only never) | inr it ↦ it ]
 
 -- ---- Clauses without repetitions
+
+-- If the literals that are left are different and not open yet, then all of the clause are different.
+abbrev pub StillOnce : (clause left : List ℕ) (is_open : List Bool) → Type 0
+StillOnce clause left is_open =
+    has_repeats left ≡ false → ((literal : ℕ) → has literal left ≡ true → get_or is_open literal false ≡ false)
+      → has_repeats clause ≡ false
+
+pub still_once_one : (clause left : List ℕ) (is_open : List Bool) (literal : ℕ)
+    → literal < length is_open
+    → get_or is_open literal false ≡ false
+    → StillOnce clause (literal ∷ left) is_open
+    → StillOnce clause left (set is_open literal true)
+still_once_one clause left is_open literal within free still once closed =
+    still (grind_qf only (new, once)) λ other is. elim (has_cases other literal left is) [
+      | inl same ↦ ap (λ it. get_or is_open it false) same ∙ free
+      | inr later ↦ elim (true_or_false (get_or is_open other false)) [
+        | inr closed_now ↦ closed_now
+        | inl open_now ↦ absurd (never_both (marks_more is_open literal within other open_now) (closed other later))
+      ]
+    ]
+  where
+    new : has literal left ≡ false
+    new = elim (true_or_false (has literal left)) [
+      | inr closed_now ↦ closed_now
+      | inl again ↦ absurd (never_both (get_or-set_same is_open literal true false within) (closed literal again))
+    ]
 
 -- Each literal is closed when it goes into the clause.
 abbrev pub Once : (is_open : List Bool) (clause : List ℕ) → Type 0
@@ -108,6 +135,24 @@ repeats_push : (clause : List ℕ) (literal : ℕ)
     → has_repeats clause ≡ false → has literal clause ≡ false → has_repeats (clause ++ [ literal ]) ≡ false
 repeats_push [] _ _ _ = refl
 repeats_push (first ∷ rest) literal once new = grind (has_push first rest literal, repeats_push rest literal)
+
+-- One more literal is marked, and goes into the clause.
+pub open_pushed : (is_open : List Bool) (literals : List ℕ) (literal : ℕ)
+    → literal < length is_open
+    → get_or is_open literal false ≡ false
+    → AreOpen is_open literals
+    → AreOpen (set is_open literal true) (literals ++ [ literal ])
+open_pushed is_open literals literal within closed (once, all) =
+    (repeats_push literals literal once (elim (true_or_false (has literal literals)) [
+        | inr none ↦ none
+        | inl again ↦ absurd (never_both (all literal (has_contains literal literals again)) closed)
+      ]),
+      λ other among. elim (either (has other literals) (eqb other literal)
+          (sym (has_push other literals literal) ∙ contains_has other (literals ++ [ literal ]) among)) [
+        | inl was ↦ marks_more is_open literal within other (all other (has_contains other literals was))
+        | inr is ↦ ap (λ it. get_or (set is_open literal true) it false) (same other literal is)
+            ∙ get_or-set_same is_open literal true false within
+      ])
 
 pub once_one : (is_open : List Bool) (clause : List ℕ) (literal : ℕ)
     → literal < length is_open

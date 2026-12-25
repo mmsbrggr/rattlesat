@@ -2,7 +2,7 @@
 
 from Rattle.engine.specs use State, unset
 from Rattle.formula.specs use Unsatisfiable, given_by, satisfies
-from Rattle.formula.specs.Proof use IsProof
+from Rattle.formula.specs.Proof use IsProof, begin
 from Rattle.kernel.specs use IsFull, Problem, Snapshot, mark
 from Rattle.kernel.specs.Back use AllBelow
 from Rattle.kernel.specs.Proof use IsRefuted, Knows, Leads
@@ -54,7 +54,7 @@ pub record Proving : Type 0 where
 -- These bytes start a proof, and lead to what the kernel has now.
 abbrev pub HasSaid : (clauses : List (List ℕ)) (bytes : List ℕ) (told : Option Snapshot) → Type 0
 HasSaid _ _ None = ⊥
-HasSaid clauses bytes (Some now) = (first : Snapshot) × Knows clauses first × Leads first bytes now
+HasSaid clauses bytes (Some now) = (first : Snapshot) × Knows (begin clauses) first × Leads first bytes now
 
 abbrev pub IsProving : (variables : ℕ) (clauses : List (List ℕ)) (said : List ℕ) (it : Proving) → Type 0
 IsProving variables clauses said it =

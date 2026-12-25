@@ -1,0 +1,243 @@
+-- What a checker has while `Kernel::define` adds its clauses. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.formula.specs.Lemmas.Literals use negated_twice
+from Rattle.formula.specs.Lemmas.Truth use never_both, true_or_false
+from Rattle.formula.specs.Proof use
+    AllFollow, Allowed, Checker, adds, after, all_but, has, has_repeats, is_alike, is_always_true
+from Rattle.kernel.crate.proofs.Checker use in_pair, knows_added, knows_past
+from Rattle.kernel.crate.proofs.Logic use negated_is
+from Rattle.kernel.crate.proofs.Memory use below_first, below_is, below_more
+from Rattle.kernel.crate.proofs.Propagation use contains_has, has_cases, has_first, has_more
+from Rattle.kernel.specs use Contains, below, negated, negations
+from Rattle.kernel.specs.Proof use Knows, copies
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, eqb, false, inl, inr, length, refl, true, ℕ, ◌%◌, ◌++◌, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or, length-append
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Literals
+
+none_past : (limit literal : ℕ) (clause : List ℕ) → below limit clause ≡ true → limit ≤ literal → has literal clause ≡ false
+none_past _ _ [] _ _ = refl
+none_past limit literal (first ∷ rest) small past =
+    let (here, later) = below_first limit first rest small in
+    let differs : eqb literal first ≡ false = grind only (here, past) in
+    grind_qf only (differs, none_past limit literal rest later past)
+
+has_left : (literal : ℕ) (one other : List ℕ) → has literal one ≡ true → has literal (one ++ other) ≡ true
+has_left _ [] _ never = absurd (grind_qf only never)
+has_left literal (first ∷ rest) other is = elim (has_cases literal first rest is) [
+  | inl here ↦ ap (λ it. has it (first ∷ (rest ++ other))) here ∙ has_first first (rest ++ other)
+  | inr later ↦ has_more literal first (rest ++ other) (has_left literal rest other later)
+]
+
+has_right : (literal : ℕ) (one other : List ℕ) → has literal other ≡ true → has literal (one ++ other) ≡ true
+has_right _ [] _ is = is
+has_right literal (first ∷ rest) other is = has_more literal first (rest ++ other) (has_right literal rest other is)
+
+negated_in : (literal : ℕ) (literals : List ℕ) → has literal literals ≡ true → has (negated literal) (negations literals) ≡ true
+negated_in _ [] never = absurd (grind_qf only never)
+negated_in literal (first ∷ rest) is = elim (has_cases literal first rest is) [
+  | inl here ↦ ap (λ it. has (negated it) (negated first ∷ negations rest)) here
+      ∙ has_first (negated first) (negations rest)
+  | inr later ↦ has_more (negated literal) (negated first) (negations rest) (negated_in literal rest later)
+]
+
+negated_out : (literal : ℕ) (literals : List ℕ) → has literal (negations literals) ≡ true → has (negated literal) literals ≡ true
+negated_out _ [] never = absurd (grind_qf only never)
+negated_out literal (first ∷ rest) is = elim (has_cases literal (negated first) (negations rest) is) [
+  | inl here ↦ ap (λ it. has it (first ∷ rest)) (ap negated here ∙ negated_twice first) ∙ has_first first rest
+  | inr later ↦ has_more (negated literal) first rest (negated_out literal rest later)
+]
+
+still_once : (literals : List ℕ) → has_repeats literals ≡ false → has_repeats (negations literals) ≡ false
+still_once [] _ = refl
+still_once (first ∷ rest) once =
+    let new : has first rest ≡ false = grind_qf only once in
+    let rest_once : has_repeats rest ≡ false = grind_qf only (once, new) in
+    let none : has (negated first) (negations rest) ≡ false = elim (true_or_false (has (negated first) (negations rest))) [
+      | inr is ↦ is
+      | inl again ↦ absurd (never_both
+          (ap (λ it. has it rest) (sym (negated_twice first)) ∙ negated_out (negated first) rest again) new)
+    ] in
+    grind_qf only (none, still_once rest rest_once)
+
+negations_below : (limit : ℕ) (literals : List ℕ) → below limit literals ≡ true → below (limit + 1) (negations literals) ≡ true
+negations_below _ [] _ = refl
+negations_below limit (first ∷ rest) small =
+    let (here, later) = below_first limit first rest small in
+    let within : negated first < limit + 1 = omega only (here, negated_is first) in
+    grind only (within, negations_below limit rest later)
+
+-- ---- What a checker has
+
+-- All clauses with the new variable that it has seen say that the variable implies one of the literals.
+abbrev pub OnlyPairs : (positive : ℕ) (literals : List ℕ) (seen : List (List ℕ)) → Type 0
+OnlyPairs positive literals seen =
+    (clause : List ℕ) → Contains clause seen
+      → (below positive clause ≡ true)
+        ⊎ ((literal : ℕ) × Contains literal literals × (clause ≡ [ negated positive, literal ]))
+
+abbrev pub Introduces :
+    (positive : ℕ) (literals memory : List ℕ) (is_fixed : List Bool) (it : Checker) → Type 0
+Introduces positive literals memory is_fixed it =
+    Knows it (record { memory = memory; is_fixed = is_fixed ++ [ false, false ] }) × OnlyPairs positive literals it.seen
+
+fixed_before : (is_fixed : List Bool) (literal : ℕ)
+    → get_or (is_fixed ++ [ false, false ]) literal false ≡ true → get_or is_fixed literal false ≡ true
+fixed_before [] zero is = absurd (grind only is)
+fixed_before [] (suc zero) is = absurd (grind only is)
+fixed_before [] (suc (suc _)) is = absurd (grind only is)
+fixed_before (_ ∷ _) zero is = is
+fixed_before (_ ∷ rest) (suc literal) is = fixed_before rest literal is
+
+pub introduced_none : (positive : ℕ) (literals memory : List ℕ) (is_fixed : List Bool) (it : Checker)
+    → length is_fixed ≡ positive
+    → Knows it (record { memory = memory; is_fixed = is_fixed })
+    → Introduces positive literals memory is_fixed it
+introduced_none positive _ _ is_fixed it size (all, fixed, small) =
+    ((all, λ literal is. fixed literal (fixed_before is_fixed literal is),
+        λ clause among. below_more (length is_fixed) (length (is_fixed ++ [ false, false ])) clause
+          (omega only (length-append is_fixed [ false, false ])) (small clause among)),
+      λ clause among. inl (subst (λ limit. below limit clause ≡ true) size (small clause among)))
+
+follow_all : (clauses : List (List ℕ)) (literal : ℕ) (clause : List ℕ) (others : List (List ℕ))
+    → ((other : List ℕ) → Contains other others
+      → (has (negated literal) other ≡ false)
+        ⊎ (is_always_true (clause ++ all_but (negated literal) other) ≡ true))
+    → AllFollow clauses literal clause others
+follow_all _ _ _ [] _ = tt
+follow_all clauses literal clause (other ∷ rest) each =
+    (elim (each other (0, refl)) [ inl apart ↦ inl apart | inr always ↦ inr (inl always) ],
+      follow_all clauses literal clause rest λ it (at, is). each it (suc at, is))
+
+pub pair_plain : (positive : ℕ) (literals : List ℕ) (literal : ℕ)
+    → below positive literals ≡ true → Contains literal literals → is_always_true [ negated positive, literal ] ≡ false
+pair_plain positive literals literal small (at, found) =
+    let under = below_is positive literals at literal small found in
+    let second : eqb (negated (negated positive)) literal ≡ false = grind only (negated_twice positive, under) in
+    grind_qf only second
+
+pub pair_below : (positive literal : ℕ) → literal < positive → below (positive + 2) [ negated positive, literal ] ≡ true
+pair_below positive literal under =
+    let first : negated positive < positive + 2 = omega only (negated_is positive) in
+    let second : literal < positive + 2 = omega only under in
+    grind only (first, second)
+
+pub long_below : (positive : ℕ) (literals : List ℕ)
+    → below positive literals ≡ true → below (positive + 2) (positive ∷ negations literals) ≡ true
+long_below positive literals small =
+    let first : positive < positive + 2 = omega only in
+    grind only (first, below_more (positive + 1) (positive + 2) (negations literals) (omega only)
+      (negations_below positive literals small))
+
+-- The variable implies one more literal.
+pub introduced_pair : (positive : ℕ) (literals before now : List ℕ) (is_fixed : List Bool) (literal : ℕ) (it : Checker)
+    → length is_fixed ≡ positive
+    → positive % 2 ≡ 0
+    → below positive literals ≡ true
+    → Contains literal literals
+    → ((clause : List ℕ) → copies now clause
+        ≤ copies before clause + cond (is_alike clause [ negated positive, literal ]) 1 0)
+    → Introduces positive literals before is_fixed it
+    → Allowed it [ adds [ negated positive, literal ] ]
+      × Introduces positive literals now is_fixed (after it [ adds [ negated positive, literal ] ])
+introduced_pair positive literals before now is_fixed literal it size even small (at, found) more (knows, only) =
+    ((plain, once, inr redundant, tt),
+      (knows_added it before now (is_fixed ++ [ false, false ]) clause within more knows, new))
+  where
+    clause : List ℕ
+    clause = [ negated positive, literal ]
+    negative_is : negated positive ≡ positive + 1
+    negative_is = omega only (negated_is positive, even)
+    under : literal < positive
+    under = below_is positive literals at literal small found
+    absent : (other : ℕ) → other < positive → has (negated (negated positive)) [ negated positive, other ] ≡ false
+    absent other below_it =
+      let first : eqb (negated (negated positive)) (negated positive) ≡ false =
+        grind only (negated_twice positive, negative_is) in
+      let second : eqb (negated (negated positive)) other ≡ false = grind only (negated_twice positive, below_it) in
+      grind_qf only (first, second)
+    plain : is_always_true clause ≡ false
+    plain = pair_plain positive literals literal small (at, found)
+    once : has_repeats clause ≡ false
+    once = let differs : eqb (negated positive) literal ≡ false = grind only (negative_is, under) in grind_qf only differs
+    within : below (length (is_fixed ++ [ false, false ])) clause ≡ true
+    within =
+      let whole = length-append is_fixed [ false, false ] in
+      let first : negated positive < length (is_fixed ++ [ false, false ]) = omega only (whole, size, negative_is) in
+      let second : literal < length (is_fixed ++ [ false, false ]) = omega only (whole, size, under) in
+      grind only (first, second)
+    redundant : AllFollow it.clauses (negated positive) clause it.seen
+    redundant = follow_all it.clauses (negated positive) clause it.seen λ other among. elim (only other among) [
+      | inl older ↦ inl (none_past positive (negated (negated positive)) other older (omega only (negated_twice positive)))
+      | inr (its, (place, there), is) ↦
+        inl (ap (has (negated (negated positive))) is ∙ absent its (below_is positive literals place its small there))
+    ]
+    new : OnlyPairs positive literals (clause ∷ it.seen)
+    new other (zero, is) = inr (literal, (at, found), grind only is)
+    new other (suc place, is) = only other (place, is)
+
+-- All of them together imply the variable.
+pub introduced_long : (positive : ℕ) (literals before now : List ℕ) (is_fixed : List Bool) (it : Checker)
+    → length is_fixed ≡ positive
+    → positive % 2 ≡ 0
+    → below positive literals ≡ true
+    → has_repeats literals ≡ false
+    → is_always_true (positive ∷ negations literals) ≡ false
+    → ((clause : List ℕ) → copies now clause
+        ≤ copies before clause + cond (is_alike clause (positive ∷ negations literals)) 1 0)
+    → Introduces positive literals before is_fixed it
+    → Allowed it [ adds (positive ∷ negations literals) ]
+      × Knows (after it [ adds (positive ∷ negations literals) ])
+          (record { memory = now; is_fixed = is_fixed ++ [ false, false ] })
+introduced_long positive literals before now is_fixed it size even small differ plain more (knows, only) =
+    ((plain, once, inr redundant, tt),
+      knows_added it before now (is_fixed ++ [ false, false ]) clause within more knows)
+  where
+    clause : List ℕ
+    clause = positive ∷ negations literals
+    negative_is : negated positive ≡ positive + 1
+    negative_is = omega only (negated_is positive, even)
+    once : has_repeats clause ≡ false
+    once =
+      let new : has positive (negations literals) ≡ false = elim (true_or_false (has positive (negations literals))) [
+        | inr is ↦ is
+        | inl again ↦ absurd (never_both (negated_out positive literals again)
+            (none_past positive (negated positive) literals small (omega only negative_is)))
+      ] in
+      grind_qf only (new, still_once literals differ)
+    within : below (length (is_fixed ++ [ false, false ])) clause ≡ true
+    within =
+      let whole = length-append is_fixed [ false, false ] in
+      let first : positive < length (is_fixed ++ [ false, false ]) = omega only (whole, size) in
+      let rest = below_more (positive + 1) (length (is_fixed ++ [ false, false ])) (negations literals)
+        (omega only (whole, size)) (negations_below positive literals small) in
+      grind only (first, rest)
+    left : (literal : ℕ) → literal < positive → all_but (negated positive) [ negated positive, literal ] ≡ [ literal ]
+    left literal under =
+      let first : eqb (negated positive) (negated positive) ≡ true = grind in
+      let second : eqb (negated positive) literal ≡ false = grind only (negative_is, under) in
+      grind_qf only (first, second)
+    redundant : AllFollow it.clauses positive clause it.seen
+    redundant = follow_all it.clauses positive clause it.seen λ other among. elim (only other among) [
+      | inl older ↦ inl (none_past positive (negated positive) other older (omega only negative_is))
+      | inr (its, (place, there), is) ↦
+        inr (ap (λ x. is_always_true (clause ++ all_but (negated positive) x)) is
+          ∙ ap (λ x. is_always_true (clause ++ x)) (left its (below_is positive literals place its small there))
+          ∙ in_pair (clause ++ [ its ]) its
+              (has_right its clause [ its ] (has_first its []))
+              (has_left (negated its) clause [ its ] (has_more (negated its) positive (negations literals)
+                (negated_in its literals (contains_has its literals (place, there))))))
+    ]
+
+-- A clause that is always true gets no line.
+pub introduced_past : (positive : ℕ) (literals before now : List ℕ) (is_fixed : List Bool) (it : Checker)
+    → is_always_true (positive ∷ negations literals) ≡ true
+    → ((clause : List ℕ) → copies now clause
+        ≤ copies before clause + cond (is_alike clause (positive ∷ negations literals)) 1 0)
+    → Introduces positive literals before is_fixed it
+    → Knows it (record { memory = now; is_fixed = is_fixed ++ [ false, false ] })
+introduced_past positive literals before now is_fixed it always more (knows, _) =
+    knows_past it before now (is_fixed ++ [ false, false ]) (positive ∷ negations literals) always more knows

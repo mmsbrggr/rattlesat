@@ -3,14 +3,14 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.kernel.crate.given use
     count-are_all-given, count-count_all-given, count-count_in-given, count-count_out-given, count-has-given,
-    back-rebuild-given, back-untrue_clause-given,
-    eliminate-add_resolvents-given, eliminate-collect-given, eliminate-resolve-given, eliminate-save-given,
-    eliminate-take_away-given, parity-add_short-given, parity-add_up-given, parity-all_marked-given, parity-merge-given,
-    add_definition-given, are_below-given, find-given, impl-Kernel-compact-given, impl-Kernel-learn-given,
-    are_needed-given, lines-is_always_true-given, lines-is_long-given, lines-push_line-given, lines-push_number-given,
-    reason-clash-given, reason-close_all-given, reason-follows-given, reason-left_of-given,
-    impl-Kernel-new-given, impl-Kernel-pour-given, is_refuted-given, open_all-given, symmetry-add_groups-given, symmetry-choose-given,
-    symmetry-are_checked-given, symmetry-check_pairs-given, symmetry-collect_uses-given,
+    back-rebuild-given, back-untrue_clause-given, eliminate-add_resolvents-given, eliminate-collect-given,
+    eliminate-resolve-given, eliminate-save-given, eliminate-take_away-given, parity-add_short-given,
+    parity-add_up-given, parity-all_marked-given, parity-merge-given, add_definition-given, are_below-given, find-given,
+    impl-Kernel-compact-given, impl-Kernel-learn-given, are_needed-given, lines-are_distinct-given,
+    lines-is_always_true-given, lines-is_long-given, lines-push_line-given, lines-push_number-given,
+    lines-tell_first-given, reason-clash-given, reason-close_all-given, reason-follows-given, reason-left_of-given,
+    impl-Kernel-new-given, impl-Kernel-pour-given, is_refuted-given, open_all-given, symmetry-add_groups-given,
+    symmetry-choose-given, symmetry-are_checked-given, symmetry-check_pairs-given, symmetry-collect_uses-given,
     symmetry-count_staying-given, symmetry-count_symmetries-given, symmetry-identity-given,
     symmetry-is_within_image-given, symmetry-keeps_marks-given, symmetry-mark_all-given, symmetry-reach-given,
     symmetry-reset_images-given, symmetry-set_images-given, symmetry-stays-given
@@ -31,12 +31,13 @@ from Rattle.formula.specs use given_by
 from Rattle.formula.specs.Proof use code, code_within, is_within, literals
 from Rattle.kernel.crate.proofs.Checker use Copied
 from Rattle.kernel.crate.proofs.Propagation use Within
-from Rattle.kernel.crate.proofs.Lines use Once, Opens, has_digits
-from Rattle.kernel.specs.Proof use copies, count
+from Rattle.kernel.crate.proofs.Introduced use Introduces
+from Rattle.kernel.crate.proofs.Lines use Once, Opens, StillOnce, has_digits
+from Rattle.kernel.specs.Proof use AreTold, AreToldTo, before_of, copies, count
 from Rattle.kernel.specs use
     AllHold, AllReachable, AllStay, AllSymmetric, Choosable, Contains, Covered, Everywhere, Grows, Holds, Listed,
     Ordering, Poured, Settled, Spelled, Unmoved, below, image, literals_at, mark, negated, word
-from Rattle.kernel.specs.Back use AllBelow, Closed, Extended, IsNeeded
+from Rattle.kernel.specs.Back use AllBelow, AreOpen, Closed, Extended, IsInBut, IsNeeded
 from Rattle.kernel.types use symmetry-Move as Move
 from RattleGenerated.Prelude use
     Bool, List, Some, [], bit_xor, drop, false, length, take, true, ⊤, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
@@ -99,7 +100,12 @@ abbrev pub add_definition {𝓁} : add_definition-given {𝓁, _}
 add_definition = record {
   loop-literal = λ now.
     Defines now.args.memory.old now.positive now.literals.now now.memory.old now.all now.literal-iterator
-    × Extended now.args.memory.old now.memory.old;
+    × Extended now.args.memory.old now.memory.old
+    × Listed now.is_open.old now.members.old
+    × (length now.is_open.old ≡ length now.args.is_open.old)
+    × (before_of now.lines.old ≡ before_of now.args.lines.old)
+    × ((is_fixed : List Bool) → length is_fixed ≡ now.positive → AreTold now.args.lines.old now.args.memory.old is_fixed
+      → AreToldTo now.lines.old (Introduces now.positive now.literals.now now.memory.old is_fixed));
 }
 
 abbrev pub find {𝓁} : find-given {𝓁, _}
@@ -130,6 +136,24 @@ lines-push_number = record {
 abbrev pub lines-is_long {𝓁} : lines-is_long-given {𝓁, _}
 lines-is_long = record {
   loop-literal = λ now. is_within now.literal-iterator [ now.first ] ≡ is_within now.clause.now [ now.first ];
+}
+
+abbrev pub lines-tell_first {𝓁} : lines-tell_first-given {𝓁, _}
+lines-tell_first = record {
+  find = λ now.
+    Listed now.is_open.old now.members.old × (length now.is_open.old ≡ length now.args.is_open.old);
+  find-measure = λ now. length now.memory - now.at;
+}
+
+abbrev pub lines-are_distinct {𝓁} : lines-are_distinct-given {𝓁, _}
+lines-are_distinct = record {
+  loop-literal = λ now.
+    (now.are ≡ true)
+    × Listed now.is_open.old now.members.old
+    × (length now.is_open.old ≡ length now.args.is_open.old)
+    × Within now.literal-iterator now.literals.now
+    × Opens now.literals.now now.literal-iterator now.is_open.old
+    × StillOnce now.literals.now now.literal-iterator now.is_open.old;
 }
 
 abbrev pub lines-is_always_true {𝓁} : lines-is_always_true-given {𝓁, _}
@@ -428,7 +452,11 @@ eliminate-collect = record {
     × Listed now.is_open.old now.collected.old
     × (length now.is_open.old ≡ length now.args.is_open.old)
     × ((limit : ℕ) → below limit now.args.collected.old ≡ true → below limit now.source.now ≡ true
-      → below limit now.collected.old ≡ true);
+      → below limit now.collected.old ≡ true)
+    × Passed now.source.now now.literal-iterator (IsInBut now.variable now.is_fixed.now now.collected.old)
+    × ((literal : ℕ) → Contains literal now.args.collected.old → Contains literal now.collected.old)
+    × (below (length now.args.is_open.old) now.source.now ≡ true → AreOpen now.args.is_open.old now.args.collected.old
+      → AreOpen now.is_open.old now.collected.old);
 }
 
 abbrev pub eliminate-resolve {𝓁} : eliminate-resolve-given {𝓁, _}
@@ -449,7 +477,10 @@ eliminate-add_resolvents = record {
     × Among now.one-iterator now.with.now
     × Passed now.with.now now.one-iterator
       (SettlesAll now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.against.now now.gate.now
-        now.has_gate);
+        now.has_gate)
+    × (before_of now.lines.old ≡ before_of now.args.lines.old)
+    × (AreTold now.args.lines.old now.args.memory.old now.is_fixed.now
+      → AreTold now.lines.old now.memory.old now.is_fixed.now);
   loop-other = λ now.
     Growing now.args.memory.old now.memory.old now.is_fixed.now
     × Closed now.is_open.old
@@ -459,7 +490,10 @@ eliminate-add_resolvents = record {
       now.memory.old
     × Among now.other-iterator now.against.now
     × Settling now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.with.now now.one-iterator
-      now.against.now now.other-iterator now.gate.now now.has_gate now.one;
+      now.against.now now.other-iterator now.gate.now now.has_gate now.one
+    × (before_of now.lines.old ≡ before_of now.args.lines.old)
+    × (AreTold now.args.lines.old now.args.memory.old now.is_fixed.now
+      → AreTold now.lines.old now.memory.old now.is_fixed.now);
 }
 
 abbrev pub eliminate-save {𝓁} : eliminate-save-given {𝓁, _}
@@ -476,5 +510,10 @@ eliminate-take_away = record {
     × (length now.counts.old ≡ length now.args.counts.old)
     × (((at : ℕ) → Contains at now.places.now → IsNeeded now.args.memory.old at)
       → StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
-        now.counts.old now.memory.old);
+        now.counts.old now.memory.old)
+    × Listed now.is_open.old now.members.old
+    × (length now.is_open.old ≡ length now.args.is_open.old)
+    × (before_of now.lines.old ≡ before_of now.args.lines.old)
+    × ((is_fixed : List Bool) → AreTold now.args.lines.old now.args.memory.old is_fixed
+      → AreTold now.lines.old now.memory.old is_fixed);
 }

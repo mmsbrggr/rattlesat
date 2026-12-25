@@ -2,6 +2,7 @@
 -- be believed either.
 
 from Rattle.formula.specs use given_by, is_true, satisfies, satisfies_clause
+from Rattle.formula.specs.Proof use has_repeats
 from Prim.Native.Nat use suc, zero
 from Rattle.kernel.specs use Contains, Everywhere, Problem, Satisfied, Shaped, below, literals_at, mark, negated, word
 from Rattle.kernel.types use More, Nothing, One, back-Removed as Removed, reason-Left as Left
@@ -221,6 +222,22 @@ IsResolvent one other variable is_fixed resolvent =
           × (TrueBut assignment variable one ⊎ TrueBut assignment variable other
             → satisfies_clause assignment clause ≡ true)
       ]
+
+-- The literal is of this variable, fixed to false or in the clause.
+abbrev pub IsInBut : (variable : ℕ) (is_fixed : List Bool) (clause : List ℕ) (literal : ℕ) → Type 0
+IsInBut variable is_fixed clause literal =
+    (literal / 2 ≡ variable) ⊎ (get_or is_fixed (negated literal) false ≡ true) ⊎ Contains literal clause
+
+-- So is each literal of the first clause.
+abbrev pub WithinBut : (variable : ℕ) (is_fixed : List Bool) (one other : List ℕ) → Type 0
+WithinBut variable is_fixed one other =
+    (literal : ℕ) → Contains literal one → IsInBut variable is_fixed other literal
+
+-- These literals are different, and marked.
+abbrev pub AreOpen : (is_open : List Bool) (literals : List ℕ) → Type 0
+AreOpen is_open literals =
+    (has_repeats literals ≡ false)
+    × ((literal : ℕ) → Contains literal literals → get_or is_open literal false ≡ true)
 
 -- The clauses at these places come on top of the older entries, each after the literal.
 abbrev pub saved : (memory : List ℕ) (literal : ℕ) (places : List ℕ) (older : List (List ℕ)) → List (List ℕ)

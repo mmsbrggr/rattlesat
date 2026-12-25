@@ -1,9 +1,9 @@
 -- Examples that pin down the specification. Each holds by computing both sides.
 
-from Rattle.formula.specs use given_by, is_true, satisfies
+from Rattle.formula.specs use given_by, satisfies
 from Rattle.formula.specs.Dimacs use Formula, parse
-from Rattle.formula.specs.Proof use IsProof, adds, code, conflicts, deletes, implies
-from RattleGenerated.Prelude use List, None, Option, Some, [], false, refl, true, ℕ, ◌∷◌, ◌≡◌
+from Rattle.formula.specs.Proof use Allowed, IsProof, adds, begin, code, conflicts, deletes, implies
+from RattleGenerated.Prelude use List, None, Option, Some, [], false, inl, inr, refl, true, ℕ, ◌∷◌, ◌≡◌
 
 abbrev formula : ℕ → List (List ℕ) → Option Formula
 formula variables clauses = Some (record { variables = variables; clauses = clauses })
@@ -90,10 +90,28 @@ no_clause = refl
 four : IsProof [ [ 0, 2 ], [ 1, 2 ], [ 0, 3 ], [ 1, 3 ] ] [ 97, 4, 0, 100, 4, 2, 0, 97, 0 ]
 four = record {
   steps = [ adds [ 2 ], deletes [ 2, 0 ] ];
-  allowed = (refl, refl, implies [ 0, 2 ] [ 2 ] 0 refl refl (conflicts [ 1, 2 ] [ 1, 2 ] refl refl), (refl, refl, tt));
+  allowed =
+    (refl, refl, inl (implies [ 0, 2 ] [ 2 ] 0 refl refl (conflicts [ 1, 2 ] [ 1, 2 ] refl refl)), (refl, refl, tt));
   ends = implies [ 2 ] [] 2 refl refl (implies [ 0, 3 ] [ 3 ] 0 refl refl (conflicts [ 1, 3 ] [ 1, 3 ] refl refl));
   written = refl;
 }
+
+-- The lines say that a new variable 2 is true exactly if variable 0 is, which is redundant because of the first
+-- literals. Then they say that variable 1 is true.
+defined : Allowed (begin [ [ 0, 2 ], [ 1, 2 ] ]) [ adds [ 5, 0 ], adds [ 4, 1 ], adds [ 2 ] ]
+defined =
+    (refl, refl, inr (inl refl, (inl refl, tt)),
+      (refl, refl, inr (inr (inl refl), (inl refl, (inl refl, tt))),
+        (refl, refl, inl (implies [ 0, 2 ] [ 2 ] 0 refl refl (conflicts [ 1, 2 ] [ 1, 2 ] refl refl)), tt)))
+
+-- The second clause isn't there any more, but a checker may have kept it.
+kept : Allowed (record { clauses = []; seen = [ [ 1 ] ] }) [ adds [ 0 ] ] → ⊥
+kept (_, _, inl (conflicts _ _ never _), _) = grind only never
+kept (_, _, inl (implies _ _ _ never _ _), _) = grind only never
+kept (_, _, inr (inl never, _), _) = grind only never
+kept (_, _, inr (inr (inl never), _), _) = grind only never
+kept (_, _, inr (inr (inr (conflicts _ _ never _)), _), _) = grind only never
+kept (_, _, inr (inr (inr (implies _ _ _ never _ _)), _), _) = grind only never
 
 -- Two bytes, as in every program that writes such files.
 large_number : code 300 ≡ [ 172, 2 ]
