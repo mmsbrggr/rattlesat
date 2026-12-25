@@ -26,8 +26,8 @@ from Rattle.formula.crate.proofs.Joining use joined_nothing, joined_one
 from Rattle.formula.crate.proofs.Ranged use parsed_in_range
 from Rattle.formula.crate.proofs.Reading use
     IsInNumber, ReadsOn, after_word, at_spot, ending_item, ending_minus, ending_word, finished, from_header, goes_on,
-    is_minus, item_smaller, kept_numbers, nothing, nothing_after, reads_comment, reads_digit, reads_minus, reads_space,
-    reads_wrong, same_after, smaller_more, value_at
+    is_minus, item_smaller, nothing, nothing_after, reads_comment, reads_digit, reads_minus, reads_space, reads_wrong,
+    same_after, same_stage, smaller_more, value_at
 from Rattle.formula.crate.proofs.Words use digit_grows, natural_is, same_is
 from Rattle.formula.specs.Clauses use clauses_from, clauses_in, end
 from Rattle.formula.specs.Dimacs use Formula, parse, without_comments
@@ -345,7 +345,7 @@ dimacs-impl-Reader-read_clauses-loop-byte-preserved-2 known =
                 let place : at.next_place.result ≡ next_place (place_of spot) byte =
                   at.next_place.ensures.value ∙ ap (λ it. next_place it byte) at.place_of.ensures.value in
                 let one : ReadsOn first piece rest (with_item reader spot) (At (next_place (place_of spot) byte)) =
-                  ((kept_numbers reader spot).2 ∙ number, tt,
+                  (same_stage reader spot ∙ number, tt,
                     λ later parsed given. (reads_space reader spot byte (rest ++ later) parsed
                       (sym way.is_space.ensures.value ∙ at.if-is_space.is) (reads later parsed given)).1 other) in
                 rw (way.self-is, way.spot-is, at.self-is, at.spot-is, is, place) one
