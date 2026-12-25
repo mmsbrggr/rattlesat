@@ -4,9 +4,9 @@ use crate::clauses::Clauses;
 use crate::text::{is_space, natural};
 
 ghost { from Rattle.formula.specs.Clauses use are_smaller };
-ghost { from Rattle.formula.specs.Dimacs use parse };
+ghost { from Rattle.formula.specs.Dimacs use is_comment as is_in_comment, next_place as place_after, parse };
 ghost { from Rattle.formula.specs.Reading use Fits, Follows, IsHeader, IsRead, IsTooLarge, Reads, after_stage, item_from, with_item, with_word };
-ghost { from Rattle.formula.specs.Reading use is_comment as is_in_comment, next_place as place_after, place_of as place_at };
+ghost { from Rattle.formula.specs.Reading use place_of as place_at };
 
 #[derive(Drop)]
 pub struct Formula {

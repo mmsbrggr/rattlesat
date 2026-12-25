@@ -30,11 +30,10 @@ from Rattle.formula.crate.proofs.Reading use
     same_after, same_stage, smaller_more, value_at
 from Rattle.formula.crate.proofs.Words use digit_grows, natural_is, same_is
 from Rattle.formula.specs.Clauses use clauses_from, clauses_in, end
-from Rattle.formula.specs.Dimacs use Formula, parse, without_comments
+from Rattle.formula.specs.Dimacs use Formula, is_comment, next_place, parse, without_comments
 from Rattle.formula.specs.Lemmas.Truth use true_or_false
 from Rattle.formula.specs.Reading use
-    Follows, IsHeader, IsTooLarge, Reader, Reads, ReadsIn, after_stage, is_comment, next_place, place_of, with_item,
-    with_word
+    Follows, IsHeader, IsTooLarge, Reader, Reads, ReadsIn, after_stage, place_of, with_item, with_word
 from Rattle.formula.specs.Text use is_same, words_after
 from Rattle.formula.types use
     At, Count, Digits, Format, InComment, Minus, Number, Problem, Refused, Variables, dimacs-Stage as Stage

@@ -7,11 +7,12 @@ from Rattle.core.specs.Numbers.Decimal use minus, value_after
 from Rattle.formula.crate.proofs.Joining use joined_one
 from Rattle.formula.crate.proofs.Words use natural_is
 from Rattle.formula.specs.Clauses use are_smaller, end
-from Rattle.formula.specs.Dimacs use Formula, clauses_after, counted, item, item_of, without_comments
+from Rattle.formula.specs.Dimacs use
+    Formula, clauses_after, counted, is_comment, item, item_of, next_place, without_comments
 from Rattle.formula.specs.Reading use
     Fits, IsHeader, IsTooLarge, IsWord, Reader, Reads, ReadsIn, after_format, after_header, after_nothing,
-    after_problem, after_stage, after_variables, is_comment, item_from, joined, next_place, place_of, sign, taking,
-    with_item, with_word, words_from
+    after_problem, after_stage, after_variables, item_from, joined, place_of, sign, taking, with_item, with_word,
+    words_from
 from Rattle.formula.specs.Text use are_digits, is_space, natural, words_after
 from Rattle.formula.types use
     At, Count, Digits, End, Format, InComment, InLine, LineStart, Literal, Minus, Number, Problem, Refused, Variables,
@@ -27,26 +28,18 @@ from std.Path use ap, subst, sym, ◌∙◌
 pub in_comment : (place : Place) (byte : ℕ) (word later : List ℕ) → is_comment place byte ≡ true
     → words_after word (without_comments place (byte ∷ later))
       ≡ words_after word (without_comments (next_place place byte) later)
-in_comment LineStart byte word later is = grind_qf only is
-in_comment InLine byte word later is = absurd (cc only is)
-in_comment InComment byte word later is = grind_qf only is
-
-kept : (place : Place) (byte : ℕ) (later : List ℕ) → is_comment place byte ≡ false
-    → without_comments place (byte ∷ later) ≡ byte ∷ without_comments (next_place place byte) later
-kept LineStart byte later is = grind_qf only is
-kept InLine byte later is = grind_qf only is
-kept InComment byte later is = absurd (cc only is)
+in_comment _ byte word later is = grind_qf only is
 
 pub in_word : (place : Place) (byte : ℕ) (word later : List ℕ) → is_comment place byte ≡ false → is_space byte ≡ false
     → words_after word (without_comments place (byte ∷ later))
       ≡ words_after (word ++ [ byte ]) (without_comments (next_place place byte) later)
 in_word place byte word later is no_space =
-    ap (words_after word) (kept place byte later is) ∙ grind_qf only no_space
+    grind_qf only (is, no_space)
 
 pub after_word : (place : Place) (byte : ℕ) (word later : List ℕ) → is_comment place byte ≡ false → is_space byte ≡ true
     → words_after word (without_comments place (byte ∷ later))
       ≡ with_word word (words_after [] (without_comments (next_place place byte) later))
-after_word place byte word later is space = ap (words_after word) (kept place byte later is) ∙ grind_qf only space
+after_word place byte word later is space = grind_qf only (is, space)
 
 -- ---- Numbers
 

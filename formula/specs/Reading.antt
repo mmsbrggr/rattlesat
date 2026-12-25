@@ -32,14 +32,6 @@ IsRead text (Some it) =
 
 -- ---- Bytes
 
-abbrev pub is_comment : (place : Place) (byte : ℕ) → Bool
-is_comment LineStart byte = eqb byte 99
-is_comment InLine _ = false
-is_comment InComment _ = true
-
-abbrev pub next_place : (place : Place) (byte : ℕ) → Place
-next_place place byte = cond (eqb byte 10) LineStart (cond (is_comment place byte) InComment InLine)
-
 abbrev pub place_of : (spot : Spot) → Place
 place_of (At place) = place
 place_of Minus = InLine

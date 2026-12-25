@@ -7,22 +7,26 @@ from Rattle.formula.types use End, InComment, InLine, LineStart, Literal, dimacs
 from Rattle.formula.specs.Text use is_same, natural, words
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
-    List, None, Option, Some, [], cond, eqb, leb, length, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌∷◌
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, length, true, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌∷◌
 
 pub record Formula : Type 0 where
   pub variables : ℕ
   pub clauses : List (List ℕ)
 
-abbrev pub after : (byte : ℕ) → Place
-after byte = cond (eqb byte 10) LineStart InLine
+-- Whether this byte is part of a comment.
+abbrev pub is_comment : (place : Place) (byte : ℕ) → Bool
+is_comment LineStart byte = eqb byte 99
+is_comment InLine _ = false
+is_comment InComment _ = true
 
-abbrev pub without_comments : Place → (text : List ℕ) → List ℕ
+-- Where the byte after this one is.
+abbrev pub next_place : (place : Place) (byte : ℕ) → Place
+next_place place byte = cond (eqb byte 10) LineStart (cond (is_comment place byte) InComment InLine)
+
+abbrev pub without_comments : (place : Place) (text : List ℕ) → List ℕ
 without_comments _ [] = []
-without_comments LineStart (byte ∷ rest) =
-    cond (eqb byte 99) (without_comments InComment rest) (byte ∷ without_comments (after byte) rest)
-without_comments InLine (byte ∷ rest) = byte ∷ without_comments (after byte) rest
-without_comments InComment (byte ∷ rest) =
-    without_comments (cond (eqb byte 10) LineStart InComment) rest
+without_comments place (byte ∷ rest) =
+    cond (is_comment place byte) [] [ byte ] ++ without_comments (next_place place byte) rest
 
 abbrev pub item_of : (variables sign : ℕ) → Option ℕ → Option Item
 item_of _ _ None = None
