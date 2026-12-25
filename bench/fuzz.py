@@ -5,8 +5,8 @@ UNSAT by a proof from CaDiCaL that cake_lpr accepts.
     bench/fuzz.py                                # 2000 formulas with the seeds from 0
     bench/fuzz.py --count 500 --seed 10000 --solver PATH
 
-The solver reads DIMACS from standard input. An "s UNKNOWN" counts as a failure. Failing inputs are kept in
-bench/work/fuzz.
+The solver reads DIMACS from standard input. An "s UNKNOWN" counts as a failure, and so does running out of memory.
+Failing inputs are kept in bench/work/fuzz.
 """
 import argparse, collections, concurrent.futures, os, pathlib, random, subprocess, sys
 
@@ -19,9 +19,9 @@ ANSWERS = {10: "s SATISFIABLE", 20: "s UNSATISFIABLE"}
 
 def clauses_of(rng):
     """A formula of one of a few kinds: random clauses of one or of mixed sizes, circles of implications, circuits,
-    groups of similar clauses, symmetric clauses, colourings, parity constraints, or pigeons."""
+    gates with equal inputs, groups of similar clauses, symmetric clauses, colourings, parity constraints, or pigeons."""
     kind = rng.choice(["one size", "one size", "mixed", "mixed", "odd", "circles", "circles", "circuit", "circuit", "products", "products",
-                       "symmetric", "symmetric", "symmetric", "colours", "parity", "parity", "parity", "pigeons"])
+                       "symmetric", "symmetric", "symmetric", "colours", "parity", "parity", "parity", "pigeons", "wide gates"])
     n = rng.randint(1, 60)
     literal = lambda: rng.choice([-1, 1]) * rng.randint(1, n)
     if kind == "one size":
@@ -52,6 +52,8 @@ def clauses_of(rng):
         return colours_of(rng)
     if kind == "parity":
         return parity_of(rng)
+    if kind == "wide gates":
+        return wide_gates_of(rng)
     holes = rng.randint(1, 6)
     pigeons = holes + rng.randint(0, 1)
     at = lambda p, h: p * holes + h + 1
@@ -192,6 +194,28 @@ def lines_of(n, clauses):
     return [f"p cnf {n} {len(clauses)}"] + [" ".join(map(str, c + [0])) for c in clauses]
 
 
+def wide_gates_of(rng):
+    """And gates with many inputs. Each gate has one input of each of some pairs, and the two of a pair are equal, so a
+    solver that merges equal literals changes the gates again and again. A few clauses are about the outputs."""
+    pairs = rng.randint(2, 80)
+    clauses, last = [], pairs + 1
+
+    def gate(inputs):
+        nonlocal last
+        last += 1
+        clauses.append([last] + [-x for x in inputs])
+        clauses.extend([-last, x] for x in inputs)
+        return last
+
+    inputs = [(gate([x, x + 1]), gate([x, x + 1])) for x in range(1, pairs + 1)]
+    outputs = [gate([rng.choice(pair) for pair in inputs if rng.random() < 0.98]) for _ in range(rng.randint(2, 5))]
+    literal = lambda: rng.choice([-1, 1]) * rng.choice(outputs + [rng.randint(1, last)])
+    clauses += [[literal() for _ in range(rng.randint(2, 3))] for _ in range(rng.randint(1, 8))]
+    if rng.random() < 0.5:
+        rng.shuffle(clauses)
+    return last, clauses
+
+
 def text_of(rng, n, clauses):
     """The formula as text, sometimes with odd but valid spacing and comments. Only the tested solver gets it."""
     lines = lines_of(n, clauses)
@@ -201,7 +225,7 @@ def text_of(rng, n, clauses):
     return "\n".join(lines) + (rng.choice(["\n", "", "\r\n"]) if clauses else "\n")
 
 
-def one(solver, seed, timeout):
+def one(solver, seed, timeout, memory_gb):
     rng = random.Random(seed)
     formula = clauses_of(rng)
     text = text_of(rng, *formula)
@@ -215,7 +239,7 @@ def one(solver, seed, timeout):
         return seed, "cake_lpr refuses CaDiCaL's proof", want
     proof.unlink()
     try:
-        got = subprocess.run([solver], input=text.encode(), capture_output=True, timeout=timeout)
+        got = subprocess.run(["prlimit", f"--as={int(memory_gb * 2**30)}", solver], input=text.encode(), capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return seed, "timeout", want
     out.write_bytes(got.stdout)
@@ -241,11 +265,12 @@ def main():
     parser.add_argument("--count", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--timeout", type=float, default=20)
+    parser.add_argument("--memory", type=float, default=2, help="GiB for each run of the solver")
     parser.add_argument("--jobs", type=int, default=4)
     options = parser.parse_args()
     counts = collections.Counter()
     with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
-        for seed, problem, want in pool.map(lambda s: one(options.solver, s, options.timeout), range(options.seed, options.seed + options.count)):
+        for seed, problem, want in pool.map(lambda s: one(options.solver, s, options.timeout, options.memory), range(options.seed, options.seed + options.count)):
             counts["failed" if problem else ANSWERS.get(want, want)] += 1
             if problem:
                 print(f"seed {seed}: {problem}", flush=True)
