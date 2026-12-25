@@ -20,6 +20,8 @@ import signal
 import subprocess
 import tempfile
 
+import bench
+
 HERE = pathlib.Path(__file__).resolve().parent
 BASELINE = HERE / "results" / "2026-12-24-baseline.csv"
 MEMORY = 8 << 30  # Bytes for each run.
@@ -64,6 +66,8 @@ def main():
             known[row["name"]] = row["status"]
             times.setdefault(row["name"], {})[row["solver"]] = float(row["cpu_s"])
     rows = [r for r in csv.DictReader(open(HERE / "instances.csv")) if r["name"] in known]
+    bench.need("bazel build //solver/try", *options.binaries)
+    bench.need("bench/bench.py fetch --set dev", *map(bench.cnf_path, rows))
     with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
         waiting = {(r["name"], b): pool.submit(run, b.resolve(), HERE / "work" / "cnf" / f"{r['source']}.cnf", options.seconds, options.work)
                    for r in rows for b in options.binaries}

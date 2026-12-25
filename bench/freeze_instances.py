@@ -32,6 +32,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--probe", action="store_true", help="time the smoke pool")
     options = parser.parse_args()
+    bench.need("bench/select_instances.py > bench/work/candidates.csv", bench.WORK / "candidates.csv")
     candidates = list(csv.DictReader(open(bench.WORK / "candidates.csv")))
     edge = [{"set": "smoke", "stratum": "edge", "name": n, "family": "edge-case", "result": r, "source": "local"}
             for n, r in EDGE.items()]

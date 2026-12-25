@@ -22,6 +22,8 @@ import statistics
 import subprocess
 import tempfile
 
+import bench
+
 HERE = pathlib.Path(__file__).resolve().parent
 WORK = HERE / "work"
 MEMORY = 8 << 30  # Bytes for each run.
@@ -82,6 +84,9 @@ def main():
     solvers = {"kissat": [str(WORK / "solvers/kissat/build/kissat"), "-q"],
                "rattlesat": [str(options.binary.resolve()), str(20 * options.seconds)]}
     forms = range(options.copies + 1)
+    bench.need("bazel build //solver/try", options.binary)
+    bench.need("bench/bench.py setup", WORK / "solvers/kissat/build/kissat")
+    bench.need("bench/bench.py fetch --set dev", *(WORK / "cnf" / f"{source}.cnf" for source in sources.values()))
     with tempfile.TemporaryDirectory(dir=WORK) as folder, concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
         for name, source in sources.items():
             text = (WORK / "cnf" / f"{source}.cnf").read_text()

@@ -10,6 +10,8 @@ Failing inputs are kept in bench/work/fuzz.
 """
 import argparse, collections, concurrent.futures, os, pathlib, random, subprocess, sys
 
+import bench
+
 HERE = pathlib.Path(__file__).resolve().parent
 WORK = HERE / "work"
 CADICAL, CHECKER, FAILED = WORK / "solvers/cadical/build/cadical", WORK / "check_model", WORK / "fuzz"
@@ -268,6 +270,8 @@ def main():
     parser.add_argument("--memory", type=float, default=2, help="GiB for each run of the solver")
     parser.add_argument("--jobs", type=int, default=4)
     options = parser.parse_args()
+    bench.need("bazel build //rattlesat", options.solver)
+    bench.need("bench/bench.py setup", CADICAL, CAKE, CHECKER)
     counts = collections.Counter()
     with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
         for seed, problem, want in pool.map(lambda s: one(options.solver, s, options.timeout, options.memory), range(options.seed, options.seed + options.count)):

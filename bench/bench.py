@@ -37,6 +37,13 @@ def sh(command, **options):
     subprocess.run(command, shell=True, check=True, **options)
 
 
+def need(command, *paths):
+    """Stops if a file is missing, and names the command that makes it."""
+    for path in paths:
+        if not path.exists():
+            raise SystemExit(f"{path} is missing, so run `{command}` first")
+
+
 def instances(sets, file):
     with open(file) as rows:
         return [r for r in csv.DictReader(rows) if r["set"] in sets]
@@ -227,8 +234,9 @@ def check(rows, solvers, timeout, jobs, memory_gb):
 
 def programs(solvers):
     """The checksum of each solver's program."""
-    paths = {s: CONFIG["solvers"][s]["command"].split()[0].format(src=SOURCES, root=HERE.parent) for s in solvers}
-    return {s: hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest() for s, path in paths.items()}
+    paths = {s: pathlib.Path(CONFIG["solvers"][s]["command"].split()[0].format(src=SOURCES, root=HERE.parent)) for s in solvers}
+    need("bazel build //rattlesat", *paths.values())  # The others are built by now.
+    return {s: hashlib.sha256(path.read_bytes()).hexdigest() for s, path in paths.items()}
 
 
 def run(rows, solvers, out, timeout, jobs, memory_gb):
@@ -298,6 +306,7 @@ def with_checking(row, timeout):
 
 
 def report(files, timeout):
+    need("bench/bench.py run", *files)
     rows = [r for f in files for r in csv.DictReader(open(f))]
     order = []
     for name, spec in CONFIG["solvers"].items():

@@ -12,7 +12,7 @@ bench/bench.py baseline   # the other solvers on all instances, takes hours
 
 RattleSAT itself has to be built first, with `bazel build //rattlesat`. `check` only looks at the answers, so other programs may run at the same time. It ends with status 1 if an answer is wrong.
 
-`bench.py` downloads the instances and verifies their checksums. If you stop it, the same command continues where it was. The results of a changed solver need a new file, which you name with `--out`. Everything it downloads or builds goes to `bench/work/`, which git ignores. The other scripts need it too, so run `bench.py` first.
+`bench.py` downloads the instances and verifies their checksums. If you stop it, the same command continues where it was. The results of a changed solver need a new file, which you name with `--out`. Everything it downloads or builds goes to `bench/work/`, which git ignores. If a script needs something that isn't there yet, it names the command that makes it.
 
 ## Results
 

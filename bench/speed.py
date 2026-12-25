@@ -20,6 +20,8 @@ import statistics
 import subprocess
 import tempfile
 
+import bench
+
 HERE = pathlib.Path(__file__).resolve().parent
 CNF, KEPT = HERE / "work" / "cnf", HERE / "work" / "speed"
 MEMORY = 8 << 30  # Bytes for each run.
@@ -75,6 +77,9 @@ def main():
     names = list(files)
     if not options.all:
         names = [n for few in FEW for n in names if n.startswith(few)]
+    bench.need("bazel build //solver/try", *options.binaries)
+    bench.need("bench/bench.py setup", HERE / "work/solvers/cadical/build/cadical")
+    bench.need("bench/bench.py fetch --set dev", *files.values())
     ratios = {binary: [] for binary in options.binaries}
     print(f"{'M propagations per CPU s':32} {'cadical':>8} " + " ".join(f"{b.name[:16]:>16}" for b in options.binaries))
     speed = lambda run: run["propagations"] / max(run["cpu"], 0.01) / 1e6
