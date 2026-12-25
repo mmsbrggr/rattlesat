@@ -2,14 +2,16 @@
 
 from Rattle.engine.specs use State, unset
 from Rattle.formula.specs use Unsatisfiable, given_by, satisfies
-from Rattle.kernel.specs use IsFull, Problem, mark
+from Rattle.formula.specs.Proof use IsProof
+from Rattle.kernel.specs use IsFull, Problem, Snapshot, mark
 from Rattle.kernel.specs.Back use AllBelow
-from Rattle.kernel.specs.Proof use IsRefuted
+from Rattle.kernel.specs.Proof use IsRefuted, Knows, Leads
 use Rattle.solver.types as types
 from Rattle.solver.types use
-    Answer, Found, Full, Model, OutOfRoom, Paused, Refuted, Satisfiable, search-Progress as Progress, search-Search as Search, worker-Start as Start
+    Answer, Done, Found, Full, Lines, Model, OutOfRoom, Paused, Refuted, Satisfiable,
+    prover-Step as Step, search-Progress as Progress, search-Search as Search, worker-Start as Start
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, cond, eqb, length, take, true, ℕ, ⊤, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], cond, eqb, length, take, true, ℕ, ⊤, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 
 -- ---- Answers
 
@@ -41,6 +43,31 @@ IsOnTrack problem (Model values) = IsModel problem.variables problem.clauses pro
 IsOnTrack problem (Refuted refutation) = IsRefuted problem refutation.lines
 IsOnTrack problem (OutOfRoom full) = IsFull full.memory full.clause
 IsOnTrack problem (Paused engine) = engine.problem ≡ problem
+
+-- ---- With a proof
+
+pub record Proving : Type 0 where
+  pub problem : Problem
+  -- This goes down with each step.
+  pub ahead : ℕ
+
+-- These bytes start a proof, and lead to what the kernel has now.
+abbrev pub HasSaid : (clauses : List (List ℕ)) (bytes : List ℕ) (told : Option Snapshot) → Type 0
+HasSaid _ _ None = ⊥
+HasSaid clauses bytes (Some now) = (first : Snapshot) × Knows clauses first × Leads first bytes now
+
+abbrev pub IsProving : (variables : ℕ) (clauses : List (List ℕ)) (said : List ℕ) (it : Proving) → Type 0
+IsProving variables clauses said it =
+    (told : Option Snapshot)
+    × (it.problem
+        ≡ record { variables = variables; clauses = clauses; required = length clauses; told_from = told })
+    × HasSaid clauses said told
+
+-- What comes after `said`. A proof is whole when the answer comes.
+abbrev pub IsStep : (variables : ℕ) (clauses : List (List ℕ)) (said : List ℕ) (step : Step Proving) → Type 0
+IsStep variables clauses said (Lines lines next) = IsProving variables clauses (said ++ lines) next
+IsStep variables clauses said (Done lines answer) =
+    IsAnswer variables clauses answer × (answer ≡ types.Unsatisfiable → IsProof clauses (said ++ lines))
 
 -- ---- It ends
 

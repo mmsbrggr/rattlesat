@@ -1,0 +1,28 @@
+-- What a proof has said so far.
+
+from Rattle.formula.specs.Proof use IsProof
+from Rattle.kernel.specs use Snapshot
+from Rattle.kernel.specs.Lemmas.Proof use ends_then, leads_then
+from Rattle.kernel.specs.Proof use AreLast, Knows, Leads
+from Rattle.solver.specs use HasSaid
+from RattleGenerated.Prelude use List, None, Option, Some, [], refl, ℕ, ◌++◌, ◌≡◌
+from std.Path use subst
+
+pub says_nothing : (clauses : List (List ℕ)) (now : Snapshot) → Knows clauses now → HasSaid clauses [] (Some now)
+says_nothing _ now knows = (now, knows, λ clauses covers. ([], refl, tt, covers))
+
+pub says_more : (clauses : List (List ℕ)) (said lines : List ℕ) (told : Option Snapshot) (now next : Snapshot)
+    → HasSaid clauses said told → told ≡ Some now → Leads now lines next → HasSaid clauses (said ++ lines) (Some next)
+says_more clauses said lines told now next has is more =
+    let (first, knows, leads) = subst (HasSaid clauses said) is has in
+    (first, knows, leads_then first now next said lines leads more)
+
+abbrev pub last_of : (lines : Option (List ℕ)) → List ℕ
+last_of lines = elim lines [ Some lines ↦ lines | None ↦ [] ]
+
+pub says_all : (clauses : List (List ℕ)) (said : List ℕ) (told : Option Snapshot) (lines : Option (List ℕ))
+    → HasSaid clauses said told → AreLast told lines → IsProof clauses (said ++ last_of lines)
+says_all _ _ None _ has _ = absurd has
+says_all _ _ (Some _) None _ last = absurd last
+says_all clauses said (Some now) (Some lines) (first, knows, leads) last =
+    ends_then first now said lines leads last clauses knows

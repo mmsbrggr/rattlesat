@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Pace
-pub mod Told
+pub mod Said
 
 from Prim.Native.Nat use suc, zero, ◌*◌, ◌<◌, ◌≤◌
 from Rattle.kernel.contracts use lines-Lines-read-Hidden
@@ -17,17 +17,11 @@ from Rattle.engine.types use Conflict
 from Rattle.solver.crate.needs use
     exchange-impl-Batch-K-push-invariant_of-self-goal,
     search-impl-Search-advance-search-preserved-4-goal,
-    prove-alone-init-goal,
-    prove-alone-preserved-goal,
-    prove-alone-smaller-goal,
-    prove-new-requires-clause-below-goal,
-    prove-returns-goal,
-    prove-returns-in-Err-2-clause-failed-goal,
-    prove-returns-in-Err-2-clause-proved-goal,
-    prove-returns-in-Err-2-goal,
-    prove-returns-in-Model-goal,
-    prove-returns-in-Refuted-clause-failed-goal,
-    prove-returns-in-Refuted-clause-proved-goal,
+    prover-impl-Prover-a-advance-invariant_of-result-goal,
+    prover-impl-Prover-a-advance-returns-clause-less-goal,
+    prover-impl-Prover-a-advance-returns-goal,
+    prover-impl-Prover-a-begin-new-requires-clause-below-goal,
+    prover-impl-Prover-a-begin-returns-goal,
     search-impl-Search-advance-returns-in-Err-goal,
     search-impl-Search-advance-search-preserved-goal,
     search-impl-Search-break_symmetries-returns-goal,
@@ -42,6 +36,12 @@ from Rattle.solver.crate.needs use
     search-impl-Search-tidy-returns-in_err-engine-clause-refuted-goal,
     search-impl-Search-tidy-returns-in_err-kernel-2-clause-refuted-goal,
     search-impl-Search-tidy-returns-then-try_simple-goal,
+    solve-alone-preserved-goal,
+    solve-alone-smaller-goal,
+    solve-new-requires-clause-below-goal,
+    solve-returns-else-new-goal,
+    solve-returns-goal,
+    solve-returns-in-Model-goal,
     worker-begin-returns-goal,
     worker-run-learn-requires-goal,
     worker-run-returns-goal,
@@ -53,16 +53,16 @@ from Rattle.solver.crate.needs use
     worker-run_alone-alone-preserved-goal,
     worker-run_alone-alone-smaller-goal,
     worker-trade-returns-in-Conflict-clause-conflict-goal
-from Rattle.solver.crate.proofs.Told use
-    Begun, IsTold, begun, ends_told, is_wanted_for, told_so_far, wants
+from Rattle.solver.crate.proofs.Said use last_of, says_all, says_more, says_nothing
 from Rattle.solver.crate.proofs.Pace use
     fewer_free, first_paced, grown, learned_less, round_paced, same_paced, traded, went_back
-from Rattle.solver.specs use HasStarted, HasToTrade, IsAnswer, IsOnTrack, IsRight, Paced, potential
+from Rattle.solver.specs use
+    HasSaid, HasStarted, HasToTrade, IsOnTrack, IsRight, IsStep, Paced, Proving, potential
 use Rattle.solver.types as types
 from Rattle.solver.types use
-    Found, Model, Paused, Satisfiable, search-Progress as Progress, search-Search as Search, worker-Start as Start
+    Done, Found, Model, Paused, search-Progress as Progress, search-Search as Search, worker-Start as Start
 from RattleGenerated.Prelude use
-    Bool, Err, List, None, Result, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌
+    Bool, Err, List, None, Option, Result, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌
 from native.List use get_elem?, take-length
 from native.Nat use le_of_eq, le_refl
 from std.Path use Path, ap, subst, sym, ◌∙◌
@@ -577,180 +577,47 @@ range_below variables clauses all clause is_in =
     let (at, is) = is_in in
     all_in_range (2 * variables) clause (λ place literal. all at place literal clause is)
 
-pub prove-new-requires-clause-below {𝓁} : prove-new-requires-clause-below-goal {𝓁}
-prove-new-requires-clause-below generics known = range_below _ _ known.requires.in_range
+pub solve-new-requires-clause-below {𝓁} : solve-new-requires-clause-below-goal {𝓁}
+solve-new-requires-clause-below known = range_below _ _ known.requires.in_range
 
-pub prove-alone-init {𝓁} : prove-alone-init-goal {𝓁}
-prove-alone-init generics known =
-    let clauses = known.args.clauses.now in
-    let problem : Problem = record {
-      variables = known.args.variables;
-      clauses = clauses;
-      required = length clauses;
-      told_from = None;
-    } in
-    let before = generics.P-Proof.written known.args.proof.old in
-    let start : Begun problem before known.if-is_wanted.kernel =
-        begun problem before known.in-Ok.field-0 known.if-is_wanted.kernel known.is_wanted-is_wanted.result refl
-          (known.new.ensures.value _ known.in-Ok.is ∙ ap (λ required. record problem { required = required }) known.len.ensures.value) (known.new.ensures.covered _ known.in-Ok.is)
-          known.is_wanted-is_wanted.ensures.value
-          (elim known.if-is_wanted.branch [
-            | inl way ↦ inl (way.if-is_wanted.is, ap (λ it. it.problem) way.kernel-is ∙ way.tell.ensures.told)
-            | inr way ↦ inr (way.if-is_wanted.is, way.kernel-is)
-          ]) in
-    let (told, same, so_far) = start in
-    let search = known.new-search.ensures.value in
-    (told, (known.new-3.ensures.value _ known.in-Ok-new.is).0 ∙ same, so_far, known.requires.ready,
-      (omega, omega only search.0, omega only search.0), search.2)
+pub solve-returns-else-new {𝓁} : solve-returns-else-new-goal {𝓁}
+solve-returns-else-new known =
+    subst (λ it. Unsatisfiable it.clauses) (known.new.ensures.value _ known.in-Ok.is)
+      (known.new-engine.ensures.refuted _ known.in-Err-new.is).0
 
-pub prove-returns-in-Err-2 {𝓁} : prove-returns-in-Err-2-goal {𝓁}
-prove-returns-in-Err-2 generics known it is =
-    let clauses = known.args.clauses.now in
-    let problem : Problem = record {
-      variables = known.args.variables;
-      clauses = clauses;
-      required = length clauses;
-      told_from = None;
-    } in
-    let before = generics.P-Proof.written known.args.proof.old in
-    let start : Begun problem before known.if-is_wanted.kernel =
-        begun problem before known.in-Ok.field-0 known.if-is_wanted.kernel known.is_wanted-is_wanted.result refl
-          (known.new.ensures.value _ known.in-Ok.is ∙ ap (λ required. record problem { required = required }) known.len.ensures.value) (known.new.ensures.covered _ known.in-Ok.is)
-          known.is_wanted-is_wanted.ensures.value
-          (elim known.if-is_wanted.branch [
-            | inl way ↦ inl (way.if-is_wanted.is, ap (λ it. it.problem) way.kernel-is ∙ way.tell.ensures.told)
-            | inr way ↦ inr (way.if-is_wanted.is, way.kernel-is)
-          ]) in
-    let (told, same, so_far) = start in
-    let refuted = subst (λ it. IsRefuted it known.in-Err-new.field-0.lines) same
-        (known.new-3.ensures.refuted _ known.in-Err-new.is) in
-    subst (IsAnswer known.args.variables clauses) (sym (known.end.ensures.value it is)) refuted.0
-
-pub prove-returns-in-Err-2-clause-proved {𝓁} : prove-returns-in-Err-2-clause-proved-goal {𝓁}
-prove-returns-in-Err-2-clause-proved generics known other is given =
-    let clauses = known.args.clauses.now in
-    let problem : Problem = record {
-      variables = known.args.variables;
-      clauses = clauses;
-      required = length clauses;
-      told_from = None;
-    } in
-    let before = generics.P-Proof.written known.args.proof.old in
-    let start : Begun problem before known.if-is_wanted.kernel =
-        begun problem before known.in-Ok.field-0 known.if-is_wanted.kernel known.is_wanted-is_wanted.result refl
-          (known.new.ensures.value _ known.in-Ok.is ∙ ap (λ required. record problem { required = required }) known.len.ensures.value) (known.new.ensures.covered _ known.in-Ok.is)
-          known.is_wanted-is_wanted.ensures.value
-          (elim known.if-is_wanted.branch [
-            | inl way ↦ inl (way.if-is_wanted.is, ap (λ it. it.problem) way.kernel-is ∙ way.tell.ensures.told)
-            | inr way ↦ inr (way.if-is_wanted.is, way.kernel-is)
-          ]) in
-    let (told, same, so_far) = start in
-    let refuted = subst (λ it. IsRefuted it known.in-Err-new.field-0.lines) same
-        (known.new-3.ensures.refuted _ known.in-Err-new.is) in
-    ends_told clauses before before _ _ told so_far refuted.1 (λ start more. known.end.ensures.written start more is)
-      other given
-
-pub prove-returns-in-Err-2-clause-failed {𝓁} : prove-returns-in-Err-2-clause-failed-goal {𝓁}
-prove-returns-in-Err-2-clause-failed generics known none =
-    let clauses = known.args.clauses.now in
-    let problem : Problem = record {
-      variables = known.args.variables;
-      clauses = clauses;
-      required = length clauses;
-      told_from = None;
-    } in
-    let before = generics.P-Proof.written known.args.proof.old in
-    let start : Begun problem before known.if-is_wanted.kernel =
-        begun problem before known.in-Ok.field-0 known.if-is_wanted.kernel known.is_wanted-is_wanted.result refl
-          (known.new.ensures.value _ known.in-Ok.is ∙ ap (λ required. record problem { required = required }) known.len.ensures.value) (known.new.ensures.covered _ known.in-Ok.is)
-          known.is_wanted-is_wanted.ensures.value
-          (elim known.if-is_wanted.branch [
-            | inl way ↦ inl (way.if-is_wanted.is, ap (λ it. it.problem) way.kernel-is ∙ way.tell.ensures.told)
-            | inr way ↦ inr (way.if-is_wanted.is, way.kernel-is)
-          ]) in
-    let (told, same, so_far) = start in
-    let refuted = subst (λ it. IsRefuted it known.in-Err-new.field-0.lines) same
-        (known.new-3.ensures.refuted _ known.in-Err-new.is) in
-    is_wanted_for clauses before before _ told so_far refuted.1 (known.end.ensures.failed none)
-
-pub prove-returns-in-Model {𝓁} : prove-returns-in-Model-goal {𝓁}
-prove-returns-in-Model generics known it is =
-    let same = known.alone.invariant.1 in
+pub solve-returns-in-Model {𝓁} : solve-returns-in-Model-goal {𝓁}
+solve-returns-in-Model known = 
+    let (same, _, _) = known.alone.invariant in
     let values = known.in-Model.field-0 in
     let right = subst (IsOnTrack known.alone.engine.problem) known.in-Model.is known.advance.ensures.value in
     let (count, holds) = subst (λ it. IsOnTrack it (Model values)) same right in
-    let same : Satisfiable values ≡ it = cc is in
-    subst (IsAnswer known.args.variables known.args.clauses.now) same
-      (count, all_true known.args.clauses.now values holds)
+    (count, all_true known.args.clauses.now values holds)
 
-pub prove-returns-in-Refuted-clause-proved {𝓁} : prove-returns-in-Refuted-clause-proved-goal {𝓁}
-prove-returns-in-Refuted-clause-proved generics known other is given =
-    let (told, same, so_far, _, _, _) = known.alone.invariant in
-    let clauses = known.args.clauses.now in
-    let refuted = subst (λ it. IsRefuted it known.in-Refuted.field-0.lines) same
-        (subst (IsOnTrack known.alone.engine.problem) known.in-Refuted.is known.advance.ensures.value) in
-    ends_told clauses _ _ _ _ told so_far refuted.1 (λ start more. known.end-in-Refuted.ensures.written start more is)
-      other given
+pub solve-alone-preserved {𝓁} : solve-alone-preserved-goal {𝓁}
+solve-alone-preserved known =
+    let (same, is_paced, alone) = known.alone.invariant in
+    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
+    (on ∙ same, (known.advance.ensures.goes_on 2000 _ known.in-Paused.is is_paced).0,
+      known.advance.ensures.worker ∙ alone)
 
-pub prove-returns-in-Refuted-clause-failed {𝓁} : prove-returns-in-Refuted-clause-failed-goal {𝓁}
-prove-returns-in-Refuted-clause-failed generics known none =
-    let (told, same, so_far, _, _, _) = known.alone.invariant in
-    let clauses = known.args.clauses.now in
-    let refuted = subst (λ it. IsRefuted it known.in-Refuted.field-0.lines) same
-        (subst (IsOnTrack known.alone.engine.problem) known.in-Refuted.is known.advance.ensures.value) in
-    is_wanted_for clauses _ _ _ told so_far refuted.1 (known.end-in-Refuted.ensures.failed none)
-
-pub prove-alone-preserved {𝓁} : prove-alone-preserved-goal {𝓁}
-prove-alone-preserved generics known =
-    let (told, same, so_far, ready, is_paced, alone) = known.alone.invariant in
-    let before = generics.P-Proof.written known.args.proof.old in
-    let clauses = known.args.clauses.now in
-    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value ∙ same in
-    let rest = known.take_lines.ensures.rest in
-    let paced = (known.advance.ensures.goes_on 2000 _ known.in-Paused.is is_paced).0 in
-    let paced_after = same_paced 2000 known.borrow-advance.new known.borrow-advance.new known.in-Paused.field-0
-        known.borrow-take_lines.new refl refl (ap length rest.0) paced in
-    let worker = known.advance.ensures.worker ∙ alone in
-    elim known.after-match-take_lines.branch [
-      | inl way ↦
-          let (now, next, was, is, leads) = known.take_lines.ensures.lines _ way.in-Some.is in
-          let writes = way.write.ensures.written in
-          (Some next, is ∙ ap (λ (it : Problem). record it { told_from = Some next }) on,
-            subst (λ it. IsTold clauses before (generics.P-Proof.written it) (Some next)) (sym way.proof-is)
-              (told_so_far clauses before _ _ told now next _ so_far (sym (ap (λ it. it.told_from) on) ∙ was) leads
-                (λ start has. writes start has way.if-not-write.is
-                  ∙ ap (λ it. Some (start ++ it)) way.deref.ensures.value)),
-            subst generics.P-Proof.IsReady (sym way.proof-is) way.write.ensures.value, paced_after, worker)
-      | inr way ↦
-          let (_, still) = known.take_lines.ensures.none way.in-None.is in
-          (told, still ∙ on, subst (λ it. IsTold clauses before (generics.P-Proof.written it) told) (sym way.proof-is) so_far,
-            subst generics.P-Proof.IsReady (sym way.proof-is) ready, paced_after, worker)
-    ]
-
-pub prove-alone-smaller {𝓁} : prove-alone-smaller-goal {𝓁}
-prove-alone-smaller generics known _ =
-    let (_, _, _, _, is_paced, alone) = known.alone.invariant in
+pub solve-alone-smaller {𝓁} : solve-alone-smaller-goal {𝓁}
+solve-alone-smaller known _ = 
+    let (_, is_paced, alone) = known.alone.invariant in
     let (_, _, less) = known.advance.ensures.goes_on 2000 _ known.in-Paused.is is_paced in
-    let rest = known.take_lines.ensures.rest in
-    let still : potential 2000 known.borrow-advance.new known.borrow-take_lines.new
-          ≡ potential 2000 known.borrow-advance.new known.in-Paused.field-0 =
-          rw (rest.0, rest.1) refl in
     elim (less omega) [
-      | inl now ↦ omega only (now, still)
+      | inl now ↦ now
       | inr has ↦
           let none = known.ranges-returned-search.search-invariant.alone (known.advance.ensures.worker ∙ alone) in
           absurd (omega only (none, has.1))
     ]
 
-pub prove-returns {𝓁} : prove-returns-goal {𝓁}
-prove-returns generics known it is =
+pub solve-returns {𝓁} : solve-returns-goal {𝓁}
+solve-returns known = 
     let poured = known.pour-poured.result in
     let right = IsRight poured.variables poured.clauses poured.required in
     let found = known.search_together.ensures.value in
-    let clauses = known.args.clauses.now in
-    let same = known.open-kernel.ensures.value.0 ∙ known.alone.invariant.1 in
-    let value = known.match-search_together.value in
-    let right_one : IsAnswer known.args.variables clauses value = elim known.match-search_together.branch [
+    let same = known.open-kernel.ensures.value.0 ∙ known.alone.invariant.0 in
+    elim known.match-search_together.branch [
       | inl way ↦
           let before = way.in-Model-search_together.field-0 in
           let after = way.borrow-rebuild.new in
@@ -758,12 +625,119 @@ prove-returns generics known it is =
           let brings = subst (Brings poured.variables poured.clauses poured.required poured.removed) same
               known.pour-poured.ensures.returns in
           let (count_after, holds_after) = brings before after count holds way.rebuild.ensures.value in
-          rw way.value-is (count_after, all_true clauses after holds_after)
+          rw way.value-is (count_after, all_true known.args.clauses.now after holds_after)
       | inr (inl way) ↦
           let none = subst right way.in-Refuted-search_together.is found in
           rw way.value-is
             (subst (λ it. Unsatisfiable it.clauses) same (known.pour-poured.ensures.refutes none))
       | inr (inr way) ↦ rw way.value-is (subst right way.in-OutOfRoom-search_together.is found)
-    ] in
-    let same : value ≡ it = cc is in
-    subst (IsAnswer known.args.variables clauses) same right_one
+    ]
+
+-- ---- With a proof
+
+pub prover-impl-Prover-a-begin-new-requires-clause-below {𝓁} :
+    prover-impl-Prover-a-begin-new-requires-clause-below-goal {𝓁}
+prover-impl-Prover-a-begin-new-requires-clause-below known = range_below _ _ known.requires.in_range
+
+done_after : (variables : ℕ) (clauses : List (List ℕ)) (said : List ℕ) (told : Option Snapshot)
+    (refutation : Refutation) → HasSaid clauses said told
+    → IsRefuted (record { variables = variables; clauses = clauses; required = length clauses; told_from = told })
+        refutation.lines
+    → IsStep variables clauses said (Done (last_of refutation.lines) types.Unsatisfiable)
+done_after variables clauses said told refutation has (none, last) =
+    (none, λ _. says_all clauses said told refutation.lines has last)
+
+pub prover-impl-Prover-a-begin-returns {𝓁} : prover-impl-Prover-a-begin-returns-goal {𝓁}
+prover-impl-Prover-a-begin-returns known =
+    let clauses = known.args.clauses.now in
+    let kernel = known.in-Ok.field-0 in
+    let now : Snapshot = record { memory = kernel.memory; is_fixed = kernel.is_fixed } in
+    let problem : Problem = record {
+      variables = known.args.variables;
+      clauses = clauses;
+      required = length clauses;
+      told_from = Some now;
+    } in
+    let has = says_nothing clauses now (known.new.ensures.covered _ known.in-Ok.is) in
+    let same : known.borrow-tell.new.problem ≡ problem =
+        known.tell.ensures.told ∙ ap (λ (it : Problem). record it { told_from = Some now })
+          (known.new.ensures.value _ known.in-Ok.is
+            ∙ ap (λ required. record problem { required = required; told_from = None }) known.len.ensures.value) in
+    elim known.match-new-2.branch [
+      | inl way ↦ rw (way.value-2-is, way.new-in-Ok.ensures.value)
+          (Some now, (known.new-3.ensures.value _ way.in-Ok-new.is).0 ∙ same, has)
+      | inr way ↦ rw (way.value-2-is, way.end.ensures.value)
+          (done_after known.args.variables clauses [] (Some now) way.in-Err-new.field-0 has
+            (subst (λ it. IsRefuted it way.in-Err-new.field-0.lines) same
+              (known.new-3.ensures.refuted _ way.in-Err-new.is)))
+    ]
+
+-- Taking the lines changes nothing that the pace depends on.
+pub prover-impl-Prover-a-advance-invariant_of-result {𝓁} : prover-impl-Prover-a-advance-invariant_of-result-goal {𝓁}
+prover-impl-Prover-a-advance-invariant_of-result known =
+    let (is_paced, alone) = known.invariant_of-self.paced in
+    let paced = (known.advance.ensures.goes_on 2000 _ known.in-Paused.is is_paced).0 in
+    record {
+      paced = (same_paced 2000 known.borrow-advance.new known.borrow-advance.new known.in-Paused.field-0
+          known.borrow-take_lines.new refl refl (ap length known.take_lines.ensures.rest.0) paced,
+        known.advance.ensures.worker ∙ alone);
+    }
+
+pub prover-impl-Prover-a-advance-returns {𝓁} : prover-impl-Prover-a-advance-returns-goal {𝓁}
+prover-impl-Prover-a-advance-returns known variables clauses said (told, is, has) =
+    let engine = known.fields_of-self.engine in
+    let problem : Problem = record {
+      variables = variables;
+      clauses = clauses;
+      required = length clauses;
+      told_from = told;
+    } in
+    let same : engine.problem ≡ problem = ap (λ (it : Proving). it.problem) (sym known.fields_of-self.is) ∙ is in
+    let track = subst (λ it. IsOnTrack it known.advance.result) same known.advance.ensures.value in
+    elim known.match-advance.branch [
+      | inl way ↦
+          let values = way.in-Model.field-0 in
+          let (count, holds) = subst (IsOnTrack problem) way.in-Model.is track in
+          rw way.value-2-is ((count, all_true clauses values holds), λ never. absurd (cc never))
+      | inr (inl way) ↦ rw (way.value-2-is, way.end.ensures.value)
+          (done_after variables clauses said told way.in-Refuted.field-0 has
+            (subst (IsOnTrack problem) way.in-Refuted.is track))
+      | inr (inr (inl way)) ↦ rw way.value-2-is
+          (subst (IsOnTrack problem) way.in-OutOfRoom.is track, λ never. absurd (cc never))
+      | inr (inr (inr way)) ↦
+          let on = on_track problem _ _ way.in-Paused.is track in
+          rw way.value-2-is (elim way.match-take_lines.branch [
+              | inl then ↦
+                  let (now, next, was, after, leads) = way.take_lines.ensures.lines _ then.in-Some.is in
+                  rw then.lines-is (Some next, after ∙ ap (λ (it : Problem). record it { told_from = Some next }) on,
+                    says_more clauses said then.in-Some.field-0 told now next has
+                      (sym (ap (λ (it : Problem). it.told_from) on) ∙ was) leads)
+              | inr then ↦
+                  let (none, _) = way.take_lines.ensures.none then.in-None.is in
+                  absurd (subst (HasSaid clauses said) (sym (ap (λ (it : Problem). it.told_from) on) ∙ none) has)
+            ])
+    ]
+
+pub prover-impl-Prover-a-advance-returns-clause-less {𝓁} : prover-impl-Prover-a-advance-returns-clause-less-goal {𝓁}
+prover-impl-Prover-a-advance-returns-clause-less known lines next is =
+    let (is_paced, alone) = known.invariant_of-self.paced in
+    let self = ap (λ (it : Proving). it.ahead) known.fields_of-self.is in
+    elim known.match-advance.branch [
+      | inl way ↦ absurd (cc (way.value-2-is, is))
+      | inr (inl way) ↦ absurd (cc (way.value-2-is, way.end.ensures.value, is))
+      | inr (inr (inl way)) ↦ absurd (cc (way.value-2-is, is))
+      | inr (inr (inr way)) ↦
+          let (_, _, less) = known.advance.ensures.goes_on 2000 _ way.in-Paused.is is_paced in
+          let rest = way.take_lines.ensures.rest in
+          let still : potential 2000 known.borrow-advance.new way.borrow-take_lines.new
+                ≡ potential 2000 known.borrow-advance.new way.in-Paused.field-0 =
+              rw (rest.0, rest.1) refl in
+          let made : next.ahead ≡ potential 2000 known.borrow-advance.new way.borrow-take_lines.new =
+              cc (way.value-2-is, is) in
+          elim (less omega) [
+            | inl now ↦ omega only (now, still, made, self)
+            | inr has ↦
+                let none = known.ranges-returned-search.search-invariant.alone (known.advance.ensures.worker ∙ alone) in
+                absurd (omega only (none, has.1))
+          ]
+    ]

@@ -1,0 +1,86 @@
+//! Solves a formula step by step, and hands out a proof with each step: the lines of a proof file, for whoever writes them.
+
+use crate::search::{Progress, Search};
+use crate::{Answer, STEPS};
+use core::marker::Model;
+use engine::{Engine, Parts};
+use kernel::{Kernel, Refutation};
+
+ghost { from Rattle.formula.specs use InRange };
+ghost { from Rattle.formula.specs.Proof use IsProof };
+ghost { from Rattle.solver.types use Done, Lines, Unsatisfiable };
+
+/// It uses one thread. For now it does without the simplifications that a proof file can't have yet.
+#[derive(Drop)]
+pub struct Prover<'a> {
+    engine: Engine<'a>,
+    search: Search,
+    ghost paced: { specs.Paced 2000 search engine × (search.is_worker ≡ false) },
+}
+
+impl<'a> Model for Prover<'a> {
+    ghost Value = { specs.Proving };
+    ghost Prover = {
+        λ engine search. record { problem = engine.problem; ahead = specs.potential 2000 search engine }
+    };
+}
+
+#[derive(Drop)]
+pub enum Step<'a> {
+    /// It goes on after these lines.
+    Lines(Vec<u8>, Prover<'a>),
+    /// If there is no model, these lines end the proof.
+    Done(Vec<u8>, Answer),
+}
+
+impl<'a> Prover<'a> {
+    /// The first step.
+    pub fn begin(variables: u32, clauses: &'a [Vec<u32>]) -> Step<'a>
+        requires { variables ≤ 2 ^ 30 }
+        requires in_range { InRange variables clauses.now }
+        ensures { specs.IsStep variables clauses.now [] result }
+    {
+        let mut kernel = match Kernel::new(variables, clauses, clauses.len()) {
+            Ok(kernel) => kernel,
+            Err(full) => return Step::Done(Vec::new(), Answer::Full(full)),
+        };
+        kernel.tell();
+        match Engine::new(kernel, Parts::new(variables)) {
+            Ok(engine) => Step::Lines(Vec::new(), Prover { engine, search: Search::new(variables) }),
+            Err(refutation) => end(refutation),
+        }
+    }
+
+    /// The next step. There is always less ahead, so this ends.
+    pub fn advance(self) -> Step<'a>
+        ensures {
+            (variables : ℕ) (clauses : List (List ℕ)) (said : List ℕ) → specs.IsProving variables clauses said self
+              → specs.IsStep variables clauses said result
+        }
+        ensures less { (lines : List ℕ) (next : _) → result ≡ Lines lines next → next.ahead < self.ahead }
+    {
+        let Prover { engine, mut search } = self;
+        match search.advance(engine, STEPS) {
+            Progress::Model(values) => Step::Done(Vec::new(), Answer::Satisfiable(values)),
+            Progress::Refuted(refutation) => end(refutation),
+            Progress::OutOfRoom(full) => Step::Done(Vec::new(), Answer::Full(full)),
+            Progress::Paused(mut engine) => {
+                let lines = match engine.take_lines() {
+                    Some(lines) => lines,
+                    None => Vec::new(),
+                };
+                Step::Lines(lines, Prover { engine, search })
+            }
+        }
+    }
+}
+
+fn end<'a>(refutation: Refutation) -> Step<'a>
+    ensures { result ≡ Done (elim refutation.lines [ Some lines ↦ lines | None ↦ [] ]) Unsatisfiable }
+{
+    let lines = match refutation.lines {
+        Some(lines) => lines,
+        None => Vec::new(),
+    };
+    Step::Done(lines, Answer::Unsatisfiable)
+}

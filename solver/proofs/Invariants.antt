@@ -71,7 +71,7 @@ from Rattle.solver.crate.given use
     simplify-impl-Simplifier-run-given,
     simplify-impl-Simplifier-substitute-given,
     simplify-remove_eliminated-given,
-    prove-given,
+    solve-given,
     substitute-impl-Graph-new-given,
     substitute-impl-Substituter-close-given,
     substitute-impl-Substituter-find_circles-given,
@@ -99,10 +99,8 @@ from Rattle.solver.crate.given use
     worker-search_together-given,
     worker-trade-given
 from Rattle.kernel.contracts use lines-Lines-read-Hidden
-from Rattle.kernel.specs use Snapshot
-from Rattle.solver.crate.proofs.Told use IsTold
 from Rattle.solver.specs use HasStarted, Paced, SamePace, potential
-from RattleGenerated.Prelude use None, Option, false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
+from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
 
 abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
 clauses-clean = record {
@@ -764,19 +762,15 @@ parity-place_of_pair = record {
   halve-measure = λ now. now.high - now.low;
 }
 
-abbrev pub prove {𝓁} : (generics : _) → prove-given {𝓁, _} generics
-prove generics = record {
+abbrev pub solve {𝓁} : solve-given {𝓁, _}
+solve = record {
   alone = λ now.
-    (told : Option Snapshot)
-    × (now.engine.problem ≡ record {
+    (now.engine.problem ≡ record {
       variables = now.args.variables;
       clauses = now.args.clauses.now;
       required = length now.args.clauses.now;
-      told_from = told;
+      told_from = None;
     })
-    × IsTold now.args.clauses.now (generics.P-Proof.written now.args.proof.old)
-        (generics.P-Proof.written now.proof.old) told
-    × generics.P-Proof.IsReady now.proof.old
     × Paced 2000 now.search now.engine
     × (now.search.is_worker ≡ false);
   alone-measure = λ now. potential 2000 now.search now.engine;
