@@ -1,0 +1,386 @@
+-- Unit propagation in a kernel, and what a checker makes of it. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
+from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
+from Rattle.formula.specs.Proof use
+    Refutes, conflicts as conflicts_there, has, implies as implies_there, is_alike, is_always_true, is_among, is_within
+from Rattle.kernel.crate.proofs.Logic use decide, keeps_more, negated_is, negated_true
+from Rattle.kernel.crate.proofs.Users use Collected, collected_all
+from Rattle.kernel.specs use
+    Added, Contains, Everywhere, Grows, Keeps, Listed, Models, Opened, Refuted, Shaped, literals_at, mark, negated, word
+from Rattle.kernel.specs.Proof use Derived, Derives, clashes, conflicts, holds, implies
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], bit_xor, eqb, false, inl, inr, length, not, refl, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌,
+    ◌+◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?, get_or
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Truth values
+
+pub both : (one other : Bool) → (one && other) ≡ true → (one ≡ true) × (other ≡ true)
+both true _ is = (refl, is)
+both false _ is = absurd (grind_qf only is)
+
+pub and_both : (one other : Bool) → one ≡ true → other ≡ true → (one && other) ≡ true
+and_both _ _ first second = grind_qf only (first, second)
+
+pub either : (one other : Bool) → (one || other) ≡ true → (one ≡ true) ⊎ (other ≡ true)
+either true _ _ = inl refl
+either false _ is = inr is
+
+pub or_left : (one other : Bool) → one ≡ true → (one || other) ≡ true
+or_left _ _ is = grind_qf only is
+
+pub or_right : (one other : Bool) → other ≡ true → (one || other) ≡ true
+or_right true _ _ = refl
+or_right false _ is = is
+
+pub known : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
+known true = inl refl
+known false = inr refl
+
+pub not_both : (it : Bool) → it ≡ true → it ≡ false → ⊥
+not_both _ one other = absurd (grind_qf only (one, other))
+
+-- ---- Literals of a clause
+
+pub same : (one other : ℕ) → eqb one other ≡ true → one ≡ other
+same one other is = grind only is
+
+pub itself : (one : ℕ) → eqb one one ≡ true
+itself one = grind
+
+pub negated_twice : (literal : ℕ) → negated (negated literal) ≡ literal
+negated_twice literal = omega only (negated_is literal, negated_is (negated literal))
+
+pub negated_other : (literal : ℕ) → negated literal ≢ literal
+negated_other literal is = absurd (omega only (negated_is literal, is))
+
+pub has_first : (literal : ℕ) (rest : List ℕ) → has literal (literal ∷ rest) ≡ true
+has_first literal rest = or_left (eqb literal literal) (has literal rest) (itself literal)
+
+pub has_more : (literal first : ℕ) (rest : List ℕ) → has literal rest ≡ true → has literal (first ∷ rest) ≡ true
+has_more literal first rest is = or_right (eqb literal first) (has literal rest) is
+
+pub has_cases : (literal first : ℕ) (rest : List ℕ)
+    → has literal (first ∷ rest) ≡ true → (literal ≡ first) ⊎ (has literal rest ≡ true)
+has_cases literal first rest is = elim (either (eqb literal first) (has literal rest) is) [
+  | inl here ↦ inl (same literal first here)
+  | inr later ↦ inr later
+]
+
+pub contains_has : (literal : ℕ) (clause : List ℕ) → Contains literal clause → has literal clause ≡ true
+contains_has literal [] (at, found) = absurd (omega only (at_bound [] at found))
+contains_has literal (first ∷ rest) (zero, found) =
+    let is : literal ≡ first = grind only found in or_left (eqb literal first) (has literal rest) (grind only is)
+contains_has literal (first ∷ rest) (suc at, found) = has_more literal first rest (contains_has literal rest (at, found))
+
+pub has_contains : (literal : ℕ) (clause : List ℕ) → has literal clause ≡ true → Contains literal clause
+has_contains _ [] never = absurd (grind_qf only never)
+has_contains literal (first ∷ rest) is = elim (has_cases literal first rest is) [
+  | inl here ↦ (0, ap Some (sym here))
+  | inr later ↦ let (at, found) = has_contains literal rest later in (suc at, found)
+]
+
+abbrev pub Within : (one other : List ℕ) → Type 0
+Within one other = (literal : ℕ) → has literal one ≡ true → has literal other ≡ true
+
+pub is_within_all : (one other : List ℕ) → Within one other → is_within one other ≡ true
+is_within_all [] _ _ = refl
+is_within_all (first ∷ rest) other within =
+    and_both (has first other) (is_within rest other) (within first (has_first first rest))
+      (is_within_all rest other λ literal is. within literal (has_more literal first rest is))
+
+pub all_is_within : (one other : List ℕ) → is_within one other ≡ true → Within one other
+all_is_within [] _ _ _ never = absurd (grind_qf only never)
+all_is_within (first ∷ rest) other is literal found =
+    let (here, later) = both (has first other) (is_within rest other) is in
+    elim (has_cases literal first rest found) [
+      | inl same ↦ ap (λ it. has it other) same ∙ here
+      | inr more ↦ all_is_within rest other later literal more
+    ]
+
+pub within_more : (literal : ℕ) (wrong more : List ℕ) → Within wrong more → Within (literal ∷ wrong) (literal ∷ more)
+within_more literal wrong more within other is = elim (has_cases other literal wrong is) [
+  | inl here ↦ ap (λ it. has it (literal ∷ more)) here ∙ has_first literal more
+  | inr later ↦ has_more other literal more (within other later)
+]
+
+-- ---- Propagation
+
+-- Nothing is lost if more literals are wrong or fixed, and if clauses only lose literals.
+pub derives_on : (before after : List ℕ) (is_fixed grown : List Bool) (wrong more : List ℕ)
+    → ((at : ℕ) → mark ≤ word before at
+      → (mark ≤ word after at) × Within (literals_at after at) (literals_at before at))
+    → Grows is_fixed grown
+    → Within wrong more
+    → Derives before is_fixed wrong
+    → Derives after grown more
+derives_on _ _ _ _ wrong more _ _ within (clashes literal _ is) =
+    clashes literal more (is_within_all [ literal, negated literal ] more λ it found.
+      within it (all_is_within [ literal, negated literal ] wrong is it found))
+derives_on before after _ _ wrong more still _ within (conflicts at _ marked is) =
+    let (marked_after, less) = still at marked in
+    conflicts at more marked_after (is_within_all (literals_at after at) more λ it found.
+      within it (all_is_within (literals_at before at) wrong is it (less it found)))
+derives_on before after is_fixed grown wrong more still grows within (implies at literal _ marked is rest) =
+    let (marked_after, less) = still at marked in
+    implies at literal more marked_after
+      (is_within_all (literals_at after at) (literal ∷ more) λ it found.
+        within_more literal wrong more within it
+          (all_is_within (literals_at before at) (literal ∷ wrong) is it (less it found)))
+      (derives_on before after is_fixed grown (negated literal ∷ wrong) (negated literal ∷ more) still grows
+        (within_more (negated literal) wrong more within) rest)
+derives_on before after is_fixed grown wrong more still grows within (holds literal _ fixed rest) =
+    holds literal more (grows literal fixed)
+      (derives_on before after is_fixed grown (negated literal ∷ wrong) (negated literal ∷ more) still grows
+        (within_more (negated literal) wrong more within) rest)
+
+-- Literals that are fixed to false may join the wrong ones.
+joined : (memory : List ℕ) (is_fixed : List Bool) (clause extra wrong : List ℕ)
+    → ((literal : ℕ) → has literal clause ≡ true
+      → (has literal extra ≡ true) ⊎ (has literal wrong ≡ true) ⊎ (get_or is_fixed (negated literal) false ≡ true))
+    → ((more : List ℕ) → Within wrong more
+      → ((literal : ℕ) → has literal clause ≡ true → (has literal extra ≡ true) ⊎ (has literal more ≡ true))
+      → Derives memory is_fixed more)
+    → Derives memory is_fixed wrong
+joined _ _ [] _ wrong _ then = then wrong (λ _ is. is) λ _ never. absurd (grind_qf only never)
+joined memory is_fixed (first ∷ rest) extra wrong each then = elim (each first (has_first first rest)) [
+  | inl excepted ↦ joined memory is_fixed rest extra wrong each_rest λ more within settled. then more within λ literal is.
+      elim (has_cases literal first rest is) [
+        | inl here ↦ inl (ap (λ it. has it extra) here ∙ excepted)
+        | inr later ↦ settled literal later
+      ]
+  | inr (inl there) ↦ joined memory is_fixed rest extra wrong each_rest λ more within settled. then more within λ literal is.
+      elim (has_cases literal first rest is) [
+        | inl here ↦ inr (within literal (ap (λ it. has it wrong) here ∙ there))
+        | inr later ↦ settled literal later
+      ]
+  | inr (inr fixed) ↦
+    holds (negated first) wrong fixed (subst_first (sym (negated_twice first))
+      (joined memory is_fixed rest extra (first ∷ wrong)
+        (λ literal is. elim (each_rest literal is) [
+          | inl excepted ↦ inl excepted
+          | inr (inl there) ↦ inr (inl (has_more literal first wrong there))
+          | inr (inr also) ↦ inr (inr also)
+        ])
+        λ more within settled. then more (λ literal is. within literal (has_more literal first wrong is)) λ literal is.
+          elim (has_cases literal first rest is) [
+            | inl here ↦ inr (within literal (ap (λ it. has it (first ∷ wrong)) here ∙ has_first first wrong))
+            | inr later ↦ settled literal later
+          ]))
+]
+  where
+    each_rest : (literal : ℕ) → has literal rest ≡ true
+        → (has literal extra ≡ true) ⊎ (has literal wrong ≡ true) ⊎ (get_or is_fixed (negated literal) false ≡ true)
+    each_rest literal is = each literal (has_more literal first rest is)
+    subst_first : {one other : ℕ} → one ≡ other
+        → Derives memory is_fixed (one ∷ wrong) → Derives memory is_fixed (other ∷ wrong)
+    subst_first is = subst (λ it. Derives memory is_fixed (it ∷ wrong)) is
+
+-- A clause whose literals are all wrong or fixed to false.
+pub fallen : (memory : List ℕ) (is_fixed : List Bool) (at : ℕ) (wrong : List ℕ)
+    → mark ≤ word memory at
+    → ((literal : ℕ) → has literal (literals_at memory at) ≡ true
+      → (has literal wrong ≡ true) ⊎ (get_or is_fixed (negated literal) false ≡ true))
+    → Derives memory is_fixed wrong
+fallen memory is_fixed at wrong marked each =
+    joined memory is_fixed (literals_at memory at) [] wrong (λ literal is. inr (each literal is)) λ more _ settled.
+      conflicts at more marked (is_within_all (literals_at memory at) more λ literal is.
+        elim (settled literal is) [ inl never ↦ absurd (grind_qf only never) | inr it ↦ it ])
+
+abbrev Opens : (is_open : List Bool) (wrong : List ℕ) → Type 0
+Opens is_open wrong = (literal : ℕ) → get_or is_open literal false ≡ true → is_within [ literal ] wrong ≡ true
+
+one_within : (literal : ℕ) (wrong : List ℕ) → is_within [ literal ] wrong ≡ true → has literal wrong ≡ true
+one_within literal wrong is = (both (has literal wrong) true is).0
+
+within_one : (literal : ℕ) (wrong : List ℕ) → has literal wrong ≡ true → is_within [ literal ] wrong ≡ true
+within_one literal wrong is = and_both (has literal wrong) true is refl
+
+-- What `start` does.
+pub derived_started : (memory : List ℕ) (is_fixed is_open : List Bool) (at : ℕ)
+    → mark ≤ word memory at
+    → Opened (literals_at memory at) is_fixed None is_open
+    → Derived memory is_fixed is_open
+derived_started memory is_fixed is_open at marked opened wrong opens =
+    fallen memory is_fixed at wrong marked λ literal is.
+      elim (opened literal (has_contains literal (literals_at memory at) is)) [
+        | inl never ↦ absurd (grind only never)
+        | inr (inl fixed) ↦ inr fixed
+        | inr (inr open_now) ↦ inl (one_within literal wrong (opens literal open_now))
+      ]
+
+-- What `resolve` does.
+pub derived_resolved : (memory : List ℕ) (is_fixed before after : List Bool) (at literal : ℕ)
+    → mark ≤ word memory at
+    → ((other : ℕ) → get_or before other false ≡ true → (other ≡ negated literal) ⊎ (get_or after other false ≡ true))
+    → Opened (literals_at memory at) is_fixed (Some literal) after
+    → Derived memory is_fixed before
+    → Derived memory is_fixed after
+derived_resolved memory is_fixed before after at literal marked kept opened derived wrong opens =
+    joined memory is_fixed (literals_at memory at) [ literal ] wrong
+      (λ other is. elim (opened other (has_contains other (literals_at memory at) is)) [
+        | inl excepted ↦
+          let here : other ≡ literal = grind only excepted in
+          inl (ap (λ it. has it [ literal ]) here ∙ has_first literal [])
+        | inr (inl fixed) ↦ inr (inr fixed)
+        | inr (inr open_now) ↦ inr (inl (one_within other wrong (opens other open_now)))
+      ])
+      λ more within settled. implies at literal more marked
+        (is_within_all (literals_at memory at) (literal ∷ more) λ other is. elim (settled other is) [
+          | inl excepted ↦ elim (has_cases other literal [] excepted) [
+            | inl here ↦ ap (λ it. has it (literal ∷ more)) here ∙ has_first literal more
+            | inr never ↦ absurd (grind_qf only never)
+          ]
+          | inr there ↦ has_more other literal more there
+        ])
+        (derived (negated literal ∷ more) λ other was. within_one other (negated literal ∷ more) (elim (kept other was) [
+          | inl gone ↦ ap (λ it. has it (negated literal ∷ more)) gone ∙ has_first (negated literal) more
+          | inr still ↦ has_more other (negated literal) more
+              (within other (one_within other wrong (opens other still)))
+        ]))
+
+pub derived_on : (before after : List ℕ) (is_fixed grown is_open : List Bool)
+    → ((at : ℕ) → mark ≤ word before at
+      → (mark ≤ word after at) × Within (literals_at after at) (literals_at before at))
+    → Grows is_fixed grown
+    → Derived before is_fixed is_open
+    → Derived after grown is_open
+derived_on before after is_fixed grown _ still grows derived wrong opens =
+    derives_on before after is_fixed grown wrong wrong still grows (λ _ is. is) (derived wrong opens)
+
+-- What `fix` and `refutes` ask for.
+pub derives_fixed : (memory : List ℕ) (is_fixed : List Bool) (at literal : ℕ)
+    → mark ≤ word memory at
+    → Refuted (literals_at memory at) is_fixed (Some literal)
+    → Derives memory is_fixed [ literal ]
+derives_fixed memory is_fixed at literal marked refuted = fallen memory is_fixed at [ literal ] marked λ other is.
+    elim (refuted other (has_contains other (literals_at memory at) is)) [
+      | inl excepted ↦
+        let here : other ≡ literal = grind only excepted in
+        inl (ap (λ it. has it [ literal ]) here ∙ has_first literal [])
+      | inr fixed ↦ inr fixed
+    ]
+
+pub derives_none : (memory : List ℕ) (is_fixed : List Bool) (at : ℕ)
+    → mark ≤ word memory at
+    → Refuted (literals_at memory at) is_fixed None
+    → Derives memory is_fixed []
+derives_none memory is_fixed at marked refuted = fallen memory is_fixed at [] marked λ other is.
+    elim (refuted other (has_contains other (literals_at memory at) is)) [
+      | inl never ↦ absurd (grind only never)
+      | inr fixed ↦ inr fixed
+    ]
+
+pub derives_clash : (memory : List ℕ) (is_fixed : List Bool) (literal : ℕ)
+    → get_or is_fixed literal false ≡ true
+    → get_or is_fixed (negated literal) false ≡ true
+    → Derives memory is_fixed []
+derives_clash memory is_fixed literal one other =
+    holds literal [] one (holds (negated literal) [ negated literal ] other
+      (clashes (negated literal) [ negated (negated literal), negated literal ]
+        (is_within_all [ negated literal, negated (negated literal) ] [ negated (negated literal), negated literal ] λ it is.
+          elim (has_cases it (negated literal) [ negated (negated literal) ] is) [
+            | inl here ↦ has_more it (negated (negated literal)) [ negated literal ]
+                (ap (λ it. has it [ negated literal ]) here ∙ has_first (negated literal) [])
+            | inr later ↦ elim (has_cases it (negated (negated literal)) [] later) [
+              | inl here ↦ ap (λ it. has it [ negated (negated literal), negated literal ]) here
+                  ∙ has_first (negated (negated literal)) [ negated literal ]
+              | inr never ↦ absurd (grind_qf only never)
+            ]
+          ])))
+
+-- ---- What it means
+
+has_true : (assignment : ℕ → Bool) (literal : ℕ) (clause : List ℕ)
+    → has literal clause ≡ true
+    → is_true assignment literal ≡ true
+    → satisfies_clause assignment clause ≡ true
+has_true _ _ [] never _ = absurd (grind_qf only never)
+has_true assignment literal (first ∷ rest) is so = elim (has_cases literal first rest is) [
+  | inl here ↦ or_left (is_true assignment first) (satisfies_clause assignment rest)
+      (ap (is_true assignment) (sym here) ∙ so)
+  | inr later ↦ or_right (is_true assignment first) (satisfies_clause assignment rest)
+      (has_true assignment literal rest later so)
+]
+
+within_true : (assignment : ℕ → Bool) (one other : List ℕ)
+    → Within one other
+    → satisfies_clause assignment one ≡ true
+    → satisfies_clause assignment other ≡ true
+within_true _ [] _ _ never = absurd (grind_qf only never)
+within_true assignment (first ∷ rest) other within so =
+    elim (either (is_true assignment first) (satisfies_clause assignment rest) so) [
+      | inl here ↦ has_true assignment first other (within first (has_first first rest)) here
+      | inr later ↦ within_true assignment rest other (λ literal is. within literal (has_more literal first rest is)) later
+    ]
+
+split : (assignment : ℕ → Bool) (literal : ℕ) (wrong : List ℕ)
+    → satisfies_clause assignment (literal ∷ wrong) ≡ true
+    → satisfies_clause assignment (negated literal ∷ wrong) ≡ true
+    → satisfies_clause assignment wrong ≡ true
+split assignment literal wrong one other =
+    elim (either (is_true assignment literal) (satisfies_clause assignment wrong) one) [
+      | inr it ↦ it
+      | inl so ↦ elim (either (is_true assignment (negated literal)) (satisfies_clause assignment wrong) other) [
+        | inr it ↦ it
+        | inl never ↦ absurd (grind_qf only (negated_true assignment literal, so, never))
+      ]
+    ]
+
+-- A model makes one of the wrong literals true.
+pub derives_true : (assignment : ℕ → Bool) (memory : List ℕ) (is_fixed : List Bool) (wrong : List ℕ)
+    → Models assignment memory is_fixed
+    → Derives memory is_fixed wrong
+    → satisfies_clause assignment wrong ≡ true
+unfolding Everywhere
+derives_true assignment _ _ wrong _ (clashes literal _ is) =
+    let (one, rest) = both (has literal wrong) (is_within [ negated literal ] wrong) is in
+    let other = one_within (negated literal) wrong rest in
+    elim (known (is_true assignment literal)) [
+      | inl so ↦ has_true assignment literal wrong one so
+      | inr so ↦ has_true assignment (negated literal) wrong other (negated_true assignment literal ∙ ap not so)
+    ]
+derives_true assignment memory _ wrong (all, _) (conflicts at _ marked is) =
+    within_true assignment (literals_at memory at) wrong (all_is_within (literals_at memory at) wrong is) (all at marked)
+derives_true assignment memory is_fixed wrong (all, fixed) (implies at literal _ marked is rest) =
+    let one = within_true assignment (literals_at memory at) (literal ∷ wrong)
+      (all_is_within (literals_at memory at) (literal ∷ wrong) is) (all at marked) in
+    let other = derives_true assignment memory is_fixed (negated literal ∷ wrong) (all, fixed) rest in
+    split assignment literal wrong one other
+derives_true assignment memory is_fixed wrong (all, fixed) (holds literal _ is rest) =
+    let one = or_left (is_true assignment literal) (satisfies_clause assignment wrong) (fixed literal is) in
+    let other = derives_true assignment memory is_fixed (negated literal ∷ wrong) (all, fixed) rest in
+    split assignment literal wrong one other
+
+-- ---- What `learn` and `refutes` need
+
+-- All marked literals are in the clause now.
+pub gathered : (memory : List ℕ) (is_fixed before now : List Bool) (clause : List ℕ)
+    → Listed now []
+    → Collected before now clause
+    → Derived memory is_fixed before
+    → Derives memory is_fixed clause
+gathered _ _ before now clause listed collected derived = derived clause λ literal marked.
+    within_one literal clause (contains_has literal clause ((collected_all before now clause listed collected).1 literal marked))
+
+pub keeps_derived : (shared : ℕ) (original : List (List ℕ)) (before clause after : List ℕ) (is_fixed : List Bool)
+    → Shaped before
+    → Derives before is_fixed clause
+    → Added before clause after
+    → Keeps shared original before is_fixed
+    → Keeps shared original after is_fixed
+keeps_derived shared original before clause after is_fixed shaped derives adds =
+    keeps_more shared original before after is_fixed λ assignment model.
+      (adds shaped).1 (satisfies_clause assignment) model.0 (derives_true assignment before is_fixed clause model derives)
+
+pub none_derived : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool)
+    → Derives memory is_fixed []
+    → Keeps shared original memory is_fixed
+    → Unsatisfiable original
+none_derived _ original memory is_fixed derives keeps assignment =
+    decide (satisfies assignment original) λ holds.
+      let (other, _, model) = keeps assignment holds in
+      absurd (grind only (derives_true other memory is_fixed [] model derives))

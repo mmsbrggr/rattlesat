@@ -10,12 +10,21 @@ from RattleGenerated.Prelude use
 from native.List use get_elem?, get_or, set
 
 pub mod Back
+pub mod Lemmas
+pub mod Proof
+
+-- A kernel's clauses and fixed literals at some time.
+pub record Snapshot : Type 0 where
+  pub memory : List ℕ
+  pub is_fixed : List Bool
 
 -- What a kernel works on. Only the first `required` clauses have to be true in a model.
 pub record Problem : Type 0 where
   pub variables : ℕ
   pub clauses : List (List ℕ)
   pub required : ℕ
+  -- If a proof file is wanted: what the kernel had when its lines were last taken.
+  pub told_from : Option Snapshot
 
 -- What clauses see of a kernel. The problem never changes.
 pub record State : Type 0 where
@@ -198,12 +207,6 @@ Entails original clause =
 abbrev pub Poured : (memory : List ℕ) (is_fixed : List Bool) (clauses : List (List ℕ)) → Type 0
 Poured memory is_fixed clauses =
     (assignment : ℕ → Bool) → Models assignment memory is_fixed → satisfies assignment clauses ≡ true
-
--- Every model of the clauses makes a marked literal true. So the marked literals are an implied clause.
-abbrev pub Implied : (memory : List ℕ) (is_fixed is_open : List Bool) → Type 0
-Implied memory is_fixed is_open =
-    (assignment : ℕ → Bool) → Models assignment memory is_fixed
-      → (literal : ℕ) × (is_true assignment literal ≡ true) × (get_or is_open literal false ≡ true)
 
 abbrev pub AllEntailed : (original clauses : List (List ℕ)) → Type 0
 AllEntailed original clauses = (clause : List ℕ) → Contains clause clauses → Entails original clause

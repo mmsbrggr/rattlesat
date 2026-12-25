@@ -1,0 +1,93 @@
+-- How the lines of a proof file are written. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.formula.specs.Proof use code_within, has, is_always_true, is_within
+from Rattle.kernel.crate.proofs.Checker use fair_within
+from Rattle.kernel.crate.proofs.Propagation use Within, has_cases, negated_other, negated_twice, not_both
+from Rattle.kernel.crate.proofs.Logic use marked_before, marks_more
+from Rattle.kernel.specs use negated
+from Rattle.kernel.specs.Back use Closed
+from RattleGenerated.Prelude use
+    Bool, List, [], cond, false, inl, inr, length, ltb, refl, true, ℕ, ◌%◌, ◌+◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or, get_or-set_same, set
+from std.Path use ap, sym, ◌∙◌
+
+-- ---- Numbers
+
+-- So many digits after the first are enough.
+abbrev pub has_digits : (left number : ℕ) → Bool
+has_digits zero number = ltb number 128
+has_digits (suc left) number = has_digits left (number / 128)
+
+pub code_last : (left number : ℕ) → number < 128 → code_within left number ≡ [ number ]
+code_last zero _ _ = refl
+code_last (suc left) number small =
+    let is : ltb number 128 ≡ true = grind only small in
+    ap (λ it. cond it [ number ] ((number % 128 + 128) ∷ code_within left (number / 128))) is
+
+pub code_next : (left number : ℕ) → 128 ≤ number → has_digits left number ≡ true
+    → (less : ℕ) × (has_digits less (number / 128) ≡ true)
+      × (code_within left number ≡ (number % 128 + 128) ∷ code_within less (number / 128))
+code_next zero number large is = absurd (grind only (large, is))
+code_next (suc left) number large is =
+    let not_small : ltb number 128 ≡ false = grind only large in
+    (left, is, ap (λ it. cond it [ number ] ((number % 128 + 128) ∷ code_within left (number / 128))) not_small)
+
+pub fits : (number : ℕ) → number < 17179869184 → has_digits 9 number ≡ true
+fits number small =
+    let last : number / 128 / 128 / 128 / 128 / 128 / 128 / 128 / 128 / 128 < 128 = omega only small in grind only last
+
+-- ---- Clauses that are always true
+
+-- The literals before these are open, and none of them is the negation of another.
+abbrev pub Opens : (clause left : List ℕ) (is_open : List Bool) → Type 0
+Opens clause left is_open =
+    ((literal : ℕ) → get_or is_open literal false ≡ true → has literal clause ≡ true)
+    × ((literal : ℕ) → has literal clause ≡ true → (has literal left ≡ true) ⊎ (get_or is_open literal false ≡ true))
+    × ((literal : ℕ) → get_or is_open literal false ≡ true → get_or is_open (negated literal) false ≡ true → ⊥)
+
+pub opens_first : (clause : List ℕ) (is_open : List Bool) → Closed is_open → Opens clause clause is_open
+opens_first _ is_open closed =
+    (λ literal is. absurd (not_both (get_or is_open literal false) is (closed literal)),
+      λ _ is. inl is,
+      λ literal is _. not_both (get_or is_open literal false) is (closed literal))
+
+pub opens_one : (clause left : List ℕ) (is_open : List Bool) (literal : ℕ)
+    → has literal clause ≡ true
+    → literal < length is_open
+    → get_or is_open (negated literal) false ≡ false
+    → Opens clause (literal ∷ left) is_open
+    → Opens clause left (set is_open literal true)
+opens_one clause left is_open literal there within free (within_clause, all, apart) =
+    (λ other is. elim (marked_before is_open literal other is) [
+        | inl same ↦ ap (λ it. has it clause) (sym same) ∙ there
+        | inr before ↦ within_clause other before
+      ],
+      λ other is. elim (all other is) [
+        | inr before ↦ inr (marks_more is_open literal within other before)
+        | inl later ↦ elim (has_cases other literal left later) [
+          | inr still ↦ inl still
+          | inl same ↦ inr (ap (λ it. get_or (set is_open literal true) it false) same
+              ∙ get_or-set_same is_open literal true false within)
+        ]
+      ],
+      λ other one two. elim (marked_before is_open literal other one) [
+        | inl same ↦ elim (marked_before is_open literal (negated other) two) [
+          | inl also ↦ absurd (negated_other other (sym also ∙ same))
+          | inr before ↦ not_both (get_or is_open (negated literal) false)
+              (ap (λ it. get_or is_open (negated it) false) same ∙ before) free
+        ]
+        | inr before ↦ elim (marked_before is_open literal (negated other) two) [
+          | inr also ↦ apart other before also
+          | inl same ↦
+            let is : negated literal ≡ other = ap negated same ∙ negated_twice other in
+            not_both (get_or is_open (negated literal) false) (ap (λ it. get_or is_open it false) is ∙ before) free
+        ]
+      ])
+
+pub opens_last : (clause : List ℕ) (is_open : List Bool) → Opens clause [] is_open → is_always_true clause ≡ false
+opens_last clause is_open (_, all, apart) =
+    fair_within clause clause (λ _ is. is) λ literal one other. apart literal (is_marked literal one) (is_marked (negated literal) other)
+  where
+    is_marked : (literal : ℕ) → has literal clause ≡ true → get_or is_open literal false ≡ true
+    is_marked literal is = elim (all literal is) [ inl never ↦ absurd (grind_qf only never) | inr it ↦ it ]

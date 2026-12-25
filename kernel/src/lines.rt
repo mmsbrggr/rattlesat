@@ -1,0 +1,162 @@
+//! Writes the lines of a proof file, in the binary DRAT format: see `Proof` in the specs of `formula`.
+
+use crate::negated;
+use crate::reason::close_all;
+use core::marker::Model;
+use std::cell::Seen;
+
+ghost { from Rattle.formula.specs.Proof use adds, code, is_always_true, is_long, line, literals };
+ghost { from Rattle.kernel.specs.Back use Closed };
+ghost { from Rattle.kernel.specs.Proof use Lines as AllLines, fixed, learned, more_lines, removed };
+
+/// The lines since the kernel was as in the snapshots.
+#[derive(Drop)]
+pub struct Lines {
+    memory: Seen<Vec<u32>>,
+    is_fixed: Seen<Vec<bool>>,
+    bytes: Vec<u8>,
+}
+
+impl Model for Lines {
+    ghost Value = { AllLines };
+    ghost Lines = {
+        λ memory is_fixed bytes. record {
+          before = record { memory = memory.1; is_fixed = is_fixed.1 };
+          bytes = bytes;
+        }
+    };
+}
+
+impl Lines {
+    /// None since now.
+    pub fn after(memory: &Vec<u32>, is_fixed: &Vec<bool>) -> Lines
+        ensures { result.before ≡ record { memory = memory.now; is_fixed = is_fixed.now } }
+        ensures empty { result.bytes ≡ [] }
+    {
+        Lines { memory: Seen::of(memory), is_fixed: Seen::of(is_fixed), bytes: Vec::new() }
+    }
+
+    /// With the line that ends the proof.
+    pub fn ended(&self) -> Vec<u8>
+        ensures { result ≡ self.now.bytes ++ line (adds []) }
+    {
+        let mut bytes = Vec::with_capacity(self.bytes.len() + 2);
+        bytes.extend_from_copies(&self.bytes);
+        bytes.push(b'a');
+        bytes.push(0);
+        bytes
+    }
+
+    pub fn into_bytes(self) -> Vec<u8>
+        ensures { result ≡ self.bytes }
+    {
+        self.bytes
+    }
+}
+
+/// Says that a clause was derived, unless it is always true, since some checkers refuse such a clause. This may close all
+/// literals.
+pub fn tell_learned(lines: &mut Option<Lines>, clause: &[u32], is_open: &mut Vec<bool>, members: &mut Vec<u32>)
+    requires { specs.Listed is_open.old members.old }
+    requires below { specs.below (length is_open.old) clause.now ≡ true }
+    ensures { lines.new ≡ more_lines lines.old (learned clause.now) }
+    ensures listed { specs.Listed is_open.new members.new }
+    ensures sized { length is_open.new ≡ length is_open.old }
+{
+    let Some(lines) = lines else {
+        return;
+    };
+    if !is_always_true(clause, is_open, members) {
+        push_line(&mut lines.bytes, b'a', clause);
+    }
+}
+
+/// Says that a clause was removed. Checkers ignore this for a clause with one literal, so those get no line. Nor does a
+/// clause that is always true, since the checker may not have it.
+pub fn tell_removed(lines: &mut Option<Lines>, clause: &[u32], is_open: &mut Vec<bool>, members: &mut Vec<u32>)
+    requires { specs.Listed is_open.old members.old }
+    requires below { specs.below (length is_open.old) clause.now ≡ true }
+    ensures { lines.new ≡ more_lines lines.old (removed clause.now) }
+    ensures listed { specs.Listed is_open.new members.new }
+    ensures sized { length is_open.new ≡ length is_open.old }
+{
+    let Some(lines) = lines else {
+        return;
+    };
+    if is_long(clause) && !is_always_true(clause, is_open, members) {
+        push_line(&mut lines.bytes, b'd', clause);
+    }
+}
+
+/// Says that a literal follows from this clause, unless it is the only one there.
+pub fn tell_fixed(lines: &mut Option<Lines>, clause: &[u32], literal: u32)
+    ensures { lines.new ≡ more_lines lines.old (fixed clause.now literal) }
+{
+    let Some(lines) = lines else {
+        return;
+    };
+    if clause.len() != 1 || clause[0] != literal {
+        push_line(&mut lines.bytes, b'a', &[literal]);
+    }
+}
+
+fn push_line(bytes: &mut Vec<u8>, first: u8, clause: &[u32])
+    ensures { bytes.new ≡ bytes.old ++ (first ∷ literals clause.now ++ [ 0 ]) }
+{
+    bytes.push(first);
+    for &literal in clause {
+        push_number(bytes, literal as u64 + 2);
+    }
+    bytes.push(0);
+}
+
+fn push_number(bytes: &mut Vec<u8>, number: u64)
+    requires { number < 2 ^ 34 }
+    ensures { bytes.new ≡ bytes.old ++ code number }
+{
+    let mut rest = number;
+    'digits: while rest >= 128 {
+        bytes.push((rest % 128) as u8 + 128);
+        rest /= 128;
+    }
+    bytes.push(rest as u8);
+}
+
+/// Whether it has two different literals.
+fn is_long(clause: &[u32]) -> bool
+    ensures { result ≡ is_long clause.now }
+{
+    let Some(&first) = clause.first() else {
+        return false;
+    };
+    for &literal in clause {
+        if literal != first {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether it has a literal and its negation. This closes all literals.
+fn is_always_true(clause: &[u32], is_open: &mut Vec<bool>, members: &mut Vec<u32>) -> bool
+    requires { specs.Listed is_open.old members.old }
+    requires below { specs.below (length is_open.old) clause.now ≡ true }
+    ensures { result ≡ is_always_true clause.now }
+    ensures closed { Closed is_open.new }
+    ensures listed { specs.Listed is_open.new members.new }
+    ensures sized { length is_open.new ≡ length is_open.old }
+{
+    close_all(is_open, members);
+    let mut is_always = false;
+    for &literal in clause {
+        let negation = negated(literal) as usize;
+        if negation < is_open.len() && is_open[negation] {
+            is_always = true;
+            break;
+        }
+        is_open[literal as usize] = true;
+        members.push(literal);
+    }
+    close_all(is_open, members);
+    is_always
+}

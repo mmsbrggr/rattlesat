@@ -4,7 +4,7 @@ from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take, same_or_not
 from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
 from Rattle.kernel.specs use
-    Added, Agree, ClauseAt, Contains, Entails, Grows, Implied, Keeps, Listed, Models, Opened, Poured, Refuted, Satisfied,
+    Added, Agree, ClauseAt, Contains, Entails, Grows, Keeps, Listed, Models, Poured, Refuted, Satisfied,
     Settled, Shaped, below, negated
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, not, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
@@ -16,7 +16,7 @@ from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Literals
 
-negated_is : (literal : ℕ) → negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2
+pub negated_is : (literal : ℕ) → negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2
 negated_is literal = bit_xor_step literal 1 ∙ ap (λ it. it * 2 + (literal % 2 + 1) % 2) (bit_xor-zero (literal / 2))
 
 pub negated_near : (literal : ℕ) → negated literal ≤ literal + 1
@@ -43,7 +43,7 @@ clash assignment literal one other = absurd (grind_qf only (negated_true assignm
 
 -- ---- Clauses
 
-decide : (it : Bool) → (it ≡ true → ⊥) → it ≡ false
+pub decide : (it : Bool) → (it ≡ true → ⊥) → it ≡ false
 decide true never = absurd (never refl)
 decide false _ = refl
 
@@ -207,12 +207,6 @@ pub keeps_more : (shared : ℕ) (original : List (List ℕ)) (before after : Lis
 keeps_more _ _ _ _ _ still keeps assignment holds =
     let (other, agree, (model, fixed)) = keeps assignment holds in (other, agree, (still other (model, fixed), fixed))
 
-pub implied_same : (before after : List ℕ) (is_fixed is_open : List Bool)
-    → ((assignment : ℕ → Bool) → Satisfied assignment after → Satisfied assignment before)
-    → Implied before is_fixed is_open
-    → Implied after is_fixed is_open
-implied_same _ _ _ _ still implied assignment (model, fixed) = implied assignment (still assignment model, fixed)
-
 -- In a model, the clause has a true literal. It isn't fixed to false.
 true_exception : (assignment : ℕ → Bool) (memory : List ℕ) (is_fixed : List Bool) (at : ℕ)
     (clause : List ℕ) (except : Option ℕ)
@@ -243,35 +237,6 @@ keeps_fixed _ _ memory is_fixed at clause literal lies refuted keeps assignment 
       | inl here ↦ ap (is_true other) (sym here ∙ same) ∙ so
       | inr before ↦ fixed it before
     ]))
-
-pub implied_fixed : (memory : List ℕ) (is_fixed is_open : List Bool) (literal : ℕ)
-    → literal < length is_fixed
-    → Implied memory is_fixed is_open
-    → Implied memory (set is_fixed literal true) is_open
-implied_fixed _ is_fixed _ literal within implied assignment (model, fixed) =
-    implied assignment (model, λ it marked. fixed it (marks_more is_fixed literal within it marked))
-
-pub none_left : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (at : ℕ) (clause : List ℕ)
-    → ClauseAt memory at clause
-    → Refuted clause is_fixed None
-    → Keeps shared original memory is_fixed
-    → Unsatisfiable original
-none_left _ original memory is_fixed at clause lies refuted keeps assignment =
-    decide (satisfies assignment original) λ holds.
-      let (other, _, model) = keeps assignment holds in
-      let (_, never, _) = true_exception other memory is_fixed at clause None lies refuted model in
-      absurd (grind only never)
-
--- So is there none if a literal and its negation are fixed.
-pub none_clash : (shared : ℕ) (original : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (literal : ℕ)
-    → get_or is_fixed literal false ≡ true
-    → get_or is_fixed (negated literal) false ≡ true
-    → Keeps shared original memory is_fixed
-    → Unsatisfiable original
-none_clash _ original _ _ literal one other keeps assignment =
-    decide (satisfies assignment original) λ holds.
-      let (model, _, (_, fixed)) = keeps assignment holds in
-      clash model literal (fixed literal one) (fixed (negated literal) other)
 
 -- ---- What kernels exchange
 
@@ -369,97 +334,3 @@ none_poured _ original _ _ clauses keeps poured none assignment =
     decide (satisfies assignment original) λ holds.
       let (other, _, model) = keeps assignment holds in
       absurd (grind only (poured other model, none other))
-
--- In a model, the clause has a true literal, so it was marked or it is the exception.
-true_opened : (assignment : ℕ → Bool) (memory : List ℕ) (is_fixed is_open : List Bool) (at : ℕ)
-    (clause : List ℕ) (except : Option ℕ)
-    → ClauseAt memory at clause
-    → Opened clause is_fixed except is_open
-    → Models assignment memory is_fixed
-    → (literal : ℕ) × (is_true assignment literal ≡ true)
-      × ((except ≡ Some literal) ⊎ (get_or is_open literal false ≡ true))
-true_opened assignment memory _ _ at clause _ lies opened (model, fixed) =
-    let satisfied = passes_at (satisfies_clause assignment) memory at clause lies model in
-    let (literal, within, holds) = true_literal assignment clause satisfied in
-    (literal, holds, elim (opened literal within) [
-      | inl excepted ↦ inl excepted
-      | inr (inl marked) ↦ absurd (clash assignment literal holds (fixed (negated literal) marked))
-      | inr (inr marked) ↦ inr marked
-    ])
-
-pub implied_started : (memory : List ℕ) (is_fixed is_open : List Bool) (at : ℕ) (clause : List ℕ)
-    → ClauseAt memory at clause
-    → Opened clause is_fixed None is_open
-    → Implied memory is_fixed is_open
-implied_started memory is_fixed is_open at clause lies opened assignment model =
-    let (literal, holds, which) =
-      true_opened assignment memory is_fixed is_open at clause None lies opened model in
-    elim which [
-      | inl never ↦ absurd (grind only never)
-      | inr marked ↦ (literal, holds, marked)
-    ]
-
-pub implied_resolved : (memory : List ℕ) (is_fixed before after : List Bool) (at : ℕ) (clause : List ℕ)
-    (literal : ℕ)
-    → ClauseAt memory at clause
-    → Opened clause is_fixed (Some literal) after
-    → Grows (set before (negated literal) false) after
-    → Implied memory is_fixed before
-    → Implied memory is_fixed after
-implied_resolved memory is_fixed before after at clause literal lies opened grows implied assignment model =
-    let (one, holds, marked) = implied assignment model in
-    elim (same_or_not (negated literal) one) [
-      | inr differs ↦
-        (one, holds, grows one (get_or-set-ne before (negated literal) one false false differs ∙ marked))
-      | inl same ↦
-        let (other, so, which) =
-          true_opened assignment memory is_fixed after at clause (Some literal) lies opened model in
-        elim which [
-          | inr stays ↦ (other, so, stays)
-          | inl is ↦
-            let resolved : literal ≡ other = cc in
-            absurd (clash assignment literal (ap (is_true assignment) resolved ∙ so)
-              (ap (is_true assignment) same ∙ holds))
-        ]
-    ]
-
--- ---- Collecting the derived clause
-
--- Every model makes a marked literal or the collected clause true.
-abbrev pub Collects : (memory : List ℕ) (is_fixed is_open : List Bool) (clause : List ℕ) → Type 0
-Collects memory is_fixed is_open clause =
-    (assignment : ℕ → Bool) → Models assignment memory is_fixed
-      → ((literal : ℕ) × (is_true assignment literal ≡ true) × (get_or is_open literal false ≡ true))
-        ⊎ (satisfies_clause assignment clause ≡ true)
-
-pub collects_one : (memory : List ℕ) (is_fixed is_open : List Bool) (clause : List ℕ) (literal : ℕ)
-    → Collects memory is_fixed is_open clause
-    → Collects memory is_fixed (set is_open literal false) (clause ++ [ literal ])
-collects_one _ _ is_open clause literal collects assignment model =
-    elim (collects assignment model) [
-      | inr holds ↦
-        let (it, (at, is), so) = true_literal assignment clause holds in
-        inr (satisfied_by assignment (clause ++ [ literal ]) at it
-          (at_front clause [ literal ] at (at_bound clause at is) ∙ is) so)
-      | inl (it, so, marked) ↦ elim (same_or_not literal it) [
-        | inl same ↦
-          inr (satisfied_by assignment (clause ++ [ literal ]) (length clause) literal (at_end clause literal)
-            (ap (is_true assignment) same ∙ so))
-        | inr differs ↦ inl (it, so, get_or-set-ne is_open literal it false false differs ∙ marked)
-      ]
-    ]
-
-pub keeps_learned : (shared : ℕ) (original : List (List ℕ)) (before clause after : List ℕ) (is_fixed is_open : List Bool)
-    → Shaped before
-    → Listed is_open []
-    → Collects before is_fixed is_open clause
-    → Added before clause after
-    → Keeps shared original before is_fixed
-    → Keeps shared original after is_fixed
-keeps_learned _ _ _ clause _ _ _ shaped listed collects adds keeps assignment holds =
-    let (other, agree, (model, fixed)) = keeps assignment holds in
-    let so : satisfies_clause other clause ≡ true = elim (collects other (model, fixed)) [
-      | inl (literal, _, marked) ↦ let (at, found) = listed literal marked in absurd (omega only (at_bound [] at found))
-      | inr it ↦ it
-    ] in
-    (other, agree, ((adds shaped).1 (satisfies_clause other) model so, fixed))

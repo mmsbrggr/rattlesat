@@ -10,6 +10,7 @@
 mod back;
 mod count;
 mod eliminate;
+mod lines;
 pub mod parity;
 mod reason;
 pub mod symmetry;
@@ -19,12 +20,15 @@ use back::{rebuild, untrue_clause};
 use core::marker::Model;
 use count::{are_all, count_all, count_in, count_out};
 use eliminate::{add_resolvents, save, take_away};
+use lines::{Lines, tell_fixed, tell_learned, tell_removed};
 use parity::{Source, Sum, add_short, add_up};
 use reason::{close_all, define, follows};
 use symmetry::{Round, Symmetry, add_groups, choose};
 
 ghost { from Rattle.kernel.specs.Back use AllBelow, Appended, Brings, Counted, Extended, Fixes, IsNeeded, Ranged, Returns };
 ghost { from Rattle.formula.specs use Unsatisfiable, given_by, is_true, satisfies };
+ghost { from Rattle.kernel.specs use Snapshot };
+ghost { from Rattle.kernel.specs.Proof use AreTold, Derived, Derives, IsRefuted, Knows, Leads, before_of };
 ghost { from native.List use get_or, set };
 
 /// The first word of a clause has this bit, and its length in the others. No other word has this bit. So any
@@ -71,6 +75,8 @@ pub struct Kernel<'a> {
     /// The literals of that clause, and maybe more.
     members: Vec<u32>,
     is_deriving: bool,
+    /// What a proof file says of the steps since it was last asked for, if one is wanted.
+    lines: Option<Lines>,
     ghost shaped: { specs.Shaped memory },
     ghost sized: { length is_open ≡ length is_fixed },
     ghost limited: { length memory ≤ specs.mark },
@@ -82,7 +88,8 @@ pub struct Kernel<'a> {
     ghost numbered: { length counts ≡ length is_fixed },
     ghost counted: { is_counted ≡ true → Counted counts memory },
     ghost listed: { specs.Listed is_open members },
-    ghost implied: { is_deriving ≡ true → specs.Implied memory is_fixed is_open },
+    ghost derived: { is_deriving ≡ true → Derived memory is_fixed is_open },
+    ghost told: { AreTold lines memory is_fixed },
 }
 
 /// What became of a clause with a watched literal that is false.
@@ -106,9 +113,14 @@ pub struct Entry {
 impl<'a> Model for Kernel<'a> {
     ghost Value = { specs.State };
     ghost Kernel = {
-        λ original variables required shared memory removed counts is_counted is_fixed is_open members is_deriving.
+        λ original variables required shared memory removed counts is_counted is_fixed is_open members is_deriving lines.
           record {
-            problem = record { variables = variables; clauses = original.now; required = required };
+            problem = record {
+              variables = variables;
+              clauses = original.now;
+              required = required;
+              told_from = before_of lines;
+            };
             memory = memory;
             is_fixed = is_fixed;
             is_open = is_open;
@@ -122,6 +134,12 @@ impl<'a> Model for Kernel<'a> {
 pub struct Full {
     pub memory: Vec<u32>,
     pub clause: Vec<u32>,
+}
+
+/// The original formula has no model. If a proof file is wanted, these lines end it.
+#[derive(Drop)]
+pub struct Refutation {
+    pub lines: Option<Vec<u8>>,
 }
 
 /// A formula for other kernels to start with.
@@ -144,7 +162,12 @@ impl<'a> Kernel<'a> {
         requires below { AllBelow (2 * variables) original.now }
         ensures {
             (it : _) → result ≡ Ok it
-              → it.problem ≡ record { variables = variables; clauses = original.now; required = required }
+              → it.problem
+                ≡ record { variables = variables; clauses = original.now; required = required; told_from = None }
+        }
+        ensures covered {
+            (it : _) → result ≡ Ok it
+              → Knows original.now (record { memory = it.memory; is_fixed = it.is_fixed })
         }
         ensures full { (it : _) → result ≡ Err it → specs.IsFull it.memory it.clause }
     {
@@ -172,7 +195,38 @@ impl<'a> Kernel<'a> {
             is_open: Vec::zeroed(literals),
             members: Vec::new(),
             is_deriving: false,
+            lines: None,
         })
+    }
+
+    /// From now on, every step is written down for a proof file. What needs more than unit propagation then does
+    /// nothing: `eliminate`, `define`, `break_symmetries`, `add_parities` and `accept`.
+    pub fn tell(&mut self)
+        ensures rest { self.new.memory ≡ self.old.memory × self.new.is_fixed ≡ self.old.is_fixed }
+        ensures {
+            self.new.problem
+              ≡ record self.old.problem {
+                  told_from = Some (record { memory = self.old.memory; is_fixed = self.old.is_fixed });
+                }
+        }
+    {
+        self.lines = Some(Lines::after(&self.memory, &self.is_fixed));
+    }
+
+    /// Hands out the lines since the last call, or since `tell`.
+    pub fn take_lines(&mut self) -> Option<Vec<u8>>
+        ensures rest { self.new.memory ≡ self.old.memory × self.new.is_fixed ≡ self.old.is_fixed }
+        ensures none { result ≡ None → (self.old.problem.told_from ≡ None) × (self.new.problem ≡ self.old.problem) }
+        ensures {
+            (it : _) → result ≡ Some it
+              → (before after : Snapshot) × (self.old.problem.told_from ≡ Some before)
+                × (self.new.problem ≡ record self.old.problem { told_from = Some after })
+                × Leads before it after
+        }
+    {
+        let lines = self.lines.take()?;
+        self.lines = Some(Lines::after(&self.memory, &self.is_fixed));
+        Some(lines.into_bytes())
     }
 
     /// It takes no time, and says what is true of every kernel.
@@ -339,6 +393,10 @@ impl<'a> Kernel<'a> {
                 self.is_counted = count_out(&self.memory[index + HEAD..end], &mut self.counts);
             }
         }
+        if self.lines.is_some() {
+            let end = index + HEAD + (self.memory[index] - MARK) as usize;
+            tell_removed(&mut self.lines, &self.memory[index + HEAD..end], &mut self.is_open, &mut self.members);
+        }
         self.memory[index] -= MARK;
         true
     }
@@ -371,7 +429,7 @@ impl<'a> Kernel<'a> {
         self.is_deriving = false;
         let negation = negated(literal);
         let count = self.is_fixed.len();
-        if !self.is_counted || literal as usize >= count || negation as usize >= count {
+        if self.lines.is_some() || !self.is_counted || literal as usize >= count || negation as usize >= count {
             return false;
         }
         if self.is_fixed[literal as usize]
@@ -454,36 +512,54 @@ impl<'a> Kernel<'a> {
         if literal as usize >= self.is_fixed.len() || !is_refuted(clause, &self.is_fixed, Some(literal)) {
             return false;
         }
+        if !self.is_fixed[literal as usize] {
+            tell_fixed(&mut self.lines, clause, literal);
+        }
         self.is_fixed[literal as usize] = true;
         true
     }
 
     /// Whether all literals of the clause are fixed to false. Then the original formula has no model.
-    pub fn refutes(&self, at: u32) -> bool
-        ensures { result ≡ true → Unsatisfiable self.now.problem.clauses }
+    pub fn refutes(&self, at: u32) -> Option<Refutation>
+        ensures { (it : _) → result ≡ Some it → IsRefuted self.now.problem it.lines }
         ensures complete {
             specs.mark ≤ specs.word self.now.memory at
               → specs.Refuted (specs.literals_at self.now.memory at) self.now.is_fixed None
-              → result ≡ true
+              → result ≢ None
         }
     {
-        match clause_at(&self.memory, at) {
-            Some(clause) => is_refuted(clause, &self.is_fixed, None),
-            None => false,
+        let clause = clause_at(&self.memory, at)?;
+        if !is_refuted(clause, &self.is_fixed, None) {
+            return None;
         }
+        Some(self.refutation())
     }
 
     /// Whether the literal and its negation are both fixed. Then the original formula has no model.
-    pub fn clashes(&self, literal: u32) -> bool
-        ensures { result ≡ true → Unsatisfiable self.now.problem.clauses }
+    pub fn clashes(&self, literal: u32) -> Option<Refutation>
+        ensures { (it : _) → result ≡ Some it → IsRefuted self.now.problem it.lines }
         ensures complete {
             get_or self.now.is_fixed literal false ≡ true → get_or self.now.is_fixed (specs.negated literal) false ≡ true
-              → result ≡ true
+              → result ≢ None
         }
+    {
+        if !self.is_fixed(literal) || !self.is_fixed(negated(literal)) {
+            return None;
+        }
+        Some(self.refutation())
+    }
+
+    fn refutation(&self) -> Refutation
+        requires { Derives self.now.memory self.now.is_fixed [] }
+        ensures { IsRefuted self.now.problem result.lines }
     {
         // As in `facts`.
         let _shared = self.shared;
-        self.is_fixed(literal) && self.is_fixed(negated(literal))
+        let lines = match &self.lines {
+            Some(lines) => Some(lines.ended()),
+            None => None,
+        };
+        Refutation { lines }
     }
 
     /// Starts deriving a clause from this one. Literals that are fixed to false are left out.
@@ -542,7 +618,7 @@ impl<'a> Kernel<'a> {
         self.is_deriving = false;
         self.is_counted = false;
         let count = self.is_fixed.len();
-        if count % 2 != 0 || count >= MARK as usize - 1 || !are_below(literals, count) {
+        if self.lines.is_some() || count % 2 != 0 || count >= MARK as usize - 1 || !are_below(literals, count) {
             return None;
         }
         let positive = count as u32;
@@ -562,6 +638,9 @@ impl<'a> Kernel<'a> {
     {
         self.is_deriving = false;
         self.is_counted = false;
+        if self.lines.is_some() {
+            return;
+        }
         self.shared = 0;
         let groups = choose(&self.memory, &self.is_fixed, symmetries, rounds);
         add_groups(&mut self.memory, &groups, self.is_fixed.len());
@@ -573,6 +652,9 @@ impl<'a> Kernel<'a> {
         ensures { self.new.problem ≡ self.old.problem }
     {
         self.is_deriving = false;
+        if self.lines.is_some() {
+            return false;
+        }
         let Some(rows) = add_up(&self.memory, self.is_fixed.len(), sources, sums) else {
             return false;
         };
@@ -622,6 +704,9 @@ impl<'a> Kernel<'a> {
         if note < NEEDED && self.is_counted {
             self.is_counted = count_in(&clause, &mut self.counts);
         }
+        if self.lines.is_some() {
+            tell_learned(&mut self.lines, &clause, &mut self.is_open, &mut self.members);
+        }
         Ok(place)
     }
 
@@ -656,7 +741,7 @@ impl<'a> Kernel<'a> {
         }
     {
         self.is_deriving = false;
-        if !are_below(clause, 2 * self.shared as usize) {
+        if self.lines.is_some() || !are_below(clause, 2 * self.shared as usize) {
             return None;
         }
         if note < NEEDED {

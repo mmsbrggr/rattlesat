@@ -1,0 +1,110 @@
+-- The lines of a proof file that a kernel writes. None of this needs to be believed: see `Proof` in `formula`.
+
+from Rattle.formula.specs.Proof use
+    Allowed, IsProof, Step, adds, after, deletes, is_alike, is_always_true, is_among, is_long, is_within, line, lines
+from Rattle.formula.specs use Unsatisfiable
+from Rattle.kernel.specs use Problem, Snapshot, literals_at, mark, negated, word
+from Rattle.kernel.specs.Back use total
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, length, not, true, ℕ, ⊤, ◌&&◌, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use get_or
+
+-- ---- Unit propagation in a kernel
+
+-- As `Refutes`, for the clauses in the memory and the fixed literals. It also ends if a literal and its negation are both
+-- wrong.
+pub data Derives (memory : List ℕ) (is_fixed : List Bool) : (wrong : List ℕ) → Type 0 where
+  clashes : (literal : ℕ) (wrong : List ℕ)
+      → is_within [ literal, negated literal ] wrong ≡ true
+      → Derives memory is_fixed wrong
+  conflicts : (at : ℕ) (wrong : List ℕ)
+      → mark ≤ word memory at
+      → is_within (literals_at memory at) wrong ≡ true
+      → Derives memory is_fixed wrong
+  implies : (at literal : ℕ) (wrong : List ℕ)
+      → mark ≤ word memory at
+      → is_within (literals_at memory at) (literal ∷ wrong) ≡ true
+      → Derives memory is_fixed (negated literal ∷ wrong)
+      → Derives memory is_fixed wrong
+  holds : (literal : ℕ) (wrong : List ℕ)
+      → get_or is_fixed literal false ≡ true
+      → Derives memory is_fixed (negated literal ∷ wrong)
+      → Derives memory is_fixed wrong
+
+-- The marked literals are a clause that follows.
+abbrev pub Derived : (memory : List ℕ) (is_fixed is_open : List Bool) → Type 0
+Derived memory is_fixed is_open =
+    (wrong : List ℕ) → ((literal : ℕ) → get_or is_open literal false ≡ true → is_within [ literal ] wrong ≡ true)
+      → Derives memory is_fixed wrong
+
+-- ---- What a checker has
+
+abbrev pub count : (clause : List ℕ) (clauses : List (List ℕ)) → ℕ
+count _ [] = 0
+count clause (first ∷ rest) = cond (is_alike clause first) 1 0 + count clause rest
+
+-- Whether the clause at this place has these literals.
+abbrev pub is_copy : (memory clause : List ℕ) (at : ℕ) → ℕ
+is_copy memory clause at = cond (leb mark (word memory at) && is_alike clause (literals_at memory at)) 1 0
+
+abbrev pub copies : (memory clause : List ℕ) → ℕ
+copies memory clause = total (is_copy memory clause) (length memory)
+
+-- A checker with these clauses has all of the kernel's, as often as the kernel. Those that are always true may be missing.
+abbrev pub Knows : (clauses : List (List ℕ)) (it : Snapshot) → Type 0
+Knows clauses it =
+    ((clause : List ℕ) → is_always_true clause ≡ false → copies it.memory clause ≤ count clause clauses)
+    × ((literal : ℕ) → get_or it.is_fixed literal false ≡ true → is_among [ literal ] clauses ≡ true)
+
+-- The lines take each checker that covers the one kernel to one that covers the other.
+abbrev pub Leads : (before : Snapshot) (bytes : List ℕ) (now : Snapshot) → Type 0
+Leads before bytes now =
+    (clauses : List (List ℕ)) → Knows clauses before
+      → (steps : List Step) × (lines steps ≡ bytes) × Allowed clauses steps × Knows (after clauses steps) now
+
+-- They are the end of a proof.
+abbrev pub Ends : (before : Snapshot) (bytes : List ℕ) → Type 0
+Ends before bytes = (clauses : List (List ℕ)) → Knows clauses before → IsProof clauses bytes
+
+-- What clauses see of the lines since they were last taken.
+pub record Lines : Type 0 where
+  pub before : Snapshot
+  pub bytes : List ℕ
+
+abbrev pub more_lines : (lines : Option Lines) (bytes : List ℕ) → Option Lines
+more_lines None _ = None
+more_lines (Some it) bytes = Some (record { before = it.before; bytes = it.bytes ++ bytes })
+
+-- What is said of a new clause, of one that is gone, and of a literal that follows from a clause. A clause that is always
+-- true gets no line.
+abbrev pub learned : (clause : List ℕ) → List ℕ
+learned clause = cond (is_always_true clause) [] (line (adds clause))
+
+abbrev pub removed : (clause : List ℕ) → List ℕ
+removed clause = cond (is_long clause && not (is_always_true clause)) (line (deletes clause)) []
+
+abbrev pub fixed : (clause : List ℕ) (literal : ℕ) → List ℕ
+fixed [ only ] literal = cond (eqb only literal) [] (line (adds [ literal ]))
+fixed _ literal = line (adds [ literal ])
+
+abbrev pub before_of : Option Lines → Option Snapshot
+before_of None = None
+before_of (Some it) = Some it.before
+
+-- They say all that has happened since.
+abbrev pub AreTold : (lines : Option Lines) (memory : List ℕ) (is_fixed : List Bool) → Type 0
+AreTold None _ _ = ⊤
+AreTold (Some it) memory is_fixed = Leads it.before it.bytes (record { memory = memory; is_fixed = is_fixed })
+
+abbrev pub HaveEnded : (lines : Option Lines) → Type 0
+HaveEnded None = ⊤
+HaveEnded (Some it) = Ends it.before it.bytes
+
+-- The last lines, if some are wanted.
+abbrev pub AreLast : (before : Option Snapshot) (lines : Option (List ℕ)) → Type 0
+AreLast None _ = ⊤
+AreLast (Some _) None = ⊥
+AreLast (Some before) (Some bytes) = Ends before bytes
+
+abbrev pub IsRefuted : (problem : Problem) (lines : Option (List ℕ)) → Type 0
+IsRefuted problem lines = Unsatisfiable problem.clauses × AreLast problem.told_from lines

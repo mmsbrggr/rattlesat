@@ -37,7 +37,7 @@ total_quiet count start (suc end) above quiet = elim (below_or end start) [
 ]
 
 -- Only one place counts differently, and it counts 0 afterwards.
-total_less : (before after : ℕ → ℕ) (at end : ℕ)
+pub total_less : (before after : ℕ → ℕ) (at end : ℕ)
     → at < end
     → after at ≡ 0
     → ((other : ℕ) → at ≢ other → after other ≡ before other)

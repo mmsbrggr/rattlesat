@@ -1,0 +1,683 @@
+-- What a checker has, and what each line of the proof changes. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.formula.specs.Proof use
+    Allowed, IsProof, Refutes, Step, adds, after, conflicts as conflicts_there, deletes, has, implies as implies_there,
+    is_alike, is_always_true, is_among, is_long, is_within, line, lines, without
+from Rattle.kernel.crate.proofs.Count use total_alike, total_less, total_quiet, total_with
+from Rattle.kernel.crate.proofs.Propagation use
+    Within, all_is_within, and_both, both, contains_has, derived_on, either, has_cases, has_contains, has_first, has_more, is_within_all, itself, same, known, negated_other,
+    negated_twice, not_both, or_left, or_right, within_more
+from Rattle.kernel.crate.proofs.Logic use marked_before
+from Rattle.kernel.specs.Lemmas.Proof use after_then, allowed_then, lines_then
+from Rattle.kernel.crate.proofs.Memory use Alike, below_or, literals_same, removed, word_set
+from Rattle.kernel.crate.proofs.Users use same_moved
+from Rattle.kernel.crate.proofs.Needed use block_first, block_literals, marked_within, same_literals, same_word
+from Rattle.kernel.specs use Rearranged, Shaped, Snapshot, end_of, literals_at, mark, negated, word
+from Rattle.kernel.specs.Back use block, occurrences, total
+from Rattle.kernel.specs.Proof use
+    AreLast, AreTold, Derived, Derives, Ends, Knows, Leads, Lines, before_of, clashes, conflicts, copies, count, fixed as fixed_line, holds, implies, is_copy,
+    learned, more_lines, removed as removed_line
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], bit_xor, cond, eqb, false, inl, inr, leb, length, not, refl, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌,
+    ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_or, get_or-set_same, length-append, length-set, set
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Clauses with the same literals
+
+pub alike_from : (one other : List ℕ) → Within one other → Within other one → is_alike one other ≡ true
+alike_from one other there back =
+    and_both (is_within one other) (is_within other one) (is_within_all one other there) (is_within_all other one back)
+
+pub alike_both : (one other : List ℕ) → is_alike one other ≡ true → Within one other × Within other one
+alike_both one other is =
+    let (there, back) = both (is_within one other) (is_within other one) is in
+    (all_is_within one other there, all_is_within other one back)
+
+pub alike_itself : (clause : List ℕ) → is_alike clause clause ≡ true
+alike_itself clause = alike_from clause clause (λ _ is. is) (λ _ is. is)
+
+pub alike_back : (one other : List ℕ) → is_alike one other ≡ true → is_alike other one ≡ true
+alike_back one other is = let (there, back) = alike_both one other is in alike_from other one back there
+
+pub alike_then : (one middle other : List ℕ)
+    → is_alike one middle ≡ true → is_alike middle other ≡ true → is_alike one other ≡ true
+alike_then one middle other first second =
+    let (there, back) = alike_both one middle first in
+    let (on, home) = alike_both middle other second in
+    alike_from one other (λ literal is. on literal (there literal is)) (λ literal is. back literal (home literal is))
+
+same_truth : (one other : Bool) → (one ≡ true → other ≡ true) → (other ≡ true → one ≡ true) → one ≡ other
+same_truth true _ there _ = sym (there refl)
+same_truth false true _ back = back refl
+same_truth false false _ _ = refl
+
+pub alike_same : (clause one other : List ℕ) → is_alike one other ≡ true → is_alike clause one ≡ is_alike clause other
+alike_same clause one other is = same_truth (is_alike clause one) (is_alike clause other)
+    (λ first. alike_then clause one other first is)
+    (λ second. alike_then clause other one second (alike_back one other is))
+
+rearranged_alike : (one other : List ℕ) → Rearranged one other → is_alike one other ≡ true
+rearranged_alike one other moved =
+    let (_, there, back) = same_moved one other moved in
+    alike_from one other
+      (λ literal is. contains_has literal other (there literal (has_contains literal one is)))
+      (λ literal is. contains_has literal one (back literal (has_contains literal other is)))
+
+-- ---- Clauses that are always true
+
+pub pair_in : (clause : List ℕ) → is_always_true clause ≡ true
+    → (literal : ℕ) × (has literal clause ≡ true) × (has (negated literal) clause ≡ true)
+pair_in [] never = absurd (grind_qf only never)
+pair_in (first ∷ rest) is = elim (either (has (negated first) rest) (is_always_true rest) is) [
+  | inl here ↦ (first, has_first first rest, has_more (negated first) first rest here)
+  | inr later ↦
+    let (literal, one, other) = pair_in rest later in
+    (literal, has_more literal first rest one, has_more (negated literal) first rest other)
+]
+
+pub in_pair : (clause : List ℕ) (literal : ℕ)
+    → has literal clause ≡ true → has (negated literal) clause ≡ true → is_always_true clause ≡ true
+in_pair [] _ never _ = absurd (grind_qf only never)
+in_pair (first ∷ rest) literal one other =
+    elim (has_cases literal first rest one) [
+      | inl here ↦ elim (has_cases (negated literal) first rest other) [
+        | inl same ↦ absurd (negated_other literal (same ∙ sym here))
+        | inr later ↦ or_left (has (negated first) rest) (is_always_true rest)
+            (ap (λ it. has (negated it) rest) (sym here) ∙ later)
+      ]
+      | inr later ↦ elim (has_cases (negated literal) first rest other) [
+        | inl same ↦ or_left (has (negated first) rest) (is_always_true rest)
+            (ap (λ it. has (negated it) rest) (sym same) ∙ ap (λ it. has it rest) (negated_twice literal) ∙ later)
+        | inr also ↦ or_right (has (negated first) rest) (is_always_true rest) (in_pair rest literal later also)
+      ]
+    ]
+
+always_within : (one other : List ℕ) → Within one other → is_always_true one ≡ true → is_always_true other ≡ true
+always_within one other within is =
+    let (literal, first, second) = pair_in one is in
+    in_pair other literal (within literal first) (within (negated literal) second)
+
+-- No literal is there with its negation.
+abbrev pub Fair : (wrong : List ℕ) → Type 0
+Fair wrong = (literal : ℕ) → has literal wrong ≡ true → has (negated literal) wrong ≡ true → ⊥
+
+pub fair : (wrong : List ℕ) → is_always_true wrong ≡ false → Fair wrong
+fair wrong is literal one other = not_both (is_always_true wrong) (in_pair wrong literal one other) is
+
+pub fair_within : (clause wrong : List ℕ) → Within clause wrong → Fair wrong → is_always_true clause ≡ false
+fair_within clause wrong within is_fair = elim (known (is_always_true clause)) [
+  | inr is ↦ is
+  | inl always ↦
+    let (literal, one, other) = pair_in clause always in
+    absurd (is_fair literal (within literal one) (within (negated literal) other))
+]
+
+fair_more : (literal : ℕ) (wrong : List ℕ) → Fair wrong → has literal wrong ≡ false → Fair (negated literal ∷ wrong)
+fair_more literal wrong is_fair none it one other = elim (has_cases it (negated literal) wrong one) [
+  | inl here ↦
+    let is : negated it ≡ literal = ap negated here ∙ negated_twice literal in
+    elim (has_cases (negated it) (negated literal) wrong other) [
+      | inl same ↦ negated_other literal (sym same ∙ is)
+      | inr later ↦ not_both (has literal wrong) (ap (λ x. has x wrong) (sym is) ∙ later) none
+    ]
+  | inr first ↦ elim (has_cases (negated it) (negated literal) wrong other) [
+    | inl same ↦
+      let is : it ≡ literal = sym (negated_twice it) ∙ ap negated same ∙ negated_twice literal in
+      not_both (has literal wrong) (ap (λ x. has x wrong) (sym is) ∙ first) none
+    | inr second ↦ is_fair it first second
+  ]
+]
+
+-- ---- How often a clause is there
+
+pub count_among : (clause : List ℕ) (clauses : List (List ℕ)) → 0 < count clause clauses → is_among clause clauses ≡ true
+count_among _ [] never = absurd (omega only never)
+count_among clause (first ∷ rest) some = elim (known (is_alike clause first)) [
+  | inl here ↦ or_left (is_alike clause first) (is_among clause rest) here
+  | inr differs ↦ or_right (is_alike clause first) (is_among clause rest)
+      (count_among clause rest (omega only (subst (λ it. 0 < cond it 1 0 + count clause rest) differs some)))
+]
+
+among_alike : (one other : List ℕ) (clauses : List (List ℕ))
+    → is_alike one other ≡ true → is_among other clauses ≡ true → is_among one clauses ≡ true
+among_alike _ _ [] _ never = absurd (grind_qf only never)
+among_alike one other (first ∷ rest) is among = elim (either (is_alike other first) (is_among other rest) among) [
+  | inl here ↦ or_left (is_alike one first) (is_among one rest) (alike_then one other first is here)
+  | inr later ↦ or_right (is_alike one first) (is_among one rest) (among_alike one other rest is later)
+]
+
+count_without : (it clause : List ℕ) (clauses : List (List ℕ))
+    → is_among clause clauses ≡ true
+    → count it clauses ≡ cond (is_alike it clause) 1 0 + count it (without clause clauses)
+count_without _ _ [] never = absurd (grind_qf only never)
+count_without it clause (first ∷ rest) among = elim (known (is_alike clause first)) [
+  | inl here ↦
+    let same : is_alike it clause ≡ is_alike it first = alike_same it clause first here in
+    ap (λ x. cond x 1 0 + count it rest) (sym same)
+    ∙ ap (λ x. cond (is_alike it clause) 1 0 + count it (cond x rest (first ∷ without clause rest))) (sym here)
+  | inr differs ↦
+    let later : is_among clause rest ≡ true = subst (λ x. (x || is_among clause rest) ≡ true) differs among in
+    let more = count_without it clause rest later in
+    let split : count it (without clause (first ∷ rest)) ≡ cond (is_alike it first) 1 0 + count it (without clause rest) =
+      ap (λ x. count it (cond x rest (first ∷ without clause rest))) differs in
+    omega only (more, split)
+]
+
+among_without : (it clause : List ℕ) (clauses : List (List ℕ))
+    → is_alike it clause ≡ false → is_among it clauses ≡ true → is_among it (without clause clauses) ≡ true
+among_without _ _ [] _ never = never
+among_without it clause (first ∷ rest) differs among = elim (known (is_alike clause first)) [
+  | inl here ↦ elim (either (is_alike it first) (is_among it rest) among) [
+    | inl same ↦ absurd (not_both (is_alike it clause)
+        (alike_then it first clause same (alike_back clause first here)) differs)
+    | inr later ↦ ap (λ x. is_among it (cond x rest (first ∷ without clause rest))) here ∙ later
+  ]
+  | inr other ↦ ap (λ x. is_among it (cond x rest (first ∷ without clause rest))) other
+    ∙ elim (either (is_alike it first) (is_among it rest) among) [
+      | inl same ↦ or_left (is_alike it first) (is_among it (without clause rest)) same
+      | inr later ↦ or_right (is_alike it first) (is_among it (without clause rest))
+          (among_without it clause rest differs later)
+    ]
+]
+
+-- ---- The same for the memory
+
+pub copy_marked : (memory clause : List ℕ) (at : ℕ)
+    → mark ≤ word memory at → is_copy memory clause at ≡ cond (is_alike clause (literals_at memory at)) 1 0
+copy_marked memory clause at marked =
+    let first : leb mark (word memory at) ≡ true = grind only marked in
+    ap (λ it. cond (it && is_alike clause (literals_at memory at)) 1 0) first
+
+pub copy_unmarked : (memory clause : List ℕ) (at : ℕ) → word memory at < mark → is_copy memory clause at ≡ 0
+copy_unmarked memory clause at small =
+    let first : leb mark (word memory at) ≡ false = grind only small in
+    ap (λ it. cond (it && is_alike clause (literals_at memory at)) 1 0) first
+
+copy_same : (before after clause : List ℕ) (at : ℕ)
+    → (mark ≤ word before at → (mark ≤ word after at) × (is_alike (literals_at before at) (literals_at after at) ≡ true))
+    → (mark ≤ word after at → mark ≤ word before at)
+    → is_copy after clause at ≡ is_copy before clause at
+copy_same before after clause at still was = elim (below_or (word before at) mark) [
+  | inl none ↦ elim (below_or (word after at) mark) [
+    | inl low ↦ copy_unmarked after clause at low ∙ sym (copy_unmarked before clause at none)
+    | inr starts ↦ absurd (omega only (was starts, none))
+  ]
+  | inr starts ↦
+    let (starts_after, alike) = still starts in
+    copy_marked after clause at starts_after
+    ∙ ap (λ it. cond it 1 0) (sym (alike_same clause (literals_at before at) (literals_at after at) alike))
+    ∙ sym (copy_marked before clause at starts)
+]
+
+-- Each clause stays where it is, maybe with its literals in another order.
+pub copies_alike : (before after clause : List ℕ) (at : ℕ)
+    → Alike before at after → copies after clause ≡ copies before clause
+copies_alike before after clause at (size, still, was, _) =
+    ap (total (is_copy after clause)) size
+    ∙ total_alike (is_copy after clause) (is_copy before clause) (length before) λ i _.
+        copy_same before after clause i
+          (λ starts. let (starts_after, moved) = still i starts in
+            (starts_after, rearranged_alike (literals_at before i) (literals_at after i) moved))
+          (was i)
+
+pub copies_removed : (before : List ℕ) (at value : ℕ) (clause : List ℕ)
+    → Shaped before
+    → mark ≤ word before at
+    → value < mark
+    → copies before clause ≡ copies (set before at value) clause + cond (is_alike clause (literals_at before at)) 1 0
+unfolding Shaped
+copies_removed before at value clause shaped marked small =
+    total_less (is_copy before clause) (is_copy after clause) at (length before) within none same
+    ∙ ap (λ it. total (is_copy after clause) it + is_copy before clause at) (sym (length-set before at value))
+    ∙ ap (λ it. copies after clause + it) (copy_marked before clause at marked)
+  where
+    after : List ℕ
+    after = set before at value
+    within : at < length before
+    within = omega only ((shaped at marked).0)
+    none : is_copy after clause at ≡ 0
+    none = copy_unmarked after clause at (omega only (get_or-set_same before at value 0 within, small))
+    same : (other : ℕ) → at ≢ other → is_copy after clause other ≡ is_copy before clause other
+    same other differs =
+      let first = word_set before at other value differs in
+      copy_same before after clause other
+        (λ starts.
+          let outside : (later : ℕ) → other + 1 < later → later < end_of before other → word after later ≡ word before later =
+            λ later above below. word_set before at later value λ here.
+              let never = (shaped other starts).1 at (omega only (here, above)) (omega only (here, below)) in
+              omega only (never, marked) in
+          let is : literals_at before other ≡ literals_at after other =
+            literals_same before after other shaped (removed before at value shaped marked small).0 starts (sym first)
+              λ later above below. sym (outside later above below) in
+          (omega only (first, starts), ap (is_alike (literals_at before other)) (sym is) ∙ alike_itself (literals_at before other)))
+        (λ starts. omega only (first, starts))
+
+pub copies_appended : (before : List ℕ) (note : ℕ) (clause it : List ℕ)
+    → Shaped before
+    → Shaped (before ++ block note clause)
+    → copies (before ++ block note clause) it ≡ copies before it + cond (is_alike it clause) 1 0
+unfolding Shaped
+copies_appended before note clause it shaped shaped_after =
+    let first = block_first before note clause in
+    let marked : mark ≤ word after size = omega only first in
+    let (_, only_start) = shaped_after size marked in
+    let whole : length after ≡ size + 2 + length clause = omega only (length-append before (block note clause)) in
+    let rest = total_quiet (is_copy after it) (suc size) (length after) (omega only whole) λ at from below.
+      copy_unmarked after it at (only_start at from (omega only (first, below, whole))) in
+    let old = total_alike (is_copy after it) (is_copy before it) size λ at within.
+      let word_same = same_word before (block note clause) at within in
+      copy_same before after it at
+        (λ starts. (omega only (word_same, starts),
+          ap (is_alike (literals_at before at)) (same_literals before (block note clause) at shaped shaped_after starts)
+          ∙ alike_itself (literals_at before at)))
+        (λ starts. omega only (word_same, starts)) in
+    let new : is_copy after it size ≡ cond (is_alike it clause) 1 0 =
+      copy_marked after it size marked ∙ ap (λ x. cond (is_alike it x) 1 0) (block_literals before note clause) in
+    omega only (rest, old, new)
+  where
+    after : List ℕ
+    after = before ++ block note clause
+    size : ℕ
+    size = length before
+
+-- The clauses before this place in the old memory are those of the new one.
+abbrev pub Copied : (before after : List ℕ) (end : ℕ) → Type 0
+Copied before after end = (clause : List ℕ) → copies after clause ≡ total (is_copy before clause) end
+
+pub copied_skip : (before after : List ℕ) (at : ℕ)
+    → word before at < mark → Copied before after at → Copied before after (at + 1)
+copied_skip before _ at small same clause =
+    let next : total (is_copy before clause) (at + 1) ≡ is_copy before clause at + total (is_copy before clause) at =
+      let is : at + 1 ≡ suc at = omega only in ap (total (is_copy before clause)) is in
+    omega only (copy_unmarked before clause at small, next, same clause)
+
+pub copied_one : (before after : List ℕ) (at note : ℕ)
+    → Shaped before
+    → Shaped after
+    → Shaped (after ++ block note (literals_at before at))
+    → mark ≤ word before at
+    → Copied before after at
+    → Copied before (after ++ block note (literals_at before at)) (end_of before at)
+unfolding Shaped
+copied_one before after at note shaped shaped_after shaped_new marked same clause =
+    let more = copies_appended after note (literals_at before at) clause shaped_after shaped_new in
+    let quiet = total_quiet (is_copy before clause) (at + 1) (end_of before at) (omega only)
+      λ i above below. copy_unmarked before clause i ((shaped at marked).1 i (omega only above) below) in
+    let next : total (is_copy before clause) (at + 1) ≡ is_copy before clause at + total (is_copy before clause) at =
+      let is : at + 1 ≡ suc at = omega only in ap (total (is_copy before clause)) is in
+    omega only (more, quiet, next, copy_marked before clause at marked, same clause)
+
+-- ---- What a kernel derives, a checker can follow
+
+abbrev at_once : (memory : List ℕ) (is_fixed : List Bool) → Snapshot
+at_once memory is_fixed = record { memory = memory; is_fixed = is_fixed }
+
+-- A clause of the memory that isn't always true is there.
+pub covered : (clauses : List (List ℕ)) (it : Snapshot) (at : ℕ)
+    → Knows clauses it
+    → mark ≤ word it.memory at
+    → is_always_true (literals_at it.memory at) ≡ false
+    → is_among (literals_at it.memory at) clauses ≡ true
+covered clauses it at (all, _) marked plain =
+    let clause = literals_at it.memory at in
+    let one : is_copy it.memory clause at ≡ 1 =
+      copy_marked it.memory clause at marked ∙ ap (λ x. cond x 1 0) (alike_itself clause) in
+    let some = total_with (is_copy it.memory clause) 0 at (length it.memory) omega (marked_within it.memory at marked) in
+    count_among clause clauses (omega only (one, some, all clause plain))
+
+refutes_more : (clauses : List (List ℕ)) (wrong more : List ℕ)
+    → Within wrong more → Refutes clauses wrong → Refutes clauses more
+refutes_more clauses wrong more within (conflicts_there clause _ among is) =
+    conflicts_there clause more among
+      (is_within_all clause more λ literal found. within literal (all_is_within clause wrong is literal found))
+refutes_more clauses wrong more within (implies_there clause _ literal among is rest) =
+    implies_there clause more literal among
+      (is_within_all clause (literal ∷ more) λ other found.
+        within_more literal wrong more within other (all_is_within clause (literal ∷ wrong) is other found))
+      (refutes_more clauses (negated literal ∷ wrong) (negated literal ∷ more)
+        (within_more (negated literal) wrong more within) rest)
+
+-- One step of the propagation, if the clause is there unless it is always true.
+follow_one : (clauses : List (List ℕ)) (clause wrong : List ℕ) (literal : ℕ)
+    → (is_always_true clause ≡ false → is_among clause clauses ≡ true)
+    → Fair wrong
+    → Within clause (literal ∷ wrong)
+    → (Fair (negated literal ∷ wrong) → Refutes clauses (negated literal ∷ wrong))
+    → Refutes clauses wrong
+follow_one clauses clause wrong literal there is_fair within rest = elim (known (has literal wrong)) [
+  | inl already ↦
+    let all : Within clause wrong = λ other is. elim (has_cases other literal wrong (within other is)) [
+      | inl same ↦ ap (λ it. has it wrong) same ∙ already
+      | inr later ↦ later
+    ] in
+    conflicts_there clause wrong (there (fair_within clause wrong all is_fair)) (is_within_all clause wrong all)
+  | inr new ↦
+    let still = fair_more literal wrong is_fair new in
+    elim (known (has (negated literal) wrong)) [
+      | inl opposite ↦ refutes_more clauses (negated literal ∷ wrong) wrong
+          (λ other is. elim (has_cases other (negated literal) wrong is) [
+            | inl same ↦ ap (λ it. has it wrong) same ∙ opposite
+            | inr later ↦ later
+          ]) (rest still)
+      | inr other ↦
+        let plain = fair_within clause (literal ∷ wrong) within
+          (subst (λ it. Fair (it ∷ wrong)) (negated_twice literal) (fair_more (negated literal) wrong is_fair other)) in
+        implies_there clause wrong literal (there plain) (is_within_all clause (literal ∷ wrong) within) (rest still)
+    ]
+]
+
+followed : (clauses : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (wrong : List ℕ)
+    → Knows clauses (at_once memory is_fixed)
+    → Fair wrong
+    → Derives memory is_fixed wrong
+    → Refutes clauses wrong
+followed _ _ _ wrong _ is_fair (clashes literal _ is) =
+    let within = all_is_within [ literal, negated literal ] wrong is in
+    absurd (is_fair literal (within literal (has_first literal [ negated literal ]))
+      (within (negated literal) (has_more (negated literal) literal [ negated literal ] (has_first (negated literal) []))))
+followed clauses memory is_fixed wrong covers is_fair (conflicts at _ marked is) =
+    let within = all_is_within (literals_at memory at) wrong is in
+    conflicts_there (literals_at memory at) wrong
+      (covered clauses (at_once memory is_fixed) at covers marked (fair_within (literals_at memory at) wrong within is_fair)) is
+followed clauses memory is_fixed wrong covers is_fair (implies at literal _ marked is rest) =
+    follow_one clauses (literals_at memory at) wrong literal (covered clauses (at_once memory is_fixed) at covers marked)
+      is_fair (all_is_within (literals_at memory at) (literal ∷ wrong) is)
+      λ still. followed clauses memory is_fixed (negated literal ∷ wrong) covers still rest
+followed clauses memory is_fixed wrong covers is_fair (holds literal _ fixed rest) =
+    follow_one clauses [ literal ] wrong literal (λ _. covers.1 literal fixed) is_fair
+      (λ other is. elim (has_cases other literal [] is) [
+        | inl same ↦ ap (λ it. has it (literal ∷ wrong)) same ∙ has_first literal wrong
+        | inr never ↦ absurd (grind_qf only never)
+      ])
+      λ still. followed clauses memory is_fixed (negated literal ∷ wrong) covers still rest
+
+pub follows : (clauses : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (clause : List ℕ)
+    → Knows clauses (at_once memory is_fixed)
+    → is_always_true clause ≡ false
+    → Derives memory is_fixed clause
+    → Refutes clauses clause
+follows clauses memory is_fixed clause covers plain derives =
+    followed clauses memory is_fixed clause covers (fair clause plain) derives
+
+-- ---- What a checker has after a line
+
+pub knows_fewer : (clauses : List (List ℕ)) (before after : List ℕ) (is_fixed : List Bool)
+    → ((clause : List ℕ) → is_always_true clause ≡ false → copies after clause ≤ copies before clause)
+    → Knows clauses (at_once before is_fixed)
+    → Knows clauses (at_once after is_fixed)
+knows_fewer clauses before after _ fewer (all, fixed) =
+    (λ clause plain. omega only (all clause plain, fewer clause plain), fixed)
+
+knows_added : (clauses : List (List ℕ)) (before after : List ℕ) (is_fixed : List Bool) (clause : List ℕ)
+    → ((it : List ℕ) → copies after it ≡ copies before it + cond (is_alike it clause) 1 0)
+    → Knows clauses (at_once before is_fixed)
+    → Knows (clause ∷ clauses) (at_once after is_fixed)
+knows_added clauses before after _ clause more (all, fixed) =
+    (λ it plain. omega only (all it plain, more it),
+      λ literal is. or_right (is_alike [ literal ] clause) (is_among [ literal ] clauses) (fixed literal is))
+
+knows_removed : (clauses : List (List ℕ)) (before after : List ℕ) (is_fixed : List Bool) (clause : List ℕ)
+    → is_long clause ≡ true
+    → is_among clause clauses ≡ true
+    → ((it : List ℕ) → copies before it ≡ copies after it + cond (is_alike it clause) 1 0)
+    → Knows clauses (at_once before is_fixed)
+    → Knows (without clause clauses) (at_once after is_fixed)
+knows_removed clauses before after _ clause long among less (all, fixed) =
+    (λ it plain. omega only (all it plain, less it, count_without it clause clauses among),
+      λ literal is. among_without [ literal ] clause clauses (not_one literal) (fixed literal is))
+  where
+    not_one : (literal : ℕ) → is_alike [ literal ] clause ≡ false
+    not_one literal = elim (known (is_alike [ literal ] clause)) [
+      | inr is ↦ is
+      | inl one ↦ absurd (not_both (is_long clause) long (short clause ((alike_both [ literal ] clause one).1)))
+    ]
+      where
+        short : (it : List ℕ) → Within it [ literal ] → is_long it ≡ false
+        short [] _ = refl
+        short (first ∷ rest) within =
+            let one : first ≡ literal = only first (within first (has_first first rest)) in
+            ap not (is_within_all rest [ first ] λ other is.
+              ap (λ it. has it [ first ]) (only other (within other (has_more other first rest is)) ∙ sym one) ∙ has_first first [])
+          where
+            only : (other : ℕ) → has other [ literal ] ≡ true → other ≡ literal
+            only other is = elim (has_cases other literal [] is) [
+              | inl same ↦ same
+              | inr never ↦ absurd (grind_qf only never)
+            ]
+
+knows_fixed : (clauses : List (List ℕ)) (memory : List ℕ) (is_fixed : List Bool) (literal : ℕ)
+    → literal < length is_fixed
+    → is_among [ literal ] clauses ≡ true
+    → Knows clauses (at_once memory is_fixed)
+    → Knows clauses (at_once memory (set is_fixed literal true))
+knows_fixed clauses _ is_fixed literal within among (all, fixed) =
+    (all, λ other is. elim (marked_before is_fixed literal other is) [
+      | inl same ↦ ap (λ it. is_among [ it ] clauses) (sym same) ∙ among
+      | inr before ↦ fixed other before
+    ])
+
+-- ---- Lines
+
+pub leads_none : (it : Snapshot) → Leads it [] it
+leads_none _ _ covers = ([], refl, tt, covers)
+
+-- What changes without a line.
+pub leads_on : (before now later : Snapshot) (bytes : List ℕ)
+    → ((clauses : List (List ℕ)) → Knows clauses now → Knows clauses later)
+    → Leads before bytes now
+    → Leads before bytes later
+leads_on _ _ _ _ on leads clauses covers =
+    let (steps, written, allowed, then) = leads clauses covers in (steps, written, allowed, on (after clauses steps) then)
+
+leads_one : (before now later : Snapshot) (bytes : List ℕ) (step : Step)
+    → ((clauses : List (List ℕ)) → Knows clauses now → Allowed clauses [ step ] × Knows (after clauses [ step ]) later)
+    → Leads before bytes now
+    → Leads before (bytes ++ line step) later
+leads_one _ _ later bytes step one leads clauses covers =
+    let (steps, written, allowed, then) = leads clauses covers in
+    let (is, new) = one (after clauses steps) then in
+    (steps ++ [ step ],
+      lines_then steps [ step ] ∙ ap (λ it. lines steps ++ it) (append-nil (line step)) ∙ ap (λ it. it ++ line step) written,
+      allowed_then clauses steps [ step ] allowed is,
+      subst (λ it. Knows it later) (sym (after_then clauses steps [ step ])) new)
+
+-- A clause that the kernel derives.
+pub leads_adds : (before : Snapshot) (bytes : List ℕ) (memory new : List ℕ) (is_fixed : List Bool) (clause : List ℕ)
+    → is_always_true clause ≡ false
+    → Derives memory is_fixed clause
+    → ((it : List ℕ) → copies new it ≡ copies memory it + cond (is_alike it clause) 1 0)
+    → Leads before bytes (at_once memory is_fixed)
+    → Leads before (bytes ++ line (adds clause)) (at_once new is_fixed)
+leads_adds before bytes memory new is_fixed clause plain derives more =
+    leads_one before (at_once memory is_fixed) (at_once new is_fixed) bytes (adds clause) λ clauses covers.
+      ((plain, follows clauses memory is_fixed clause covers plain derives, tt),
+        knows_added clauses memory new is_fixed clause more covers)
+
+-- One that is always true gets no line.
+pub leads_past : (before : Snapshot) (bytes : List ℕ) (memory new : List ℕ) (is_fixed : List Bool) (clause : List ℕ)
+    → is_always_true clause ≡ true
+    → ((it : List ℕ) → copies new it ≡ copies memory it + cond (is_alike it clause) 1 0)
+    → Leads before bytes (at_once memory is_fixed)
+    → Leads before bytes (at_once new is_fixed)
+leads_past before bytes memory new is_fixed clause always more =
+    leads_on before (at_once memory is_fixed) (at_once new is_fixed) bytes λ clauses.
+      knows_fewer clauses memory new is_fixed λ it plain. elim (known (is_alike it clause)) [
+        | inr differs ↦ omega only (more it, ap {B = ℕ} (λ x. cond x 1 0) differs)
+        | inl same ↦ absurd (not_both (is_always_true it)
+            (always_within clause it (alike_both it clause same).1 always) plain)
+      ]
+
+pub leads_deletes : (before : Snapshot) (bytes : List ℕ) (memory new : List ℕ) (is_fixed : List Bool) (at : ℕ)
+    → mark ≤ word memory at
+    → is_long (literals_at memory at) ≡ true
+    → is_always_true (literals_at memory at) ≡ false
+    → ((it : List ℕ) → copies memory it ≡ copies new it + cond (is_alike it (literals_at memory at)) 1 0)
+    → Leads before bytes (at_once memory is_fixed)
+    → Leads before (bytes ++ line (deletes (literals_at memory at))) (at_once new is_fixed)
+leads_deletes before bytes memory new is_fixed at marked long plain less =
+    leads_one before (at_once memory is_fixed) (at_once new is_fixed) bytes (deletes (literals_at memory at))
+      λ clauses covers.
+        let among = covered clauses (at_once memory is_fixed) at covers marked plain in
+        ((long, among, tt), knows_removed clauses memory new is_fixed (literals_at memory at) long among less covers)
+
+-- A literal gets fixed.
+pub leads_fixes : (before : Snapshot) (bytes : List ℕ) (memory : List ℕ) (is_fixed : List Bool) (literal : ℕ)
+    → literal < length is_fixed
+    → Derives memory is_fixed [ literal ]
+    → Leads before bytes (at_once memory is_fixed)
+    → Leads before (bytes ++ line (adds [ literal ])) (at_once memory (set is_fixed literal true))
+leads_fixes before bytes memory is_fixed literal within derives =
+    leads_one before (at_once memory is_fixed) (at_once memory (set is_fixed literal true)) bytes (adds [ literal ])
+      λ clauses covers.
+        ((refl, follows clauses memory is_fixed [ literal ] covers refl derives, tt),
+          knows_fixed ([ literal ] ∷ clauses) memory is_fixed literal within
+            (or_left (is_alike [ literal ] [ literal ]) (is_among [ literal ] clauses) (alike_itself [ literal ]))
+            (λ it plain. omega only (covers.0 it plain),
+              λ other is. or_right (is_alike [ other ] [ literal ]) (is_among [ other ] clauses) (covers.1 other is)))
+
+-- A clause with no other literal is its line.
+pub leads_unit : (before : Snapshot) (bytes : List ℕ) (memory : List ℕ) (is_fixed : List Bool) (at literal : ℕ)
+    → literal < length is_fixed
+    → mark ≤ word memory at
+    → literals_at memory at ≡ [ literal ]
+    → Leads before bytes (at_once memory is_fixed)
+    → Leads before bytes (at_once memory (set is_fixed literal true))
+leads_unit before bytes memory is_fixed at literal within marked is =
+    leads_on before (at_once memory is_fixed) (at_once memory (set is_fixed literal true)) bytes λ clauses covers.
+      knows_fixed clauses memory is_fixed literal within
+        (subst (λ it. is_among it clauses ≡ true) is
+          (covered clauses (at_once memory is_fixed) at covers marked (ap is_always_true is))) covers
+
+pub leads_ends : (before : Snapshot) (bytes : List ℕ) (memory : List ℕ) (is_fixed : List Bool)
+    → Derives memory is_fixed []
+    → Leads before bytes (at_once memory is_fixed)
+    → Ends before (bytes ++ line (adds []))
+leads_ends before bytes memory is_fixed derives leads clauses covers =
+    let (steps, written, allowed, then) = leads clauses covers in
+    record {
+      steps = steps;
+      allowed = allowed;
+      ends = follows (after clauses steps) memory is_fixed [] then refl derives;
+      written = ap (λ it. it ++ line (adds [])) written;
+    }
+
+-- ---- The lines of a kernel, if some are wanted
+
+pub untold : (lines : Option Lines) (memory : List ℕ) (is_fixed : List Bool) → lines ≡ None → AreTold lines memory is_fixed
+untold None _ _ _ = tt
+untold (Some _) _ _ never = absurd (grind only never)
+
+pub told_on : (lines : Option Lines) (before after : List ℕ) (is_fixed : List Bool)
+    → ((clause : List ℕ) → is_always_true clause ≡ false → copies after clause ≤ copies before clause)
+    → AreTold lines before is_fixed
+    → AreTold lines after is_fixed
+told_on None _ _ _ _ _ = tt
+told_on (Some it) before after is_fixed fewer told =
+    leads_on it.before (at_once before is_fixed) (at_once after is_fixed) it.bytes
+      (λ clauses. knows_fewer clauses before after is_fixed fewer) told
+
+pub told_alike : (lines : Option Lines) (before after : List ℕ) (at : ℕ) (is_fixed : List Bool)
+    → Alike before at after
+    → AreTold lines before is_fixed
+    → AreTold lines after is_fixed
+told_alike lines before after at is_fixed alike =
+    told_on lines before after is_fixed λ clause _. omega only (copies_alike before after clause at alike)
+
+pub derived_alike : (before after : List ℕ) (at : ℕ) (is_fixed is_open : List Bool)
+    → Alike before at after
+    → Derived before is_fixed is_open
+    → Derived after is_fixed is_open
+derived_alike before after at is_fixed is_open (_, still, _, _) =
+    derived_on before after is_fixed is_fixed is_open
+      (λ i marked. let (starts, moved) = still i marked in
+        (starts, (alike_both (literals_at before i) (literals_at after i)
+          (rearranged_alike (literals_at before i) (literals_at after i) moved)).1))
+      (λ _ is. is)
+
+pub told_learned : (lines : Option Lines) (before after : List ℕ) (is_fixed : List Bool) (clause : List ℕ)
+    → Derives before is_fixed clause
+    → ((it : List ℕ) → copies after it ≡ copies before it + cond (is_alike it clause) 1 0)
+    → AreTold lines before is_fixed
+    → AreTold (more_lines lines (learned clause)) after is_fixed
+told_learned None _ _ _ _ _ _ _ = tt
+told_learned (Some it) before after is_fixed clause derives more told = elim (known (is_always_true clause)) [
+  | inl always ↦ subst (λ x. Leads it.before (it.bytes ++ cond x [] (line (adds clause))) (at_once after is_fixed))
+      (sym always) (subst (λ x. Leads it.before x (at_once after is_fixed)) (sym (append-nil it.bytes))
+        (leads_past it.before it.bytes before after is_fixed clause always more told))
+  | inr plain ↦ subst (λ x. Leads it.before (it.bytes ++ cond x [] (line (adds clause))) (at_once after is_fixed))
+      (sym plain) (leads_adds it.before it.bytes before after is_fixed clause plain derives more told)
+]
+
+pub told_removed : (lines : Option Lines) (before after : List ℕ) (is_fixed : List Bool) (at : ℕ)
+    → mark ≤ word before at
+    → ((it : List ℕ) → copies before it ≡ copies after it + cond (is_alike it (literals_at before at)) 1 0)
+    → AreTold lines before is_fixed
+    → AreTold (more_lines lines (removed_line (literals_at before at))) after is_fixed
+told_removed None _ _ _ _ _ _ _ = tt
+told_removed (Some it) before after is_fixed at marked less told =
+    elim (known (is_long clause && not (is_always_true clause))) [
+      | inr none ↦ subst Then (sym none)
+          (subst (λ x. Leads it.before x (at_once after is_fixed)) (sym (append-nil it.bytes))
+            (told_on (Some it) before after is_fixed (λ other _. omega only (less other)) told))
+      | inl is ↦
+        let (long, other) = both (is_long clause) (not (is_always_true clause)) is in
+        let plain : is_always_true clause ≡ false = grind_qf only other in
+        subst Then (sym is) (leads_deletes it.before it.bytes before after is_fixed at marked long plain less told)
+    ]
+  where
+    clause : List ℕ
+    clause = literals_at before at
+    Then : Bool → Type 0
+    Then x = Leads it.before (it.bytes ++ cond x (line (deletes clause)) []) (at_once after is_fixed)
+
+pub told_fixed : (lines : Option Lines) (memory : List ℕ) (is_fixed : List Bool) (at literal : ℕ)
+    → literal < length is_fixed
+    → mark ≤ word memory at
+    → Derives memory is_fixed [ literal ]
+    → AreTold lines memory is_fixed
+    → AreTold (more_lines lines (fixed_line (literals_at memory at) literal)) memory (set is_fixed literal true)
+told_fixed None _ _ _ _ _ _ _ _ = tt
+told_fixed (Some it) memory is_fixed at literal within marked derives told = by_clause (literals_at memory at) refl
+  where
+    after : Snapshot
+    after = at_once memory (set is_fixed literal true)
+    one : Leads it.before (it.bytes ++ line (adds [ literal ])) after
+    one = leads_fixes it.before it.bytes memory is_fixed literal within derives told
+    by_clause : (clause : List ℕ) → literals_at memory at ≡ clause → Leads it.before (it.bytes ++ fixed_line clause literal) after
+    by_clause [] _ = one
+    by_clause (_ ∷ _ ∷ _) _ = one
+    by_clause [ only ] is = elim (known (eqb only literal)) [
+      | inr differs ↦ subst (λ x. Leads it.before (it.bytes ++ cond x [] (line (adds [ literal ]))) after) (sym differs) one
+      | inl equal ↦ subst (λ x. Leads it.before (it.bytes ++ cond x [] (line (adds [ literal ]))) after) (sym equal)
+          (subst (λ x. Leads it.before x after) (sym (append-nil it.bytes))
+            (leads_unit it.before it.bytes memory is_fixed at literal within marked
+              (is ∙ ap (λ x. [ x ]) (same only literal equal)) told))
+    ]
+
+-- If it was fixed before, nothing changes.
+pub told_again : (lines : Option Lines) (memory : List ℕ) (is_fixed : List Bool) (literal : ℕ)
+    → get_or is_fixed literal false ≡ true
+    → AreTold lines memory is_fixed
+    → AreTold lines memory (set is_fixed literal true)
+told_again None _ _ _ _ _ = tt
+told_again (Some it) memory is_fixed literal already told =
+    leads_on it.before (at_once memory is_fixed) (at_once memory (set is_fixed literal true)) it.bytes
+      (λ _ (all, fixed_there). (all, λ other is. fixed_there other (elim (marked_before is_fixed literal other is) [
+        | inl here ↦ ap (λ x. get_or is_fixed x false) (sym here) ∙ already
+        | inr before ↦ before
+      ]))) told
+
+abbrev pub ending : Option Lines → Option (List ℕ)
+ending None = None
+ending (Some it) = Some (it.bytes ++ line (adds []))
+
+pub told_last : (lines : Option Lines) (memory : List ℕ) (is_fixed : List Bool)
+    → Derives memory is_fixed []
+    → AreTold lines memory is_fixed
+    → AreLast (before_of lines) (ending lines)
+told_last None _ _ _ _ = tt
+told_last (Some it) memory is_fixed derives told = leads_ends it.before it.bytes memory is_fixed derives told

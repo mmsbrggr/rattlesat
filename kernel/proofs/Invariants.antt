@@ -7,7 +7,8 @@ from Rattle.kernel.crate.given use
     eliminate-add_resolvents-given, eliminate-collect-given, eliminate-resolve-given, eliminate-save-given,
     eliminate-take_away-given, parity-add_short-given, parity-add_up-given, parity-all_marked-given, parity-merge-given,
     add_definition-given, are_below-given, find-given, impl-Kernel-a-compact-given, impl-Kernel-a-learn-given,
-    are_needed-given, reason-clash-given, reason-close_all-given, reason-follows-given, reason-left_of-given,
+    are_needed-given, lines-is_always_true-given, lines-is_long-given, lines-push_line-given, lines-push_number-given,
+    reason-clash-given, reason-close_all-given, reason-follows-given, reason-left_of-given,
     impl-Kernel-a-new-given, impl-Kernel-a-pour-given, is_refuted-given, open_all-given, symmetry-add_groups-given, symmetry-choose-given,
     symmetry-are_checked-given, symmetry-check_pairs-given, symmetry-collect_uses-given,
     symmetry-count_staying-given, symmetry-count_symmetries-given, symmetry-identity-given,
@@ -17,7 +18,7 @@ from Rattle.kernel.crate.proofs.Count use Adds, Has, Names, Tallied
 from Rattle.kernel.crate.proofs.Definitions use Defines
 from Rattle.kernel.crate.proofs.Eliminate use
     Collecting, Growing, Removing, Saving, SettlesAll, Settling, StillCounted
-from Rattle.kernel.crate.proofs.Logic use Collects, Passed
+from Rattle.kernel.crate.proofs.Logic use Passed
 from Rattle.kernel.crate.proofs.Memory use Carries, Copies
 from Rattle.kernel.crate.proofs.Parity use Splits, Unmarked
 from Rattle.kernel.crate.proofs.Returns use Compacted, FixedBelow, PouredAll, PouredBelow, Started
@@ -26,13 +27,18 @@ from Rattle.kernel.crate.proofs.Rebuild use FitsBefore, Repairs
 from Rattle.kernel.crate.proofs.Symmetry use Among, Preserved
 from Rattle.kernel.crate.proofs.Users use Collected, NoMore
 from Rattle.formula.specs use given_by
+from Rattle.formula.specs.Proof use code, code_within, is_within, literals
+from Rattle.kernel.crate.proofs.Checker use Copied
+from Rattle.kernel.crate.proofs.Propagation use Within
+from Rattle.kernel.crate.proofs.Lines use Opens, has_digits
+from Rattle.kernel.specs.Proof use copies, count
 from Rattle.kernel.specs use
     AllHold, AllReachable, AllStay, AllSymmetric, Choosable, Contains, Covered, Everywhere, Grows, Holds, Listed,
     Ordering, Poured, Settled, Spelled, Unmoved, below, image, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use AllBelow, Closed, Extended, IsNeeded
 from Rattle.kernel.types use symmetry-Move as Move
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], bit_xor, drop, false, length, take, true, ⊤, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, Some, [], bit_xor, drop, false, length, take, true, ⊤, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from RattleOwnership.References use MutValue, RefValue
 from native.List use get_elem?, get_or
 
@@ -40,6 +46,7 @@ abbrev pub impl-Kernel-a-new {𝓁} : impl-Kernel-a-new-given {𝓁, _}
 impl-Kernel-a-new = record {
   loop-clause = λ now.
     Copies now.original.now now.memory now.clause-iterator
+    × ((clause : List ℕ) → copies now.memory clause + count clause now.clause-iterator ≡ count clause now.original.now)
     × (length now.memory ≤ mark)
     × Everywhere (below now.literals) now.memory
     × Started now.literals now.original.now now.args.required now.memory now.left now.clause-iterator;
@@ -48,7 +55,8 @@ impl-Kernel-a-new = record {
 abbrev pub impl-Kernel-a-compact {𝓁} : impl-Kernel-a-compact-given {𝓁, _}
 impl-Kernel-a-compact = record {
   compact = λ now.
-    Carries now.fields_of-self.memory now.memory × Compacted now.fields_of-self.memory now.memory now.at;
+    Carries now.fields_of-self.memory now.memory × Compacted now.fields_of-self.memory now.memory now.at
+    × Copied now.fields_of-self.memory now.memory now.at;
   compact-measure = λ now. length now.fields_of-self.memory - now.at;
 }
 
@@ -58,7 +66,6 @@ impl-Kernel-a-learn = record {
     Listed it.is_open it.members
     × (length it.is_open ≡ length it.is_fixed)
     × (below (length it.is_fixed) now.clause ≡ true)
-    × (it.is_deriving ≡ true → Collects it.memory it.is_fixed it.is_open now.clause)
     × Collected now.args.self.old.is_open it.is_open now.clause;
   collect-measure = λ now. length now.fields_of-self.members;
 }
@@ -101,6 +108,37 @@ find = record {
     × ((at : ℕ) → now.args.start ≤ at → at < now.place
       → get_or now.values.now (get_or now.clause.now at 0) 0 ≡ 2);
   find-measure = λ now. now.end - now.place;
+}
+
+-- ---- The lines of a proof file
+
+abbrev pub lines-push_line {𝓁} : lines-push_line-given {𝓁, _}
+lines-push_line = record {
+  loop-literal = λ now.
+    now.bytes.old ++ literals now.literal-iterator ≡ (now.args.bytes.old ++ [ now.first ]) ++ literals now.clause.now;
+}
+
+abbrev pub lines-push_number {𝓁} : lines-push_number-given {𝓁, _}
+lines-push_number = record {
+  digits = λ now.
+    (left : ℕ) × (has_digits left now.rest ≡ true)
+      × (now.bytes.old ++ code_within left now.rest ≡ now.args.bytes.old ++ code now.number);
+  digits-measure = λ now. now.rest;
+}
+
+abbrev pub lines-is_long {𝓁} : lines-is_long-given {𝓁, _}
+lines-is_long = record {
+  loop-literal = λ now. is_within now.literal-iterator [ now.first ] ≡ is_within now.clause.now [ now.first ];
+}
+
+abbrev pub lines-is_always_true {𝓁} : lines-is_always_true-given {𝓁, _}
+lines-is_always_true = record {
+  loop-literal = λ now.
+    (now.is_always ≡ false)
+    × Listed now.is_open.old now.members.old
+    × (length now.is_open.old ≡ length now.args.is_open.old)
+    × Within now.literal-iterator now.clause.now
+    × Opens now.clause.now now.literal-iterator now.is_open.old;
 }
 
 -- ---- Symmetries
