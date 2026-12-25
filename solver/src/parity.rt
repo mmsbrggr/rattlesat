@@ -6,7 +6,7 @@
 //! clauses, some may have been replaced by shorter ones that imply them.
 
 use crate::graph::hash_of;
-use engine::checked::{NONE, at, put, small};
+use engine::checked::{NONE, add_one, at, put, small};
 use engine::notes::is_original;
 use kernel::Kernel;
 use kernel::parity::{Parity, Source, Sum};
@@ -407,8 +407,8 @@ impl System {
 
     fn use_in(&mut self, variable: u32, row: u32) -> Option<()> {
         self.rows.add_use(variable, row)?;
-        let count = at(&self.counts, variable as usize)?;
-        put(&mut self.counts, variable as usize, count.checked_add(1)?)
+        add_one(&mut self.counts, variable as usize)?;
+        Some(())
     }
 
     fn unuse(&mut self, variables: &[u32]) -> Option<()> {
@@ -528,8 +528,7 @@ impl System {
                 i += 1;
             }
             if i < names.len() && names[i] == variable {
-                let count = at(&self.counts, variable as usize)?;
-                put(&mut self.counts, variable as usize, count.checked_add(1)?)?;
+                add_one(&mut self.counts, variable as usize)?;
             } else {
                 self.use_in(variable, row)?;
             }
@@ -553,8 +552,7 @@ impl System {
         let mut waiting: Vec<u32> = vec![0; variables as usize];
         for pivot in &pivots {
             for &name in &self.rows.get(pivot.row)?.variables {
-                let count = at(&waiting, name as usize)?;
-                put(&mut waiting, name as usize, count.checked_add(1)?)?;
+                add_one(&mut waiting, name as usize)?;
             }
         }
         let mut rests = Vec::new();

@@ -25,6 +25,14 @@ pub fn put<T: Copy>(items: &mut [T], index: usize, value: T) -> Option<()>
     }
 }
 
+/// Counts one more, and gives the count before.
+#[inline]
+pub fn add_one(counts: &mut [u32], index: usize) -> Option<u32> {
+    let count = at(counts, index)?;
+    put(counts, index, count.checked_add(1)?)?;
+    Some(count)
+}
+
 /// The number as a `u32` other than `NONE`.
 #[inline]
 pub fn small(number: usize) -> Option<u32> {

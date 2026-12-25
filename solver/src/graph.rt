@@ -2,7 +2,7 @@
 //! more than two literals. A literal is next to its negation, to the other literal of each clause of two, and to
 //! its longer clauses. So the graph's symmetries are those of the clauses, if they keep negations.
 
-use engine::checked::{NONE, at, put, small};
+use engine::checked::{NONE, add_one, at, put, small};
 use engine::notes::is_original;
 use kernel::{Kernel, negated};
 
@@ -126,7 +126,7 @@ impl Graph {
             let clause = kernel.clause(place)?;
             if let [one, other] = clause {
                 for (literal, partner) in [(*one, *other), (*other, *one)] {
-                    let next = add_one(&mut short, literal)?;
+                    let next = add_one(&mut short, literal as usize)?;
                     put(&mut neighbours, next as usize, partner)?;
                     put(&mut origins, next as usize, place)?;
                 }
@@ -134,7 +134,7 @@ impl Graph {
             }
             starts.push(small(neighbours.len())?);
             for &literal in clause {
-                let next = add_one(&mut long, literal)?;
+                let next = add_one(&mut long, literal as usize)?;
                 put(&mut neighbours, next as usize, vertex)?;
                 neighbours.push(literal);
             }
@@ -231,17 +231,10 @@ fn enter(
         }
         places.push(place);
         for &literal in clause {
-            add_one(counts, literal)?;
+            add_one(counts, literal as usize)?;
         }
     }
     Some(())
-}
-
-/// Counts one more for the literal, and gives the count before.
-fn add_one(counts: &mut [u32], literal: u32) -> Option<u32> {
-    let count = at(counts, literal as usize)?;
-    put(counts, literal as usize, count.checked_add(1)?)?;
-    Some(count)
 }
 
 /// Mixes the bits as the generator SplitMix does. Clauses add these up, so a last step that is linear would be of no

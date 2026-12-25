@@ -3,7 +3,7 @@
 //! watch also has a blocker, some other literal of the clause: if it is true, the clause isn't visited
 //! (MiniSat). In a clause of two literals the blocker is the other one, so such a clause is never visited.
 
-use crate::checked::NONE;
+use crate::checked::{NONE, add_one};
 use crate::trail::{FALSE, TRUE, Trail};
 use core::mem;
 use kernel::{Kernel, Watched, negated};
@@ -49,8 +49,8 @@ impl Watches {
         'count: while let Some(entry) = kernel.entry(place) {
             if let Some(clause) = kernel.clause(place) {
                 if clause.len() >= 2 {
-                    add_one(&mut counts, clause[0]);
-                    add_one(&mut counts, clause[1]);
+                    add_one(&mut counts, clause[0] as usize);
+                    add_one(&mut counts, clause[1] as usize);
                 }
             }
             place = entry.next;
@@ -124,13 +124,6 @@ impl Watches {
     pub fn has_pair(&self, literal: u32) -> bool {
         let index = literal as usize;
         index < self.lists.len() && self.lists[index].len() > 0 && self.lists[index][0].clause >= PAIR
-    }
-}
-
-fn add_one(counts: &mut [u32], literal: u32) {
-    let index = literal as usize;
-    if index < counts.len() {
-        counts[index] = counts[index].wrapping_add(1);
     }
 }
 

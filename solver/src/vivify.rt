@@ -2,7 +2,7 @@
 //! It assigns the negations of a clause's literals one by one. If some of them already lead to a conflict, or
 //! imply another literal, then the clause doesn't need the rest. Always starts and ends at level 0.
 
-use engine::checked::{NONE, at, put};
+use engine::checked::{NONE, add_one, at};
 use engine::notes::{can_vivify, is_original, vivified};
 use engine::trail::{FALSE, TRUE};
 use engine::{Engine, Outcome};
@@ -68,8 +68,7 @@ impl Vivifier {
             if entry.is_clause {
                 let clause = engine.kernel().clause(place)?;
                 for &literal in clause {
-                    let count = at(&self.counts, literal as usize)?;
-                    put(&mut self.counts, literal as usize, count.wrapping_add(1))?;
+                    add_one(&mut self.counts, literal as usize)?;
                 }
             }
             place = entry.next;

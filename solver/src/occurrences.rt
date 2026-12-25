@@ -1,6 +1,6 @@
 //! The original clauses by literal. They exist only while the formula is simplified, always at level 0.
 
-use engine::checked::{NONE, at, put, small};
+use engine::checked::{NONE, add_one, at, put, small};
 use engine::notes::is_original;
 use crate::clauses::fix;
 use engine::Outcome;
@@ -90,8 +90,7 @@ impl Occurrences {
                 return None;
             }
             self.lists[index].push(number);
-            let count = at(&self.counts, index)?;
-            put(&mut self.counts, index, count.wrapping_add(1))?;
+            add_one(&mut self.counts, index)?;
             sign |= bit_of(literal);
         }
         self.work = self.work.wrapping_add(1 + clause.len() as u64);
