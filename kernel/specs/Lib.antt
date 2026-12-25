@@ -1,6 +1,7 @@
 -- What the kernel keeps true. None of this needs to be believed: `solve`'s contract follows from it.
 
 from Rattle.formula.specs use is_true, satisfies, satisfies_clause
+pub from Rattle.formula.specs.Proof use negated
 from Rattle.kernel.types use
     Forced, Moved, Satisfied as OtherTrue, Watched,
     parity-Parity as Parity, symmetry-Group as Group, symmetry-Move as Move, symmetry-Symmetry as Symmetry
@@ -76,9 +77,6 @@ Contains item list = (at : ℕ) × (get_elem? list at ≡ Some item)
 
 abbrev pub Small : (clause : List ℕ) → Type 0
 Small clause = (at literal : ℕ) → get_elem? clause at ≡ Some literal → literal < mark
-
-abbrev pub negated : (literal : ℕ) → ℕ
-negated literal = bit_xor literal 1
 
 -- Each literal is below the limit.
 abbrev pub below : (limit : ℕ) (clause : List ℕ) → Bool
