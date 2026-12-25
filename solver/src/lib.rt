@@ -29,7 +29,8 @@ use kernel::{Full, Kernel};
 use search::{Progress, Search, spare_places};
 use worker::search_together;
 
-ghost { from Rattle.formula.specs use InRange };
+ghost { from Rattle.formula.specs use InRange, Unsatisfiable as HasNoModel, given_by, satisfies };
+ghost { from Rattle.solver.types use Full, Satisfiable, Unsatisfiable };
 
 #[derive(Drop)]
 pub enum Answer {
@@ -74,7 +75,13 @@ pub(crate) const STEPS: u64 = 1000;
 pub fn solve(variables: u32, clauses: &[Vec<u32>], plan: Plan) -> Answer
     requires { variables ≤ 2 ^ 30 }
     requires in_range { InRange variables clauses.now }
-    ensures { specs.IsAnswer variables clauses.now result }
+    ensures {
+        elim result [
+          | Satisfiable values ↦ (length values ≡ variables) × (satisfies (given_by values) clauses.now ≡ true)
+          | Unsatisfiable ↦ HasNoModel clauses.now
+          | Full full ↦ 2 ^ 31 ≤ length full.memory + 2 + length full.clause
+        ]
+    }
     total_if { 2 < this-call.lock_limit }
 {
     let kernel = match Kernel::new(variables, clauses, clauses.len()) {
