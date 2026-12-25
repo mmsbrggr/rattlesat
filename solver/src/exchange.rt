@@ -2,13 +2,19 @@
 //! there. A place is written once and then stays as it is, so nobody ever waits for a lock.
 
 use core::sync::SetOnce;
+use formula::clauses::{Clauses, Iter};
 use std::marker::{Brand, PhantomData};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+ghost { from Rattle.formula.specs.Clauses use are_smaller };
 ghost { from Rattle.kernel.specs use AllEntailed, Entails };
 
 /// How many batches a worker may write.
 const BATCHES: usize = 1 << 14;
+
+/// How many words a batch may take: one for each literal, and one for each clause. The learned clauses that a worker
+/// tells at once always fit. All batches stay until the end, so they take at most 512 MB for each worker.
+const MOST_WORDS: usize = 1 << 13;
 
 /// Stands for the formula that all workers have in common.
 pub trait Common: Send + Sync {
@@ -19,12 +25,15 @@ impl Common for Brand {
     ghost clauses = { [] };
 }
 
-/// Clauses that follow from the common formula.
+/// Clauses that follow from the common formula, in at most `MOST_WORDS` words.
 #[keyed_by(Common)]
 pub struct Batch<K: Common> {
-    clauses: Vec<Vec<u32>>,
+    clauses: Clauses,
+    /// How many more words fit.
+    room: usize,
     of: PhantomData<K>,
     ghost entailed: { AllEntailed K-Common.clauses clauses },
+    ghost bounded: { specs.entries clauses + length clauses + room ≤ types.exchange-MOST_WORDS },
 }
 
 // These are written out, since a derived one would ask how to drop a `K`. The fields are dropped all the same.
@@ -34,27 +43,47 @@ impl<K: Common> Drop for Batch<K> {
 
 impl<K: Common> Batch<K> {
     pub fn new() -> Batch<K> {
-        Batch { clauses: Vec::new(), of: PhantomData }
+        Batch { clauses: Clauses::new(), room: MOST_WORDS, of: PhantomData }
     }
 
-    pub fn len(&self) -> usize {
-        self.clauses.len()
+    pub fn is_empty(&self) -> bool {
+        self.clauses.len() == 0
     }
 
-    pub fn push(&mut self, clause: &[u32])
+    /// Says whether there was room.
+    pub fn push(&mut self, clause: &[u32]) -> bool
         requires { Entails K-Common.clauses clause.now }
     {
-        let mut copy = Vec::new();
-        copy.extend_from_copies(clause);
-        self.clauses.push(copy);
+        if clause.len() >= self.room || !may_be_kept(clause) {
+            return false;
+        }
+        self.clauses.push(clause);
+        self.room -= clause.len() + 1;
+        true
     }
 
-    pub fn get(&self, index: usize) -> Option<&[u32]>
-        ensures { (it : _) → result ≡ Some it → Entails K-Common.clauses it.now }
-        ensures there { (it : _) → result ≡ Some it → index < length self.now.clauses }
+    pub fn iter(&self) -> Iter<'_>
+        ensures { AllEntailed K-Common.clauses result }
     {
-        if index < self.clauses.len() { Some(&self.clauses[index]) } else { None }
+        self.clauses.iter()
     }
+
+    /// Gives back the room that nothing was put in.
+    fn shrink(&mut self) {
+        self.clauses.shrink();
+    }
+}
+
+/// Whether no literal is the word that ends a clause.
+fn may_be_kept(clause: &[u32]) -> bool
+    ensures { result ≡ true → are_smaller clause.now ≡ true }
+{
+    for &literal in clause {
+        if literal == 0xffff_ffff {
+            return false;
+        }
+    }
+    true
 }
 
 #[keyed_by(Common)]
@@ -93,7 +122,8 @@ impl<K: Common> Exchange<K> {
     }
 
     /// Says whether there was a place for it.
-    pub fn write(&self, worker: u32, number: usize, batch: Batch<K>) -> bool {
+    pub fn write(&self, worker: u32, number: usize, mut batch: Batch<K>) -> bool {
+        batch.shrink();
         match self.place(worker, number) {
             Some(place) => place.set(batch).is_ok(),
             None => false,

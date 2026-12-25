@@ -33,6 +33,7 @@ from Rattle.solver.crate.given use
     eliminate-impl-Side-add_gate-given,
     eliminate-impl-Side-choose_place-given,
     eliminate-mark_inputs-given,
+    exchange-may_be_kept-given,
     factor-impl-Factorer-best-given,
     factor-impl-Factorer-find-given,
     factor-impl-Factorer-find_match-given,
@@ -109,6 +110,8 @@ from Rattle.solver.crate.given use
     worker-run_alone-given,
     worker-search_together-given,
     worker-trade-given
+from Rattle.formula.specs.Clauses use are_smaller
+from Rattle.kernel.specs use AllEntailed
 from Rattle.solver.specs use HasStarted, Paced, SamePace, entries, potential, row_entries
 from Rattle.solver.types use parity-MOST_ENTRIES as MOST_ENTRIES
 from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
@@ -865,8 +868,15 @@ worker-begin _ = record {
     };
 }
 
-abbrev pub worker-trade {𝓁} : ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → (generics : _) → worker-trade-given {𝓁, _} generics
-worker-trade _ = record {
+abbrev pub exchange-may_be_kept {𝓁} : exchange-may_be_kept-given {𝓁, _}
+exchange-may_be_kept = record {
+  loop-literal = λ now. are_smaller now.clause.now ≡ are_smaller now.literal-iterator;
+}
+
+abbrev pub worker-trade {𝓁} :
+    ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄
+    → (generics : _) → worker-trade-given {𝓁, _} generics
+worker-trade generics = record {
   learned = λ _. ⊤;
   fixed = λ _. ⊤;
   loop-other = λ now.
@@ -882,8 +892,9 @@ worker-trade _ = record {
     (now.engine.old.problem ≡ now.args.engine.old.problem)
     × (length now.args.engine.old.memory ≤ length now.engine.old.memory)
     × SamePace now.args.search.old now.search.old
-    × (now.number ≤ 2 ^ 14);
-  clauses-measure = λ now. length now.batch.clauses - now.i;
+    × (now.number ≤ 2 ^ 14)
+    × AllEntailed generics.K-Common.clauses now.clauses;
+  clauses-measure = λ now. length now.clauses;
 }
 
 abbrev pub worker-run_all-size {𝓁} : given.worker-run_all-size-type {𝓁}

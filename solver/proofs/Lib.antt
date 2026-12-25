@@ -62,7 +62,7 @@ from Rattle.solver.crate.needs use
     worker-run-work-smaller-3-goal,
     worker-run_alone-alone-preserved-goal,
     worker-run_alone-alone-smaller-goal,
-    worker-trade-returns-in-Conflict-clause-conflict-goal
+    worker-trade-clauses-preserved-goal, worker-trade-returns-in-Conflict-clause-conflict-goal
 from Rattle.solver.crate.proofs.Said use last_of, says_all, says_more, says_nothing
 from Rattle.solver.crate.proofs.Pace use
     fewer_free, first_paced, grown, learned_less, round_paced, same_paced, traded, went_back
@@ -103,13 +103,24 @@ entailed_more original clauses clause all new it (at, found) = elim (at_push cla
   | inr same ↦ subst (Entails original) same new
 ]
 
-pub exchange-impl-Batch-K-push-invariant_of-self {𝓁} : exchange-impl-Batch-K-push-invariant_of-self-goal {𝓁}
+entailed_rest : (original : List (List ℕ)) (clause : List ℕ) (rest : List (List ℕ))
+    → AllEntailed original (clause ∷ rest)
+    → AllEntailed original rest
+entailed_rest _ _ _ all it (at, found) = all it (suc at, found)
+
+pub exchange-impl-Batch-K-push-invariant_of-self {𝓁} :
+    ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → exchange-impl-Batch-K-push-invariant_of-self-goal {𝓁}
 exchange-impl-Batch-K-push-invariant_of-self generics known =
     let before = known.args.self.old.clauses in
-    let new : known.borrow-push.new ≡ before ++ [ known.args.clause.now ] = grind_qf in
+    let clause = known.args.clause.now in
+    let new : known.borrow-push.new ≡ before ++ [ clause ] = known.push.ensures.value in
+    let invariant = known.ranges.self-invariant in
     record {
-      entailed = rw new (entailed_more generics.K-Common.clauses before known.args.clause.now
-        known.ranges.self-invariant.entailed known.requires);
+      entailed = rw new (entailed_more generics.K-Common.clauses before clause invariant.entailed known.requires);
+      bounded = rw new
+        (omega only
+          (entries_append before clause, length-append before [ clause ], invariant.bounded, known.if-len-room.is,
+            known.len.ensures.value, known.len-2.ensures.value));
     }
 
 -- ---- Lists of gates
@@ -575,10 +586,23 @@ worker-run-returns generics known =
             ])
     ]
 
+pub worker-trade-clauses-preserved {𝓁} :
+    ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄
+    → worker-trade-clauses-preserved-goal {𝓁}
+worker-trade-clauses-preserved generics known =
+    let (same, more, pace, few, all) = known.clauses.invariant in
+    let clause = known.in-Some-next-2.field-0.now in
+    let rest = known.borrow-next-in-Some.new in
+    let is : known.clauses.clauses ≡ clause ∷ rest =
+      known.next-in-Some.ensures.some known.in-Some-next-2.field-0 known.in-Some-next-2.is in
+    (known.accept.ensures.value ∙ same, omega only (more, known.accept.ensures.more), pace, few,
+      entailed_rest generics.K-Common.clauses clause rest (subst (AllEntailed generics.K-Common.clauses) is all))
+
 pub worker-trade-returns-in-Conflict-clause-conflict {𝓁} :
-    ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → worker-trade-returns-in-Conflict-clause-conflict-goal {𝓁}
+    ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄
+    → worker-trade-returns-in-Conflict-clause-conflict-goal {𝓁}
 worker-trade-returns-in-Conflict-clause-conflict generics known slack conflict is is_paced = 
-    let (_, more, pace, _) = known.clauses.invariant in
+    let (_, more, pace, _, _) = known.clauses.invariant in
     let engine = known.borrow-accept.new in
     let false_one = subst (IsRightOutcome engine.memory engine.values) known.in-Conflict.is
         known.accept.ensures.right in

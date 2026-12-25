@@ -31,6 +31,17 @@ struct Told {
     read: Vec<usize>,
 }
 
+impl Told {
+    /// Tells the others these clauses, if there are any and there is a place for them.
+    fn write<K: Common>(&mut self, exchange: &Exchange<K>, worker: u32, batch: Batch<K>)
+        ensures { self.new.read ≡ self.old.read }
+    {
+        if !batch.is_empty() && exchange.write(worker, self.written, batch) {
+            self.written = self.written.wrapping_add(1);
+        }
+    }
+}
+
 /// Goes on from the first search with this many threads. The clauses and their notes come from its kernel, and a
 /// model only has to satisfy the first `required` ones.
 pub fn search_together(
@@ -238,17 +249,19 @@ fn trade<K: Common>(
                 break;
             }
             room -= clause.len();
-            batch.push(clause);
+            if !batch.push(clause) {
+                break;
+            }
         }
     }
     'fixed: for &literal in search.new_literals(engine) {
-        if engine.kernel().is_shared(literal) {
-            batch.push(&[literal]);
+        if engine.kernel().is_shared(literal) && !batch.push(&[literal]) {
+            told.write(exchange, worker, batch);
+            batch = Batch::new();
+            let _ = batch.push(&[literal]);
         }
     }
-    if batch.len() > 0 && exchange.write(worker, told.written, batch) {
-        told.written = told.written.wrapping_add(1);
-    }
+    told.write(exchange, worker, batch);
     for other in 0..exchange.workers() {
         if other == worker {
             continue;
@@ -256,13 +269,12 @@ fn trade<K: Common>(
         let mut number = at(&told.read, other as usize).unwrap_or(0);
         'batches: while let Some(batch) = exchange.read(other, number) {
             number += 1;
-            let mut i = 0;
-            'clauses: while let Some(clause) = batch.get(i) {
+            let mut clauses = batch.iter();
+            'clauses: while let Some(clause) = clauses.next() {
                 if let Outcome::Conflict(clause) = engine.accept(clause, foreign_note()) {
                     engine.facts();
                     return Some(clause);
                 }
-                i += 1;
             }
         }
         put(&mut told.read, other as usize, number);
