@@ -11,6 +11,8 @@ trap 'rm -rf "$work"' EXIT
 cd "$(dirname "$0")/.."
 [ -z "$(git status --porcelain)" ] || { echo "There are changes that aren't committed." >&2; exit 1; }
 bazel build //rattlesat
+[ "$(bazel-bin/rattlesat/rattlesat --version)" = "$1" ] ||
+  { echo "The executable has another version. The number is in rattlesat/src/arguments.rt." >&2; exit 1; }
 
 mkdir -p "$work/$name/rattle-notices" "$work/try" "$folder"
 install -m755 bazel-bin/rattlesat/rattlesat "$work/$name/"
