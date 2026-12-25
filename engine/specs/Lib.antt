@@ -69,7 +69,7 @@ Starting starts count =
     ((level : ℕ) → level < length starts → get_or starts level 0 < count)
     × ((one other : ℕ) → one < other → other < length starts → get_or starts one 0 < get_or starts other 0)
 
--- What is true of every trail, as its type says too.
+-- What is true of every trail. It is the invariant of its type.
 abbrev pub IsTrail : (trail : Trail) → Type 0
 IsTrail trail =
     ((length trail.values ≡ 2 * length trail.origins) × (length trail.values ≤ mark) × (trail.done ≤ length trail.literals))

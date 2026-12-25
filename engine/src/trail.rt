@@ -42,12 +42,9 @@ pub struct Trail {
     starts: Vec<usize>,
     /// How many literals are propagated.
     done: usize,
-    ghost sized: { (length values ≡ 2 * length origins) × (length values ≤ mark) × (done ≤ length literals) },
-    ghost counted: { 2 * length literals + specs.unset values ≡ length values },
-    ghost placed: { specs.Placed values origins literals },
-    ghost on_trail: { specs.OnTrail values origins literals },
-    ghost levelled: { specs.Levelled origins literals starts },
-    ghost starting: { specs.Starting starts (length literals) },
+    ghost is_trail: {
+        specs.IsTrail (record { values = values; origins = origins; literals = literals; starts = starts; done = done })
+    },
 }
 
 impl Trail {
