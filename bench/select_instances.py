@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Chooses the candidate instances. It is only needed to rebuild instances.csv, never to run the benchmarks.
 
-It reads the runtimes of SAT Competition 2026 (work/sc2026/scores.csv), the Global Benchmark Database
-(work/gbd/meta.db) and compressed sizes (work/gbd/sizes.txt), and prints CSV. Same inputs, same choice.
+It reads three files in bench/work, and prints CSV. Same inputs, same choice.
+- sc2026/scores.csv has the runtimes: https://satcompetition.github.io/2026/downloads/scores.csv
+- gbd/meta.db is the Global Benchmark Database: https://benchmark-database.de/getdatabase/meta
+- gbd/sizes.txt has a line "URL STATUS LENGTH" for each https://benchmark-database.de/file/HASH, from a HEAD request
 
 A family appears at most once in the 60 competition instances, so the held-out set shares no family with
 the development set. Smoke candidates are a pool: `freeze_instances.py --probe` times them and keeps the quick ones.
 """
-import collections, csv, hashlib, pathlib, sqlite3, sys
+import argparse, collections, csv, hashlib, pathlib, sqlite3, sys
 
 WORK = pathlib.Path(__file__).resolve().parent / "work"
 SEED = "rattlesat-1"
@@ -49,6 +51,7 @@ def load():
 
 
 def main():
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     info, tracks, easy, size, runs, answer = load()
     pools = collections.defaultdict(list)
     for h, times in runs.items():
@@ -107,4 +110,5 @@ def main():
         out.writerow([set_, stratum, h, info[h][0], result(h), size[h], info[h][2].removesuffix(".xz")])
 
 
-main()
+if __name__ == "__main__":
+    main()

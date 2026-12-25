@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Turns the candidates of select_instances.py into instances.csv, with checksums and sizes.
 
-    select_instances.py > work/candidates.csv
-    freeze_instances.py            # the competition instances and the hand-written edge cases
-    freeze_instances.py --probe    # also times the smoke pool, and keeps the quick ones
+    bench/select_instances.py > bench/work/candidates.csv
+    bench/freeze_instances.py --probe    # times the smoke pool, and keeps the quick ones
+    bench/freeze_instances.py            # leaves the smoke pool out
 """
-import csv, hashlib, sys
+import argparse, csv, hashlib, sys
 
 import bench
 
@@ -28,6 +28,9 @@ def frozen(rows):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--probe", action="store_true", help="time the smoke pool")
+    options = parser.parse_args()
     candidates = list(csv.DictReader(open(bench.WORK / "candidates.csv")))
     edge = [{"set": "smoke", "stratum": "edge", "name": n, "family": "edge-case", "result": r, "source": "local"}
             for n, r in EDGE.items()]
@@ -36,7 +39,7 @@ def main():
     pool = [dict(r, set="smoke") for r in known if r["set"] == "smoke-pool"]
     bench.fetch(pool)
     quick = []
-    if "--probe" in sys.argv:
+    if options.probe:
         if reason := bench.busy():
             sys.exit(f"refusing to time solvers: {reason}")
         for row in pool:
@@ -54,4 +57,5 @@ def main():
     print(f"{len(rows)} instances, {len(quick)} of them from the smoke pool")
 
 
-main()
+if __name__ == "__main__":
+    main()
