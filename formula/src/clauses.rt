@@ -37,6 +37,12 @@ impl Clauses {
         self.count
     }
 
+    /// How many literals there are, and two more for each clause.
+    #[total]
+    pub fn words(&self) -> usize {
+        self.words.len().saturating_add(self.count)
+    }
+
     /// Adds a clause at the end.
     #[total]
     pub fn push(&mut self, clause: &[u32])

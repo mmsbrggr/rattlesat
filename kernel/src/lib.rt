@@ -175,6 +175,7 @@ impl Kernel {
     {
         let literals = 2 * variables as usize;
         let mut memory = Vec::new();
+        make_room(&mut memory, original.words());
         let mut left = required;
         let mut rest = original.iter();
         'copy: while let Some(clause) = rest.next() {
@@ -481,26 +482,31 @@ impl Kernel {
         true
     }
 
-    /// Closes the gaps that removed clauses left. This moves clauses.
+    /// Closes the gaps that removed clauses left. This moves the later clauses forward, and takes no other memory, as in
+    /// Kissat.
     pub fn compact(&mut self)
         ensures { self.new.problem ≡ self.old.problem }
     {
         self.is_deriving = false;
-        let mut memory = Vec::with_capacity(self.memory.len());
+        let memory = &mut self.memory;
         let mut at = 0;
-        'compact: while at < self.memory.len() {
-            let word = self.memory[at];
+        let mut to = 0;
+        'compact: while at < memory.len() {
+            let word = memory[at];
             if word < MARK {
                 at += 1;
                 continue;
             }
             let end = at + HEAD + (word - MARK) as usize;
-            memory.push(word);
-            memory.push(self.memory[at + 1] >> 16 << 16);
-            memory.extend_from_copies(&self.memory[at + HEAD..end]);
+            memory.copy_within(at..end, to);
+            memory[to + 1] = memory[to + 1] >> 16 << 16;
+            to += end - at;
             at = end;
         }
-        self.memory = memory;
+        memory.truncate(to);
+        if to < memory.capacity() / 2 {
+            memory.shrink_to_fit();
+        }
     }
 
     /// Fixes a literal of a clause whose other literals are all fixed to false. Says whether that is so.
@@ -903,10 +909,21 @@ fn add(memory: &mut Vec<u32>, clause: &[u32], note: u32) -> Option<u32>
     {
         return None;
     }
+    make_room(memory, clause.len() + HEAD);
     memory.push(MARK + clause.len() as u32);
     memory.push(note << 16);
     memory.extend_from_copies(clause);
     Some(at as u32)
+}
+
+/// Room for so many more words. The memory is the largest thing that we have, so it doesn't grow to twice its size.
+#[inline]
+fn make_room(memory: &mut Vec<u32>, words: usize)
+    ensures { memory.new ≡ memory.old }
+{
+    if memory.capacity() - memory.len() < words {
+        memory.reserve_exact(words.max(memory.len() / 8));
+    }
 }
 
 /// Adds the clauses of `Kernel::define`, and gives the positive literal.

@@ -48,6 +48,28 @@ impl Watches {
         }
     }
 
+    /// Makes room for the watches of all clauses, since lists that grow bit by bit take up to twice the memory.
+    fn make_room(&mut self, kernel: &Kernel)
+        ensures { self.new.lists ≡ self.old.lists }
+    {
+        let mut counts: Vec<u32> = Vec::zeroed(self.lists.len());
+        let mut place = 0;
+        'count: while let Some(entry) = kernel.entry(place) {
+            if let Some(clause) = kernel.clause(place) {
+                if clause.len() >= 2 {
+                    add_one(&mut counts, clause[0]);
+                    add_one(&mut counts, clause[1]);
+                }
+            }
+            place = entry.next;
+        }
+        let mut i = 0;
+        'reserve: while i < self.lists.len() && i < counts.len() {
+            self.lists[i].reserve_exact(counts[i] as usize);
+            i += 1;
+        }
+    }
+
     /// Watches the first two literals of a clause that has at least two.
     pub fn attach(&mut self, kernel: &Kernel, place: u32)
         requires { mark ≤ word kernel.now.memory place }
@@ -110,6 +132,13 @@ impl Watches {
     pub fn has_pair(&self, literal: u32) -> bool {
         let index = literal as usize;
         index < self.lists.len() && self.lists[index].len() > 0 && self.lists[index][0].clause >= PAIR
+    }
+}
+
+fn add_one(counts: &mut [u32], literal: u32) {
+    let index = literal as usize;
+    if index < counts.len() {
+        counts[index] = counts[index].wrapping_add(1);
     }
 }
 
@@ -281,6 +310,7 @@ pub fn attach_all(kernel: &mut Kernel, trail: &mut Trail, watches: &mut Watches)
     ensures goes_on { specs.GoesOn kernel.old kernel.new trail.old trail.new }
     ensures right { specs.IsRight kernel.new.memory trail.new.values result }
 {
+    watches.make_room(kernel);
     // Clauses with two literals come first in each list, since they cost the least.
     let mut place = 0;
     'pairs: while let Some(entry) = kernel.entry(place) {

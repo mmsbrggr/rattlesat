@@ -102,7 +102,7 @@ struct Finder {
 pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
-    let graph = Graph::new(kernel, variables)?;
+    let graph = Graph::new(kernel, variables, MOST_WORK)?;
     let read = graph.clauses_read();
     let is_small = graph.size() <= SMALL;
     for &double in &graph.doubles {
@@ -111,22 +111,31 @@ pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
             return None;
         }
     }
-    let finder = find(graph)?;
-    kernel.break_symmetries(&finder.symmetries, &finder.rounds);
+    let found = find(graph)?;
+    kernel.break_symmetries(&found.symmetries, &found.rounds);
     let mut doubtful = Vec::new();
-    for orbit in &finder.orbits {
+    for orbit in &found.orbits {
         let mut is_leader = true;
         for &literal in orbit {
             doubtful.push(if is_leader { negated(literal) } else { literal });
             is_leader = false;
         }
     }
-    let symmetries = finder.symmetries.len() as u64;
-    let clauses = doubtful.len().wrapping_sub(finder.orbits.len()) as u64;
-    Some(Broken { symmetries, clauses, doubtful, is_small, work: finder.work().wrapping_add(read) })
+    let symmetries = found.symmetries.len() as u64;
+    let clauses = doubtful.len().wrapping_sub(found.orbits.len()) as u64;
+    Some(Broken { symmetries, clauses, doubtful, is_small, work: found.work.wrapping_add(read) })
 }
 
-fn find(graph: Graph) -> Option<Finder> {
+/// All that is left when the search for symmetries is done.
+#[derive(Drop)]
+struct Found {
+    symmetries: Vec<Symmetry>,
+    rounds: Vec<Round>,
+    orbits: Vec<Vec<u32>>,
+    work: u64,
+}
+
+fn find(graph: Graph) -> Option<Found> {
     let mut left = Partition::new(&graph)?;
     let mut leaders = Leaders::new(&graph);
     let mut trace = Trace::new();
@@ -190,9 +199,11 @@ fn find(graph: Graph) -> Option<Finder> {
         }
         finder.search(level)?;
     }
-    finder.rounds.reverse();
-    finder.orbits.reverse();
-    Some(finder)
+    let work = finder.work();
+    let Finder { symmetries, mut rounds, mut orbits, .. } = finder;
+    rounds.reverse();
+    orbits.reverse();
+    Some(Found { symmetries, rounds, orbits, work })
 }
 
 /// Gives one leader after the other a cell of its own.

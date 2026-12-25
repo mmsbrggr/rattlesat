@@ -61,6 +61,13 @@ impl Factorer {
         }
     }
 
+    /// Gives the memory back.
+    pub fn clear(&mut self) {
+        let added = self.added;
+        *self = Factorer::new();
+        self.added = added;
+    }
+
     /// Goes through all literals, those with the most clauses first, until nothing more helps or the work
     /// reaches the limit. A new variable has to save more than `least` clauses. Gives the number of variables.
     pub fn run(

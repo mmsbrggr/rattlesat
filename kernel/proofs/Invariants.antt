@@ -18,10 +18,11 @@ from Rattle.kernel.crate.proofs.Count use Adds, Has, Names, Tallied
 from Rattle.kernel.crate.proofs.Definitions use Defines
 from Rattle.kernel.crate.proofs.Eliminate use
     Collecting, Growing, Removing, Saving, SettlesAll, Settling, StillCounted
+from Rattle.kernel.crate.proofs.Gaps use Closing
 from Rattle.kernel.crate.proofs.Logic use Passed
-from Rattle.kernel.crate.proofs.Memory use Carries, Copies
+from Rattle.kernel.crate.proofs.Memory use Copies
 from Rattle.kernel.crate.proofs.Parity use Splits, Unmarked
-from Rattle.kernel.crate.proofs.Returns use Compacted, FixedBelow, PouredAll, PouredBelow, Started
+from Rattle.kernel.crate.proofs.Returns use FixedBelow, PouredAll, PouredBelow, Started
 from Rattle.kernel.crate.proofs.Reason use Leaves, Narrows
 from Rattle.kernel.crate.proofs.Rebuild use FitsBefore, Repairs
 from Rattle.kernel.crate.proofs.Symmetry use Among, Preserved
@@ -55,10 +56,8 @@ impl-Kernel-new = record {
 
 abbrev pub impl-Kernel-compact {𝓁} : impl-Kernel-compact-given {𝓁, _}
 impl-Kernel-compact = record {
-  compact = λ now.
-    Carries now.fields_of-self.memory now.memory × Compacted now.fields_of-self.memory now.memory now.at
-    × Copied now.fields_of-self.memory now.memory now.at;
-  compact-measure = λ now. length now.fields_of-self.memory - now.at;
+  compact = λ now. Closing now.memory-initial.old now.memory.old now.to now.at;
+  compact-measure = λ now. length now.memory - now.at;
 }
 
 abbrev pub impl-Kernel-learn {𝓁} : impl-Kernel-learn-given {𝓁, _}

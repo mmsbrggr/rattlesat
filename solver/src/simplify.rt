@@ -91,8 +91,26 @@ impl Simplifier {
     }
 
     /// Replaces equal literals, compares clauses, eliminates variables and adds some. The clauses
-    /// may have assigned literals afterwards.
+    /// may have assigned literals afterwards. Afterwards its lists take no memory, also if it
+    /// gives up.
     pub fn run(
+        &mut self,
+        kernel: &mut Kernel,
+        trail: &mut Trail,
+        variables: u32,
+        conflicts: u64,
+        work: u64,
+    ) -> Option<Simplified>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let simplified = self.simplify(kernel, trail, variables, conflicts, work);
+        self.occurrences.clear();
+        self.factorer.clear();
+        self.substituter.clear();
+        simplified
+    }
+
+    fn simplify(
         &mut self,
         kernel: &mut Kernel,
         trail: &mut Trail,
@@ -113,6 +131,8 @@ impl Simplifier {
             if !is_told && let Outcome::Conflict(clause) = self.substitute(kernel, trail, variables)? {
                 return Some(Simplified { outcome: Outcome::Conflict(clause), work: 0, variables });
             }
+            // The substitution writes many clauses anew, and the lists don't exist yet, so this is the time to close gaps.
+            kernel.compact();
             self.occurrences.collect(kernel, variables)?;
             self.occurrences.settle(kernel, trail)?;
             if rounds == 0 || self.occurrences.conflict.is_some() {
@@ -158,7 +178,6 @@ impl Simplifier {
             Some(clause) => Outcome::Conflict(clause),
             None => Outcome::Settled,
         };
-        self.occurrences.clear();
         Some(Simplified { outcome, work: took, variables })
     }
 

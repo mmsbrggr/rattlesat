@@ -75,17 +75,24 @@ pub struct Graph {
 }
 
 impl Graph {
-    /// `None` also if there are too many clauses.
-    pub fn new(kernel: &Kernel, variables: u32) -> Option<Graph> {
+    /// `None` also if there are too many clauses, or if it takes more than `most` steps to look at each neighbour once.
+    pub fn new(kernel: &Kernel, variables: u32, most: u64) -> Option<Graph> {
         let literals = variables.checked_mul(2)?;
         let mut longer = Vec::new();
         let mut pairs = Vec::new();
+        let mut size = 0u64;
         let mut place = 0;
         'collect: while let Some(entry) = kernel.entry(place) {
             if entry.is_clause && is_original(kernel, place)? {
-                if kernel.clause(place)?.len() == 2 { pairs.push(place) } else { longer.push(place) }
+                let len = kernel.clause(place)?.len() as u64;
+                size = size.wrapping_add(if len == 2 { 2 } else { len.wrapping_mul(2).wrapping_add(2) });
+                if len == 2 { pairs.push(place) } else { longer.push(place) }
             }
             place = entry.next;
+        }
+        // The graph would take several times the memory of the clauses, only to give up then.
+        if size >= most {
+            return None;
         }
         let mut index = Index::new(longer.len().checked_add(pairs.len())?)?;
         let mut places = Vec::new();

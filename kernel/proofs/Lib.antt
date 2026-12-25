@@ -8,6 +8,7 @@ pub mod Propagation
 pub mod Eliminated
 pub mod Lines
 pub mod Eliminate
+pub mod Gaps
 pub mod Logic
 pub mod Memory
 pub mod Needed
@@ -35,7 +36,7 @@ from Rattle.kernel.crate.needs use
     impl-Kernel-eliminate-save-requires-clause-marked-goal,
     impl-Kernel-eliminate-invariant_of-self-2-goal,
     impl-Kernel-pour-needed-init-goal, impl-Kernel-pour-push-requires-goal, impl-Kernel-pour-push-2-requires-goal, impl-Kernel-pour-needed-preserved-goal, impl-Kernel-pour-needed-preserved-2-goal, impl-Kernel-pour-fixed-init-goal, impl-Kernel-pour-loop-place-init-goal, impl-Kernel-new-copy-preserved-goal,
-    impl-Kernel-compact-compact-init-goal, impl-Kernel-compact-compact-preserved-goal, impl-Kernel-compact-compact-preserved-2-goal, impl-Kernel-compact-invariant_of-self-goal, impl-Kernel-learn-invariant_of-self-2-goal,
+    impl-Kernel-compact-compact-init-goal, impl-Kernel-compact-copy_within-allowed-goal, impl-Kernel-compact-compact-preserved-goal, impl-Kernel-compact-compact-preserved-2-goal, impl-Kernel-compact-invariant_of-self-goal, impl-Kernel-learn-invariant_of-self-2-goal,
     count-are_all-loop-place-preserved-goal, count-are_all-returns-goal, count-count_all-count-preserved-2-goal,
     count-count_in-loop-literal-preserved-goal, count-count_out-loop-literal-preserved-goal,
     count-has-loop-it-preserved-goal, count-has-returns-clause-no-goal,
@@ -89,6 +90,7 @@ from Rattle.kernel.crate.proofs.Eliminate use
     appended_is, below_pushed, collecting_pushed, collecting_skipped, counted_less, counted_more, extended_by, growing_more,
     Matters, joined_never, listed_closed, listed_more, listed_past, marked_at, old_literals, removing_one, removing_skipped, saving_one,
     settles_new, settles_none, settling_last, settling_one, skipped_again, skipped_never
+from Rattle.kernel.crate.proofs.Gaps use closing_first, closing_skip, moved, same_word, shifted, shifted_second
 from Rattle.kernel.crate.proofs.Logic use
     all_false, entails_clause, keeps_more, entails_fixed, keeps_accepted, none_poured, poured_clause, poured_fixed, keeps_fixed, keeps_same,
     listed_added, listed_cleared, listed_popped, marks_more, passed_marked, passed_one, still_marked
@@ -197,15 +199,15 @@ pub add-returns {𝓁} : add-returns-goal {𝓁}
 add-returns known =
     let before = known.args.memory.old in
     let clause = known.args.clause.now in
-    let first = 2147483648 + known.len-2.result in
+    let first = 2147483648 + known.len-3.result in
     let second = (known.args.note * (2 ^ 16)) % (2 ^ 32) in
-    let is_first : first ≡ mark + length clause = omega only known.len-2.ensures.value in
+    let is_first : first ≡ mark + length clause = omega only known.len-3.ensures.value in
     let second_small : second < mark = grind_qf only known.if-note-ge32768.is in
     let small : Small clause = λ at literal found.
       below_is mark clause at literal
         (sym known.are_below.ensures.value ∙ known.if-not-are_below.is) found in
     let after : known.args.memory.new ≡ before ++ first ∷ second ∷ clause =
-      grind only (append_assoc, known.push.ensures.value, known.push-2.ensures.value,
+      grind only (append_assoc, known.make_room.ensures.value, known.push.ensures.value, known.push-2.ensures.value,
         known.extend_from_copies.ensures.value) in
     rw after (added before clause first second is_first second_small small)
 
@@ -213,7 +215,7 @@ add-returns known =
 
 pub impl-Kernel-new-copy-init {𝓁} : impl-Kernel-new-copy-init-goal {𝓁}
 impl-Kernel-new-copy-init known =
-    let empty : known.new-memory.result ≡ [] = known.new-memory.ensures.value in
+    let empty : known.borrow-make_room.new ≡ [] = known.make_room.ensures.value ∙ known.new-memory.ensures.value in
     let all : known.iter-rest.result ≡ known.args.original.now = known.iter-rest.ensures.value in
     rw (empty, all)
       (copies_first known.args.original.now, λ _. omega only, omega, everywhere_first (below known.literals.result),
@@ -703,68 +705,108 @@ impl-Kernel-eliminate-invariant_of-self-2 known =
     }
 
 pub impl-Kernel-compact-compact-init {𝓁} : impl-Kernel-compact-compact-init-goal {𝓁}
-impl-Kernel-compact-compact-init known =
-    rw known.with_capacity-memory.ensures.value
-      (carries_first known.fields_of-self.memory, compacted_first known.fields_of-self.memory, λ _. refl)
+impl-Kernel-compact-compact-init known = closing_first known.fields_of-self.memory
 
 pub impl-Kernel-compact-compact-preserved {𝓁} : impl-Kernel-compact-compact-preserved-goal {𝓁}
 impl-Kernel-compact-compact-preserved known =
-    let memory = known.fields_of-self.memory in
+    let before = known.fields_of-self.memory in
+    let now = known.compact.memory in
     let at = known.compact.at in
-    let (carries, compacted, copied) = known.compact.invariant in
-    let within : at < length memory = grind_qf only (known.compact-test.is, known.len-2.ensures.value) in
-    let is = word_is memory at (rw known.deref-word.ensures.value at known.element-value.is) in
+    let (_, same_length, same, _, _, _) = known.compact.invariant in
+    let found : get_elem? before at ≡ Some known.element-value.value =
+      same_word before now at known.element-value.value same
+        (rw known.deref-word.ensures.value at known.element-value.is) in
     rw known.at.is
-      (carries, compacted_skip memory known.compact.memory at within
-        (omega only (is, known.if-word-lt2147483648.is)) compacted,
-        copied_skip memory known.compact.memory at (omega only (is, known.if-word-lt2147483648.is)) copied)
+      (closing_skip before now known.compact.to at (omega only (known.compact-test.is, known.len.ensures.value, same_length))
+        (omega only (word_is before at found, known.if-word-lt2147483648.is)) known.compact.invariant)
+
+pub impl-Kernel-compact-copy_within-allowed {𝓁} : impl-Kernel-compact-copy_within-allowed-goal {𝓁}
+impl-Kernel-compact-copy_within-allowed known fails = elim fails [
+  | inl (first, last, starts, ends, refuses) ↦
+      let before = known.fields_of-self.memory in
+      let now = known.compact.memory in
+      let at = known.compact.at in
+      let (behind, same_length, same, _, _, _) = known.compact.invariant in
+      let found : get_elem? before at ≡ Some known.element-value.value =
+        same_word before now at known.element-value.value same
+          (rw known.deref-word.ensures.value at known.element-value.is) in
+      let within = ends_within before at known.invariant_of-self.shaped found known.if-word-lt2147483648.is in
+      let size : length known.deref_mut.result.old ≡ length before =
+        ap length known.deref_mut.ensures.before ∙ same_length in
+      absurd (rw (starts, ends) at refuses (omega only known.end.is) (omega only (within, size, known.end.is))
+        (omega only (within, size, known.end.is, behind)))
+  | inr (inl never) ↦ never
+  | inr (inr (inl never)) ↦ never
+  | inr (inr (inr (_, inl never))) ↦ never
+  | inr (inr (inr (_, inr (inl never)))) ↦ never
+  | inr (inr (inr (_, inr (inr never)))) ↦ never
+]
 
 pub impl-Kernel-compact-compact-preserved-2 {𝓁} : impl-Kernel-compact-compact-preserved-2-goal {𝓁}
 impl-Kernel-compact-compact-preserved-2 known =
-    let memory = known.fields_of-self.memory in
-    let before = known.compact.memory in
-    let after = known.borrow-extend_from_copies.new in
+    let before = known.fields_of-self.memory in
+    let now = known.compact.memory in
+    let after = known.borrow-deref_mut-2.new in
     let at = known.compact.at in
+    let to = known.compact.to in
     let first = known.element-value.value in
     let note = known.element-value-2.value / 65536 in
-    let clause = literals_at memory at in
+    let clause = literals_at before at in
     let shaped = known.invariant_of-self.shaped in
-    let (carries, compacted, copied) = known.compact.invariant in
-    let found : get_elem? memory at ≡ Some first = rw known.deref-word.ensures.value at known.element-value.is in
-    let is = word_is memory at found in
-    let marked : mark ≤ word memory at = omega only (is, known.if-word-lt2147483648.is) in
-    let second = word_is memory (at + 1) (rw known.deref.ensures.value at known.element-value-2.is) in
-    let is_first : first ≡ mark + length clause = omega only (is, marked, literals_length memory at shaped marked) in
-    let clause_is : known.index.result.now ≡ clause =
-      rw known.deref-2.ensures.value at known.index.ensures.value
-      ∙ borrowed memory at (at + 2) known.end.result first found known.if-word-lt2147483648.is refl known.end.is in
-    let small : note * 65536 < mark =
-      omega only (second, second_word_small memory at shaped marked) in
-    let same_second : ((known.element-value-2.value / (2 ^ 16)) * (2 ^ 16)) % (2 ^ 32) ≡ note * 65536 =
-      omega only small in
-    let new : after ≡ before ++ first ∷ (note * 65536) ∷ clause =
-      grind only (append_assoc, known.push.ensures.value, known.push-2.ensures.value,
-        known.extend_from_copies.ensures.value, clause_is, same_second) in
-    let adds : Added before clause after = rw new (added before clause first (note * 65536) is_first small
-      (literals_small memory clause at shaped (marked, refl))) in
-    let new_block : after ≡ before ++ block note clause =
-      new ∙ ap (λ it. before ++ it ∷ (note * 65536) ∷ clause) is_first in
+    let (behind, same_length, same, carries, compacted, same_copies) = known.compact.invariant in
+    let found : get_elem? before at ≡ Some first =
+      same_word before now at first same (rw known.deref-word.ensures.value at known.element-value.is) in
+    let is = word_is before at found in
+    let marked : mark ≤ word before at = omega only (is, known.if-word-lt2147483648.is) in
+    let within = ends_within before at shaped found known.if-word-lt2147483648.is in
+    let is_end : known.end.result ≡ end_of before at = omega only (known.end.is, is) in
+    let size = end_of before at - at in
+    let is_size : known.end.result - at ≡ size = ap (λ n. n - at) is_end in
+    let (first_bound, last_bound, starts, ends, _, _, laid) = known.copy_within.ensures.value in
+    let (_, laid_out) = rw (starts, ends) at laid in
+    let old_is : known.deref_mut.result.old ≡ now = known.deref_mut.ensures.before in
+    let shifted_now : known.borrow-deref_mut.new ≡ shifted now to at size =
+      sym known.deref_mut.ensures.after ∙ laid_out ∙ ap (λ it. shifted it to at (known.end.result - at)) old_is
+      ∙ ap (shifted now to at) is_size in
+    let second : word before (at + 1) ≡ known.element-value-2.value =
+      let there = rw (known.deref.ensures.value, shifted_now) at known.element-value-2.is in
+      cc only (there, shifted_second before now to at first (omega only within) shaped found known.if-word-lt2147483648.is
+        known.compact.invariant) in
+    let small : note * 65536 < mark = omega only (second, second_word_small before at shaped marked) in
+    let same_second : ((known.element-value-2.value / (2 ^ 16)) * (2 ^ 16)) % (2 ^ 32) ≡ note * 65536 = omega only small in
+    let after_is : after ≡ set (shifted now to at size) (to + 1) (note * 65536) =
+      sym known.deref_mut-2.ensures.after ∙ known.end-value
+      ∙ (λ i. set ((known.deref_mut-2.ensures.before ∙ shifted_now) i) (to + 1) (same_second i)) in
+    let (taken, length_after, left) = moved before now after to at first (note * 65536) (omega only within) shaped found
+      known.if-word-lt2147483648.is known.compact.invariant after_is in
+    let is_first : first ≡ mark + length clause = omega only (is, marked, literals_length before at shaped marked) in
+    let done = take (to + size) after in
+    let adds : Added (take to now) clause done = rw taken (added (take to now) clause first (note * 65536) is_first small
+      (literals_small before clause at shaped (marked, refl))) in
+    let new_block : done ≡ take to now ++ block note clause =
+      taken ∙ ap (λ it. take to now ++ it ∷ (note * 65536) ∷ clause) is_first in
     let shaped_after = (adds carries.0).0 in
-    let is_end : known.end.result ≡ end_of memory at = omega only (known.end.is, is) in
-    (carries_one memory before clause after at (marked, refl) carries adds,
-      rw (is_end, new_block) (compacted_one memory before at note shaped carries.0 (rw new_block at shaped_after) marked
-        (ap (λ it. it / 65536) (sym second)) compacted),
-      rw (is_end, new_block) (copied_one memory before at note shaped carries.0 (rw new_block at shaped_after) marked copied))
+    let is_to : known.to.result ≡ to + size = known.to.is ∙ ap (to +◌) is_size in
+    rw (is_to, is_end)
+      (omega only (behind, marked), length_after, left,
+        carries_one before (take to now) clause done at (marked, refl) carries adds,
+        rw new_block (compacted_one before (take to now) at note shaped carries.0 (rw new_block at shaped_after) marked
+          (ap (λ it. it / 65536) (sym second)) compacted),
+        rw new_block (copied_one before (take to now) at note shaped carries.0 (rw new_block at shaped_after) marked same_copies))
 
 pub impl-Kernel-compact-invariant_of-self {𝓁} : impl-Kernel-compact-invariant_of-self-goal {𝓁}
 impl-Kernel-compact-invariant_of-self known =
     let it = known.fields_of-self in
-    let after = known.compact.memory in
+    let after = take known.compact.to known.compact.memory in
     let invariant = known.invariant_of-self in
-    let ((shaped, carries), (within, holds, counts, short), copied) = known.compact.invariant in
+    let (_, same_length, _, (shaped, carries), (within, holds, counts, short), same_copies) = known.compact.invariant in
     let whole : known.compact.at ≡ length it.memory =
-      omega only (within, known.compact-test.is, known.len-2.ensures.value) in
-    record {
+      omega only (within, known.compact-test.is, known.len.ensures.value, same_length) in
+    let new : known.borrow-memory.new ≡ after = elim known.if-to-capacity.branch [
+      | inl way ↦ way.shrink_to_fit.ensures.value ∙ known.truncate.ensures.keeps
+      | inr way ↦ way.end-memory ∙ known.truncate.ensures.keeps
+    ] in
+    rw new (record {
       ranged = invariant.ranged;
       returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed it.is_fixed it.removed
         (omega only)
@@ -784,8 +826,8 @@ impl-Kernel-compact-invariant_of-self known =
       listed = invariant.listed;
       derived = λ never. absurd (grind only never);
       told = told_on it.lines it.memory after it.is_fixed
-        (λ clause _. omega only (copied clause, ap (total (is_copy it.memory clause)) whole)) invariant.told;
-    }
+        (λ clause _. omega only (same_copies clause, ap (total (is_copy it.memory clause)) whole)) invariant.told;
+    })
 
 pub impl-Kernel-fix-invariant_of-self {𝓁} : impl-Kernel-fix-invariant_of-self-goal {𝓁}
 impl-Kernel-fix-invariant_of-self known =

@@ -43,6 +43,11 @@ impl Vivifier {
         }
     }
 
+    /// Gives the memory of the schedule back.
+    pub fn clear(&mut self) {
+        self.schedule = Vec::new();
+    }
+
     /// Tries clauses of one kind until the work reaches the limit. If something doesn't work, it stops.
     pub fn run(&mut self, engine: &mut Engine, kind: Kind, limit: u64) -> Outcome
         ensures { engine.new.problem ≡ engine.old.problem }

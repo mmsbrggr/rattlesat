@@ -67,7 +67,7 @@ from Rattle.engine.crate.needs use
     propagate-enter-returns-then-value-eq2-clause-right-goal, propagate-impl-Watches-add-returns-goal,
     propagate-impl-Watches-attach-add-2-requires-goal, propagate-impl-Watches-attach-add-requires-goal,
     propagate-impl-Watches-attach-returns-goal, propagate-impl-Watches-drop_watch-returns-goal,
-    propagate-impl-Watches-drop_watch-returns-then-clause-clause-goal, propagate-impl-Watches-reset-clear-init-goal,
+    propagate-impl-Watches-drop_watch-returns-then-clause-clause-goal, propagate-impl-Watches-make_room-reserve-preserved-goal, propagate-impl-Watches-reset-clear-init-goal,
     propagate-impl-Watches-reset-clear-preserved-goal, propagate-impl-Watches-reset-grow-init-goal,
     propagate-impl-Watches-reset-grow-preserved-goal, propagate-impl-Watches-reset-returns-goal,
     propagate-imply-returns-clause-same-goal, propagate-imply-returns-goal, propagate-propagate-returns-goal,
@@ -115,7 +115,8 @@ from Rattle.engine.crate.proofs.Trail use
 from Rattle.engine.crate.proofs.Watch use
     Visiting, add_watched, assigned_trail, cut_good, false_within, first_good, forces_implies, get_one,
     ground_refuted, in_take, list_good, literal_within, long_forces, long_good, none_good, none_watched, one_only,
-    pair_forces, push_empty, same_fits, same_remains, set_watched, visit_implied, visit_looked, visit_written,
+    pair_forces, push_empty, same_again,
+    same_fits, same_remains, set_watched, visit_implied, visit_looked, visit_written,
     write_good
 from Rattle.engine.specs use
     AllGood, Assigned, Counts, Free, Grows, Implies, IsFalse, IsGood, IsTrail, Placed, Sees, Teaches, Watched,
@@ -673,6 +674,15 @@ pub propagate-impl-Watches-add-returns {𝓁} : propagate-impl-Watches-add-retur
 propagate-impl-Watches-add-returns known =
     let is = get_one known.deref_mut.result.old known.args.literal [] known.element-value.is in
     grind_qf
+
+pub propagate-impl-Watches-make_room-reserve-preserved {𝓁} : propagate-impl-Watches-make_room-reserve-preserved-goal {𝓁}
+propagate-impl-Watches-make_room-reserve-preserved known =
+    let same = same_again known.reserve.self-lists known.reserve.i known.element-value.value in
+    let found : get_elem? known.reserve.self-lists known.reserve.i ≡ Some known.element-value.value =
+      grind_qf only (known.deref_mut-then-i-len.ensures.before, known.element-value.is) in
+    let written = known.end-value in
+    let slice = known.deref_mut-then-i-len.ensures in
+    cc (same found, known.reserve_exact.ensures.keeps, written, slice.before, slice.after, known.reserve.invariant)
 
 pub propagate-impl-Watches-reset-clear-init {𝓁} : propagate-impl-Watches-reset-clear-init-goal {𝓁}
 propagate-impl-Watches-reset-clear-init known =

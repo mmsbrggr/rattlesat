@@ -72,7 +72,7 @@ from Rattle.solver.crate.given use
     search-impl-Search-vivify-given,
     search-spare_places-given,
     simplify-impl-Simplifier-eliminate-given,
-    simplify-impl-Simplifier-run-given,
+    simplify-impl-Simplifier-simplify-given,
     simplify-impl-Simplifier-substitute-given,
     simplify-remove_eliminated-given,
     solve-given,
@@ -267,8 +267,8 @@ vivify-impl-Vivifier-shorten = record {
   keep-measure = λ now. 2 ^ 64 - now.kept;
 }
 
-abbrev pub simplify-impl-Simplifier-run {𝓁} : simplify-impl-Simplifier-run-given {𝓁, _}
-simplify-impl-Simplifier-run = record {
+abbrev pub simplify-impl-Simplifier-simplify {𝓁} : simplify-impl-Simplifier-simplify-given {𝓁, _}
+simplify-impl-Simplifier-simplify = record {
   equal = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   equal-measure = λ now. now.rounds;
 }

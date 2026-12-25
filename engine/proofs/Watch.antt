@@ -21,6 +21,11 @@ from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Lists
 
+pub same_again : {A : Type 0} (items : List A) (i : ℕ) (item : A) → get_elem? items i ≡ Some item → set items i item ≡ items
+same_again [] _ _ _ = refl
+same_again (first ∷ items) zero item found = ap (◌∷ items) (cc only found)
+same_again (first ∷ items) (suc i) item found = ap (first ∷◌) (same_again items i item found)
+
 mod _ {A : Type 0} where
   pub in_append : (front back : List A) {item : A} → Contains item (front ++ back)
       → Contains item front ⊎ Contains item back

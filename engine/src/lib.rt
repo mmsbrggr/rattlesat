@@ -117,6 +117,13 @@ impl Parts {
         Parts { trail: self.trail.for_worker(), watches, analyzer: Analyzer::new(0), order, phases }
     }
 
+    /// Gives back the memory of the watches. The next engine makes new ones anyway.
+    pub fn forget_watches(&mut self) {
+        let work = self.watches.work;
+        self.watches = Watches::new();
+        self.watches.work = work;
+    }
+
     pub fn work(&self) -> u64 {
         self.watches.work
     }
