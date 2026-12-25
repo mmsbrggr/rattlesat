@@ -14,8 +14,8 @@ from Rattle.kernel.specs use
 from Rattle.kernel.specs.Back use Closed, block
 from Rattle.kernel.types use Forced
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], bit_xor, drop, false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌+◌, ◌-◌,
-    ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], bit_xor, drop, false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌+◌, ◌<◌,
+    ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.Bits use bit_xor_cancel_left, bit_xor_cancel_right, bit_xor_comm
 from native.List use drop-drop, get_elem?, get_or, get_or-set-ne, length-append, length-set, set
 from std.List use Permᴰ

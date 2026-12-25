@@ -1,6 +1,5 @@
 -- Why sums of parity constraints hold, and why clauses can say one. None of it cites a goal.
 
-from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, same_or_not
 from Rattle.formula.specs use is_true, satisfies_clause
 from Rattle.formula.specs.Lemmas.Literals use negated_true
@@ -11,9 +10,8 @@ from Rattle.kernel.specs use
     Added, AllFollow, AllHold, AllMarked, ClauseAt, Contains, Holds, Satisfied, Says, Spelled, below, negated, odd
 from Rattle.kernel.types use parity-Parity as Parity
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], cond, drop, false, inl, inr, length, not, refl, true, ℕ, ◌++◌, ◌+◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.List use get_elem?, get_or, get_or-set-ne, get_or-set_same, set, set-get_or, set-set
-from std.List use append-nil
+    Bool, List, Some, [], cond, drop, false, inl, inr, length, not, refl, true, ℕ, ◌++◌, ◌+◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use get_elem?, get_or, get_or-set-ne, set, set-get_or, set-set
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Sums

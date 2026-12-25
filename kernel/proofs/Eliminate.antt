@@ -17,9 +17,8 @@ from Rattle.kernel.specs.Back use
     Appended, AreAll, Counted, Extended, FitsFrom, Fixes, IsNeeded, IsResolvent, Joined, TrueBut, block, occurrences,
     saved, stacked, tally, uses
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], false, inl, inr, length, ltb, not, refl, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌/◌,
-    ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.Bits use bit_xor-zero, bit_xor_step
+    Bool, List, None, Option, Some, [], false, inl, inr, length, ltb, not, refl, true, ℕ, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌||◌,
+    ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use get_elem?, get_or, get_or-eq_default, get_or-set_same, length-append, length-set, set
 from std.List use append_assoc
 from std.Path use ap, subst, sym, ◌∙◌

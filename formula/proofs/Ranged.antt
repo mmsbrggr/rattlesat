@@ -8,8 +8,7 @@ from Rattle.formula.specs.Dimacs use
 from Rattle.formula.specs.Text use is_same, natural, words
 from Rattle.formula.types use End, LineStart, Literal, dimacs-Item as Item
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, refl, true, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌<◌,
-    ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], cond, eqb, false, length, refl, true, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
 from native.List use get_elem?
 from std.Path use ap, subst, sym, ◌∙◌
 

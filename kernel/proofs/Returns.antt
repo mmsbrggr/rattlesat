@@ -5,20 +5,18 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
 from Rattle.formula.specs use is_true, satisfies, satisfies_clause
 from Rattle.kernel.crate.proofs.Count use
     occurrences_swapped, tally_alike, tally_appended, tally_removed, total_quiet, uses_needed, uses_spare, uses_unmarked
-from Rattle.kernel.crate.proofs.Logic use marks_more, satisfies_more
+from Rattle.kernel.crate.proofs.Logic use marks_more
 from Rattle.kernel.crate.proofs.Memory use Alike, below_more, below_or, literals_length, literals_same, same_satisfied, word_set
 from Rattle.kernel.crate.proofs.Needed use block_literals, block_needed, marked_within, same_literals, still_needed
 from Rattle.kernel.crate.proofs.Rebuild use FitsBefore, fits_gap, fits_one
-from Rattle.kernel.specs use Contains, Rearranged, Shaped, below, end_of, literals_at, mark, word
+from Rattle.kernel.specs use Shaped, below, end_of, literals_at, mark, word
 from Rattle.kernel.specs.Back use
-    AllBelow, Appended, Counted, Extended, Fits, Fixes, Follows, IsNeeded, NoneEmpty, Ranged, Returns, block, occurrences,
-    rebuilt, spare, stacked, tally, total, uses
+    AllBelow, Appended, Counted, Extended, Fits, Follows, IsNeeded, Returns, block, occurrences, spare, tally, total,
+    uses
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], cond, false, inl, inr, length, ltb, refl, take, true, ℕ, ⊤, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
-    ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.List use
-    get_elem?, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-append, length-set, set, take-append_of_le,
-    take-length
+    Bool, List, None, Option, Some, [], cond, false, inl, inr, length, ltb, refl, take, true, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌/◌,
+    ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌
+from native.List use get_or, get_or-eq_default, length-append, set, take-append_of_le, take-length
 from std.List use append-nil, append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 

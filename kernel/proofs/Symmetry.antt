@@ -8,21 +8,17 @@ pub from Rattle.formula.specs.Lemmas.Lists use get_elem?-get_or
 from Rattle.formula.specs.Lemmas.Lists use at_push, at_taken
 from Rattle.formula.specs.Lemmas.Truth use true_or_false
 from Rattle.kernel.crate.proofs.Logic use Passed, passed_one, satisfied_by, true_literal
-from Rattle.kernel.crate.proofs.Memory use Same
 from Rattle.kernel.specs use
-    Added, AllMarked, AllReachable, AllStay, AllSymmetric, Checked, Choosable, Complete, Contains, Covered, Covers,
-    Everywhere, Follows, Keeps, KeepsClauses, KeepsFixed, KeepsMarks, Listed, Models, Ordered, Ordering, Reachable,
-    Shaped, Stays, Unmoved, below, image, itself, literals_at, mark, moved, negated, onward,
-    word
-from Rattle.kernel.types use
-    symmetry-Group as Group, symmetry-Move as Move, symmetry-Pair as Pair, symmetry-Symmetry as Symmetry
+    Added, AllMarked, AllReachable, AllStay, AllSymmetric, Checked, Choosable, Complete, Contains, Covered, Everywhere,
+    Follows, Keeps, KeepsClauses, KeepsFixed, KeepsMarks, Listed, Models, Ordered, Ordering, Reachable, Shaped, Unmoved,
+    below, image, itself, literals_at, moved, negated, onward
+from Rattle.kernel.types use symmetry-Group as Group, symmetry-Move as Move, symmetry-Symmetry as Symmetry
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], bit_xor, cond, eqb, false, inl, inr, length, not, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌,
-    ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, Some, [], bit_xor, cond, eqb, false, inl, inr, length, not, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
+    ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.Bits use bit_xor-zero, bit_xor_step
 from native.List use
-    get_elem?, get_elem?-eq-get_or, get_or, get_or-append, get_or-eq_default, get_or-set-ne, get_or-set_same,
-    length-append, set
+    get_elem?, get_or, get_or-append, get_or-eq_default, get_or-set-ne, get_or-set_same, length-append, set
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Lists

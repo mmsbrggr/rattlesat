@@ -20,7 +20,7 @@ from Prim.Native.Nat use Ordering, suc, zero
 from Prim.Native.String use String, compare
 from RattleGenerated.Logic.Special use Both
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], cond, eqb, false, refl, true, ℕ, ◌&&◌, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌
+    Bool, List, None, Option, Some, [], cond, eqb, false, refl, true, ℕ, ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌
 from RattleDenotation.Platform use SystemRequest
 from RattleGuarantees.Calls use is_named
 from RattleGuarantees.Guarantee use Claim

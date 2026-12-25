@@ -2,10 +2,9 @@
 
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
-from Rattle.formula.specs use given_by, is_true, satisfies, satisfies_clause
+from Rattle.formula.specs use given_by, satisfies, satisfies_clause
 from Rattle.kernel.crate.proofs.Logic use same_clause
 from Rattle.kernel.crate.proofs.Memory use below_first, below_or
-from Rattle.kernel.crate.proofs.Needed use marked_within
 from Rattle.kernel.crate.proofs.Symmetry use take_shorter
 from Rattle.kernel.specs use Agree, Contains, Shaped, below, end_of, literals_at, mark, word
 from Rattle.kernel.specs.Back use
@@ -14,8 +13,8 @@ from RattleGenerated.Prelude use
     Bool, List, Some, [], cond, drop, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
     ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
 from native.List use
-    drop_left, get_elem?, get_or, get_or-append_right, get_or-eq_default, get_or-set-ne, get_or-set_same, get_or-take,
-    length-append, length-set, length-take_of_le, set, take-length, take_left
+    drop_left, get_elem?, get_or, get_or-append_right, get_or-set-ne, get_or-set_same, get_or-take, length-append,
+    length-set, length-take_of_le, set, take-length, take_left
 from std.List use append_assoc
 from std.Path use ap, fun_ext, subst, sym, ◌∙◌
 

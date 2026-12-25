@@ -11,8 +11,7 @@ from Rattle.kernel.specs.Back use
     AllFalse, Clashes, Closed, Defines, FalseBut, Fixes, Follows, IsLeft, IsNeeded
 from Rattle.kernel.types use More, Nothing, One, reason-Left as Left
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], false, inl, inr, length, not, refl, take, true, ℕ, ⊤, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌,
-    ◌≤◌, ◌⊎◌
+    Bool, List, Some, [], false, inl, inr, length, not, take, true, ℕ, ⊤, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use get_elem?, get_or, get_or-eq_default, get_or-set-ne, set
 from std.Path use ap, subst, sym, ◌∙◌
 

@@ -3,17 +3,13 @@
 from RattleGenerated.Prelude use bit_and, bit_or, ◌/◌, ◌^◌
 from native.Bits use
     bit_and-div-two-pow, bit_and-two-pow-sub-one, bit_and-zero, bit_or-div-two-pow, bit_or-zero
-from Prim.Native.Nat use suc, zero
-from Rattle.kernel.crate.proofs.Memory use below_or, literals_length, literals_same
-from Rattle.kernel.specs use Contains, Everywhere, Shaped, end_of, literals_at, mark, word
-from Rattle.kernel.specs.Back use Extended, IsNeeded, block, spare
-from RattleGenerated.Prelude use
-    Bool, List, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌,
-    ◌≤◌, ◌⊎◌
-from native.List use
-    drop, drop_left, get_or, get_or-append, get_or-append_right, get_or-eq_default, length-append, take-length
+from Rattle.kernel.crate.proofs.Memory use below_or, literals_same
+from Rattle.kernel.specs use Shaped, literals_at, mark, word
+from Rattle.kernel.specs.Back use IsNeeded, block
+from RattleGenerated.Prelude use List, [], inl, inr, length, take, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use drop, drop_left, get_or-append, get_or-append_right, get_or-eq_default, length-append, take-length
 from std.List use append_assoc
-from std.Path use ap, subst, sym, ◌∙◌
+from std.Path use ap, sym, ◌∙◌
 
 -- ---- Something new at the end
 

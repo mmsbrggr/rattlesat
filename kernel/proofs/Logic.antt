@@ -10,10 +10,9 @@ from Rattle.kernel.specs use
     Added, Agree, ClauseAt, Contains, Entails, Grows, Keeps, Listed, Models, Poured, Refuted, Satisfied,
     Settled, Shaped, below, negated
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, length, not, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
-    ◌/◌, ◌&&◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, Option, Some, [], cond, eqb, false, inl, inr, length, not, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
+    ◌-◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
 from Rattle.kernel.crate.proofs.Memory use below_first, passes_at
-from native.Bits use bit_xor-zero, bit_xor_step
 from native.List use get_elem?, get_or, get_or-set-ne, get_or-set_same, set
 from std.Path use ap, subst, sym, ◌∙◌
 

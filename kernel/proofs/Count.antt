@@ -8,8 +8,8 @@ from Rattle.kernel.crate.proofs.Needed use block_first, block_literals, block_se
 from Rattle.kernel.specs use Contains, Rearranged, Shaped, end_of, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use IsNeeded, block, occurrences, spare, tally, total, uses
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, refl, true, ℕ, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌,
-    ◌≤◌, ◌⊎◌
+    Bool, List, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, refl, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌,
+    ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use get_elem?, get_or, get_or-set-ne, get_or-set_same, length-append, length-set, set
 from std.List use Permᴰ
 from std.Path use ap, sym, ◌∙◌

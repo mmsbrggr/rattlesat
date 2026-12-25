@@ -1,13 +1,10 @@
 -- How the potential goes down. Nothing here is about code.
 
-from Prim.Native.Nat use suc, zero
 from Rattle.engine.specs use State, unset
 from Rattle.kernel.specs use mark
-from Rattle.solver.specs use HasToTrade, MayTrade, Paced, SamePace, potential
+from Rattle.solver.specs use MayTrade, Paced, SamePace, potential
 from Rattle.solver.types use search-Search as Search
-from RattleGenerated.Prelude use
-    Bool, List, cond, eqb, false, inl, inr, length, refl, true, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from std.Path use ap, sym, ◌∙◌
+from RattleGenerated.Prelude use Bool, cond, eqb, false, length, true, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≤◌, ◌⊎◌
 
 -- The potential, by the numbers that it depends on.
 abbrev weight : (slack reduction memory best : ℕ) (may_restart : Bool) (free : ℕ) → ℕ
