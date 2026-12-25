@@ -1,0 +1,112 @@
+-- What it means that a file proves a formula unsatisfiable. The format is DRAT in its binary form, as Kissat and CaDiCaL
+-- write it. Each new clause has to follow by reverse unit propagation (Goldberg and Novikov), which every checker of
+-- DRAT tries first.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, [], bit_xor, cond, eqb, false, ltb, not, true, ℕ, ⊤, ◌%◌, ◌&&◌, ◌++◌, ◌+◌, ◌/◌, ◌||◌, ◌∷◌, ◌≡◌
+
+-- ---- Clauses
+
+abbrev pub negated : (literal : ℕ) → ℕ
+negated literal = bit_xor literal 1
+
+abbrev pub has : (literal : ℕ) (clause : List ℕ) → Bool
+has _ [] = false
+has literal (first ∷ rest) = eqb literal first || has literal rest
+
+-- Each literal of the first clause is in the second one.
+abbrev pub is_within : (one other : List ℕ) → Bool
+is_within [] _ = true
+is_within (literal ∷ rest) other = has literal other && is_within rest other
+
+abbrev pub is_alike : (one other : List ℕ) → Bool
+is_alike one other = is_within one other && is_within other one
+
+-- Whether a clause with these literals is there.
+abbrev pub is_among : (clause : List ℕ) (clauses : List (List ℕ)) → Bool
+is_among _ [] = false
+is_among clause (first ∷ rest) = is_alike clause first || is_among clause rest
+
+-- One of them is gone.
+abbrev pub without : (clause : List ℕ) (clauses : List (List ℕ)) → List (List ℕ)
+without _ [] = []
+without clause (first ∷ rest) = cond (is_alike clause first) rest (first ∷ without clause rest)
+
+abbrev pub is_always_true : (clause : List ℕ) → Bool
+is_always_true [] = false
+is_always_true (literal ∷ rest) = has (negated literal) rest || is_always_true rest
+
+-- Whether it has two different literals.
+abbrev pub is_long : (clause : List ℕ) → Bool
+is_long [] = false
+is_long (literal ∷ rest) = not (is_within rest [ literal ])
+
+-- ---- Unit propagation
+
+-- If all these literals are wrong, then unit propagation finds a clause that has no others.
+pub data Refutes (clauses : List (List ℕ)) : (wrong : List ℕ) → Type 0 where
+  conflicts : (clause wrong : List ℕ)
+      → is_among clause clauses ≡ true
+      → is_within clause wrong ≡ true
+      → Refutes clauses wrong
+  -- The clause has only this one other literal, so that one is right.
+  implies : (clause wrong : List ℕ) (literal : ℕ)
+      → is_among clause clauses ≡ true
+      → is_within clause (literal ∷ wrong) ≡ true
+      → Refutes clauses (negated literal ∷ wrong)
+      → Refutes clauses wrong
+
+-- ---- Steps
+
+pub data Step : Type 0 where
+  adds : (clause : List ℕ) → Step
+  deletes : (clause : List ℕ) → Step
+
+-- The clauses that a checker has after these steps.
+abbrev pub after : (clauses : List (List ℕ)) (steps : List Step) → List (List ℕ)
+after clauses [] = clauses
+after clauses (adds clause ∷ rest) = after (clause ∷ clauses) rest
+after clauses (deletes clause ∷ rest) = after (without clause clauses) rest
+
+-- Checkers may refuse a new clause that is always true. They ignore that a clause with one literal is deleted, so that
+-- isn't allowed either.
+abbrev pub Allowed : (clauses : List (List ℕ)) (steps : List Step) → Type 0
+Allowed _ [] = ⊤
+Allowed clauses (adds clause ∷ rest) =
+    (is_always_true clause ≡ false) × Refutes clauses clause × Allowed (clause ∷ clauses) rest
+Allowed clauses (deletes clause ∷ rest) =
+    (is_long clause ≡ true) × (is_among clause clauses ≡ true) × Allowed (without clause clauses) rest
+
+-- ---- The file
+
+-- A number has 7 bits in each byte, the lowest first. All bytes but the last have the highest bit. This is enough for
+-- numbers below 2 ^ 70.
+abbrev pub code_within : (digits number : ℕ) → List ℕ
+code_within zero number = [ number ]
+code_within (suc digits) number =
+    cond (ltb number 128) [ number ] ((number % 128 + 128) ∷ code_within digits (number / 128))
+
+abbrev pub code : ℕ → List ℕ
+code = code_within 9
+
+-- Variables are numbered from 1 there. The lowest bit is the sign, as here.
+abbrev pub literals : List ℕ → List ℕ
+literals [] = []
+literals (literal ∷ rest) = code (literal + 2) ++ literals rest
+
+-- An `a` or a `d`, the literals, and a 0.
+abbrev pub line : Step → List ℕ
+line (adds clause) = 97 ∷ literals clause ++ [ 0 ]
+line (deletes clause) = 100 ∷ literals clause ++ [ 0 ]
+
+abbrev pub lines : List Step → List ℕ
+lines [] = []
+lines (step ∷ rest) = line step ++ lines rest
+
+-- After some steps, the empty clause follows, and the last line adds it.
+pub record IsProof (clauses : List (List ℕ)) (bytes : List ℕ) : Type 0 where
+  pub steps : List Step
+  pub allowed : Allowed clauses steps
+  pub ends : Refutes (after clauses steps) []
+  pub written : lines steps ++ line (adds []) ≡ bytes

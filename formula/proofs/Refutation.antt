@@ -1,0 +1,146 @@
+-- Why a formula that has a proof in the sense of `specs/Proof.antt` has no model. None of it is about the solver.
+
+from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
+from Rattle.formula.specs.Proof use
+    Allowed, IsProof, Refutes, Step, adds, after, conflicts, deletes, has, implies, is_alike, is_among, is_within, negated,
+    without
+from RattleGenerated.Prelude use
+    Bool, List, [], bit_xor, cond, eqb, false, inl, inr, not, refl, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌+◌, ◌/◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.Bits use bit_xor-zero, bit_xor_step
+from std.Path use ap, sym, ◌∙◌
+
+-- ---- Truth values
+
+pub both : (one other : Bool) → (one && other) ≡ true → (one ≡ true) × (other ≡ true)
+both true _ holds = (refl, holds)
+both false _ holds = absurd (grind_qf only holds)
+
+pub either : (one other : Bool) → (one || other) ≡ true → (one ≡ true) ⊎ (other ≡ true)
+either true _ _ = inl refl
+either false _ holds = inr holds
+
+pub or_left : (one other : Bool) → one ≡ true → (one || other) ≡ true
+or_left _ _ holds = grind_qf only holds
+
+pub or_right : (one other : Bool) → other ≡ true → (one || other) ≡ true
+or_right true _ _ = refl
+or_right false _ holds = holds
+
+pub and_both : (one other : Bool) → one ≡ true → other ≡ true → (one && other) ≡ true
+and_both _ _ first second = grind_qf only (first, second)
+
+pub known : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
+known true = inl refl
+known false = inr refl
+
+-- ---- Clauses
+
+same : (one other : ℕ) → eqb one other ≡ true → one ≡ other
+same one other is = grind only is
+
+pub negated_true : (assignment : ℕ → Bool) (literal : ℕ)
+    → is_true assignment (negated literal) ≡ not (is_true assignment literal)
+negated_true assignment literal =
+    let is : negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2 =
+      bit_xor_step literal 1 ∙ ap (λ it. it * 2 + (literal % 2 + 1) % 2) (bit_xor-zero (literal / 2)) in
+    let half : negated literal / 2 ≡ literal / 2 = omega only is in
+    let cases : (literal % 2 ≡ 0) ⊎ (literal % 2 ≡ 1) = omega in
+    elim cases [
+      | inl even ↦ let odd : negated literal % 2 ≡ 1 = omega only (is, even) in grind_qf only (half, even, odd)
+      | inr odd ↦ let even : negated literal % 2 ≡ 0 = omega only (is, odd) in grind_qf only (half, even, odd)
+    ]
+
+-- A clause that has a true literal is satisfied.
+has_true : (assignment : ℕ → Bool) (literal : ℕ) (clause : List ℕ)
+    → has literal clause ≡ true
+    → is_true assignment literal ≡ true
+    → satisfies_clause assignment clause ≡ true
+has_true _ _ [] is _ = absurd (grind_qf only is)
+has_true assignment literal (first ∷ rest) is holds =
+    elim (either (eqb literal first) (has literal rest) is) [
+      | inl here ↦ or_left (is_true assignment first) (satisfies_clause assignment rest)
+          (ap (is_true assignment) (sym (same literal first here)) ∙ holds)
+      | inr later ↦ or_right (is_true assignment first) (satisfies_clause assignment rest)
+          (has_true assignment literal rest later holds)
+    ]
+
+within_true : (assignment : ℕ → Bool) (one other : List ℕ)
+    → is_within one other ≡ true
+    → satisfies_clause assignment one ≡ true
+    → satisfies_clause assignment other ≡ true
+within_true _ [] _ _ holds = absurd (grind_qf only holds)
+within_true assignment (literal ∷ rest) other within holds =
+    let (first, others) = both (has literal other) (is_within rest other) within in
+    elim (either (is_true assignment literal) (satisfies_clause assignment rest) holds) [
+      | inl here ↦ has_true assignment literal other first here
+      | inr later ↦ within_true assignment rest other others later
+    ]
+
+among_true : (assignment : ℕ → Bool) (clause : List ℕ) (clauses : List (List ℕ))
+    → satisfies assignment clauses ≡ true
+    → is_among clause clauses ≡ true
+    → satisfies_clause assignment clause ≡ true
+among_true _ _ [] _ never = absurd (grind_qf only never)
+among_true assignment clause (first ∷ rest) holds among =
+    let (here, later) = both (satisfies_clause assignment first) (satisfies assignment rest) holds in
+    elim (either (is_alike clause first) (is_among clause rest) among) [
+      | inl alike ↦ within_true assignment first clause (both (is_within clause first) (is_within first clause) alike).1 here
+      | inr more ↦ among_true assignment clause rest later more
+    ]
+
+without_true : (assignment : ℕ → Bool) (clause : List ℕ) (clauses : List (List ℕ))
+    → satisfies assignment clauses ≡ true
+    → satisfies assignment (without clause clauses) ≡ true
+without_true _ _ [] holds = holds
+without_true assignment clause (first ∷ rest) holds =
+    let (here, later) = both (satisfies_clause assignment first) (satisfies assignment rest) holds in
+    go (is_alike clause first) here later (without_true assignment clause rest later)
+  where
+    go : (is : Bool)
+        → satisfies_clause assignment first ≡ true
+        → satisfies assignment rest ≡ true
+        → satisfies assignment (without clause rest) ≡ true
+        → satisfies assignment (cond is rest (first ∷ without clause rest)) ≡ true
+    go true _ later _ = later
+    go false here _ others = and_both (satisfies_clause assignment first) (satisfies assignment (without clause rest)) here others
+
+-- ---- Steps
+
+-- One of the literals is right.
+pub refutes_true : (assignment : ℕ → Bool) (clauses : List (List ℕ)) (wrong : List ℕ)
+    → satisfies assignment clauses ≡ true
+    → Refutes clauses wrong
+    → satisfies_clause assignment wrong ≡ true
+refutes_true assignment clauses _ holds (conflicts clause wrong among within) =
+    within_true assignment clause wrong within (among_true assignment clause clauses holds among)
+refutes_true assignment clauses _ holds (implies clause wrong literal among within more) =
+    let one = within_true assignment clause (literal ∷ wrong) within (among_true assignment clause clauses holds among) in
+    let other = refutes_true assignment clauses (negated literal ∷ wrong) holds more in
+    elim (either (is_true assignment literal) (satisfies_clause assignment wrong) one) [
+      | inr it ↦ it
+      | inl right ↦ elim (either (is_true assignment (negated literal)) (satisfies_clause assignment wrong) other) [
+        | inr it ↦ it
+        | inl never ↦ absurd (grind_qf only (negated_true assignment literal, right, never))
+      ]
+    ]
+
+pub after_true : (assignment : ℕ → Bool) (clauses : List (List ℕ)) (steps : List Step)
+    → satisfies assignment clauses ≡ true
+    → Allowed clauses steps
+    → satisfies assignment (after clauses steps) ≡ true
+after_true _ _ [] holds _ = holds
+after_true assignment clauses (adds clause ∷ rest) holds (_, follows, more) =
+    after_true assignment (clause ∷ clauses) rest
+      (and_both (satisfies_clause assignment clause) (satisfies assignment clauses)
+        (refutes_true assignment clauses clause holds follows) holds) more
+after_true assignment clauses (deletes clause ∷ rest) holds (_, _, more) =
+    after_true assignment (without clause clauses) rest (without_true assignment clause clauses holds) more
+
+-- ---- The theorem
+
+pub proved : (clauses : List (List ℕ)) (bytes : List ℕ) → IsProof clauses bytes → Unsatisfiable clauses
+proved clauses _ it assignment = elim (known (satisfies assignment clauses)) [
+  | inr is ↦ is
+  | inl holds ↦ absurd (grind_qf only (refutes_true assignment (after clauses it.steps) []
+      (after_true assignment clauses it.steps holds it.allowed) it.ends))
+]

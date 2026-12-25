@@ -5,6 +5,7 @@ mod Examples
 pub mod Words
 pub mod Clauses
 pub mod Ranged
+pub mod Refutation
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.formula.crate.proofs.Clauses use joined_nothing, joined_one, not_cnf

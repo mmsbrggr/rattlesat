@@ -2,6 +2,7 @@
 -- RattleSAT's claim that needs to be read and believed.
 
 pub mod Dimacs
+pub mod Proof
 pub mod Text
 
 from RattleGenerated.Prelude use Bool, List, Some, [], cond, eqb, false, not, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌

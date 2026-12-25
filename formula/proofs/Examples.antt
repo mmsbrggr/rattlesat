@@ -2,6 +2,7 @@
 
 from Rattle.formula.specs use given_by, is_true, satisfies
 from Rattle.formula.specs.Dimacs use Formula, parse
+from Rattle.formula.specs.Proof use IsProof, adds, code, conflicts, deletes, implies
 from RattleGenerated.Prelude use List, None, Option, Some, [], false, refl, true, ℕ, ◌∷◌, ◌≡◌
 
 abbrev formula : ℕ → List (List ℕ) → Option Formula
@@ -83,3 +84,17 @@ no_literal = refl
 
 no_clause : satisfies (given_by []) [] ≡ true
 no_clause = refl
+
+-- Variables 1 and 2 and all four clauses. The file adds the clause 2, deletes a clause that is no longer needed, and
+-- adds the empty clause.
+four : IsProof [ [ 0, 2 ], [ 1, 2 ], [ 0, 3 ], [ 1, 3 ] ] [ 97, 4, 0, 100, 4, 2, 0, 97, 0 ]
+four = record {
+  steps = [ adds [ 2 ], deletes [ 2, 0 ] ];
+  allowed = (refl, implies [ 0, 2 ] [ 2 ] 0 refl refl (conflicts [ 1, 2 ] [ 1, 2 ] refl refl), (refl, refl, tt));
+  ends = implies [ 2 ] [] 2 refl refl (implies [ 0, 3 ] [ 3 ] 0 refl refl (conflicts [ 1, 3 ] [ 1, 3 ] refl refl));
+  written = refl;
+}
+
+-- Two bytes, as in every program that writes such files.
+large_number : code 300 ≡ [ 172, 2 ]
+large_number = refl
