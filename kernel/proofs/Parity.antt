@@ -8,8 +8,7 @@ from Rattle.formula.specs.Lemmas.Lists use at_push, get_elem?-get_or
 from Rattle.kernel.crate.proofs.Logic use true_literal
 from Rattle.kernel.crate.proofs.Memory use passes_at
 from Rattle.kernel.specs use
-    Added, AllFollow, AllHold, AllMarked, ClauseAt, Contains, Holds, Satisfied, Says, Spelled, below, entries, negated,
-    odd
+    Added, AllFollow, AllHold, AllMarked, ClauseAt, Contains, Holds, Satisfied, Says, Spelled, below, negated, odd
 from Rattle.kernel.types use parity-Parity as Parity
 from RattleGenerated.Prelude use
     Bool, List, Some, [], cond, drop, false, inl, inr, length, not, refl, true, ℕ, ◌++◌, ◌+◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
@@ -34,17 +33,6 @@ odd_append assignment (literal ∷ rest) other =
     split true false true is = ap not is
     split true false false is = ap not is
     split false _ _ is = is
-
-pub entries_more : (rows : List Parity) (row : Parity) → entries (rows ++ [ row ]) ≡ entries rows + length row.literals
-entries_more [] _ = omega
-entries_more (first ∷ rows) row = omega (entries_more rows row)
-
-pub entries_less : (rows : List Parity) (at : ℕ) (row : Parity) (is_odd : Bool) → get_elem? rows at ≡ Some row
-    → entries (set rows at (record { literals = []; is_odd = is_odd })) + length row.literals ≡ entries rows
-entries_less [] _ _ _ found = absurd (cc only found)
-entries_less (first ∷ rows) zero row _ found =
-    let same : first ≡ row = cc only found in omega only (ap (λ (it : Parity). length it.literals) same)
-entries_less (first ∷ rows) (suc at) row is_odd found = omega only (entries_less rows at row is_odd found)
 
 -- The sum so far, and what is left of both lists.
 abbrev pub Splits : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (one other : List ℕ) → Type 0

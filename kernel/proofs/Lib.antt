@@ -23,7 +23,7 @@ pub mod Users
 from Prim.Native.Nat use suc
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.formula.specs.Lemmas.Clauses use has_first, has_more
-from Rattle.formula.specs.Lemmas.Lists use below_or, get_elem?-get_or, marks_more, still_marked
+from Rattle.formula.specs.Lemmas.Lists use below_or, get_elem?-get_or, marks_more, still_marked, sum_append, sum_set
 from Rattle.kernel.crate.needs use
     impl-Kernel-facts-returns-goal, impl-Kernel-literals_of-returns-goal,
     impl-Kernel-new-returns-then-is_none-clause-full-goal, watch_other-returns-clause-kept-goal,
@@ -117,12 +117,12 @@ from Rattle.kernel.crate.proofs.Memory use
     everywhere_first, literals_length, literals_small, literals_swapped, literals_watched, no_ends, noted, part_is,
     passes_at, removed, second_is_word, second_small, second_word_small, starts_at, within_end, word_is
 from Rattle.kernel.crate.proofs.Parity use
-    all_hold_more, all_hold_without, entries_less, entries_more, marked_back, merge_one, merge_opposite, merge_other, merge_same, says_all, says_both, says_never,
+    all_hold_more, all_hold_without, marked_back, merge_one, merge_opposite, merge_other, merge_same, says_all, says_both, says_never,
     splits_end, IsFirst, entails_one, entails_two, follow_more, follow_none, one_is, spelled_one, two_are
 from Rattle.kernel.crate.proofs.Reason use
     clashes_now, closed_one, defines_both, follows_always, follows_clash, leaves_one, narrows_one,
     passed_all, skipped, within_more
-from Rattle.kernel.types use One
+from Rattle.kernel.types use One, parity-Parity as Row
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, is_nil, same_or_not
 from Rattle.kernel.crate.proofs.Introduced use
     Introduces, introduced_long, introduced_none, introduced_pair, introduced_past, long_below, pair_below, pair_plain
@@ -2066,14 +2066,14 @@ parity-says-returns-clause-same known _ _ =
 
 pub parity-impl-Rows-push-invariant_of-self {𝓁} : parity-impl-Rows-push-invariant_of-self-goal {𝓁}
 parity-impl-Rows-push-invariant_of-self known =
-    grind_qf (entries_more known.fields_of-self.rows known.args.row)
+    grind_qf (sum_append (λ (it : Row). length it.literals) known.fields_of-self.rows known.args.row)
 
 pub parity-impl-Rows-forget-invariant_of-self {𝓁} : parity-impl-Rows-forget-invariant_of-self-goal {𝓁}
 parity-impl-Rows-forget-invariant_of-self known =
     let rows = known.fields_of-self.rows in
     let row = known.element-value-2.value in
     let found : get_elem? rows known.args.index ≡ Some row = grind_qf in
-    grind_qf (entries_less rows known.args.index row false found)
+    grind_qf (sum_set (λ (it : Row). length it.literals) rows known.args.index (record { literals = []; is_odd = false }) found)
 
 pub parity-impl-Rows-forget-returns {𝓁} : parity-impl-Rows-forget-returns-goal {𝓁}
 parity-impl-Rows-forget-returns known memory hold =

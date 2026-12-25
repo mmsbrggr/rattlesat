@@ -6,7 +6,9 @@ pub mod Said
 pub mod Uses
 
 from Prim.Native.Nat use suc, zero, ◌*◌, ◌<◌, ◌≤◌
+from Rattle.formula.specs.Lemmas.Lists use sum_append, sum_last, sum_set
 from Rattle.kernel.specs use AllEntailed, Contains, Entails
+from Rattle.kernel.types use symmetry-Round as Round
 from Rattle.formula.specs use InRange, Unsatisfiable, given_by, satisfies
 from Rattle.formula.contracts use clauses-Clauses-read-Hidden
 from Rattle.engine.contracts use Engine-read-Hidden
@@ -71,15 +73,14 @@ from Rattle.solver.crate.needs use
 from Rattle.solver.crate.proofs.Said use last_of, says_all, says_more, says_nothing
 from Rattle.solver.crate.proofs.Pace use
     fewer_free, first_paced, grown, learned_less, round_paced, same_paced, traded, went_back
-from Rattle.solver.crate.proofs.Uses use
-    changed, entries_append, entries_last, entries_set, no_longer, popped, row_entries_append, row_entries_set,
-    step_entries_append, symmetry_entries_append
+from Rattle.solver.crate.proofs.Uses use changed, no_longer, popped
 from Rattle.solver.specs use
     HasSaid, HasStarted, HasToTrade, IsOnTrack, IsRight, IsStep, Paced, Proving, entries, potential,
     symmetry_entries
 use Rattle.solver.types as types
 from Rattle.solver.types use
-    Done, Found, Model, Paused, search-Progress as Progress, search-Search as Search, worker-Start as Start
+    Done, Found, Model, Paused, parity-Row as Row, search-Progress as Progress, search-Search as Search,
+    worker-Start as Start
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Option, Result, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌-◌, ◌∷◌, ◌≡◌, ◌⊎◌
 from native.List use get_elem?, length-append, take-length
@@ -126,7 +127,7 @@ exchange-impl-Batch-K-push-invariant_of-self generics known =
       entailed = rw new (entailed_more generics.K-Common.clauses before clause invariant.entailed known.requires);
       bounded = rw new
         (omega only
-          (entries_append before clause, length-append before [ clause ], invariant.bounded, known.if-len-room.is,
+          (sum_append length before clause, length-append before [ clause ], invariant.bounded, known.if-len-room.is,
             known.len.ensures.value, known.len-2.ensures.value));
     }
 
@@ -135,7 +136,7 @@ exchange-impl-Batch-K-push-invariant_of-self generics known =
 pub uses-impl-Uses-new-loop-lists-preserved {𝓁} : uses-impl-Uses-new-loop-lists-preserved-goal {𝓁}
 uses-impl-Uses-new-loop-lists-preserved known =
     let empty = ap length known.new.ensures.value in
-    let one_more = ap entries known.push.ensures.value ∙ entries_append known.loop-lists.lists known.new.result in
+    let one_more = ap entries known.push.ensures.value ∙ sum_append length known.loop-lists.lists known.new.result in
     omega only (one_more, empty, known.loop-lists.invariant)
 
 pub uses-impl-Uses-new-loop-literal-preserved {𝓁} : uses-impl-Uses-new-loop-literal-preserved-goal {𝓁}
@@ -811,18 +812,18 @@ prover-impl-Prover-advance-returns-clause-less known lines next is =
 
 pub parity-impl-Rows-new-loop-uses-preserved {𝓁} : parity-impl-Rows-new-loop-uses-preserved-goal {𝓁}
 parity-impl-Rows-new-loop-uses-preserved known =
-    grind_qf (entries_append known.loop-uses.uses known.new.result)
+    grind_qf (sum_append length known.loop-uses.uses known.new.result)
 
 pub parity-impl-Rows-add-invariant_of-self {𝓁} : parity-impl-Rows-add-invariant_of-self-goal {𝓁}
 parity-impl-Rows-add-invariant_of-self known =
-    grind_qf (row_entries_append known.args.self.old.rows known.args.row)
+    grind_qf (sum_append (λ (it : Row). length it.variables) known.args.self.old.rows known.args.row)
 
 pub parity-impl-Rows-replace-invariant_of-self {𝓁} : parity-impl-Rows-replace-invariant_of-self-goal {𝓁}
 parity-impl-Rows-replace-invariant_of-self known =
     let rows = known.args.self.old.rows in
     let old = known.element-value.value in
     let found : get_elem? rows known.args.index ≡ Some old = grind_qf only (known.deref.ensures.value, known.element-value.is, known.index.is) in
-    grind_qf (row_entries_set rows known.args.index known.args.row found)
+    grind_qf (sum_set (λ (it : Row). length it.variables) rows known.args.index known.args.row found)
 
 pub parity-impl-Rows-add_use-invariant_of-self {𝓁} : parity-impl-Rows-add_use-invariant_of-self-goal {𝓁}
 parity-impl-Rows-add_use-invariant_of-self known =
@@ -830,21 +831,21 @@ parity-impl-Rows-add_use-invariant_of-self known =
     let list = known.element-value.value in
     let found : get_elem? uses known.args.variable ≡ Some list =
       grind_qf only (known.deref_mut.ensures.before, known.element-value.is, known.index.is) in
-    grind_qf (entries_set uses known.args.variable (list ++ [ known.args.row ]) found, length-append list [ known.args.row ])
+    grind_qf (sum_set length uses known.args.variable (list ++ [ known.args.row ]) found, length-append list [ known.args.row ])
 
 pub parity-impl-Rows-forget_uses-forget-preserved {𝓁} : parity-impl-Rows-forget_uses-forget-preserved-goal {𝓁}
 parity-impl-Rows-forget_uses-forget-preserved known =
     let uses = known.forget.self-uses in
     let last = known.in-Some.field-0 in
     let found : get_elem? uses (length uses - 1) ≡ Some last = grind_qf only (known.pop.ensures.last, known.in-Some.is) in
-    grind_qf (entries_last uses found)
+    grind_qf (sum_last length uses found)
 
 -- ---- The room for symmetries
 
 pub symmetries-impl-Symmetries-new-loop-movers-preserved {𝓁} :
     symmetries-impl-Symmetries-new-loop-movers-preserved-goal {𝓁}
 symmetries-impl-Symmetries-new-loop-movers-preserved known =
-    grind_qf (entries_append known.loop-movers.movers known.new.result)
+    grind_qf (sum_append length known.loop-movers.movers known.new.result)
 
 pub symmetries-impl-Symmetries-add-loop-change-preserved {𝓁} :
     symmetries-impl-Symmetries-add-loop-change-preserved-goal {𝓁}
@@ -858,11 +859,13 @@ symmetries-impl-Symmetries-add-loop-change-preserved known =
 pub symmetries-impl-Symmetries-add-invariant_of-self-2 {𝓁} : symmetries-impl-Symmetries-add-invariant_of-self-2-goal {𝓁}
 symmetries-impl-Symmetries-add-invariant_of-self-2 known =
     let list = known.borrow-reserve.new.list in
-    let one_more = ap symmetry_entries known.push-2.ensures.value ∙ symmetry_entries_append list known.args.symmetry in
+    let one_more = ap symmetry_entries known.push-2.ensures.value ∙ sum_append _ list known.args.symmetry in
     record { bounded = omega only (one_more, known.loop-change.invariant); }
 
 pub symmetries-impl-Symmetries-push_round-invariant_of-self {𝓁} :
     symmetries-impl-Symmetries-push_round-invariant_of-self-goal {𝓁}
 symmetries-impl-Symmetries-push_round-invariant_of-self known =
     let self = known.args.self.old in
-    grind_qf (step_entries_append self.rounds known.args.round, entries_append self.orbits known.args.orbit)
+    grind_qf
+      (sum_append (λ (it : Round). length it.steps) self.rounds known.args.round,
+        sum_append length self.orbits known.args.orbit)

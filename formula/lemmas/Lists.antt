@@ -1,9 +1,9 @@
--- Small facts about the items of lists and about marks, for all proofs.
+-- Small facts about lists, marks and sums, for all proofs.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, same_or_not
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, same_or_not, with_last
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], false, inl, inr, length, take, true, ℕ, ◌++◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, Some, [], false, inl, inr, length, take, true, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use get_elem?, get_elem?-eq-get_or, get_or, get_or-set-ne, get_or-set_same, set
 from std.Path use ap, sym, ◌∙◌
 
@@ -70,3 +70,30 @@ still_marked marks literal other within marked = elim (same_or_not literal other
     absurd (grind only (cleared, marked))
   | inr differs ↦ (differs, sym (get_or-set-ne marks literal other false false differs) ∙ marked)
 ]
+
+-- ---- Sums
+
+-- How large all items are together, as `size` says of each.
+abbrev pub sum_of : {A : Type 0} (size : A → ℕ) (items : List A) → ℕ
+sum_of _ [] = 0
+sum_of size (item ∷ rest) = size item + sum_of size rest
+
+pub sum_append : {A : Type 0} (size : A → ℕ) (items : List A) (last : A)
+    → sum_of size (items ++ [ last ]) ≡ sum_of size items + size last
+sum_append _ [] _ = omega
+sum_append size (_ ∷ rest) last = grind only (sum_append size rest last)
+
+-- If one item changes, the sum changes by as much.
+pub sum_set : {A : Type 0} (size : A → ℕ) (items : List A) (at : ℕ) {before : A} (after : A)
+    → get_elem? items at ≡ Some before
+    → sum_of size (set items at after) + size before ≡ sum_of size items + size after
+sum_set _ [] _ _ found = absurd grind
+sum_set size (item ∷ rest) zero {before} after found = omega only (ap size (some_same found))
+sum_set size (item ∷ rest) (suc at) after found = omega only (sum_set size rest at after found)
+
+pub sum_last : {A : Type 0} (size : A → ℕ) (items : List A) {last : A}
+    → get_elem? items (length items - 1) ≡ Some last
+    → sum_of size (take (length items - 1) items) + size last ≡ sum_of size items
+sum_last size items {last} found =
+    let split = with_last items (length items - 1) omega found in
+    omega only (ap (sum_of size) split, sum_append size (take (length items - 1) items) last)

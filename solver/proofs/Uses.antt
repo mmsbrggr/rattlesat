@@ -1,38 +1,20 @@
 -- How the number of entries in all lists changes.
 
-from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Lemmas.Unsafe.Elements use with_last
-from Rattle.kernel.types use symmetry-Round as Round, symmetry-Symmetry as Symmetry
-from Rattle.solver.specs use entries, row_entries, step_entries, symmetry_entries
-from Rattle.solver.types use parity-Row as Row
-from RattleGenerated.Prelude use List, Some, [], length, take, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌∷◌, ◌≡◌, ◌≤◌
+from Rattle.formula.specs.Lemmas.Lists use sum_set
+from Rattle.solver.specs use entries
+from RattleGenerated.Prelude use List, Some, [], length, take, ℕ, ◌+◌, ◌-◌, ◌∷◌, ◌≡◌, ◌≤◌
 from native.List use get_elem?, length-take, set
-from std.Path use ap, sym
+from std.Path use sym
 
-pub entries_append {ℓ} : {A : Type ℓ} (lists : List (List A)) (list : List A)
-    → entries (lists ++ [ list ]) ≡ entries lists + length list
-entries_append [] _ = omega
-entries_append (first ∷ rest) list = grind only (entries_append rest list)
-
--- If one list changes, the sum changes by as much.
-pub entries_set {ℓ} : {A : Type ℓ} (lists : List (List A)) (at : ℕ) {before : List A} (after : List A)
-    → get_elem? lists at ≡ Some before
-    → entries (set lists at after) + length before ≡ entries lists + length after
-entries_set [] _ _ found = absurd grind
-entries_set (list ∷ rest) zero {before} after found =
-    let same : list ≡ before = grind_qf only found in
-    omega only (ap length same)
-entries_set (list ∷ rest) (suc at) after found = omega only (entries_set rest at after found)
-
--- The same if the lists are seen as slices.
-pub changed {ℓ} : {A : Type ℓ} {old new : List (List A)} {before after : List (List A)} {at : ℕ} {list list' : List A}
+-- If one list changes, the sum changes by as much, also if the lists are seen as slices.
+pub changed : {A : Type 0} {old new : List (List A)} {before after : List (List A)} {at : ℕ} {list list' : List A}
     → before ≡ old
     → after ≡ new
     → after ≡ set before at list'
     → get_elem? before at ≡ Some list
     → entries new + length list ≡ entries old + length list'
 changed {before} {at} {list'} one other same found =
-    rw (sym one, sym other, same) (entries_set before at list' found)
+    rw (sym one, sym other, same) (sum_set length before at list' found)
 
 pub popped : (list : List ℕ) {last : ℕ} {left : ℕ}
     → get_elem? list (length list - 1) ≡ Some last
@@ -43,39 +25,3 @@ popped (first ∷ rest) _ is = grind (is, length-take)
 
 pub no_longer : (list : List ℕ) (count : ℕ) → length (take count list) ≤ length list
 no_longer list count = grind (length-take)
-
-pub entries_last : (lists : List (List ℕ)) {last : List ℕ}
-    → get_elem? lists (length lists - 1) ≡ Some last
-    → entries (take (length lists - 1) lists) + length last ≡ entries lists
-entries_last lists {last} found =
-    let split : lists ≡ take (length lists - 1) lists ++ [ last ] = with_last lists (length lists - 1) omega found in
-    omega only (ap entries split, entries_append (take (length lists - 1) lists) last)
-
--- ---- The same for the rows of parity constraints
-
-pub row_entries_append : (rows : List Row) (row : Row)
-    → row_entries (rows ++ [ row ]) ≡ row_entries rows + length row.variables
-row_entries_append [] _ = omega
-row_entries_append (first ∷ rest) row = grind only (row_entries_append rest row)
-
-pub row_entries_set : (rows : List Row) (at : ℕ) {before : Row} (after : Row)
-    → get_elem? rows at ≡ Some before
-    → row_entries (set rows at after) + length before.variables ≡ row_entries rows + length after.variables
-row_entries_set [] _ _ found = absurd grind
-row_entries_set (row ∷ rest) zero {before} after found =
-    let same : row ≡ before = grind_qf only found in
-    omega only (ap (λ (it : Row). length it.variables) same)
-row_entries_set (row ∷ rest) (suc at) after found = omega only (row_entries_set rest at after found)
-
--- ---- The same for symmetries and rounds
-
-pub symmetry_entries_append : (symmetries : List Symmetry) (symmetry : Symmetry)
-    → symmetry_entries (symmetries ++ [ symmetry ])
-      ≡ symmetry_entries symmetries + (length symmetry.moves + length symmetry.pairs)
-symmetry_entries_append [] _ = omega
-symmetry_entries_append (first ∷ rest) symmetry = grind only (symmetry_entries_append rest symmetry)
-
-pub step_entries_append : (rounds : List Round) (round : Round)
-    → step_entries (rounds ++ [ round ]) ≡ step_entries rounds + length round.steps
-step_entries_append [] _ = omega
-step_entries_append (first ∷ rest) round = grind only (step_entries_append rest round)
