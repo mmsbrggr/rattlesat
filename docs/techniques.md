@@ -49,6 +49,6 @@ These are the techniques that RattleSAT uses, the files that implement them, and
 
 The kernel follows the idea of the LCF provers, where theorems are an abstract type and only sound operations can create them. Removing a clause that others imply is justified as in the LRAT format, by [Cruz-Filipe et al. 2017](https://doi.org/10.1007/978-3-319-63046-5_14).
 
-Proof files are in the DRAT format of [Wetzler et al. 2014](https://doi.org/10.1007/978-3-319-09284-3_31), in its binary form ([`Proof.antt`](../formula/specs/Proof.antt), [`lines.rt`](../kernel/src/lines.rt)). Every step that RattleSAT writes is a reverse unit propagation, by [Goldberg and Novikov 2003](https://doi.org/10.1109/DATE.2003.1253718).
+Proof files are in the DRAT format of [Wetzler et al. 2014](https://doi.org/10.1007/978-3-319-09284-3_31), in its binary form ([`Proof.antt`](../formula/specs/Proof.antt), [`lines.rt`](../kernel/src/lines.rt)). The clauses that define a new variable are resolution asymmetric tautologies, by [Järvisalo et al. 2012](https://doi.org/10.1007/978-3-642-31365-3_28). All other new clauses follow by reverse unit propagation, by [Goldberg and Novikov 2003](https://doi.org/10.1109/DATE.2003.1253718).
 
 Other verified SAT solvers are [versat](https://doi.org/10.1007/978-3-642-27940-9_24), [IsaSAT](https://doi.org/10.1007/978-3-030-20652-9_10) and [CreuSAT](https://github.com/sarsko/CreuSAT).

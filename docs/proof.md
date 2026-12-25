@@ -16,7 +16,7 @@ data Answers (formula : Formula) : (status : ℕ) (text : List ℕ) → Type 0 w
 
 The contract of `main` follows the program's system calls in their order. The program opens the files that the command line asks for, reads the formula to its end, writes the proof if one was asked for, and only then prints one of these texts. If it exits with status 1, a system call failed or it gave up. It gives up if the command line makes no sense, a file can't be opened, or the input is refused. Input is refused if it isn't in the DIMACS format, has more than 2^30 variables, or has at least 2^32 clauses. The contract also holds at every moment while the program runs, so whatever it has printed so far is the start of a right answer.
 
-If a proof was asked for and the program has printed even one byte of `s UNSATISFIABLE`, then the bytes that it has written to the proof file are a whole proof for the formula that it read. [`formula/specs/Proof.antt`](../formula/specs/Proof.antt) says what a proof is: lines in the binary DRAT format, where each added clause follows from the ones before it by reverse unit propagation, up to the empty clause. In [`formula/proofs/Refutation.antt`](../formula/proofs/Refutation.antt), it is proved that a formula with such a proof has no model.
+If a proof was asked for and the program has printed even one byte of `s UNSATISFIABLE`, then the bytes that it has written to the proof file are a whole proof for the formula that it read. [`formula/specs/Proof.antt`](../formula/specs/Proof.antt) says what a proof is: lines in the binary DRAT format, up to the empty clause. Each added clause either follows from the ones before it by reverse unit propagation, or it is redundant because of its first literal (RAT): resolving it on that literal with any clause that was ever there gives one that is always true or follows. The second kind is needed to define new variables. In [`formula/proofs/Refutation.antt`](../formula/proofs/Refutation.antt), it is proved that a formula with such a proof has no model.
 
 By itself, this would allow a program that always prints `s UNKNOWN`. The contract of `solve` in [`solver/src/lib.rt`](../solver/src/lib.rt) rules that out:
 
@@ -36,7 +36,7 @@ The program also has no undefined behaviour and never panics. The proofs use no 
 
 ## Checking the statement yourself
 
-You don't have to read the code or the proofs to know what was proved, but you do have to read the specification. It is about 600 lines long:
+You don't have to read the code or the proofs to know what was proved, but you do have to read the specification. It is about 650 lines long:
 
 - [`formula/specs/Lib.antt`](../formula/specs/Lib.antt) defines formulas and when an assignment satisfies them.
 - [`formula/specs/Dimacs.antt`](../formula/specs/Dimacs.antt) and [`Text.antt`](../formula/specs/Text.antt) define which formula a file describes.
@@ -70,4 +70,4 @@ Rattle's [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb756
 
 Because of these gaps, the finished executable is tested as well. `bench/fuzz.py` runs it on random formulas and compares the answers with CaDiCaL's. Each assignment is checked against the formula. For each unsatisfiable formula, CaDiCaL writes a proof, which is then checked by [cake_lpr](https://github.com/tanyongkiam/cake_lpr), a checker that was verified with other tools. With `--proofs`, RattleSAT writes one too. [drat-trim](https://github.com/marijnheule/drat-trim) checks it and adds hints, and `cake_lpr` checks the result. [dsr-trim](https://github.com/ccodel/dsr-trim) with the verified checker `cake_lsr` has accepted RattleSAT's proofs as well.
 
-To test the proofs themselves, 68 bugs were planted in the source on purpose, one at a time. The proofs failed for all of them, although for some only because a name in the proof no longer matched.
+To test the proofs themselves, 68 bugs were planted in the source on purpose, one at a time. The proofs failed for all of them, although for some only because a name in the proof no longer matched. Another 48 were planted in the code for proof files. One of them got through: a file then no longer begins by adding a clause again, which only matters because dsr-trim guesses the format from the first bytes. The definition of a proof doesn't ask for it.

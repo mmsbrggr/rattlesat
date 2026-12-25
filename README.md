@@ -66,7 +66,7 @@ v 0
 
 It uses one thread by default. For more, use `--threads`, as in `rattlesat --threads=6 example.cnf`.
 
-With a second path, as in `rattlesat example.cnf proof.out`, RattleSAT also writes a proof if the formula is unsatisfiable. The format is binary DRAT, which checkers like [drat-trim](https://github.com/marijnheule/drat-trim) read. It then uses only one thread, and doesn't eliminate or add variables, replace equivalent literals, break symmetries or solve parity constraints, so some formulas take much longer. An existing file with a name like that of a formula, such as `example.cnf`, is only overwritten with the option `-f`.
+With a second path, as in `rattlesat example.cnf proof.out`, RattleSAT also writes a proof if the formula is unsatisfiable. The format is binary DRAT, which checkers like [drat-trim](https://github.com/marijnheule/drat-trim) read. It then uses only one thread, and doesn't break symmetries or solve parity constraints, so some formulas take much longer. An existing file with a name like that of a formula, such as `example.cnf`, is only overwritten with the option `-f`.
 
 The exit status is 10 for satisfiable, 20 for unsatisfiable, 0 for unknown and 1 for an error.
 
