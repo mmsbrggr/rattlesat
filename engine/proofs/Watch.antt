@@ -1,22 +1,20 @@
 -- The watches, and how propagation keeps the trail and the kernel in step. None of it cites a goal.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_front, at_set, same_or_not
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set, same_or_not
 from Rattle.engine.crate.proofs.Facts use
-    assigned_keeps, assigned_place, false_negated, negated_below, negated_half, negated_other, negated_twice,
-    remains_fits, remains_good, remains_watched
+    assigned_keeps, assigned_place, false_negated, negated_half, remains_fits, remains_good, remains_watched
 from Rattle.engine.specs use
-    AllGood, Assigned, Fits, Forces, Free, GoesOn, Implies, IsFalse, IsGood, IsLevel, IsPair, IsTrail, KnowsFixed,
-    Levelled, OnTrail, Placed, Reasoned, SameTrail, Starting, Watched, nowhere, origin, unset, value
-from Rattle.engine.types use propagate-Watch as Watch, trail-Origin as Origin, trail-Trail as Trail
+    AllGood, Assigned, Fits, Forces, Free, GoesOn, Implies, IsFalse, IsGood, IsPair, IsTrail, KnowsFixed, Reasoned,
+    SameTrail, Watched, nowhere, unset, value
+from Rattle.engine.types use propagate-Watch as Watch, trail-Trail as Trail
 from Rattle.kernel.specs use Contains, IsKernel, IsWatched, Refuted, Remains, below, literals_at, mark, negated, word
 use Rattle.kernel.specs as kernel
 from Rattle.kernel.types use Forced
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], drop, false, inl, inr, length, ltb, refl, take, true, ℕ, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌,
-    ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.List use
-    get_elem?, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-append, length-set, set
+    Bool, List, Some, [], drop, inl, inr, length, ltb, refl, take, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌,
+    ◌⊎◌
+from native.List use get_elem?, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-set, set
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Lists
@@ -223,155 +221,6 @@ first_good kernel at one other clause is_kernel marked first second kind =
   where
     swap : {A B : Type 0} → A ⊎ B → B ⊎ A
     swap = elim [ inl it ↦ inr it | inr it ↦ inl it ]
-
--- ---- The trail after one more literal
-
-before_or_last : (list : List ℕ) (last at item : ℕ) → get_elem? (list ++ [ last ]) at ≡ Some item
-    → ((at < length list) × (get_elem? list at ≡ Some item)) ⊎ ((at ≡ length list) × (item ≡ last))
-before_or_last [] last zero item is = inr (refl, cc)
-before_or_last [] last (suc _) item is = absurd (grind only is)
-before_or_last (_ ∷ _) last zero item is = inl (omega, is)
-before_or_last (_ ∷ list) last (suc at) item is = elim (before_or_last list last at item is) [
-  | inl (below, found) ↦ inl (omega only below, found)
-  | inr (here, same) ↦ inr (omega only here, same)
-]
-
-pub assigned_trail : (before after : Trail) (literal reason : ℕ) → IsTrail before → Free before.values literal
-    → Assigned before literal reason (length before.starts) after → after.starts ≡ before.starts
-    → unset after.values + 2 ≡ unset before.values → IsTrail after
-unfolding Placed OnTrail Levelled Starting
-assigned_trail before after literal reason trail free assigned same_starts fewer =
-    ((size, most, omega only (length_literals, done_same, done)),
-      omega only (length_values, length_literals, counted, fewer),
-      placed_after, (true_after, false_after), levelled_after, starting_after)
-  where
-    new : Origin
-    new = record {
-      level = length before.starts; reason = reason; place = length before.literals;
-      other = (origin after.origins literal).other }
-    parts : ((length before.values ≡ 2 * length before.origins) × (length before.values ≤ mark)
-      × (before.done ≤ length before.literals))
-    parts = trail.0
-    done : before.done ≤ length before.literals
-    done = parts.2
-    done_same : after.done ≡ before.done
-    done_same = assigned.3
-    counted : 2 * length before.literals + unset before.values ≡ length before.values
-    counted = trail.1
-    placed : Placed before.values before.origins before.literals
-    placed = trail.2
-    levelled : Levelled before.origins before.literals before.starts
-    levelled = trail.4
-    starting : Starting before.starts (length before.literals)
-    starting = trail.5
-    length_values : length after.values ≡ length before.values
-    length_values = ap length assigned.0 ∙ length-set (set before.values literal 1) (negated literal) 2
-      ∙ length-set before.values literal 1
-    length_literals : length after.literals ≡ length before.literals + 1
-    length_literals = ap length assigned.2 ∙ length-append before.literals [ literal ]
-    length_origins : length after.origins ≡ length before.origins
-    length_origins = ap length assigned.1 ∙ length-set before.origins (literal / 2) new
-    size : length after.values ≡ 2 * length after.origins
-    size = omega only (length_values, length_origins, parts.0)
-    most : length after.values ≤ mark
-    most = omega only (length_values, parts.1)
-    negated_within : negated literal < length before.values
-    negated_within = subst (λ it. negated literal < it) (sym parts.0)
-      (negated_below (length before.origins) literal (subst (λ it. literal < it) parts.0 free.0))
-    is_true : value after.values literal ≡ 1
-    is_true = ap (λ it. value it literal) assigned.0
-      ∙ get_or-set-ne (set before.values literal 1) (negated literal) literal 2 0 (negated_other literal)
-      ∙ get_or-set_same before.values literal 1 0 free.0
-    is_false : value after.values (negated literal) ≡ 2
-    is_false = ap (λ it. value it (negated literal)) assigned.0
-      ∙ get_or-set_same (set before.values literal 1) (negated literal) 2 0
-        (subst (λ it. negated literal < it) (sym (length-set before.values literal 1)) negated_within)
-    half_within : literal / 2 < length before.origins
-    half_within = omega only (parts.0, free.0)
-    origin_new : origin after.origins literal ≡ new
-    origin_new = ap (λ it. origin it literal) assigned.1
-      ∙ get_or-set_same before.origins (literal / 2) new nowhere half_within
-    keeps : (other : ℕ) → (value before.values other ≡ 1) ⊎ (value before.values other ≡ 2)
-      → (value after.values other ≡ value before.values other)
-        × (origin after.origins other ≡ origin before.origins other)
-    keeps other = assigned_keeps before after literal reason (length before.starts) other trail free assigned
-    last : get_elem? after.literals (length before.literals) ≡ Some literal
-    last = ap (λ it. get_elem? it (length before.literals)) assigned.2
-      ∙ at_back before.literals [ literal ] (length before.literals) 0 omega
-    still : (place other : ℕ) → get_elem? before.literals place ≡ Some other → get_elem? after.literals place ≡ Some other
-    still place other is = ap (λ it. get_elem? it place) assigned.2
-      ∙ at_front before.literals [ literal ] place (at_bound before.literals place is) ∙ is
-    split : (place other : ℕ) → get_elem? after.literals place ≡ Some other
-      → ((place < length before.literals) × (get_elem? before.literals place ≡ Some other))
-        ⊎ ((place ≡ length before.literals) × (other ≡ literal))
-    split place other is =
-      before_or_last before.literals literal place other (sym (ap (λ it. get_elem? it place) assigned.2) ∙ is)
-    other_value : (other : ℕ) → literal ≢ other → negated literal ≢ other
-      → value after.values other ≡ value before.values other
-    other_value other differs differs_too = ap (λ it. value it other) assigned.0
-      ∙ get_or-set-ne (set before.values literal 1) (negated literal) other 2 0 differs_too
-      ∙ get_or-set-ne before.values literal other 1 0 differs
-    placed_after : Placed after.values after.origins after.literals
-    placed_after place other is = elim (split place other is) [
-      | inl (_, found) ↦
-        let (within, one, two, at) = placed place other found in
-        let (same, same_origin) = keeps other (inl one) in
-        let (same_too, _) = keeps (negated other) (inr two) in
-        (omega only (within, length_values), same ∙ one, same_too ∙ two, ap (λ it. it.place) same_origin ∙ at)
-      | inr (here, is_new) ↦
-        subst (λ it. (it < length after.values) × (value after.values it ≡ 1) × (value after.values (negated it) ≡ 2)
-            × ((origin after.origins it).place ≡ place)) (sym is_new)
-          (omega only (free.0, length_values), is_true, is_false, ap (λ it. it.place) origin_new ∙ sym here)
-    ]
-    at_origin : (other : ℕ) → literal / 2 ≡ other / 2 → get_elem? after.literals ((origin after.origins other).place)
-      ≡ Some literal
-    at_origin other same =
-      ap (λ it. get_elem? after.literals ((get_or after.origins it nowhere).place)) (sym same)
-      ∙ ap (λ it. get_elem? after.literals (it.place)) origin_new ∙ last
-    true_after : (other : ℕ) → value after.values other ≡ 1
-      → get_elem? after.literals ((origin after.origins other).place) ≡ Some other
-    true_after other is = elim (same_or_not literal other) [
-      | inl same ↦ at_origin other (ap (λ it. it / 2) same) ∙ ap Some same
-      | inr differs ↦ elim (same_or_not (negated literal) other) [
-        | inl same ↦
-          let both = sym is_false ∙ ap (value after.values) same ∙ is in absurd (omega only both)
-        | inr differs_too ↦
-          let was = sym (other_value other differs differs_too) ∙ is in
-          still ((origin after.origins other).place) other
-            (ap (λ it. get_elem? before.literals (it.place)) (keeps other (inl was)).1 ∙ trail.3.0 other was)
-      ]
-    ]
-    false_after : (other : ℕ) → value after.values other ≡ 2
-      → get_elem? after.literals ((origin after.origins other).place) ≡ Some (negated other)
-    false_after other is = elim (same_or_not literal other) [
-      | inl same ↦
-        let both = sym is_true ∙ ap (value after.values) same ∙ is in absurd (omega only both)
-      | inr differs ↦ elim (same_or_not (negated literal) other) [
-        | inl same ↦
-          at_origin other (sym (negated_half literal) ∙ ap (λ it. it / 2) same)
-          ∙ ap Some (sym (negated_twice literal) ∙ ap negated same)
-        | inr differs_too ↦
-          let was = sym (other_value other differs differs_too) ∙ is in
-          still ((origin after.origins other).place) (negated other)
-            (ap (λ it. get_elem? before.literals (it.place)) (keeps other (inr was)).1 ∙ trail.3.1 other was)
-      ]
-    ]
-    levelled_after : Levelled after.origins after.literals after.starts
-    levelled_after place other is = elim (split place other is) [
-      | inl (_, found) ↦
-        subst (λ it. IsLevel it place ((origin after.origins other).level)) (sym same_starts)
-          (subst (λ it. IsLevel before.starts place (it.level))
-            (sym (keeps other (inl (placed place other found).1)).1) (levelled place other found))
-      | inr (here, is_new) ↦
-        subst (λ it. IsLevel it place ((origin after.origins other).level)) (sym same_starts)
-          (subst (λ it. IsLevel before.starts place (it.level))
-            (sym (ap (origin after.origins) is_new ∙ origin_new))
-            (omega, λ earlier below. omega only (starting.0 earlier below, here), λ later from below.
-              absurd (omega only (from, below))))
-    ]
-    starting_after : Starting after.starts (length after.literals)
-    starting_after = subst (λ it. Starting it (length after.literals)) (sym same_starts)
-      (λ level below. omega only (starting.0 level below, length_literals), starting.1)
 
 -- At level 0, everything false is fixed.
 pub ground_refuted : (kernel : kernel.State) (trail : Trail) (at literal : ℕ) → IsTrail trail → Fits kernel trail

@@ -112,7 +112,7 @@ from Rattle.engine.crate.proofs.Trail use
     free_negated, free_push, free_set, free_zeros, grown_is, knows_all, last_early, levels_few, model_agrees,
     popped_is, reads_more, starts_early, true_more, true_still, undone_is
 from Rattle.engine.crate.proofs.Watch use
-    Visiting, add_watched, assigned_trail, cut_good, false_within, first_good, forces_implies, get_one,
+    Visiting, add_watched, cut_good, false_within, first_good, forces_implies, get_one,
     ground_refuted, in_take, list_good, literal_within, long_forces, long_good, none_good, none_watched, one_only,
     pair_forces, push_empty, same_again,
     same_fits, same_remains, set_watched, visit_implied, visit_looked, visit_written,
@@ -810,7 +810,7 @@ propagate-imply-returns known =
     let trail = known.ranges.trail-invariant.is_trail in
     let assigned = known.assign.ensures.value in
     let starts = known.assign.ensures.same in
-    let trail_after = assigned_trail before after literal at trail free assigned starts known.assign.ensures.fewer in
+    let trail_after = assigned_last before after literal at trail free assigned starts in
     elim known.if-level-eq0.branch [
       | inl way ↦
         let ground : length before.starts ≡ 0 = grind_qf only (way.if-level-eq0.is, known.level.ensures.value) in
