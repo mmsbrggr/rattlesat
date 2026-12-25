@@ -1,0 +1,96 @@
+//! A list of clauses that takes little room: one word for each literal, and one for each clause.
+
+use core::marker::Model;
+
+ghost { from Rattle.formula.specs.Clauses use are_smaller, clauses_in };
+
+/// This word ends a clause, as 0 does in a file. No literal is as large.
+const END: u32 = 0xffff_ffff;
+
+/// Contracts see it as the list of its clauses.
+#[derive(Drop)]
+pub struct Clauses {
+    words: Vec<u32>,
+    count: usize,
+    ghost counted: { count ≡ length (clauses_in words) },
+    ghost ended: { (more : List ℕ) → clauses_in (words ++ more) ≡ clauses_in words ++ clauses_in more },
+}
+
+impl Model for Clauses {
+    ghost Value = { List (List ℕ) };
+    ghost Clauses = { λ words count. clauses_in words };
+}
+
+impl Clauses {
+    #[total]
+    pub fn new() -> Clauses
+        ensures { result ≡ [] }
+    {
+        Clauses { words: Vec::new(), count: 0 }
+    }
+
+    #[inline]
+    #[total]
+    pub fn len(&self) -> usize
+        ensures { result ≡ length self.now }
+    {
+        self.count
+    }
+
+    /// Adds a clause at the end.
+    #[total]
+    pub fn push(&mut self, clause: &[u32])
+        requires { are_smaller clause.now ≡ true }
+        ensures { self.new ≡ self.old ++ [ clause.now ] }
+    {
+        self.words.extend_from_copies(clause);
+        self.words.push(END);
+        self.count += 1;
+    }
+
+    /// Gives back the room that was taken for more clauses.
+    #[total]
+    pub fn shrink(&mut self)
+        ensures { self.new ≡ self.old }
+    {
+        self.words.shrink_to_fit();
+    }
+
+    #[total]
+    pub fn iter(&self) -> Iter<'_>
+        ensures { result ≡ self.now }
+    {
+        Iter { words: &self.words }
+    }
+}
+
+/// Goes through the clauses. Contracts see it as the list of those that are left.
+#[derive(Clone, Copy)]
+pub struct Iter<'a> {
+    words: &'a [u32],
+}
+
+impl<'a> Model for Iter<'a> {
+    ghost Value = { List (List ℕ) };
+    ghost Iter = { λ words. clauses_in words.now };
+}
+
+impl<'a> Iter<'a> {
+    #[inline]
+    #[total]
+    pub fn next(&mut self) -> Option<&'a [u32]>
+        ensures none { result ≡ None → self.old ≡ [] }
+        ensures some { (it : _) → result ≡ Some it → self.old ≡ it.now ∷ self.new }
+    {
+        let mut size = 0;
+        'scan: while size < self.words.len() {
+            if self.words[size] == END {
+                let (clause, rest) = self.words.split_at(size);
+                self.words = rest.split_at(1).1;
+                return Some(clause);
+            }
+            size += 1;
+        }
+        None
+    }
+}

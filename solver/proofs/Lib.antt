@@ -7,6 +7,7 @@ pub mod Said
 from Prim.Native.Nat use suc, zero, ◌*◌, ◌<◌, ◌≤◌
 from Rattle.kernel.specs use AllEntailed, Contains, Entails
 from Rattle.formula.specs use InRange, Unsatisfiable, given_by, satisfies
+from Rattle.formula.contracts use clauses-Clauses-read-Hidden
 from Rattle.engine.contracts use Engine-read-Hidden
 from Rattle.engine.specs use IsRight as IsRightOutcome, State
 from Rattle.kernel.specs use Problem, Snapshot, below
@@ -378,7 +379,7 @@ right_for start clauses problem found same given right =
     subst (λ it. IsRight start.variables it start.required found) given
       (subst (λ it. IsRight it.variables it.clauses it.required found) same right)
 
-pub worker-begin-returns {𝓁} : ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → worker-begin-returns-goal {𝓁}
+pub worker-begin-returns {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → worker-begin-returns-goal {𝓁}
 worker-begin-returns generics known =
     let start = known.args.start in
     let given = known.requires in
@@ -396,7 +397,7 @@ worker-begin-returns generics known =
             (known.begin.ensures.refuted _ way.in-Err-begin.is).0)
     ]
 
-pub worker-run_alone-alone-preserved {𝓁} : worker-run_alone-alone-preserved-goal {𝓁}
+pub worker-run_alone-alone-preserved {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run_alone-alone-preserved-goal {𝓁}
 worker-run_alone-alone-preserved generics known =
     let slack = known.args.start.first.now.reduction in
     let (same, is_paced) = known.alone.invariant in
@@ -411,7 +412,7 @@ worker-run_alone-alone-preserved generics known =
       | inr way ↦ rw (way.search-is, way.engine-is) (on ∙ same, paced)
     ]
 
-pub worker-run_alone-alone-smaller {𝓁} : worker-run_alone-alone-smaller-goal {𝓁}
+pub worker-run_alone-alone-smaller {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run_alone-alone-smaller-goal {𝓁}
 worker-run_alone-alone-smaller generics known =
     let slack = known.args.start.first.now.reduction in
     let (_, is_paced) = known.alone.invariant in
@@ -430,14 +431,14 @@ worker-run_alone-alone-smaller generics known =
         ])
     ]
 
-pub worker-run-work-preserved {𝓁} : worker-run-work-preserved-goal {𝓁}
+pub worker-run-work-preserved {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-preserved-goal {𝓁}
 worker-run-work-preserved generics known =
     let slack = known.args.start.first.now.reduction in
     let (same, is_paced) = known.work.invariant in
     let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
     (on ∙ same, (known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced).0)
 
-pub worker-run-work-preserved-2 {𝓁} : worker-run-work-preserved-2-goal {𝓁}
+pub worker-run-work-preserved-2 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-preserved-2-goal {𝓁}
 worker-run-work-preserved-2 generics known =
     let slack = known.args.start.first.now.reduction in
     let (same, is_paced) = known.work.invariant in
@@ -446,7 +447,7 @@ worker-run-work-preserved-2 generics known =
     (known.trade-conflict.ensures.value ∙ on ∙ same,
       (known.trade-conflict.ensures.traded slack known.in-None.is paced).0)
 
-pub worker-run-work-smaller-2 {𝓁} : worker-run-work-smaller-2-goal {𝓁}
+pub worker-run-work-smaller-2 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-smaller-2-goal {𝓁}
 worker-run-work-smaller-2 generics known =
     let slack = known.args.start.first.now.reduction in
     let (_, is_paced) = known.work.invariant in
@@ -454,14 +455,14 @@ worker-run-work-smaller-2 generics known =
     let less = (known.trade-conflict.ensures.traded slack known.in-None.is paced).1 in
     omega only (falls, less)
 
-pub worker-run-learn-requires {𝓁} : worker-run-learn-requires-goal {𝓁}
+pub worker-run-learn-requires {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-learn-requires-goal {𝓁}
 worker-run-learn-requires generics known =
     let slack = known.args.start.first.now.reduction in
     let (_, is_paced) = known.work.invariant in
     let paced = (known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced).0 in
     (known.trade-conflict.ensures.conflict slack _ known.in-Some.is paced).0
 
-pub worker-run-work-preserved-3 {𝓁} : worker-run-work-preserved-3-goal {𝓁}
+pub worker-run-work-preserved-3 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-preserved-3-goal {𝓁}
 worker-run-work-preserved-3 generics known =
     let slack = known.args.start.first.now.reduction in
     let (same, is_paced) = known.work.invariant in
@@ -471,7 +472,7 @@ worker-run-work-preserved-3 generics known =
     (known.learn.ensures.value ∙ known.trade-conflict.ensures.value ∙ on ∙ same,
       (known.learn.ensures.learned slack _ known.in-Learned.is paced_after).0)
 
-pub worker-run-work-smaller-3 {𝓁} : worker-run-work-smaller-3-goal {𝓁}
+pub worker-run-work-smaller-3 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-smaller-3-goal {𝓁}
 worker-run-work-smaller-3 generics known =
     let slack = known.args.start.first.now.reduction in
     let (_, is_paced) = known.work.invariant in
@@ -480,7 +481,7 @@ worker-run-work-smaller-3 generics known =
     let less = (known.learn.ensures.learned slack _ known.in-Learned.is paced_after).1 in
     omega only (falls, more, less)
 
-pub worker-run-returns {𝓁} : worker-run-returns-goal {𝓁}
+pub worker-run-returns {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-returns-goal {𝓁}
 worker-run-returns generics known =
     let start = known.args.start in
     let (same, is_paced) = known.work.invariant in
@@ -549,7 +550,7 @@ solve-returns-in-Model known =
     let values = known.in-Model.field-0 in
     let right = subst (IsOnTrack known.alone.engine.problem) known.in-Model.is known.advance.ensures.value in
     let (count, holds) = subst (λ it. IsOnTrack it (Model values)) same right in
-    (count, all_true known.args.clauses.now values holds)
+    (count, all_true known.args.clauses values holds)
 
 pub solve-alone-preserved {𝓁} : solve-alone-preserved-goal {𝓁}
 solve-alone-preserved known =
@@ -583,7 +584,7 @@ solve-returns known =
           let brings = subst (Brings poured.variables poured.clauses poured.required poured.removed) same
               known.pour-poured.ensures.returns in
           let (count_after, holds_after) = brings before after count holds way.rebuild.ensures.value in
-          rw way.value-is (count_after, all_true known.args.clauses.now after holds_after)
+          rw way.value-is (count_after, all_true known.args.clauses after holds_after)
       | inr (inl way) ↦
           let none = subst right way.in-Refuted-search_together.is found in
           rw way.value-is
@@ -607,7 +608,7 @@ done_after variables clauses said told refutation has (none, last) =
 
 pub prover-impl-Prover-begin-returns {𝓁} : prover-impl-Prover-begin-returns-goal {𝓁}
 prover-impl-Prover-begin-returns known =
-    let clauses = known.args.clauses.now in
+    let clauses = known.args.clauses in
     let kernel = known.in-Ok.field-0 in
     let now : Snapshot = record { memory = kernel.memory; is_fixed = kernel.is_fixed } in
     let problem : Problem = record {

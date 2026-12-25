@@ -4,7 +4,8 @@
 //! A third argument gives a number of threads. Then the first search does as much work alone as the fourth says,
 //! and nothing else stops it or prints counts.
 
-use formula::{dimacs, satisfies};
+use formula::dimacs::{Formula, Reader};
+use formula::satisfies;
 use kernel::Kernel;
 use engine::{Engine, Parts};
 use solver::search::{Progress, Search};
@@ -29,10 +30,7 @@ fn main() -> u8 {
         None => u64::MAX,
     };
     let start = Instant::now();
-    let Ok(text) = read_input() else {
-        return FAILED;
-    };
-    let Some(formula) = dimacs::read(&text) else {
+    let Ok(Some(formula)) = read_input() else {
         return FAILED;
     };
     if let Some(threads) = env::args().nth(3) {
@@ -40,7 +38,7 @@ fn main() -> u8 {
         if let Some(alone) = env::args().nth(4) {
             plan.alone = alone.parse::<u64>().unwrap_or(0);
         }
-        let answer = solver::solve(formula.variables, &formula.clauses, plan);
+        let answer = solver::solve(formula.variables, formula.clauses, plan);
         eprintln!("c total_ms {}", start.elapsed().as_millis() as u64);
         return report(Some(answer));
     }
@@ -137,15 +135,15 @@ fn write_number(mut number: usize, output: &mut Vec<u8>) {
 }
 
 #[unconfined]
-fn read_input() -> Result<Vec<u8>, Errno> {
-    let mut text = Vec::new();
+fn read_input() -> Result<Option<Formula>, Errno> {
+    let mut reader = Reader::new();
     let mut buffer = [0; 65536];
     loop {
         let count = io::read(INPUT, &mut buffer)?;
         if count == 0 {
-            return Ok(text);
+            return Ok(reader.finish());
         }
-        text.extend_from_slice(&buffer[..count]);
+        reader.read(&buffer[..count]);
     }
 }
 

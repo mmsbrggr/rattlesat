@@ -26,6 +26,7 @@ mod vivify;
 pub mod worker;
 
 use engine::{Engine, Parts};
+use formula::clauses::Clauses;
 use kernel::{Full, Kernel};
 use search::{Progress, Search, spare_places};
 use worker::search_together;
@@ -73,22 +74,24 @@ pub(crate) const STEPS: u64 = 1000;
 
 /// Always ends with an answer: a model, or that there is none. It only gives up when the memory for clauses is full,
 /// which is 8 GB, and then it hands it out with the clause that didn't fit.
-pub fn solve(variables: u32, clauses: &Vec<Vec<u32>>, plan: Plan) -> Answer
+pub fn solve(variables: u32, clauses: Clauses, plan: Plan) -> Answer
     requires { variables ≤ 2 ^ 30 }
-    requires in_range { InRange variables clauses.now }
+    requires in_range { InRange variables clauses }
     ensures {
         elim result [
-          | Satisfiable values ↦ (length values ≡ variables) × (satisfies (given_by values) clauses.now ≡ true)
-          | Unsatisfiable ↦ HasNoModel clauses.now
+          | Satisfiable values ↦ (length values ≡ variables) × (satisfies (given_by values) clauses ≡ true)
+          | Unsatisfiable ↦ HasNoModel clauses
           | Full full ↦ 2 ^ 31 ≤ length full.memory + 2 + length full.clause
         ]
     }
     total_if { 2 < this-call.lock_limit }
 {
-    let kernel = match Kernel::new(variables, clauses, clauses.len()) {
+    let kernel = match Kernel::new(variables, &clauses, clauses.len()) {
         Ok(kernel) => kernel,
         Err(full) => return Answer::Full(full),
     };
+    // The kernel has its own copy, and only contracts speak of the formula from here on.
+    drop(clauses);
     let mut search = Search::new(variables);
     let Ok(mut engine) = Engine::new(kernel, Parts::new(variables)) else {
         return Answer::Unsatisfiable;

@@ -21,6 +21,7 @@ use core::cell::Seen;
 use core::marker::Model;
 use count::{are_all, count_all, count_in, count_out};
 use eliminate::{add_resolvents, save, take_away};
+use formula::clauses::Clauses;
 use lines::{Lines, tell_fixed, tell_learned, tell_removed};
 use parity::{Source, Sum, add_short, add_up};
 use reason::{close_all, define, follows};
@@ -55,7 +56,7 @@ const NOWHERE: u32 = 0xffff_ffff;
 /// say when they succeed.
 #[derive(Drop)]
 pub struct Kernel {
-    original: Seen<Vec<Vec<u32>>>,
+    original: Seen<Clauses>,
     /// How many variables that formula has, and how many of its first clauses a model has to satisfy.
     variables: u32,
     required: usize,
@@ -148,7 +149,7 @@ pub struct Refutation {
 pub struct Poured {
     pub variables: u32,
     /// First those that a model has to satisfy.
-    pub clauses: Vec<Vec<u32>>,
+    pub clauses: Clauses,
     pub required: usize,
     /// The note of each clause.
     pub notes: Vec<u32>,
@@ -158,7 +159,7 @@ pub struct Poured {
 impl Kernel {
     /// Starts with a copy of the clauses, in the same order. A model only has to satisfy the first `required` ones,
     /// and the others start as spare.
-    pub fn new(variables: u32, original: &Vec<Vec<u32>>, required: usize) -> Result<Kernel, Full>
+    pub fn new(variables: u32, original: &Clauses, required: usize) -> Result<Kernel, Full>
         requires { variables ≤ 2 ^ 30 }
         requires below { AllBelow (2 * variables) original.now }
         ensures {
@@ -175,7 +176,8 @@ impl Kernel {
         let literals = 2 * variables as usize;
         let mut memory = Vec::new();
         let mut left = required;
-        for clause in original {
+        let mut rest = original.iter();
+        'copy: while let Some(clause) = rest.next() {
             if add(&mut memory, clause, if left > 0 { 0 } else { SPARE_NOTE }).is_none() {
                 let mut copy = Vec::new();
                 copy.extend_from_copies(clause);
@@ -788,7 +790,7 @@ impl Kernel {
         ensures countable { result.variables ≤ 2 ^ 30 }
         ensures below { AllBelow (2 * result.variables) result.clauses }
     {
-        let mut clauses = Vec::new();
+        let mut clauses = Clauses::new();
         let mut notes = Vec::new();
         let mut at = 0;
         'needed: while at < self.memory.len() {
@@ -799,9 +801,7 @@ impl Kernel {
             }
             let end = at + HEAD + (word - MARK) as usize;
             if self.memory[at + 1] < SPARE {
-                let mut copy = Vec::new();
-                copy.extend_from_copies(&self.memory[at + HEAD..end]);
-                clauses.push(copy);
+                clauses.push(&self.memory[at + HEAD..end]);
                 notes.push(self.memory[at + 1] >> 16);
             }
             at = end;
@@ -809,7 +809,7 @@ impl Kernel {
         let mut literal = 0;
         'fixed: while literal < self.is_fixed.len() && literal < MARK as usize {
             if self.is_fixed[literal] {
-                clauses.push(vec![literal as u32]);
+                clauses.push(&[literal as u32]);
                 notes.push(0);
             }
             literal += 1;
@@ -819,9 +819,7 @@ impl Kernel {
             let Some(clause) = clause_at(&self.memory, place) else {
                 continue;
             };
-            let mut copy = Vec::new();
-            copy.extend_from_copies(clause);
-            clauses.push(copy);
+            clauses.push(clause);
             notes.push(self.note(place).unwrap_or(SPARE_NOTE));
         }
         let count = (self.is_fixed.len() / 2) as u32;

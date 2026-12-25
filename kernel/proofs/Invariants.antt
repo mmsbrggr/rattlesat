@@ -44,12 +44,13 @@ from native.List use get_elem?, get_or
 
 abbrev pub impl-Kernel-new {𝓁} : impl-Kernel-new-given {𝓁, _}
 impl-Kernel-new = record {
-  loop-clause = λ now.
-    Copies now.original.now now.memory now.clause-iterator
-    × ((clause : List ℕ) → copies now.memory clause + count clause now.clause-iterator ≡ count clause now.original.now)
+  copy = λ now.
+    Copies now.original.now now.memory now.rest
+    × ((clause : List ℕ) → copies now.memory clause + count clause now.rest ≡ count clause now.original.now)
     × (length now.memory ≤ mark)
     × Everywhere (below now.literals) now.memory
-    × Started now.literals now.original.now now.args.required now.memory now.left now.clause-iterator;
+    × Started now.literals now.original.now now.args.required now.memory now.left now.rest;
+  copy-measure = λ now. length now.rest;
 }
 
 abbrev pub impl-Kernel-compact {𝓁} : impl-Kernel-compact-given {𝓁, _}

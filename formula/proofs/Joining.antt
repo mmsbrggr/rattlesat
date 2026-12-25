@@ -1,0 +1,17 @@
+-- Lemmas about adding clauses to those that are still to come.
+
+from Rattle.formula.specs.Dimacs use starting_with
+from Rattle.formula.specs.Reading use joined
+from RattleGenerated.Prelude use
+    List, None, Option, Some, [], refl, ℕ, ◌++◌, ◌∷◌, ◌≡◌
+from std.List use append_assoc
+from std.Path use ap
+
+pub joined_nothing : (clauses : Option (List (List ℕ))) → joined [] clauses ≡ clauses
+joined_nothing None = refl
+joined_nothing (Some _) = refl
+
+pub joined_one : (front : List (List ℕ)) (clause : List ℕ) (rest : Option (List (List ℕ)))
+    → joined (front ++ [ clause ]) rest ≡ joined front (starting_with clause rest)
+joined_one _ _ None = refl
+joined_one front clause (Some rest) = ap Some (append_assoc front [ clause ] rest)

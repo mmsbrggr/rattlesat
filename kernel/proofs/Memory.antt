@@ -3,6 +3,7 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_set, same_or_not, swap_moves
 from Rattle.formula.specs use is_true, satisfies, satisfies_clause
+from Rattle.formula.specs.Clauses use are_smaller, end
 from Rattle.kernel.specs use
     Added, ClauseAt, Everywhere, Rearranged, Satisfied, Shaped, Small, below, end_of, literals_at, mark, word
 from RattleGenerated.Prelude use
@@ -761,6 +762,14 @@ below_more limit more (literal ∷ rest) within holds =
     let (first, later) = below_first limit literal rest holds in
     let small : ltb literal more ≡ true = grind only (first, within) in
     grind only (small, below_more limit more rest within later)
+
+-- So none of them looks like the end of a clause in the list of clauses.
+pub no_ends : (limit : ℕ) (clause : List ℕ) → limit ≤ mark → below limit clause ≡ true → are_smaller clause ≡ true
+no_ends _ [] _ _ = refl
+no_ends limit (literal ∷ rest) few holds =
+    let (first, later) = below_first limit literal rest holds in
+    let small : ltb literal end ≡ true = grind only (first, few) in
+    grind only (small, no_ends limit rest few later)
 
 pub everywhere_more : (limit more : ℕ) (memory : List ℕ)
     → limit ≤ more → Everywhere (below limit) memory → Everywhere (below more) memory

@@ -1,15 +1,17 @@
 //! Reads the DIMACS format. `specs/Dimacs.antt` says what it is.
 
-use crate::text::{natural, next_word};
+use crate::clauses::Clauses;
+use crate::text::{is_space, natural};
 
-ghost { from Rattle.formula.specs.Dimacs use clauses_after, item, parse, with_header, without_comments };
-ghost { from Rattle.formula.specs.Dimacs use Formula as FormulaOf };
-ghost { from Rattle.formula.specs.Text use words };
+ghost { from Rattle.formula.specs.Clauses use are_smaller };
+ghost { from Rattle.formula.specs.Dimacs use parse };
+ghost { from Rattle.formula.specs.Reading use Fits, Follows, IsHeader, IsRead, IsTooLarge, Reads, after_stage, item_from, with_item, with_word };
+ghost { from Rattle.formula.specs.Reading use is_comment as is_in_comment, next_place as place_after, place_of as place_at };
 
 #[derive(Drop)]
 pub struct Formula {
     pub variables: u32,
-    pub clauses: Vec<Vec<u32>>,
+    pub clauses: Clauses,
 }
 
 /// So that each literal fits in a `u32`.
@@ -22,111 +24,305 @@ pub enum Place {
     InComment,
 }
 
+/// What a number in a clause says.
 #[derive(Clone, Copy)]
 pub enum Item {
     End,
     Literal(u32),
 }
 
-/// `None` if the text isn't a formula, or is too large.
-#[total]
-pub fn read(text: &[u8]) -> Option<Formula>
-    ensures small { (it : types.dimacs-Formula) → result ≡ Some it → it.variables ≤ 2 ^ 30 }
-    ensures in_range { (it : types.dimacs-Formula) → result ≡ Some it → specs.InRange it.variables it.clauses }
-    ensures right {
-        (it : types.dimacs-Formula) → result ≡ Some it
-          → parse text.now ≡ Some (record { variables = it.variables; clauses = it.clauses })
-    }
-    ensures complete {
-        result ≡ None → (it : FormulaOf) → parse text.now ≡ Some it
-          → (2 ^ 30 < it.variables) ⊎ (2 ^ 32 ≤ length it.clauses)
-    }
-{
-    let text = uncommented(text);
-    let mut rest = text.as_slice();
-    if next_word(&mut rest) != b"p" {
-        return None;
-    }
-    if next_word(&mut rest) != b"cnf" {
-        return None;
-    }
-    let variables = natural(next_word(&mut rest))?;
-    let count = natural(next_word(&mut rest))?;
-    if variables > MOST_VARIABLES {
-        return None;
-    }
-    let clauses = clauses(variables, rest)?;
-    if clauses.len() != count as usize {
-        return None;
-    }
-    Some(Formula { variables, clauses })
+/// What the next word has to be.
+#[derive(Clone, Copy)]
+pub enum Stage {
+    /// `p`
+    Problem,
+    /// `cnf`
+    Format,
+    Variables,
+    Count,
+    Number,
+    /// Something was wrong, so the rest of the text doesn't matter.
+    Refused,
 }
 
-#[total]
-fn uncommented(text: &[u8]) -> Vec<u8>
-    ensures { result ≡ without_comments types.LineStart text.now }
-{
-    let mut kept = Vec::new();
-    let mut place = Place::LineStart;
-    for &byte in text {
-        let is_kept = match place {
-            Place::LineStart => byte != b'c',
-            Place::InLine => true,
-            Place::InComment => false,
-        };
-        if is_kept {
-            kept.push(byte);
-        }
-        place = if byte == b'\n' {
-            Place::LineStart
-        } else if is_kept {
-            Place::InLine
-        } else {
-            Place::InComment
-        };
-    }
-    kept
+/// What came just before the next byte.
+#[derive(Clone, Copy)]
+pub enum Spot {
+    /// No part of a number.
+    At(Place),
+    Minus,
+    /// Whether the number is negative, and what its digits so far give.
+    Digits(bool, u64),
 }
 
-#[total]
-fn clauses(variables: u32, mut text: &[u8]) -> Option<Vec<Vec<u32>>>
-    requires { variables ≤ 2 ^ 30 }
-    ensures {
-        clauses_after variables [] (words text.now) ≡ result
-    }
-{
-    let mut clauses = Vec::new();
-    let mut clause = Vec::new();
-    'words: loop {
-        let word = next_word(&mut text);
-        if word.len() == 0 {
-            return if clause.len() == 0 { Some(clauses) } else { None };
+/// Reads a formula that comes in pieces, and doesn't keep the text.
+#[derive(Drop)]
+pub struct Reader {
+    stage: Stage,
+    spot: Spot,
+    /// The start of a word in the header.
+    word: Vec<u8>,
+    variables: u32,
+    count: u32,
+    /// The literals of a clause that hasn't ended yet.
+    clause: Vec<u32>,
+    clauses: Clauses,
+    ghost small: { variables ≤ 2 ^ 30 },
+    ghost fits: { Fits spot },
+    ghost smaller: { are_smaller clause ≡ true },
+}
+
+impl Reader {
+    #[total]
+    pub fn new() -> Reader
+        ensures { Follows result [] }
+    {
+        Reader {
+            stage: Stage::Problem,
+            spot: Spot::At(Place::LineStart),
+            word: Vec::new(),
+            variables: 0,
+            count: 0,
+            clause: Vec::new(),
+            clauses: Clauses::new(),
         }
-        match read_item(variables, word)? {
-            Item::End => {
-                clauses.push(clause);
-                clause = Vec::new();
+    }
+
+    /// Reads on. If something is wrong, it ignores the rest.
+    #[total]
+    pub fn read(&mut self, piece: &[u8])
+        ensures { (text : List ℕ) → Follows self.old text → Follows self.new (text ++ piece.now) }
+    {
+        let mut rest = piece;
+        'header: while let [byte, later @ ..] = rest {
+            match self.stage {
+                Stage::Number => break,
+                Stage::Refused => return,
+                _ => {}
             }
-            Item::Literal(literal) => clause.push(literal),
+            self.read_header(*byte);
+            rest = later;
         }
+        if let Stage::Number = self.stage {
+            if self.read_clauses(rest).is_none() {
+                self.stage = Stage::Refused;
+            }
+        }
+    }
+
+    /// The formula, if the text ends here. `None` if the text isn't one, or it is too large.
+    #[total]
+    pub fn finish(mut self) -> Option<Formula>
+        ensures { (text : List ℕ) → Follows self text → IsRead text result }
+    {
+        match self.stage {
+            Stage::Refused => None,
+            Stage::Number => {
+                self.end_item(self.spot)?;
+                self.into_formula()
+            }
+            _ => match self.end_word()? {
+                Stage::Number => self.into_formula(),
+                _ => None,
+            },
+        }
+    }
+
+    /// `None` if a clause hasn't ended, or if there are more or fewer than the header says.
+    #[total]
+    fn into_formula(self) -> Option<Formula>
+        ensures { (text : List ℕ) → parse text ≡ after_stage types.Number self [] → IsRead text result }
+    {
+        let Reader { variables, count, clause, mut clauses, .. } = self;
+        if clause.len() > 0 || clauses.len() != count as usize {
+            return None;
+        }
+        clauses.shrink();
+        Some(Formula { variables, clauses })
+    }
+
+    #[total]
+    fn read_header(&mut self, byte: u8)
+        requires { IsHeader self.old.stage }
+        ensures {
+            (later : List ℕ) (parsed : _) → Reads self.old (byte ∷ later) parsed → Reads self.new later parsed
+        }
+    {
+        let place = place_of(self.spot);
+        self.spot = Spot::At(next_place(place, byte));
+        if is_comment(place, byte) {
+            return;
+        }
+        if !is_space(byte) {
+            self.word.push(byte);
+            return;
+        }
+        self.stage = self.end_word().unwrap_or(Stage::Refused);
+    }
+
+    /// Ends a word of the header, if there is one, and gives the next stage.
+    #[total]
+    fn end_word(&mut self) -> Option<Stage>
+        requires { IsHeader self.old.stage }
+        ensures spot { self.new.spot ≡ self.old.spot }
+        ensures next {
+            (stage : _) → result ≡ Some stage → (words : List (List ℕ))
+              → (self.new.word ≡ [])
+                × (stage ≢ types.Refused)
+                × (after_stage self.old.stage self.old (with_word self.old.word words) ≡ after_stage stage self.new words)
+        }
+        ensures wrong {
+            result ≡ None → (words : List (List ℕ)) → IsTooLarge (after_stage self.old.stage self.old (with_word self.old.word words))
+        }
+    {
+        if self.word.len() == 0 {
+            return Some(self.stage);
+        }
+        let next = match self.stage {
+            Stage::Problem => {
+                if self.word.as_slice() != b"p" {
+                    return None;
+                }
+                Stage::Format
+            }
+            Stage::Format => {
+                if self.word.as_slice() != b"cnf" {
+                    return None;
+                }
+                Stage::Variables
+            }
+            Stage::Variables => {
+                let variables = natural(&self.word)?;
+                if variables > MOST_VARIABLES {
+                    return None;
+                }
+                self.variables = variables;
+                Stage::Count
+            }
+            Stage::Count => {
+                self.count = natural(&self.word)?;
+                Stage::Number
+            }
+            Stage::Number | Stage::Refused => return None,
+        };
+        self.word.clear();
+        Some(next)
+    }
+
+    /// Most of the text is read here. `None` if something is wrong.
+    #[total]
+    fn read_clauses(&mut self, piece: &[u8]) -> Option<()>
+        requires { self.old.stage ≡ types.Number }
+        ensures {
+            (later : List ℕ) (parsed : _) → Reads self.old (piece.now ++ later) parsed
+              → elim result [ Some _ ↦ Reads self.new later parsed | None ↦ IsTooLarge parsed ]
+        }
+    {
+        let mut spot = self.spot;
+        for &byte in piece {
+            if byte >= b'0' && byte <= b'9' {
+                let (is_negative, value) = match spot {
+                    Spot::Digits(is_negative, value) => (is_negative, value),
+                    Spot::Minus => (true, 0),
+                    Spot::At(Place::InComment) => continue,
+                    Spot::At(_) => (false, 0),
+                };
+                let value = 10 * value + (byte - b'0') as u64;
+                if value > self.variables as u64 {
+                    return None;
+                }
+                spot = Spot::Digits(is_negative, value);
+            } else if is_space(byte) {
+                self.end_item(spot)?;
+                spot = Spot::At(next_place(place_of(spot), byte));
+            } else {
+                let Spot::At(place) = spot else {
+                    return None;
+                };
+                if is_comment(place, byte) {
+                    spot = Spot::At(Place::InComment);
+                } else if byte == b'-' {
+                    spot = Spot::Minus;
+                } else {
+                    return None;
+                }
+            }
+        }
+        self.spot = spot;
+        Some(())
+    }
+
+    /// Ends a number in a clause, if there is one before this spot. `None` if it is only a minus.
+    #[inline]
+    #[total]
+    fn end_item(&mut self, spot: Spot) -> Option<()>
+        requires { Fits spot }
+        ensures {
+            elim result [
+              | Some _ ↦ (spot ≢ types.Minus) × (self.new ≡ with_item self.old spot)
+              | None ↦ spot ≡ types.Minus
+            ]
+        }
+    {
+        match spot {
+            Spot::At(_) => {}
+            Spot::Minus => return None,
+            Spot::Digits(is_negative, value) => match item_of(is_negative, value) {
+                Item::Literal(literal) => self.clause.push(literal),
+                Item::End => {
+                    self.clauses.push(&self.clause);
+                    self.clause.clear();
+                }
+            }
+        }
+        Some(())
     }
 }
 
+/// The part of the line that the next byte is in.
+#[inline]
 #[total]
-fn read_item(variables: u32, word: &[u8]) -> Option<Item>
-    requires { variables ≤ 2 ^ 30 }
-    ensures { item variables word.now ≡ result }
+fn place_of(spot: Spot) -> Place
+    ensures { result ≡ place_at spot }
 {
-    let (sign, digits) = match word {
-        [b'-', rest @ ..] => (1, rest),
-        _ => (0, word),
-    };
-    let number = natural(digits)?;
-    if number == 0 {
-        return Some(Item::End);
+    match spot {
+        Spot::At(place) => place,
+        _ => Place::InLine,
     }
-    if number > variables {
-        return None;
+}
+
+/// Whether this byte is part of a comment.
+#[inline]
+#[total]
+fn is_comment(place: Place, byte: u8) -> bool
+    ensures { result ≡ is_in_comment place byte }
+{
+    match place {
+        Place::LineStart => byte == b'c',
+        Place::InLine => false,
+        Place::InComment => true,
     }
-    Some(Item::Literal(2 * (number - 1) + sign))
+}
+
+#[inline]
+#[total]
+fn next_place(place: Place, byte: u8) -> Place
+    ensures { result ≡ place_after place byte }
+{
+    if byte == b'\n' {
+        Place::LineStart
+    } else if is_comment(place, byte) {
+        Place::InComment
+    } else {
+        Place::InLine
+    }
+}
+
+#[inline]
+#[total]
+fn item_of(is_negative: bool, value: u64) -> Item
+    requires { value ≤ 2 ^ 30 }
+    ensures { result ≡ item_from is_negative value }
+{
+    if value == 0 { Item::End } else { Item::Literal(2 * (value - 1) as u32 + is_negative as u32) }
 }

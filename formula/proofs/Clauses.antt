@@ -1,27 +1,56 @@
--- Lemmas about lists of clauses.
+-- Lemmas about lists of clauses in one list of words.
 
-from Rattle.formula.specs.Dimacs use Formula, starting_with, with_header
-from Rattle.formula.specs.Text use is_same
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, take_next
+from Rattle.formula.specs.Clauses use are_smaller, clauses_from, clauses_in, end
 from RattleGenerated.Prelude use
-    List, None, Option, Some, [], false, refl, ℕ, ◌++◌, ◌∷◌, ◌≡◌
-from std.List use append_assoc
-from std.Path use ap
+    List, Some, [], drop, eqb, false, length, refl, take, true, ℕ, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌≢◌
+from native.List use get_elem?
+from std.List use append-nil, append_assoc
+from std.Path use ap, sym, ◌∙◌
 
-abbrev pub joined : (front : List (List ℕ)) → Option (List (List ℕ)) → Option (List (List ℕ))
-joined _ None = None
-joined front (Some rest) = Some (front ++ rest)
+one_clause : (front clause more : List ℕ) → are_smaller clause ≡ true
+    → clauses_from front (clause ++ (end ∷ more)) ≡ (front ++ clause) ∷ clauses_in more
+one_clause front [] more _ = ap (◌∷ clauses_in more) (sym (append-nil front))
+one_clause front (literal ∷ rest) more small = grind (one_clause (front ++ [ literal ]) rest more, append_assoc)
 
-pub joined_nothing : (clauses : Option (List (List ℕ))) → joined [] clauses ≡ clauses
-joined_nothing None = refl
-joined_nothing (Some _) = refl
+-- What `ended` in the type's invariant says.
+abbrev pub IsEnded : (words : List ℕ) → Type 0
+IsEnded words = (more : List ℕ) → clauses_in (words ++ more) ≡ clauses_in words ++ clauses_in more
 
-pub joined_one : (front : List (List ℕ)) (clause : List ℕ) (rest : Option (List (List ℕ)))
-    → joined (front ++ [ clause ]) rest ≡ joined front (starting_with clause rest)
-joined_one _ _ None = refl
-joined_one front clause (Some rest) = ap Some (append_assoc front [ clause ] rest)
+pub pushed : (words clause : List ℕ) → IsEnded words → are_smaller clause ≡ true
+    → clauses_in ((words ++ clause) ++ [ end ]) ≡ clauses_in words ++ [ clause ]
+pushed words clause ended small =
+    ap clauses_in (append_assoc words clause [ end ]) ∙ ended (clause ++ [ end ])
+    ∙ ap (clauses_in words ++◌) (one_clause [] clause [] small)
 
-pub not_cnf : (p cnf : List ℕ) (rest : List (List ℕ))
-    → is_same cnf [ 99, 110, 102 ] ≡ false → with_header (p ∷ cnf ∷ rest) ≡ None
-not_cnf _ _ [] _ = refl
-not_cnf _ _ (_ ∷ []) _ = refl
-not_cnf p cnf (_ ∷ _ ∷ _) is = grind_qf only is
+pub pushed_ended : (words clause : List ℕ) → IsEnded words → are_smaller clause ≡ true
+    → IsEnded ((words ++ clause) ++ [ end ])
+pushed_ended words clause ended small more =
+    ap clauses_in (append_assoc (words ++ clause) [ end ] more ∙ append_assoc words clause (end ∷ more))
+    ∙ ended (clause ++ (end ∷ more))
+    ∙ ap (clauses_in words ++◌) (one_clause [] clause more small)
+    ∙ sym (append_assoc (clauses_in words) [ clause ] (clauses_in more))
+    ∙ ap (◌++ clauses_in more) (sym (pushed words clause ended small))
+
+-- So the number of clauses fits.
+pub no_more_clauses : (front words : List ℕ) → length (clauses_from front words) ≤ length words
+no_more_clauses front [] = omega
+no_more_clauses front (word ∷ rest) = grind (no_more_clauses [] rest, no_more_clauses (front ++ [ word ]) rest)
+
+-- ---- Finding the end of the first clause, `size` words of which are known
+
+passed : (front : List ℕ) (word : ℕ) (rest : List ℕ) → word ≢ end
+    → clauses_from front (word ∷ rest) ≡ clauses_from (front ++ [ word ]) rest
+passed front word rest is = grind
+
+pub pass : (words : List ℕ) (size word : ℕ) → get_elem? words size ≡ Some word → word ≢ end
+    → clauses_from (take (size + 1) words) (drop (size + 1) words) ≡ clauses_from (take size words) (drop size words)
+pass words size word at is =
+    ap (λ it. clauses_from it (drop (size + 1) words)) (take_next words size at)
+    ∙ sym (passed (take size words) word (drop (size + 1) words) is)
+    ∙ ap (clauses_from (take size words)) (sym (drop_next words size at))
+
+pub stop : (words : List ℕ) (size : ℕ) → get_elem? words size ≡ Some end
+    → clauses_from (take size words) (drop size words) ≡ take size words ∷ clauses_in (drop (size + 1) words)
+stop words size at = ap (clauses_from (take size words)) (drop_next words size at)

@@ -7,6 +7,7 @@ use crate::search::{Progress, Search, mode_of};
 use engine::checked::{at, put};
 use engine::notes::foreign_note;
 use engine::{Engine, Lesson, Outcome, Parts};
+use formula::clauses::Clauses;
 use kernel::Kernel;
 use std::marker::Brand;
 use std::thread;
@@ -36,7 +37,7 @@ pub fn search_together(
     first: &Search,
     parts: &Parts,
     variables: u32,
-    clauses: Vec<Vec<u32>>,
+    clauses: Clauses,
     required: usize,
     notes: &[u32],
     threads: u32,
@@ -56,7 +57,7 @@ struct Start<'a> {
     first: &'a Search,
     parts: &'a Parts,
     variables: u32,
-    clauses: &'a Vec<Vec<u32>>,
+    clauses: &'a Clauses,
     required: usize,
     notes: &'a [u32],
 }

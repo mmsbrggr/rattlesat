@@ -10,7 +10,7 @@
 mod arguments;
 
 use arguments::{Asked, asked_by, looks_like_formula};
-use formula::dimacs::{self, Formula};
+use formula::dimacs::{Formula, Reader};
 use solver::prover::{Prover, Step};
 use solver::{Answer, Plan};
 use std::env;
@@ -21,6 +21,7 @@ ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
 ghost { from Rattle.formula.specs use InRange };
 ghost { from Rattle.formula.specs.Dimacs use Formula as FormulaOf };
 ghost { from Rattle.formula.specs.Proof use IsProof };
+ghost { from Rattle.formula.specs.Reading use IsRead };
 ghost { from Rattle.rattlesat.specs.Arguments use asked_by as asked_for };
 ghost { from Rattle.solver.specs use IsAnswer };
 ghost { from Rattle.solver.types use Satisfiable, Unsatisfiable };
@@ -78,12 +79,10 @@ fn run(asked: Option<Asked>) -> Result<u8, Errno>
     let Ok(proof) = open_proof(&asked) else {
         return give_up(b"c can't create the proof, or it would replace a formula (-f allows that)\n");
     };
-    let text = read_all(input)?;
-    let Some(formula) = dimacs::read(&text) else {
+    let Some(formula) = read_formula(input)? else {
         return give_up(b"c not a formula in the DIMACS format, or too large\n");
     };
-    drop(text);
-    let answer = search(&formula, asked.threads, proof)?;
+    let answer = search(formula, asked.threads, proof)?;
     let (status, text) = in_words(answer);
     write_all(OUTPUT, &text)?;
     Ok(status)
@@ -165,27 +164,28 @@ fn open(path: &[u8], flags: u32, mode: u32) -> Option<u32>
     if answer < 0 { None } else { Some(answer as u32) }
 }
 
-fn read_all(file: u32) -> Result<Vec<u8>, Errno>
+/// `None` if it isn't a formula, or too large. The text is never in memory as a whole.
+fn read_formula(file: u32) -> Result<Option<Formula>, Errno>
     always io {
         specs.Own (λ calls. (reads : _) × (io.old ++ reads ≡ calls) × (all (is_transfer "read" file) reads ≡ true))
           io.log
     }
     ensures io {
         elim result [
-          | Ok input ↦ (reads : _) × (io.old ++ reads ≡ io.new) × specs.HasRead file reads
-              × (bytes_in file reads ≡ input)
+          | Ok formula ↦ (reads : _) × (io.old ++ reads ≡ io.new) × specs.HasRead file reads
+              × IsRead (bytes_in file reads) formula
           | Err _ ↦ specs.HasFailed io.new
         ]
     }
 {
-    let mut input = Vec::new();
+    let mut reader = Reader::new();
     let mut buffer = [0; 1 << 16];
     loop {
         let count = io::read(file, &mut buffer)?;
         if count == 0 {
-            return Ok(input);
+            return Ok(reader.finish());
         }
-        input.extend_from_copies(buffer.split_at(count).0);
+        reader.read(buffer.split_at(count).0);
     }
 }
 
@@ -207,23 +207,23 @@ fn write_all(file: u32, text: &[u8]) -> Result<(), Errno>
 // ---- The answer
 
 /// It writes the proof while it searches, and then only with one thread.
-fn search(formula: &Formula, threads: u32, proof: Option<u32>) -> Result<Answer, Errno>
-    requires { formula.now.variables ≤ 2 ^ 30 }
-    requires in_range { InRange formula.now.variables formula.now.clauses }
+fn search(formula: Formula, threads: u32, proof: Option<u32>) -> Result<Answer, Errno>
+    requires { formula.variables ≤ 2 ^ 30 }
+    requires in_range { InRange formula.variables formula.clauses }
     always io { specs.Own (λ calls. (writes : _) × (io.old ++ writes ≡ calls) × specs.OnlyProves proof writes) io.log }
     ensures io {
         elim result [
-          | Ok answer ↦ IsAnswer formula.now.variables formula.now.clauses answer
+          | Ok answer ↦ IsAnswer formula.variables formula.clauses answer
               × (writes : _) × (io.old ++ writes ≡ io.new) × specs.OnlyProves proof writes
-              × (answer ≡ Unsatisfiable → proof ≢ None → IsProof formula.now.clauses (specs.bytes_to proof writes))
+              × (answer ≡ Unsatisfiable → proof ≢ None → IsProof formula.clauses (specs.bytes_to proof writes))
           | Err _ ↦ specs.HasFailed io.new
         ]
     }
 {
     let Some(file) = proof else {
-        return Ok(solver::solve(formula.variables, &formula.clauses, Plan::new(threads)));
+        return Ok(solver::solve(formula.variables, formula.clauses, Plan::new(threads)));
     };
-    let mut step = Prover::begin(formula.variables, &formula.clauses);
+    let mut step = Prover::begin(formula.variables, formula.clauses);
     loop {
         match step {
             Step::Lines(lines, prover) => {

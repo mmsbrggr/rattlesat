@@ -2,15 +2,19 @@
 
 #![targets("x86_64-linux")]
 
+pub mod clauses;
 pub mod dimacs;
 pub mod text;
 
+use clauses::Clauses;
+
 /// Whether the values make every clause true. Variables without a value count as false.
 #[total]
-pub fn satisfies(values: &[bool], clauses: &[Vec<u32>]) -> bool
+pub fn satisfies(values: &[bool], clauses: &Clauses) -> bool
     ensures { result ≡ specs.satisfies (specs.given_by values.now) clauses.now }
 {
-    for clause in clauses {
+    let mut rest = clauses.iter();
+    while let Some(clause) = rest.next() {
         if !satisfies_clause(values, clause) {
             return false;
         }

@@ -6,6 +6,7 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 use Rattle.solver.crate.given as given
 
+from Rattle.formula.contracts use clauses-Clauses-read-Hidden
 from Rattle.engine.contracts use Engine-read-Hidden
 from Rattle.solver.crate.given use
     clauses-clean-given,
@@ -819,8 +820,8 @@ solve = record {
   alone = λ now.
     (now.engine.problem ≡ record {
       variables = now.args.variables;
-      clauses = now.args.clauses.now;
-      required = length now.args.clauses.now;
+      clauses = now.args.clauses;
+      required = length now.args.clauses;
       told_from = None;
     })
     × Paced 2000 now.search now.engine
@@ -843,19 +844,19 @@ search-spare_places = record {
 abbrev pub worker-search_together {𝓁} : worker-search_together-given {𝓁}
 worker-search_together = record { Brand-Common = λ args. record { clauses = args.clauses; is-large = tt } }
 
-abbrev pub worker-run {𝓁} : (generics : _) → worker-run-given {𝓁, _} generics
+abbrev pub worker-run {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → (generics : _) → worker-run-given {𝓁, _} generics
 worker-run _ = record {
   work = λ now. HasStarted now.args.start now.search now.engine;
   work-measure = λ now. potential now.args.start.first.now.reduction now.search now.engine;
 }
 
-abbrev pub worker-run_alone {𝓁} : (generics : _) → worker-run_alone-given {𝓁, _} generics
+abbrev pub worker-run_alone {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → (generics : _) → worker-run_alone-given {𝓁, _} generics
 worker-run_alone _ = record {
   alone = λ now. HasStarted now.args.start now.search now.engine;
   alone-measure = λ now. potential now.args.start.first.now.reduction now.search now.engine;
 }
 
-abbrev pub worker-begin {𝓁} : ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → (generics : _) → worker-begin-given {𝓁, _} generics
+abbrev pub worker-begin {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → (generics : _) → worker-begin-given {𝓁, _} generics
 worker-begin _ = record {
   notes = λ now. now.kernel.problem ≡ record {
       variables = now.args.start.variables;

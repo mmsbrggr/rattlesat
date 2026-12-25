@@ -4,50 +4,47 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 mod Examples
 pub mod Words
 pub mod Clauses
+pub mod Joining
 pub mod Ranged
 pub mod Refutation
+pub mod Reading
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
-from Rattle.formula.crate.proofs.Clauses use joined_nothing, joined_one, not_cnf
+from Rattle.formula.crate.proofs.Joining use joined_nothing, joined_one
 from Rattle.formula.crate.needs use
-    dimacs-read-returns-clause-in_range-goal, dimacs-read-returns-then-not-eq-2-clause-complete-goal, text-natural-returns-in_err-checked_mul-clause-large-goal, text-natural-returns-in_err-value-clause-large-goal, text-next_word-returns-clause-unnamed-2-goal, text-next_word-scan-preserved-goal
+    text-natural-returns-in_err-checked_mul-clause-large-goal, text-natural-returns-in_err-value-clause-large-goal
 from Rattle.formula.crate.proofs.Ranged use parsed_in_range
-from Rattle.formula.crate.proofs.Words use Stops, digit_grows, natural_is, scan_off, scan_on, same_is, skip_space, true_or_false, words_ended
+from Rattle.formula.crate.proofs.Words use digit_grows, natural_is, same_is, skip_space, true_or_false
 from Rattle.core.specs.Numbers.Decimal use value_after
-from Rattle.formula.specs.Dimacs use parse, with_header
-from Rattle.formula.specs.Text use is_same, is_space, words, words_after
-from RattleGenerated.Prelude use List, None, Some, [], drop, false, inl, inr, take, ◌+◌, ◌∷◌, ◌≡◌, ℕ
+from RattleGenerated.Prelude use List, None, Some, [], drop, false, inl, inr, leb, length, refl, take, ◌&&◌, ◌*◌, ◌-◌, ◌<◌, ◌⊎◌, ◌+◌, ◌++◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ℕ, Option
 from std.Path use ap, subst, sym, ◌∙◌
 from std.List use append-nil, append_assoc
 
-pub ruleset default_tactic = (with_elements, append-nil, append_assoc, joined_nothing, joined_one, skip_space, words_ended, natural_is)
+from Rattle.formula.crate.proofs.Clauses use IsEnded, no_more_clauses, pass, pushed, pushed_ended, stop
+from Rattle.formula.crate.needs use
+    clauses-impl-Clauses-push-invariant_of-self-goal, clauses-impl-Clauses-push-overflow_add-count-goal,
+    clauses-impl-Clauses-push-returns-goal, clauses-impl-Iter-a-next-returns-then-words-eq4294967295-clause-some-goal,
+    clauses-impl-Iter-a-next-scan-preserved-goal
+from Rattle.formula.specs.Clauses use clauses_from, clauses_in, end
+from native.List use drop-drop, lengths
+from Rattle.formula.crate.needs use
+    dimacs-impl-Reader-end_item-invariant_of-self-goal,
+    dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong-goal, dimacs-impl-Reader-finish-returns-goal,
+    dimacs-impl-Reader-finish-returns-in_err-end_item-goal, dimacs-impl-Reader-finish-returns-in_err-end_word-goal,
+    dimacs-impl-Reader-into_formula-returns-goal, dimacs-impl-Reader-read_clauses-loop-byte-preserved-2-goal,
+    dimacs-impl-Reader-read_clauses-returns-else-byte-eq45-goal, dimacs-impl-Reader-read_clauses-returns-else-spot-goal,
+    dimacs-impl-Reader-read_clauses-returns-then-value-variables-goal, dimacs-impl-Reader-read_header-returns-goal
+from Rattle.formula.crate.proofs.Reading use
+    ReadsOn, after_word, at_spot, ending_item, ending_minus, ending_word, finished, from_header, goes_on, IsInNumber, is_minus, item_smaller, kept_numbers, nothing, nothing_after,
+    reads_comment, reads_digit, reads_minus, reads_space, reads_wrong, same_after, smaller_more, value_at
+from Rattle.formula.specs.Dimacs use Formula, parse, without_comments
+from Rattle.formula.specs.Reading use
+    Follows, IsHeader, IsRead, IsTooLarge, Reader, Reads, ReadsIn, after_header, after_stage, is_comment, next_place, place_of, with_item, with_word, words_from
+from Rattle.formula.specs.Text use is_same, words_after
+from Rattle.formula.types use
+    At, Count, Digits, Format, InComment, InLine, Minus, Number, Problem, Refused, Variables, dimacs-Spot as Spot, dimacs-Stage as Stage
 
-pub text-next_word-scan-preserved {𝓁} : text-next_word-scan-preserved-goal {𝓁}
-text-next_word-scan-preserved known =
-    let rest = known.skip.rest.now in
-    let is : is_space known.element-rest.value ≡ false =
-      sym known.is_space-2.ensures.value ∙ known.if-is_space.is in
-    (omega, known.scan.invariant.1,
-      ap (λ n. words_after (take n rest) (drop n rest)) known.size.is
-      ∙ scan_on rest known.scan.size known.element-rest.value known.element-rest.is is
-      ∙ known.scan.invariant.2)
-
-pub text-next_word-returns-clause-unnamed-2 {𝓁} : text-next_word-returns-clause-unnamed-2-goal {𝓁}
-text-next_word-returns-clause-unnamed-2 known =
-    let rest = known.skip.rest.now in
-    let stops : Stops rest known.scan.size = elim known.after-scan.branch [
-      | inl way ↦ inl (way.element-rest.value, way.element-rest.is,
-          sym way.is_space-2.ensures.value ∙ way.if-is_space.is)
-      | inr way ↦ inr omega
-    ] in
-    let same_text = known.skip.invariant.0 in
-    let word = known.split_at-word.ensures.front in
-    let later = ap (λ it. it.now) known.end-text ∙ known.split_at-word.ensures.rest in
-    elim (scan_off rest known.scan.size known.scan.invariant.1 known.scan.invariant.2 stops) [
-      | inl it ↦ inl (word ∙ it.0, sym same_text ∙ it.1)
-      | inr it ↦ inr (λ is. it.0 (sym word ∙ is),
-          sym same_text ∙ it.1 ∙ sym (λ i. word i ∷ words (later i)))
-    ]
+pub ruleset default_tactic = (with_elements, append-nil, append_assoc, joined_nothing, joined_one, skip_space, natural_is)
 
 pub text-natural-returns-in_err-checked_mul-clause-large {𝓁} : text-natural-returns-in_err-checked_mul-clause-large-goal {𝓁}
 text-natural-returns-in_err-checked_mul-clause-large known _ n is =
@@ -67,31 +64,307 @@ text-natural-returns-in_err-value-clause-large known _ n is =
       (ap (value_after value) (sym next) ∙ known.loop-byte.invariant.1) in
     grind (least)
 
-pub dimacs-read-returns-then-not-eq-2-clause-complete {𝓁} : dimacs-read-returns-then-not-eq-2-clause-complete-goal {𝓁}
-dimacs-read-returns-then-not-eq-2-clause-complete known _ it is =
-    let first = known.next_word.result.now in
-    let second = known.next_word-2.result.now in
+has_first : (word : List ℕ) → length word ≢ 0 → (words : List (List ℕ)) → with_word word words ≡ word ∷ words
+has_first [] some _ = absurd (some refl)
+has_first (_ ∷ _) _ _ = refl
+
+-- ---- Lists of clauses
+
+-- The words that `push` leaves.
+abbrev after_push : (words clause : List ℕ) → List ℕ
+after_push words clause = (words ++ clause) ++ [ end ]
+
+pub clauses-impl-Clauses-push-overflow_add-count {𝓁} : clauses-impl-Clauses-push-overflow_add-count-goal {𝓁}
+clauses-impl-Clauses-push-overflow_add-count known =
+    let few = no_more_clauses [] known.fields_of-self.words in
+    grind only (few, known.invariant_of-self.counted, known.ranges-fields_of-self.self-words-facts, known.wide_words.address_space)
+
+pub clauses-impl-Clauses-push-invariant_of-self {𝓁} : clauses-impl-Clauses-push-invariant_of-self-goal {𝓁}
+clauses-impl-Clauses-push-invariant_of-self known =
+    let words = known.fields_of-self.words in
+    let clause = known.args.clause.now in
+    let is : known.borrow-push.new ≡ after_push words clause =
+      known.push.ensures.value ∙ ap (◌++ [ end ]) known.extend_from_copies.ensures.value in
+    let counted : known.fields_of-self.count + 1 ≡ length (clauses_in (after_push words clause)) =
+      let one = pushed words clause known.invariant_of-self.ended known.requires in
+      grind only (one, known.invariant_of-self.counted, lengths) in
+    record {
+      counted = counted ∙ ap (λ it. length (clauses_in it)) (sym is);
+      ended = subst IsEnded (sym is) (pushed_ended words clause known.invariant_of-self.ended known.requires);
+    }
+
+pub clauses-impl-Clauses-push-returns {𝓁} : clauses-impl-Clauses-push-returns-goal {𝓁}
+clauses-impl-Clauses-push-returns known =
+    let words = known.fields_of-self.words in
+    let clause = known.args.clause.now in
+    let is : known.borrow-push.new ≡ after_push words clause =
+      known.push.ensures.value ∙ ap (◌++ [ end ]) known.extend_from_copies.ensures.value in
+    known.end-self ∙ ap clauses_in is ∙ pushed words clause known.invariant_of-self.ended known.requires
+    ∙ ap (◌++ [ clause ]) (sym known.fields_of-self.is)
+
+pub clauses-impl-Iter-a-next-scan-preserved {𝓁} : clauses-impl-Iter-a-next-scan-preserved-goal {𝓁}
+clauses-impl-Iter-a-next-scan-preserved known =
+    let words = known.fields_of-self.words.now in
+    (grind default_tactic,
+      ap (λ n. clauses_from (take n words) (drop n words)) known.size.is
+      ∙ pass words known.scan.size known.element-self-words.value known.element-self-words.is known.if-words-eq4294967295.is
+      ∙ known.scan.invariant.1)
+
+pub clauses-impl-Iter-a-next-returns-then-words-eq4294967295-clause-some {𝓁} :
+    clauses-impl-Iter-a-next-returns-then-words-eq4294967295-clause-some-goal {𝓁}
+clauses-impl-Iter-a-next-returns-then-words-eq4294967295-clause-some known it is =
+    let words = known.fields_of-self.words.now in
+    let size = known.scan.size in
+    let front : it.now ≡ take size words = grind_qf only (is, known.split_at-clause.ensures.front) in
+    let rest : known.split_at-words.result.1.now ≡ drop (size + 1) words =
+      known.split_at-words.ensures.rest ∙ ap (drop 1) known.split_at-clause.ensures.rest ∙ drop-drop 1 size words in
+    known.fields_of-self.is ∙ sym known.scan.invariant.1
+    ∙ stop words size (known.element-self-words.is ∙ ap Some known.if-words-eq4294967295.is)
+    ∙ (λ i. sym front i ∷ clauses_in (sym rest i)) ∙ ap (it.now ∷◌) (sym known.end-self)
+
+-- ---- Reading in pieces
+
+pub dimacs-impl-Reader-end_item-invariant_of-self {𝓁} : dimacs-impl-Reader-end_item-invariant_of-self-goal {𝓁}
+dimacs-impl-Reader-end_item-invariant_of-self known =
+    let before = known.ranges.self-invariant in
+    record {
+      small = before.small;
+      fits = before.fits;
+      smaller = elim known.match-spot.branch [
+        | inl way ↦ rw way.self-clause-is before.smaller
+        | inr way ↦ elim way.match-item_of.branch [
+          | inl item ↦
+              let fits : way.in-Digits.field-1 ≤ 2 ^ 30 = rw way.in-Digits.is at known.requires in
+              let small = item_smaller way.in-Digits.field-0 way.in-Digits.field-1 item.in-Literal.field-0 fits
+                (sym way.item_of.ensures.value ∙ item.in-Literal.is) in
+              rw (way.self-clause-is, item.self-clause-is, item.push.ensures.value)
+                (smaller_more known.args.self.old.clause item.in-Literal.field-0 before.smaller small)
+          | inr item ↦ rw (way.self-clause-is, item.self-clause-is, item.clear.ensures.empties) refl
+        ]
+      ];
+    }
+
+pub dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong {𝓁} :
+    dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong-goal {𝓁}
+dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong known _ words =
+    let word = known.args.self.old.word in
     let cnf : List ℕ = [ 99, 110, 102 ] in
-    let differs : is_same second cnf ≡ false = elim (true_or_false (is_same second cnf)) [
-      | inl same ↦ absurd (grind (same_is second cnf same))
+    let differs : is_same word cnf ≡ false = elim (true_or_false (is_same word cnf)) [
+      | inl same ↦ absurd (grind (same_is word cnf same))
       | inr other ↦ other
     ] in
-    let text : parse known.args.text.now ≡ with_header (words known.as_slice-rest.result.now) = grind_qf in
-    let none : with_header (words known.as_slice-rest.result.now) ≡ None = elim known.next_word.ensures.unnamed-2 [
-      | inl ended ↦ ap with_header ended.1
-      | inr one ↦ elim known.next_word-2.ensures.unnamed-2 [
-        | inl ended ↦ ap with_header (one.1 ∙ ap (first ∷◌) ended.1)
-        | inr two ↦ ap with_header (one.1 ∙ ap (first ∷◌) two.1)
-          ∙ not_cnf first second (words known.borrow-next_word-2.new.now) differs
-      ]
-    ] in
-    absurd (cc only (text, none, is))
+    let some : with_word word words ≡ word ∷ words = has_first word (grind only (known.if-len-eq0.is, known.len.ensures.value)) words in
+    nothing (rw (known.in-Format.is, some, differs) refl)
 
-pub dimacs-read-returns-clause-in_range {𝓁} : dimacs-read-returns-clause-in_range-goal {𝓁}
-dimacs-read-returns-clause-in_range known it is =
-    let parsed : parse known.args.text.now ≡ Some (record {
-        variables = known.in_ok-variables.field-0;
-        clauses = known.in_ok-clauses.field-0;
-      }) = grind default_tactic in
-    let ranged = parsed_in_range known.args.text.now _ parsed in
-    grind_qf only (ranged, is)
+pub dimacs-impl-Reader-read_header-returns {𝓁} : dimacs-impl-Reader-read_header-returns-goal {𝓁}
+dimacs-impl-Reader-read_header-returns known later parsed given =
+    let before = known.args.self.old in
+    let place = place_of before.spot in
+    let next : known.next_place.result ≡ next_place place known.args.byte =
+      known.next_place.ensures.value ∙ ap (λ it. next_place it known.args.byte) known.place_of-place.ensures.value in
+    let words = words_after [] (without_comments known.next_place.result later) in
+    let outside = ap (λ it. is_comment it known.args.byte) (sym known.place_of-place.ensures.value)
+      ∙ sym known.is_comment.ensures.value ∙ known.if-is_comment.is in
+    let space = sym known.is_space.ensures.value ∙ known.if-not-is_space.is in
+    let found : parsed ≡ after_stage before.stage before (with_word before.word words) =
+      from_header before.stage before (known.args.byte ∷ later) parsed known.requires given
+      ∙ ap (after_stage before.stage before)
+          (after_word place known.args.byte before.word later outside space
+            ∙ ap (λ it. with_word before.word (words_after [] (without_comments it later))) (sym next)) in
+    let same = same_after before.stage before (at_spot before (At known.next_place.result)) (with_word before.word words) refl refl refl refl in
+    rw known.end-self
+      (goes_on (at_spot before (At known.next_place.result)) known.borrow-end_word.new known.end_word.result
+        known.unwrap_or-stage.result known.next_place.result later parsed known.end_word.ensures.spot
+        known.end_word.ensures.next known.end_word.ensures.wrong (found ∙ sym same) known.unwrap_or-stage.ensures.chooses)
+
+-- The text that a reader has read, without anything after it.
+now_read : (reader : Reader) (text : List ℕ) → Follows reader text → Reads reader [] (parse text)
+now_read reader text follows = subst (λ it. Reads reader [] (parse it)) (append-nil text) (follows [])
+
+is_header : (stage : Stage) → stage ≢ Number → stage ≢ Refused → IsHeader stage
+is_header Problem _ _ = tt
+is_header Format _ _ = tt
+is_header Variables _ _ = tt
+is_header Count _ _ = tt
+is_header Number other _ = absurd (other refl)
+is_header Refused _ other = absurd (other refl)
+
+pub dimacs-impl-Reader-finish-returns-in_err-end_item {𝓁} : dimacs-impl-Reader-finish-returns-in_err-end_item-goal {𝓁}
+dimacs-impl-Reader-finish-returns-in_err-end_item known text follows =
+    let found = subst (λ stage. ReadsIn stage known.args.self [] (parse text)) known.in-Number.is (now_read known.args.self text follows) in
+    nothing (ending_minus known.args.self (parse text) found (rw known.in_err-end_item.is at known.end_item.ensures.value))
+
+pub dimacs-impl-Reader-finish-returns-in_err-end_word {𝓁} : dimacs-impl-Reader-finish-returns-in_err-end_word-goal {𝓁}
+dimacs-impl-Reader-finish-returns-in_err-end_word known text follows =
+    let reader = known.args.self in
+    let header = is_header reader.stage (λ is. grind_qf only (known.in_default.is, is)) (λ is. grind_qf only (known.in_default.is, is)) in
+    let found = ending_word reader (parse text) header (now_read reader text follows) in
+    subst IsTooLarge (sym found) (known.end_word.ensures.wrong known.in_err-end_word.is [])
+
+pub dimacs-impl-Reader-finish-returns {𝓁} : dimacs-impl-Reader-finish-returns-goal {𝓁}
+dimacs-impl-Reader-finish-returns known text follows =
+    let reader = known.args.self in
+    let now = now_read reader text follows in
+    elim known.match-stage.branch [
+      | inl way ↦ rw way.value-is (subst (λ stage. ReadsIn stage reader [] (parse text)) way.in-Refused.is now)
+      | inr (inl way) ↦
+          let (other, is) = rw way.in_ok-end_item.is at way.end_item.ensures.value in
+          let found = ending_item reader (parse text) (subst (λ stage. ReadsIn stage reader [] (parse text)) way.in-Number.is now) other in
+          rw way.value-is (way.into_formula.ensures.value text (found ∙ ap (λ it. after_stage Number it []) (sym is)))
+      | inr (inr way) ↦
+          let header = is_header reader.stage (λ is. grind_qf only (way.in_default.is, is)) (λ is. grind_qf only (way.in_default.is, is)) in
+          let stage = way.in_ok-end_word.field-0 in
+          let found : parse text ≡ after_stage stage way.borrow-end_word.new [] =
+            ending_word reader (parse text) header now ∙ (way.end_word.ensures.next stage way.in_ok-end_word.is []).2 in
+          rw way.value-is (elim way.match-end_word.branch [
+            | inl last ↦ rw last.value-is (last.into_formula-in-Number.ensures.value text
+                (found ∙ ap (λ it. after_stage it way.borrow-end_word.new []) last.in-Number-end_word.is))
+            | inr last ↦ rw last.value-is
+                (nothing (found ∙ nothing_after stage way.borrow-end_word.new (λ is. grind_qf only (last.in_default-end_word.is, is))))
+          ])
+    ]
+
+pub dimacs-impl-Reader-into_formula-returns {𝓁} : dimacs-impl-Reader-into_formula-returns-goal {𝓁}
+dimacs-impl-Reader-into_formula-returns known text found =
+    let reader = known.args.self in
+    let is = found
+      ∙ finished reader.clauses reader.clause reader.variables reader.count
+          (omega only (known.if-len-gt0.is, known.len.ensures.value))
+          (sym known.len-else-len-gt0.ensures.value ∙ known.if-len-count.is) in
+    let right : parse text ≡ Some (record { variables = reader.variables; clauses = known.borrow-shrink.new }) =
+      is ∙ ap (λ clauses. Some (record { variables = reader.variables; clauses = clauses })) (sym known.shrink.ensures.value) in
+    (known.ranges.self-invariant.small, parsed_in_range text _ right, right)
+
+-- The next byte, in the loop's invariant.
+next_byte : (reader : Reader) (left rest : List ℕ) (byte : ℕ) (later : List ℕ) (parsed : Option Formula) → left ≡ byte ∷ rest
+    → ReadsIn Number reader (left ++ later) parsed → ReadsIn Number reader (byte ∷ (rest ++ later)) parsed
+next_byte reader left rest byte later parsed is reads = subst (λ it. ReadsIn Number reader (it ++ later) parsed) is reads
+
+no_digit_here : (byte : ℕ) → (byte < 48) ⊎ (57 < byte) → (leb 48 byte && leb byte 57) ≡ false
+no_digit_here byte (inl low) = grind only low
+no_digit_here byte (inr high) = grind only high
+
+pub dimacs-impl-Reader-read_clauses-returns-then-value-variables {𝓁} :
+    dimacs-impl-Reader-read_clauses-returns-then-value-variables-goal {𝓁}
+dimacs-impl-Reader-read_clauses-returns-then-value-variables known later parsed given =
+    let reader = known.loop-byte.self in
+    let spot = known.loop-byte.spot in
+    let byte = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let left : known.loop-byte.byte-iterator ≡ byte ∷ rest = grind_qf only (known.next.ensures.value, known.in-Some.is) in
+    let reads = next_byte (at_spot reader spot) known.loop-byte.byte-iterator rest byte later parsed left
+      (known.loop-byte.invariant.2 later parsed given) in
+    let (inside, before) : (place_of spot ≢ InComment) × (known.match-spot.value-field-1 ≡ value_at spot) =
+      elim known.match-spot.branch [
+        | inl way ↦ (λ is. grind_qf only (is, way.in-Digits.is), way.value-field-1-is ∙ ap value_at (sym way.in-Digits.is))
+        | inr (inl way) ↦ (λ is. grind_qf only (is, way.in-Minus.is), way.value-field-1-is ∙ ap value_at (sym way.in-Minus.is))
+        | inr (inr way) ↦ (λ is. grind_qf only (is, way.in-At.is, way.in_default.is), way.value-field-1-is ∙ ap value_at (sym way.in-At.is))
+      ] in
+    nothing ((reads_digit reader spot byte known.value.result (rest ++ later) parsed known.if-byte-ge48.is known.if-byte-le57.is inside
+      (known.value.is ∙ ap (λ it. 10 * it + (byte - 48)) before) reads).1 known.if-value-variables.is)
+
+pub dimacs-impl-Reader-read_clauses-returns-else-spot {𝓁} : dimacs-impl-Reader-read_clauses-returns-else-spot-goal {𝓁}
+dimacs-impl-Reader-read_clauses-returns-else-spot known later parsed given =
+    let reader = known.loop-byte.self in
+    let spot = known.loop-byte.spot in
+    let byte = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let left : known.loop-byte.byte-iterator ≡ byte ∷ rest = grind_qf only (known.next.ensures.value, known.in-Some.is) in
+    let reads = next_byte (at_spot reader spot) known.loop-byte.byte-iterator rest byte later parsed left
+      (known.loop-byte.invariant.2 later parsed given) in
+    let no_digit = no_digit_here byte (elim known.not-then-byte-ge48.branch [
+        | inl way ↦ inl way.if-byte-ge48.is
+        | inr way ↦ inr way.if-byte-le57.is
+      ]) in
+    let (inside, outside) : IsInNumber spot × (is_comment (place_of spot) byte ≡ false) = elim known.in_default-spot.is [
+      | inl way ↦ (subst IsInNumber (sym way.is) tt, ap (λ it. is_comment (place_of it) byte) way.is)
+      | inr way ↦ (subst IsInNumber (sym way.is) tt, ap (λ it. is_comment (place_of it) byte) way.is)
+    ] in
+    nothing (reads_wrong reader spot byte (rest ++ later) parsed (sym known.is_space.ensures.value ∙ known.if-is_space.is) no_digit outside
+      (inr inside) reads)
+
+pub dimacs-impl-Reader-read_clauses-returns-else-byte-eq45 {𝓁} : dimacs-impl-Reader-read_clauses-returns-else-byte-eq45-goal {𝓁}
+dimacs-impl-Reader-read_clauses-returns-else-byte-eq45 known later parsed given =
+    let reader = known.loop-byte.self in
+    let spot = known.loop-byte.spot in
+    let byte = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let left : known.loop-byte.byte-iterator ≡ byte ∷ rest = grind_qf only (known.next.ensures.value, known.in-Some.is) in
+    let reads = next_byte (at_spot reader spot) known.loop-byte.byte-iterator rest byte later parsed left
+      (known.loop-byte.invariant.2 later parsed given) in
+    let no_digit = no_digit_here byte (elim known.not-then-byte-ge48.branch [
+        | inl way ↦ inl way.if-byte-ge48.is
+        | inr way ↦ inr way.if-byte-le57.is
+      ]) in
+    let outside : is_comment (place_of spot) byte ≡ false =
+      ap (λ it. is_comment (place_of it) byte) known.in-At-spot.is ∙ sym known.is_comment.ensures.value ∙ known.if-is_comment.is in
+    nothing (reads_wrong reader spot byte (rest ++ later) parsed (sym known.is_space.ensures.value ∙ known.if-is_space.is) no_digit outside
+      (inl known.if-byte-eq45.is) reads)
+
+pub dimacs-impl-Reader-read_clauses-loop-byte-preserved-2 {𝓁} : dimacs-impl-Reader-read_clauses-loop-byte-preserved-2-goal {𝓁}
+dimacs-impl-Reader-read_clauses-loop-byte-preserved-2 known =
+    let first = known.args.self.old in
+    let piece = known.args.piece.now in
+    let reader = known.loop-byte.self in
+    let spot = known.loop-byte.spot in
+    let byte = known.in-Some.field-0.now in
+    let rest = known.borrow-next.new in
+    let left : known.loop-byte.byte-iterator ≡ byte ∷ rest = grind_qf only (known.next.ensures.value, known.in-Some.is) in
+    let (number, fits, step) = known.loop-byte.invariant in
+    let reads : (later : List ℕ) (parsed : Option Formula) → Reads first (piece ++ later) parsed
+        → ReadsIn Number (at_spot reader spot) (byte ∷ (rest ++ later)) parsed = λ later parsed given.
+      next_byte (at_spot reader spot) known.loop-byte.byte-iterator rest byte later parsed left (step later parsed given) in
+    elim known.after-if-byte-ge48.branch [
+      | inl way ↦
+          let (inside, sign, before) :
+              (place_of spot ≢ InComment) × (way.match-spot.value-field-0 ≡ is_minus spot) × (way.match-spot.value-field-1 ≡ value_at spot) =
+            elim way.match-spot.branch [
+              | inl at ↦ (λ is. grind_qf only (is, at.in-Digits.is), at.value-field-0-is ∙ ap is_minus (sym at.in-Digits.is),
+                  at.value-field-1-is ∙ ap value_at (sym at.in-Digits.is))
+              | inr (inl at) ↦ (λ is. grind_qf only (is, at.in-Minus.is), at.value-field-0-is ∙ ap is_minus (sym at.in-Minus.is),
+                  at.value-field-1-is ∙ ap value_at (sym at.in-Minus.is))
+              | inr (inr at) ↦ (λ is. grind_qf only (is, at.in-At.is, at.in_default.is), at.value-field-0-is ∙ ap is_minus (sym at.in-At.is),
+                  at.value-field-1-is ∙ ap value_at (sym at.in-At.is))
+            ] in
+          let value = way.value.is ∙ ap (λ it. 10 * it + (byte - 48)) before in
+          let small = way.if-value-variables.is in
+          let one : ReadsOn first piece rest reader (Digits (is_minus spot) way.value.result) =
+            (number, omega only (small, known.ranges-loop-byte.self-invariant.small),
+              λ later parsed given. (reads_digit reader spot byte way.value.result (rest ++ later) parsed way.if-byte-ge48.is
+                way.if-byte-le57.is inside value (reads later parsed given)).0 small) in
+          rw (way.self-is, way.spot-is, sign) one
+      | inr way ↦
+          let no_digit = no_digit_here byte (elim way.not-then-byte-ge48.branch [
+              | inl low ↦ inl low.if-byte-ge48.is
+              | inr high ↦ inr high.if-byte-le57.is
+            ]) in
+          elim way.if-is_space.branch [
+            | inl at ↦
+                let (other, is) = rw at.in_ok-end_item.is at at.end_item.ensures.value in
+                let place : at.next_place.result ≡ next_place (place_of spot) byte =
+                  at.next_place.ensures.value ∙ ap (λ it. next_place it byte) at.place_of.ensures.value in
+                let one : ReadsOn first piece rest (with_item reader spot) (At (next_place (place_of spot) byte)) =
+                  ((kept_numbers reader spot).2 ∙ number, tt,
+                    λ later parsed given. (reads_space reader spot byte (rest ++ later) parsed
+                      (sym way.is_space.ensures.value ∙ at.if-is_space.is) (reads later parsed given)).1 other) in
+                rw (way.self-is, way.spot-is, at.self-is, at.spot-is, is, place) one
+            | inr at ↦
+                let no_space = sym way.is_space.ensures.value ∙ at.if-is_space.is in
+                let here : is_comment (place_of spot) byte ≡ at.is_comment.result =
+                  ap (λ it. is_comment (place_of it) byte) at.in-At-spot.is ∙ sym at.is_comment.ensures.value in
+                rw (way.self-is, way.spot-is, at.self-is, at.spot-is) (elim at.if-is_comment.branch [
+                  | inl inner ↦
+                      let one : ReadsOn first piece rest reader (At InComment) =
+                        (number, tt, λ later parsed given. reads_comment reader spot byte (rest ++ later) parsed no_space
+                          (here ∙ inner.if-is_comment.is) (reads later parsed given)) in
+                      rw inner.spot-is one
+                  | inr inner ↦
+                      let one : ReadsOn first piece rest reader Minus =
+                        (number, tt, λ later parsed given. reads_minus reader at.in-At-spot.field-0 byte (rest ++ later) parsed
+                          (sym at.is_comment.ensures.value ∙ inner.if-is_comment.is) inner.if-byte-eq45.is
+                          (subst (λ it. ReadsIn Number (at_spot reader it) (byte ∷ (rest ++ later)) parsed) at.in-At-spot.is
+                            (reads later parsed given))) in
+                      rw inner.spot-is one
+                ])
+          ]
+    ]

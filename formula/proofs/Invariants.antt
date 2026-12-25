@@ -3,21 +3,21 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Numbers.Decimal use value_after
 from Rattle.formula.crate.given use
-    dimacs-clauses-given, dimacs-uncommented-given, satisfies-given, satisfies_clause-given,
-    text-natural-given, text-next_word-given
+    clauses-impl-Iter-a-next-given, dimacs-impl-Reader-read-given, dimacs-impl-Reader-read_clauses-given,
+    satisfies-given, satisfies_clause-given, text-natural-given
+from Rattle.formula.crate.proofs.Reading use ReadsOn
 from Rattle.formula.specs use given_by, satisfies as satisfies_all, satisfies_clause as satisfies_one
-from Rattle.formula.specs.Dimacs use clauses_after, without_comments
-from Rattle.formula.specs.Text use are_digits, words, words_after
-from Rattle.formula.types use LineStart
-from Rattle.formula.crate.proofs.Words use StartsWord
-from Rattle.formula.crate.proofs.Clauses use joined
-from RattleGenerated.Prelude use [], drop, length, take, ◌++◌, ◌-◌, ◌≡◌, ◌≤◌
+from Rattle.formula.specs.Clauses use clauses_from, clauses_in
+from Rattle.formula.specs.Dimacs use Formula
+from Rattle.formula.specs.Reading use Reads
+from Rattle.formula.specs.Text use are_digits
+from RattleGenerated.Prelude use List, Option, drop, length, take, ℕ, ◌++◌, ◌-◌, ◌≡◌, ◌≤◌
 
 abbrev pub satisfies {𝓁} : satisfies-given {𝓁, _}
 satisfies = record {
-  loop-clause = λ now.
-    satisfies_all (given_by now.values.now) now.clause-iterator
-    ≡ satisfies_all (given_by now.values.now) now.clauses.now;
+  loop-rest = λ now.
+    satisfies_all (given_by now.values.now) now.rest ≡ satisfies_all (given_by now.values.now) now.clauses.now;
+  loop-rest-measure = λ now. length now.rest;
 }
 
 abbrev pub satisfies_clause {𝓁} : satisfies_clause-given {𝓁, _}
@@ -27,17 +27,11 @@ satisfies_clause = record {
     ≡ satisfies_one (given_by now.values.now) now.clause.now;
 }
 
-abbrev pub text-next_word {𝓁} : text-next_word-given {𝓁, _}
-text-next_word = record {
-  skip = λ now.
-    (words now.rest.now ≡ words now.args.text.old.now)
-    × (length now.rest.now ≤ length now.args.text.old.now);
-  skip-measure = λ now. length now.rest;
-  scan = λ now.
-    now.size ≤ length now.rest.now
-    × StartsWord now.rest.now
-    × (words_after (take now.size now.rest.now) (drop now.size now.rest.now) ≡ words now.rest.now);
-  scan-measure = λ now. length now.rest - now.size;
+abbrev pub clauses-impl-Iter-a-next {𝓁} : clauses-impl-Iter-a-next-given {𝓁, _}
+clauses-impl-Iter-a-next = record {
+  scan = λ now. let words = now.fields_of-self.words.now in
+    (now.size ≤ length words) × (clauses_from (take now.size words) (drop now.size words) ≡ clauses_in words);
+  scan-measure = λ now. length now.fields_of-self.words.now - now.size;
 }
 
 abbrev pub text-natural {𝓁} : text-natural-given {𝓁, _}
@@ -47,16 +41,14 @@ text-natural = record {
     × (value_after now.value now.byte-iterator ≡ value_after 0 now.word.now);
 }
 
-abbrev pub dimacs-uncommented {𝓁} : dimacs-uncommented-given {𝓁, _}
-dimacs-uncommented = record {
-  loop-byte = λ now.
-    now.kept ++ without_comments now.place now.byte-iterator ≡ without_comments LineStart now.text.now;
+abbrev pub dimacs-impl-Reader-read {𝓁} : dimacs-impl-Reader-read-given {𝓁, _}
+dimacs-impl-Reader-read = record {
+  header = λ now. (later : List ℕ) (parsed : Option Formula)
+    → Reads now.args.self.old (now.piece.now ++ later) parsed → Reads now.self.old (now.rest.now ++ later) parsed;
+  header-measure = λ now. length now.rest;
 }
 
-abbrev pub dimacs-clauses {𝓁} : dimacs-clauses-given {𝓁, _}
-dimacs-clauses = record {
-  words = λ now.
-    joined now.clauses (clauses_after now.variables now.clause (words now.text.now))
-    ≡ clauses_after now.variables [] (words now.args.text.now);
-  words-measure = λ now. length now.text;
+abbrev pub dimacs-impl-Reader-read_clauses {𝓁} : dimacs-impl-Reader-read_clauses-given {𝓁, _}
+dimacs-impl-Reader-read_clauses = record {
+  loop-byte = λ now. ReadsOn now.args.self.old now.piece.now now.byte-iterator now.self.old now.spot;
 }

@@ -2,8 +2,9 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.rattlesat.crate.given use
-    arguments-asked_by-given, arguments-is_path-given, model_text-given, read_all-given, search-given, write_all-given
+    arguments-asked_by-given, arguments-is_path-given, model_text-given, read_formula-given, search-given, write_all-given
 from Rattle.rattlesat.specs use HasWritten, model_text as text_of_model, value_lines
+from Rattle.formula.specs.Reading use Follows
 from Rattle.rattlesat.crate.proofs.Events use Reading
 from Rattle.rattlesat.specs.Arguments use asked_by, with_arguments
 from Rattle.solver.specs use IsStep
@@ -23,8 +24,10 @@ arguments-is_path = record {
       ends_at_first_zero (now.args.text.now ++ [ 0 ]) ≡ ends_at_first_zero (now.byte-iterator ++ [ 0 ]);
 }
 
-abbrev pub read_all {𝓁} : read_all-given {𝓁, _}
-read_all = record { loop-count = λ now. Reading now.args.file now.io.old now.io.now now.input }
+abbrev pub read_formula {𝓁} : read_formula-given {𝓁, _}
+read_formula = record {
+  loop-count = λ now. (text : List ℕ) × Reading now.args.file now.io.old now.io.now text × Follows now.reader text;
+}
 
 abbrev pub write_all {𝓁} : write_all-given {𝓁, _}
 write_all = record {
@@ -36,7 +39,7 @@ search = record {
   loop-step = λ now.
       (writes : List Exchange) × (said : List ℕ) × (now.io.old ++ writes ≡ now.io.now)
         × HasWritten now.file said [] writes
-        × IsStep now.args.formula.now.variables now.args.formula.now.clauses said now.step;
+        × IsStep now.args.formula.variables now.args.formula.clauses said now.step;
 }
 
 abbrev pub model_text {𝓁} : model_text-given {𝓁, _}

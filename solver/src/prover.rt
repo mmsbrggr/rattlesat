@@ -4,6 +4,7 @@ use crate::search::{Progress, Search};
 use crate::{Answer, STEPS};
 use core::marker::Model;
 use engine::{Engine, Parts};
+use formula::clauses::Clauses;
 use kernel::{Kernel, NEEDED, Refutation, negated};
 
 ghost { from Rattle.formula.specs use InRange };
@@ -35,15 +36,17 @@ pub enum Step {
 
 impl Prover {
     /// The first step.
-    pub fn begin(variables: u32, clauses: &Vec<Vec<u32>>) -> Step
+    pub fn begin(variables: u32, clauses: Clauses) -> Step
         requires { variables ≤ 2 ^ 30 }
-        requires in_range { InRange variables clauses.now }
-        ensures { specs.IsStep variables clauses.now [] result }
+        requires in_range { InRange variables clauses }
+        ensures { specs.IsStep variables clauses [] result }
     {
-        let mut kernel = match Kernel::new(variables, clauses, clauses.len()) {
+        let mut kernel = match Kernel::new(variables, &clauses, clauses.len()) {
             Ok(kernel) => kernel,
             Err(full) => return Step::Done(Vec::new(), Answer::Full(full)),
         };
+        // The kernel has its own copy, as in `solve`.
+        drop(clauses);
         kernel.tell();
         copy_one(&mut kernel);
         match Engine::new(kernel, Parts::new(variables)) {

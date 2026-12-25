@@ -1,0 +1,21 @@
+-- How `Clauses` keeps a list of clauses in one list of words. The program's claim doesn't depend on this.
+
+from RattleGenerated.Prelude use Bool, List, [], cond, eqb, ltb, true, ℕ, ◌&&◌, ◌++◌, ◌-◌, ◌^◌, ◌∷◌
+
+-- This word ends a clause.
+abbrev pub end : ℕ
+end = 2 ^ 32 - 1
+
+-- None of the literals is that word.
+abbrev pub are_smaller : (clause : List ℕ) → Bool
+are_smaller [] = true
+are_smaller (literal ∷ rest) = ltb literal end && are_smaller rest
+
+-- The clauses in these words, of which the first starts with the literals in `clause`.
+abbrev pub clauses_from : (clause words : List ℕ) → List (List ℕ)
+clauses_from _ [] = []
+clauses_from clause (word ∷ rest) =
+    cond (eqb word end) (clause ∷ clauses_from [] rest) (clauses_from (clause ++ [ word ]) rest)
+
+abbrev pub clauses_in : (words : List ℕ) → List (List ℕ)
+clauses_in words = clauses_from [] words

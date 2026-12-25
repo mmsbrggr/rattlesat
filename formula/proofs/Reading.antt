@@ -1,0 +1,575 @@
+-- Lemmas about a text that comes in pieces.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Numbers.Decimal use minus, value_after
+from Rattle.core.specs.Lemmas.Numbers.Decimal use value_grows
+from Rattle.core.specs.Lemmas.Unsafe.Elements use is_nil
+from Rattle.formula.crate.proofs.Joining use joined_one
+from Rattle.formula.crate.proofs.Words use natural_is
+from Rattle.formula.specs.Clauses use are_smaller, end
+from Rattle.formula.specs.Dimacs use Formula, clauses_after, counted, item, item_of, without_comments
+from Rattle.formula.specs.Reading use
+    Fits, IsHeader, IsTooLarge, IsWord, Reader, Reads, ReadsIn, after_format, after_header, after_nothing, after_problem, after_stage, after_variables,
+    is_comment, item_from, joined, next_place, place_of, sign, taking, with_item, with_word, words_from
+from Rattle.formula.specs.Text use are_digits, is_empty, is_space, natural, words_after
+from Rattle.formula.types use
+    At, Count, Digits, End, Format, InComment, InLine, LineStart, Literal, Minus, Number, Problem, Refused, Variables,
+    dimacs-Item as Item, dimacs-Place as Place,
+    dimacs-Spot as Spot, dimacs-Stage as Stage
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, refl, true, ℕ, ⊤, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌,
+    ◌≢◌, ◌≤◌, ◌⊎◌
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- One byte
+
+pub in_comment : (place : Place) (byte : ℕ) (word later : List ℕ) → is_comment place byte ≡ true
+    → words_after word (without_comments place (byte ∷ later))
+      ≡ words_after word (without_comments (next_place place byte) later)
+in_comment LineStart byte word later is = grind_qf only is
+in_comment InLine byte word later is = absurd (cc only is)
+in_comment InComment byte word later is = grind_qf only is
+
+kept : (place : Place) (byte : ℕ) (later : List ℕ) → is_comment place byte ≡ false
+    → without_comments place (byte ∷ later) ≡ byte ∷ without_comments (next_place place byte) later
+kept LineStart byte later is = grind_qf only is
+kept InLine byte later is = grind_qf only is
+kept InComment byte later is = absurd (cc only is)
+
+pub in_word : (place : Place) (byte : ℕ) (word later : List ℕ) → is_comment place byte ≡ false → is_space byte ≡ false
+    → words_after word (without_comments place (byte ∷ later))
+      ≡ words_after (word ++ [ byte ]) (without_comments (next_place place byte) later)
+in_word place byte word later is no_space =
+    ap (words_after word) (kept place byte later is) ∙ grind_qf only no_space
+
+pub after_word : (place : Place) (byte : ℕ) (word later : List ℕ) → is_comment place byte ≡ false → is_space byte ≡ true
+    → words_after word (without_comments place (byte ∷ later))
+      ≡ with_word word (words_after [] (without_comments (next_place place byte) later))
+after_word place byte word later is space = ap (words_after word) (kept place byte later is) ∙ grind_qf only space
+
+-- ---- Numbers
+
+digits_join : (one other : List ℕ) → are_digits (one ++ other) ≡ are_digits one && are_digits other
+digits_join [] other = refl
+digits_join (byte ∷ rest) other = grind (digits_join rest other)
+
+value_joins : (value : ℕ) (one other : List ℕ) → value_after value (one ++ other) ≡ value_after (value_after value one) other
+value_joins value [] other = refl
+value_joins value (byte ∷ rest) other = value_joins (value * 10 + (byte - 48)) rest other
+
+no_number : (variables sign : ℕ) (word : List ℕ) → are_digits word ≡ false → item_of variables sign (natural word) ≡ None
+no_number variables sign [] is = refl
+no_number variables sign (byte ∷ rest) is = grind_qf only is
+
+large_number : (variables sign : ℕ) (word : List ℕ) → variables < value_after 0 word → item_of variables sign (natural word) ≡ None
+large_number variables sign [] large = refl
+large_number variables sign (byte ∷ rest) large = by_digits (are_digits (byte ∷ rest)) (value_after 0 (byte ∷ rest)) large
+  where
+    by_digits : (all : Bool) (value : ℕ) → variables < value → item_of variables sign (cond all (Some value) None) ≡ None
+    by_digits false _ _ = refl
+    by_digits true zero small = absurd omega
+    by_digits true (suc v) small = grind
+
+-- A word is an optional minus and digits. This spells it, also if they aren't digits.
+spelled : (is_negative : Bool) (digits : List ℕ) → List ℕ
+spelled is_negative digits = cond is_negative (minus ∷ digits) digits
+
+-- Nobody takes the first digit for a minus.
+Starts : (is_negative : Bool) (digits : List ℕ) → Type 0
+Starts true _ = ⊤
+Starts false [] = ⊥
+Starts false (first ∷ _) = first ≢ minus
+
+item_spelled : (variables : ℕ) (is_negative : Bool) (digits more : List ℕ) → Starts is_negative digits
+    → item variables (spelled is_negative digits ++ more) ≡ item_of variables (sign is_negative) (natural (digits ++ more))
+unfolding spelled Starts
+item_spelled variables true digits more _ = refl
+item_spelled variables false [] more starts = absurd starts
+item_spelled variables false (first ∷ rest) more starts = grind_qf only starts
+
+digits_start : (is_negative : Bool) (digits : List ℕ) → digits ≢ [] → are_digits digits ≡ true → Starts is_negative digits
+unfolding Starts
+digits_start true _ _ _ = tt
+digits_start false [] some _ = absurd (some refl)
+digits_start false (first ∷ rest) _ all = λ is. grind only (is, all)
+
+-- Whatever comes next, this isn't the start of an item.
+IsBad : (variables : ℕ) (word : List ℕ) → Type 0
+IsBad variables word = (more : List ℕ) → item variables (word ++ more) ≡ None
+
+no_digits : (variables : ℕ) (is_negative : Bool) (digits : List ℕ) → Starts is_negative digits
+    → are_digits digits ≡ false → IsBad variables (spelled is_negative digits)
+unfolding IsBad
+no_digits variables is_negative digits starts none more =
+    item_spelled variables is_negative digits more starts
+    ∙ no_number variables (sign is_negative) (digits ++ more) (digits_join digits more ∙ ap (◌&& are_digits more) none)
+
+too_large : (variables : ℕ) (is_negative : Bool) (digits : List ℕ) → Starts is_negative digits
+    → variables < value_after 0 digits → IsBad variables (spelled is_negative digits)
+unfolding IsBad
+too_large variables is_negative digits starts large more =
+    item_spelled variables is_negative digits more starts
+    ∙ large_number variables (sign is_negative) (digits ++ more)
+        (omega only (large, value_joins 0 digits more, value_grows (value_after 0 digits) more))
+
+some_one : (word : List ℕ) (byte : ℕ) → word ++ [ byte ] ≢ []
+some_one [] byte is = cc only is
+some_one (_ ∷ _) byte is = cc only is
+
+-- The first word starts with what is known of it.
+first_word : (start later : List ℕ) → start ≢ []
+    → (more : List ℕ) × (words : List (List ℕ)) × (words_after start later ≡ (start ++ more) ∷ words)
+first_word [] _ some = absurd (some refl)
+first_word (first ∷ start) [] _ = ([], [], ap (◌∷ []) (sym (append-nil (first ∷ start))))
+first_word (first ∷ start) (byte ∷ later) some =
+    by_space (is_space byte) refl (first_word (first ∷ (start ++ [ byte ])) later (λ none. cc only none))
+  where
+    by_space : (space : Bool) → is_space byte ≡ space
+        → ((more : List ℕ) × (words : List (List ℕ))
+          × (words_after (first ∷ (start ++ [ byte ])) later ≡ ((first ∷ (start ++ [ byte ])) ++ more) ∷ words))
+        → (more : List ℕ) × (words : List (List ℕ)) × (words_after (first ∷ start) (byte ∷ later) ≡ ((first ∷ start) ++ more) ∷ words)
+    by_space true is _ = ([], words_after [] later, grind_qf only (is, append-nil start))
+    by_space false is (more, words, found) = (byte ∷ more, words, grind only (is, found, append_assoc start [ byte ] more))
+
+none_after : (reader : Reader) (variables count : ℕ) (word : List ℕ) (words : List (List ℕ))
+    → item variables word ≡ None → after_header reader.clauses reader.clause variables count (word ∷ words) ≡ None
+none_after reader variables count word words is = by_clause reader.clause
+  where
+    by_clause : (clause : List ℕ) → counted variables count (joined reader.clauses (clauses_after variables clause (word ∷ words))) ≡ None
+    by_clause [] = grind_qf only is
+    by_clause (_ ∷ _) = grind_qf only is
+
+bad_word : (reader : Reader) (variables count : ℕ) (word later : List ℕ) → word ≢ [] → IsBad variables word
+    → after_header reader.clauses reader.clause variables count (words_after word later) ≡ None
+unfolding IsBad
+bad_word reader variables count word later some bad =
+    let (more, words, found) = first_word word later some in
+    ap (after_header reader.clauses reader.clause variables count) found ∙ none_after reader variables count (word ++ more) words (bad more)
+
+pub nothing : {parsed : Option Formula} → parsed ≡ None → IsTooLarge parsed
+nothing is it found = absurd (cc only (is, found))
+
+-- ---- A number in a clause
+
+-- What the reader says of the number up to this spot.
+abbrev pub is_minus : (spot : Spot) → Bool
+is_minus (At _) = false
+is_minus Minus = true
+is_minus (Digits is_negative _) = is_negative
+
+abbrev pub value_at : (spot : Spot) → ℕ
+value_at (At _) = 0
+value_at Minus = 0
+value_at (Digits _ value) = value
+
+-- The word before the spot, taken apart.
+Parts : (spot : Spot) (word digits : List ℕ) → Type 0
+Parts spot word digits =
+    (word ≡ spelled (is_minus spot) digits) × (are_digits digits ≡ true) × (value_after 0 digits ≡ value_at spot)
+
+parts : (variables : ℕ) (spot : Spot) (word : List ℕ) → IsWord variables spot word → (digits : List ℕ) × Parts spot word digits
+unfolding Parts spelled
+parts variables (At _) word is = ([], (is, refl, refl))
+parts variables Minus word is = ([], (is, refl, refl))
+parts variables (Digits true value) word (digits, is, _, all, value_is, _) = (digits, (is, all, value_is))
+parts variables (Digits false value) word (digits, is, _, all, value_is, _) = (digits, (is, all, value_is))
+
+longer : (is_negative : Bool) (digits : List ℕ) (byte : ℕ)
+    → spelled is_negative digits ++ [ byte ] ≡ spelled is_negative (digits ++ [ byte ])
+unfolding spelled
+longer true _ _ = refl
+longer false _ _ = refl
+
+-- A byte that doesn't start a number after no digits isn't a minus.
+starts_after : (is_negative : Bool) (digits : List ℕ) (byte : ℕ) → are_digits digits ≡ true
+    → (is_negative ≡ true) ⊎ (byte ≢ minus) ⊎ (digits ≢ []) → Starts is_negative (digits ++ [ byte ])
+unfolding Starts
+starts_after true _ _ _ _ = tt
+starts_after false [] byte _ (inl is) = absurd (cc only is)
+starts_after false [] byte _ (inr (inl other)) = other
+starts_after false [] byte _ (inr (inr some)) = absurd (some refl)
+starts_after false (first ∷ rest) byte all _ = λ is. grind only (is, all)
+
+digits_more : (digits : List ℕ) (byte : ℕ) → are_digits digits ≡ true
+    → are_digits (digits ++ [ byte ]) ≡ (leb 48 byte && leb byte 57)
+digits_more digits byte all = grind only (digits_join digits [ byte ], all)
+
+value_more : (digits : List ℕ) (byte value : ℕ) → value_after 0 digits ≡ value
+    → value_after 0 (digits ++ [ byte ]) ≡ 10 * value + (byte - 48)
+value_more digits byte value is = value_joins 0 digits [ byte ] ∙ omega only is
+
+-- The spot after one more digit. The word before it is longer, or it is no item.
+pub one_digit : (reader : Reader) (count : ℕ) (spot : Spot) (word later : List ℕ) (byte value : ℕ)
+    → IsWord reader.variables spot word → 48 ≤ byte → byte ≤ 57 → value ≡ 10 * value_at spot + (byte - 48)
+    → (value ≤ reader.variables → IsWord reader.variables (Digits (is_minus spot) value) (word ++ [ byte ]))
+      × (reader.variables < value → after_header reader.clauses reader.clause reader.variables count (words_after (word ++ [ byte ]) later) ≡ None)
+unfolding Parts spelled
+one_digit reader count spot word later byte value is low high value_is =
+    let (digits, (word_is, all, before)) = parts reader.variables spot word is in
+    let spells : word ++ [ byte ] ≡ spelled (is_minus spot) (digits ++ [ byte ]) =
+      ap (◌++ [ byte ]) word_is ∙ longer (is_minus spot) digits byte in
+    let all_digits : are_digits (digits ++ [ byte ]) ≡ true = digits_more digits byte all ∙ grind only (low, high) in
+    let now : value_after 0 (digits ++ [ byte ]) ≡ value = value_more digits byte (value_at spot) before ∙ sym value_is in
+    let starts = digits_start (is_minus spot) (digits ++ [ byte ]) (some_one digits byte) all_digits in
+    (λ small. (digits ++ [ byte ], spells, some_one digits byte, all_digits, now, small),
+      λ large. bad_word reader reader.variables count (word ++ [ byte ]) later (some_one word byte)
+        (subst (IsBad reader.variables) (sym spells)
+          (too_large reader.variables (is_minus spot) (digits ++ [ byte ]) starts (omega only (large, now)))))
+
+-- A byte that is no digit makes a word that is no item, unless it is a minus at the start.
+pub no_digit : (reader : Reader) (count : ℕ) (spot : Spot) (word later : List ℕ) (byte : ℕ)
+    → IsWord reader.variables spot word → (leb 48 byte && leb byte 57) ≡ false
+    → (byte ≢ minus) ⊎ (word ≢ [])
+    → after_header reader.clauses reader.clause reader.variables count (words_after (word ++ [ byte ]) later) ≡ None
+unfolding Parts spelled
+no_digit reader count spot word later byte is other allowed =
+    let (digits, (word_is, all, before)) = parts reader.variables spot word is in
+    let spells : word ++ [ byte ] ≡ spelled (is_minus spot) (digits ++ [ byte ]) =
+      ap (◌++ [ byte ]) word_is ∙ longer (is_minus spot) digits byte in
+    let sides : (is_minus spot ≡ true) ⊎ (byte ≢ minus) ⊎ (digits ≢ []) = elim allowed [
+      | inl no_minus ↦ inr (inl no_minus)
+      | inr some ↦ side (is_minus spot) digits (λ none. some (word_is ∙ none))
+    ] in
+    let starts = starts_after (is_minus spot) digits byte all sides in
+    bad_word reader reader.variables count (word ++ [ byte ]) later (some_one word byte)
+      (subst (IsBad reader.variables) (sym spells)
+        (no_digits reader.variables (is_minus spot) (digits ++ [ byte ]) starts (digits_more digits byte all ∙ other)))
+  where
+    side : (is_negative : Bool) (digits : List ℕ) → spelled is_negative digits ≢ []
+        → (is_negative ≡ true) ⊎ (byte ≢ minus) ⊎ (digits ≢ [])
+    side true _ _ = inl refl
+    side false digits some = inr (inr some)
+
+item_is : (variables : ℕ) (is_negative : Bool) (value : ℕ) (word : List ℕ) → IsWord variables (Digits is_negative value) word
+    → item variables word ≡ Some (item_from is_negative value)
+unfolding spelled
+item_is variables is_negative value word (digits, is, some, all, value_is, small) =
+    let starts = digits_start is_negative digits some all in
+    let same : word ≡ spelled is_negative digits ++ [] = is ∙ sym (append-nil (spelled is_negative digits)) in
+    let number : natural digits ≡ Some value = natural_is digits value (λ none. some (is_nil digits (none ∙ refl))) all value_is in
+    ap (item variables) same ∙ item_spelled variables is_negative digits [] starts
+    ∙ ap (λ it. item_of variables (sign is_negative) (natural it)) (append-nil digits)
+    ∙ ap (item_of variables (sign is_negative)) number ∙ from_value value small
+  where
+    from_value : (it : ℕ) → it ≤ variables → item_of variables (sign is_negative) (Some it) ≡ Some (item_from is_negative it)
+    from_value zero _ = refl
+    from_value (suc v) fits = grind only fits
+
+after_item : (variables count : ℕ) (clauses : List (List ℕ)) (clause word : List ℕ) (words : List (List ℕ)) (it : Item)
+    → item variables word ≡ Some it
+    → counted variables count (joined clauses (clauses_after variables clause (word ∷ words)))
+      ≡ elim it [
+          | End ↦ counted variables count (joined (clauses ++ [ clause ]) (clauses_after variables [] words))
+          | Literal literal ↦ counted variables count (joined clauses (clauses_after variables (clause ++ [ literal ]) words))
+        ]
+after_item variables count clauses [] word words End is =
+    grind_qf only is ∙ ap (counted variables count) (sym (joined_one clauses [] (clauses_after variables [] words)))
+after_item variables count clauses (first ∷ rest) word words End is =
+    grind_qf only is ∙ ap (counted variables count) (sym (joined_one clauses (first ∷ rest) (clauses_after variables [] words)))
+after_item variables count clauses [] word words (Literal literal) is = grind_qf only is
+after_item variables count clauses (first ∷ rest) word words (Literal literal) is = grind_qf only is
+
+taken : (reader : Reader) (variables count : ℕ) (word : List ℕ) (words : List (List ℕ)) (it : Item)
+    → item variables word ≡ Some it
+    → after_header reader.clauses reader.clause variables count (word ∷ words) ≡ after_header (taking reader it).clauses (taking reader it).clause variables count words
+taken reader variables count word words End is = after_item variables count reader.clauses reader.clause word words End is
+taken reader variables count word words (Literal literal) is =
+    after_item variables count reader.clauses reader.clause word words (Literal literal) is
+
+-- A number that ends here gives the item that the reader takes it for.
+pub ends_number : (reader : Reader) (count : ℕ) (spot : Spot) (word : List ℕ) (words : List (List ℕ))
+    → IsWord reader.variables spot word
+    → (spot ≡ Minus → after_header reader.clauses reader.clause reader.variables count (with_word word words) ≡ None)
+      × (spot ≢ Minus → after_header reader.clauses reader.clause reader.variables count (with_word word words)
+          ≡ after_header (with_item reader spot).clauses (with_item reader spot).clause reader.variables count words)
+ends_number reader count (At place) word words is =
+    (λ no. absurd (cc only no), λ _. ap (λ it. after_header reader.clauses reader.clause reader.variables count (with_word it words)) is)
+ends_number reader count Minus word words is =
+    (λ _. ap (λ it. after_header reader.clauses reader.clause reader.variables count (with_word it words)) is
+        ∙ none_after reader reader.variables count [ minus ] words refl,
+      λ other. absurd (other refl))
+ends_number reader count (Digits is_negative value) word words is =
+    (λ no. absurd (cc only no), λ _. ap (after_header reader.clauses reader.clause reader.variables count) (is_there word is)
+        ∙ taken reader reader.variables count word words (item_from is_negative value) (item_is reader.variables is_negative value word is))
+  where
+    is_there : (it : List ℕ) → IsWord reader.variables (Digits is_negative value) it → with_word it words ≡ it ∷ words
+    is_there [] known = absurd (known.2 (nothing_spelled is_negative known.0 known.1))
+      where
+        nothing_spelled : (minus_first : Bool) (digits : List ℕ) → [] ≡ cond minus_first (minus ∷ digits) digits → digits ≡ []
+        nothing_spelled true _ gone = absurd (cc only gone)
+        nothing_spelled false _ gone = sym gone
+    is_there (_ ∷ _) _ = refl
+
+-- ---- One more byte in the clauses
+
+-- The reader stands at this spot. The code only writes that down when a piece ends.
+abbrev pub at_spot : (reader : Reader) (spot : Spot) → Reader
+at_spot reader spot = record reader { spot = spot }
+
+-- In the middle of a piece: the reader started with `first`, and `rest` is left of the piece.
+abbrev pub ReadsOn : (first : Reader) (piece rest : List ℕ) (reader : Reader) (spot : Spot) → Type 0
+ReadsOn first piece rest reader spot =
+    (reader.stage ≡ Number) × Fits spot
+    × ((later : List ℕ) (parsed : Option Formula) → Reads first (piece ++ later) parsed
+        → ReadsIn Number (at_spot reader spot) (rest ++ later) parsed)
+
+pub reads_digit : (reader : Reader) (spot : Spot) (byte value : ℕ) (later : List ℕ) (parsed : Option Formula)
+    → 48 ≤ byte → byte ≤ 57 → place_of spot ≢ InComment → value ≡ 10 * value_at spot + (byte - 48)
+    → ReadsIn Number (at_spot reader spot) (byte ∷ later) parsed
+    → (value ≤ reader.variables → ReadsIn Number (at_spot reader (Digits (is_minus spot) value)) later parsed)
+      × (reader.variables < value → parsed ≡ None)
+reads_digit reader spot byte value later parsed low high not_comment value_is (word, is, found) =
+    let text = without_comments (next_place (place_of spot) byte) later in
+    let outside : is_comment (place_of spot) byte ≡ false = no_c (place_of spot) not_comment in
+    let after : parsed ≡ after_header reader.clauses reader.clause reader.variables reader.count (words_after (word ++ [ byte ]) text) =
+      found ∙ ap (after_header reader.clauses reader.clause reader.variables reader.count)
+        (in_word (place_of spot) byte word later outside (grind only (low, high))) in
+    let (fits, large) = one_digit reader reader.count spot word text byte value is low high value_is in
+    let same : next_place (place_of spot) byte ≡ InLine = grind only (outside, low) in
+    (λ small. (word ++ [ byte ], fits small,
+        after ∙ ap (λ place. after_header reader.clauses reader.clause reader.variables reader.count (words_after (word ++ [ byte ]) (without_comments place later))) same),
+      λ too_many. after ∙ large too_many)
+  where
+    no_c : (place : Place) → place ≢ InComment → is_comment place byte ≡ false
+    no_c LineStart _ = grind only (low, high)
+    no_c InLine _ = refl
+    no_c InComment other = absurd (other refl)
+
+pub kept_numbers : (reader : Reader) (spot : Spot)
+    → ((with_item reader spot).variables ≡ reader.variables) × ((with_item reader spot).count ≡ reader.count)
+      × ((with_item reader spot).stage ≡ reader.stage)
+kept_numbers reader (At _) = (refl, refl, refl)
+kept_numbers reader Minus = (refl, refl, refl)
+kept_numbers reader (Digits is_negative value) = by_item (item_from is_negative value)
+  where
+    by_item : (it : Item) → ((taking reader it).variables ≡ reader.variables) × ((taking reader it).count ≡ reader.count)
+        × ((taking reader it).stage ≡ reader.stage)
+    by_item End = (refl, refl, refl)
+    by_item (Literal _) = (refl, refl, refl)
+
+-- A number may have ended, and then these words come.
+pub with_ended : (reader : Reader) (spot : Spot) (word : List ℕ) (words : List (List ℕ)) (parsed : Option Formula)
+    → IsWord reader.variables spot word → spot ≢ Minus
+    → parsed ≡ after_header reader.clauses reader.clause reader.variables reader.count (with_word word words)
+    → parsed ≡ after_header (with_item reader spot).clauses (with_item reader spot).clause (with_item reader spot).variables (with_item reader spot).count words
+with_ended reader spot word words parsed is other found =
+    let (variables, count, _) = kept_numbers reader spot in
+    found ∙ (ends_number reader reader.count spot word words is).1 other
+    ∙ (λ i. after_header (with_item reader spot).clauses (with_item reader spot).clause (sym variables i) (sym count i) words)
+
+pub reads_space : (reader : Reader) (spot : Spot) (byte : ℕ) (later : List ℕ) (parsed : Option Formula)
+    → is_space byte ≡ true → ReadsIn Number (at_spot reader spot) (byte ∷ later) parsed
+    → (spot ≡ Minus → parsed ≡ None)
+      × (spot ≢ Minus → ReadsIn Number (at_spot (with_item reader spot) (At (next_place (place_of spot) byte))) later parsed)
+reads_space reader spot byte later parsed space (word, is, found) = by_place (is_comment (place_of spot) byte) refl
+  where
+    text : List ℕ
+    text = without_comments (next_place (place_of spot) byte) later
+    -- Only a space comes before a comment.
+    no_word : (it : Spot) → is_comment (place_of it) byte ≡ true → IsWord reader.variables it word → word ≡ []
+    no_word (At _) _ none = none
+    no_word Minus not_here _ = absurd (cc only not_here)
+    no_word (Digits _ _) not_here _ = absurd (cc only not_here)
+    reached : parsed ≡ after_header reader.clauses reader.clause reader.variables reader.count (with_word word (words_after [] text))
+        → (spot ≡ Minus → parsed ≡ None)
+          × (spot ≢ Minus → ReadsIn Number (at_spot (with_item reader spot) (At (next_place (place_of spot) byte))) later parsed)
+    reached so_far =
+      (λ minus_only. so_far ∙ (ends_number reader reader.count spot word (words_after [] text) is).0 minus_only,
+        λ other. ([], refl, with_ended reader spot word (words_after [] text) parsed is other so_far))
+    by_place : (inside : Bool) → is_comment (place_of spot) byte ≡ inside
+        → (spot ≡ Minus → parsed ≡ None)
+          × (spot ≢ Minus → ReadsIn Number (at_spot (with_item reader spot) (At (next_place (place_of spot) byte))) later parsed)
+    by_place true inside =
+      let none = no_word spot inside is in
+      reached (found ∙ ap (after_header reader.clauses reader.clause reader.variables reader.count)
+        (in_comment (place_of spot) byte word later inside
+          ∙ ap (λ it. words_after it text) none ∙ sym (ap (λ it. with_word it (words_after [] text)) none)))
+    by_place false outside =
+      reached (found ∙ ap (after_header reader.clauses reader.clause reader.variables reader.count)
+        (after_word (place_of spot) byte word later outside space))
+
+-- The last byte was part of a number.
+abbrev pub IsInNumber : (spot : Spot) → Type 0
+IsInNumber (At _) = ⊥
+IsInNumber Minus = ⊤
+IsInNumber (Digits _ _) = ⊤
+
+has_word : (variables : ℕ) (spot : Spot) (word : List ℕ) → IsWord variables spot word → IsInNumber spot → word ≢ []
+has_word variables (At _) word is never _ = absurd never
+has_word variables Minus word is _ none = cc only (is, none)
+has_word variables (Digits true value) word (digits, is, _, _, _, _) _ none = cc only (is, none)
+has_word variables (Digits false value) word (digits, is, some, _, _, _) _ none = some (sym is ∙ none)
+
+pub reads_comment : (reader : Reader) (spot : Spot) (byte : ℕ) (later : List ℕ) (parsed : Option Formula)
+    → is_space byte ≡ false → is_comment (place_of spot) byte ≡ true
+    → ReadsIn Number (at_spot reader spot) (byte ∷ later) parsed → ReadsIn Number (at_spot reader (At InComment)) later parsed
+reads_comment reader Minus byte later parsed _ inside _ = absurd (cc only inside)
+reads_comment reader (Digits _ _) byte later parsed _ inside _ = absurd (cc only inside)
+reads_comment reader (At place) byte later parsed no_space inside (word, is, found) =
+    let same : next_place place byte ≡ InComment = grind only (inside, no_space) in
+    (word, is, found ∙ ap (after_header reader.clauses reader.clause reader.variables reader.count)
+      (in_comment place byte word later inside ∙ ap (λ it. words_after word (without_comments it later)) same))
+
+pub reads_minus : (reader : Reader) (place : Place) (byte : ℕ) (later : List ℕ) (parsed : Option Formula)
+    → is_comment place byte ≡ false → byte ≡ minus
+    → ReadsIn Number (at_spot reader (At place)) (byte ∷ later) parsed → ReadsIn Number (at_spot reader Minus) later parsed
+reads_minus reader place byte later parsed outside is_minus (word, is, found) =
+    let same : next_place place byte ≡ InLine = grind only (outside, is_minus) in
+    let no_space : is_space byte ≡ false = grind only is_minus in
+    (word ++ [ byte ], ap (◌++ [ byte ]) is ∙ ap (◌∷ []) is_minus,
+      found ∙ ap (after_header reader.clauses reader.clause reader.variables reader.count)
+        (in_word place byte word later outside no_space
+          ∙ ap (λ it. words_after (word ++ [ byte ]) (without_comments it later)) same))
+
+pub reads_wrong : (reader : Reader) (spot : Spot) (byte : ℕ) (later : List ℕ) (parsed : Option Formula)
+    → is_space byte ≡ false → (leb 48 byte && leb byte 57) ≡ false → is_comment (place_of spot) byte ≡ false
+    → (byte ≢ minus) ⊎ IsInNumber spot
+    → ReadsIn Number (at_spot reader spot) (byte ∷ later) parsed → parsed ≡ None
+reads_wrong reader spot byte later parsed no_space other outside allowed (word, is, found) =
+    found
+    ∙ ap (after_header reader.clauses reader.clause reader.variables reader.count) (in_word (place_of spot) byte word later outside no_space)
+    ∙ no_digit reader reader.count spot word (without_comments (next_place (place_of spot) byte) later) byte is other
+        (elim allowed [ inl no_minus ↦ inl no_minus | inr inside ↦ inr (has_word reader.variables spot word is inside) ])
+
+-- ---- One more byte in the header
+
+abbrev pub HasRoom : (stage : Stage) (reader : Reader) → Type 0
+HasRoom Problem _ = ⊤
+HasRoom Format _ = ⊤
+HasRoom Variables _ = ⊤
+HasRoom Count _ = ⊤
+HasRoom Number reader = (place : Place) × (reader.spot ≡ At place) × (reader.word ≡ [])
+HasRoom Refused _ = ⊥
+
+pub from_header : (stage : Stage) (reader : Reader) (later : List ℕ) (parsed : Option Formula) → IsHeader stage
+    → ReadsIn stage reader later parsed → parsed ≡ after_stage stage reader (words_from reader reader.word later)
+from_header Problem _ _ _ _ found = found
+from_header Format _ _ _ _ found = found
+from_header Variables _ _ _ _ found = found
+from_header Count _ _ _ _ found = found
+from_header Number _ _ _ never _ = absurd never
+from_header Refused _ _ _ never _ = absurd never
+
+pub to_header : (stage : Stage) (reader : Reader) (later : List ℕ) (parsed : Option Formula) → HasRoom stage reader
+    → parsed ≡ after_stage stage reader (words_from reader reader.word later) → ReadsIn stage reader later parsed
+to_header Problem _ _ _ _ found = found
+to_header Format _ _ _ _ found = found
+to_header Variables _ _ _ _ found = found
+to_header Count _ _ _ _ found = found
+to_header Number reader _ _ (place, at, none) found =
+    (reader.word, subst (λ it. IsWord reader.variables it reader.word) (sym at) none, found)
+to_header Refused _ _ _ never _ = absurd never
+
+pub header_has_room : (stage : Stage) (reader : Reader) → IsHeader stage → HasRoom stage reader
+header_has_room Problem _ _ = tt
+header_has_room Format _ _ = tt
+header_has_room Variables _ _ = tt
+header_has_room Count _ _ = tt
+header_has_room Number _ never = absurd never
+header_has_room Refused _ never = absurd never
+
+-- What is left of the formula doesn't depend on the spot or on the start of a word.
+pub same_after : (stage : Stage) (reader other : Reader) (words : List (List ℕ))
+    → other.variables ≡ reader.variables → other.count ≡ reader.count
+    → other.clause ≡ reader.clause → other.clauses ≡ reader.clauses
+    → after_stage stage other words ≡ after_stage stage reader words
+same_after Problem _ _ words _ _ clause clauses = λ i. after_nothing (clauses i) (clause i) words
+same_after Format _ _ words _ _ clause clauses = λ i. after_problem (clauses i) (clause i) words
+same_after Variables _ _ words _ _ clause clauses = λ i. after_format (clauses i) (clause i) words
+same_after Count _ _ words variables _ clause clauses = λ i. after_variables (clauses i) (clause i) (variables i) words
+same_after Number _ _ words variables count clause clauses = λ i. after_header (clauses i) (clause i) (variables i) (count i) words
+same_after Refused _ _ _ _ _ _ _ = refl
+
+pub smaller_more : (clause : List ℕ) (literal : ℕ) → are_smaller clause ≡ true → literal < end → are_smaller (clause ++ [ literal ]) ≡ true
+smaller_more [] literal _ small = grind only small
+smaller_more (first ∷ rest) literal all small = grind (smaller_more rest literal, all, small)
+
+pub item_smaller : (is_negative : Bool) (value literal : ℕ) → value ≤ 2 ^ 30 → item_from is_negative value ≡ Literal literal → literal < end
+item_smaller _ zero literal _ is = absurd (cc only is)
+item_smaller true (suc v) literal small is = grind only (small, is)
+item_smaller false (suc v) literal small is = grind only (small, is)
+
+-- ---- The end
+
+-- At the end of the text, a word may still have to be read.
+pub at_end : (place : Place) (word : List ℕ) → words_after word (without_comments place []) ≡ with_word word []
+at_end LineStart word = refl
+at_end InLine word = refl
+at_end InComment word = refl
+
+pub nothing_after : (stage : Stage) (reader : Reader) → stage ≢ Number → after_stage stage reader [] ≡ None
+nothing_after Problem _ _ = refl
+nothing_after Format _ _ = refl
+nothing_after Variables _ _ = refl
+nothing_after Count _ _ = refl
+nothing_after Number _ other = absurd (other refl)
+nothing_after Refused _ _ = refl
+
+has_room : (stage : Stage) (reader : Reader) (place : Place) → reader.spot ≡ At place → reader.word ≡ [] → stage ≢ Refused
+    → HasRoom stage reader
+has_room Problem _ _ _ _ _ = tt
+has_room Format _ _ _ _ _ = tt
+has_room Variables _ _ _ _ _ = tt
+has_room Count _ _ _ _ _ = tt
+has_room Number _ place at none _ = (place, at, none)
+has_room Refused _ _ _ _ other = absurd (other refl)
+
+-- A word of the header has ended, and `stage` is the next one.
+pub word_ended : (stage : Stage) (reader : Reader) (place : Place) (later : List ℕ) (parsed : Option Formula)
+    → reader.spot ≡ At place → reader.word ≡ [] → stage ≢ Refused
+    → parsed ≡ after_stage stage reader (words_after [] (without_comments place later)) → ReadsIn stage reader later parsed
+word_ended stage reader place later parsed at none other found =
+    to_header stage reader later parsed (has_room stage reader place at none other)
+      (found ∙ ap (after_stage stage reader)
+        (λ i. words_after (sym none i) (without_comments (place_of (sym at i)) later)))
+
+pub ending_minus : (reader : Reader) (parsed : Option Formula) → ReadsIn Number reader [] parsed → reader.spot ≡ Minus
+    → parsed ≡ None
+ending_minus reader parsed (word, is, found) minus_only =
+    found ∙ ap (after_stage Number reader) (at_end (place_of reader.spot) word)
+    ∙ (ends_number reader reader.count reader.spot word [] is).0 minus_only
+
+pub ending_item : (reader : Reader) (parsed : Option Formula) → ReadsIn Number reader [] parsed → reader.spot ≢ Minus
+    → parsed ≡ after_stage Number (with_item reader reader.spot) []
+ending_item reader parsed (word, is, found) other =
+    with_ended reader reader.spot word [] parsed is other
+      (found ∙ ap (after_stage Number reader) (at_end (place_of reader.spot) word))
+
+pub ending_word : (reader : Reader) (parsed : Option Formula) → IsHeader reader.stage → Reads reader [] parsed
+    → parsed ≡ after_stage reader.stage reader (with_word reader.word [])
+ending_word reader parsed header found =
+    from_header reader.stage reader [] parsed header found
+    ∙ ap (after_stage reader.stage reader) (at_end (place_of reader.spot) reader.word)
+
+-- When all is read, the clause must have ended, and the header must have counted right.
+pub unfinished : (clauses : List (List ℕ)) (clause : List ℕ) (variables count : ℕ)
+    → (0 < length clause) ⊎ (length clauses ≢ count) → after_header clauses clause variables count [] ≡ None
+unfinished clauses (_ ∷ _) variables count _ = refl
+unfinished clauses [] variables count (inl some) = absurd (grind only some)
+unfinished clauses [] variables count (inr other) = grind only (other, append-nil clauses)
+
+pub finished : (clauses : List (List ℕ)) (clause : List ℕ) (variables count : ℕ) → length clause ≤ 0 → length clauses ≡ count
+    → after_header clauses clause variables count [] ≡ Some (record { variables = variables; clauses = clauses })
+finished clauses (_ ∷ _) variables count none _ = absurd (grind only none)
+finished clauses [] variables count _ is = grind only (is, append-nil clauses)
+
+-- What `end_word` says is enough to go on after a space. Here `chosen` is the next stage, or `Refused`.
+pub goes_on : (before after : Reader) (result : Option Stage) (chosen : Stage) (place : Place) (later : List ℕ) (parsed : Option Formula)
+    → after.spot ≡ At place
+    → ((stage : Stage) → result ≡ Some stage → (words : List (List ℕ))
+        → (after.word ≡ []) × (stage ≢ Refused)
+          × (after_stage before.stage before (with_word before.word words) ≡ after_stage stage after words))
+    → (result ≡ None → (words : List (List ℕ)) → IsTooLarge (after_stage before.stage before (with_word before.word words)))
+    → parsed ≡ after_stage before.stage before (with_word before.word (words_after [] (without_comments place later)))
+    → chosen ≡ elim result [ Some stage ↦ stage | None ↦ Refused ]
+    → Reads (record after { stage = chosen }) later parsed
+goes_on before after None chosen place later parsed at next wrong found is =
+    subst (λ stage. Reads (record after { stage = stage }) later parsed) (sym is)
+      (subst IsTooLarge (sym found) (wrong refl (words_after [] (without_comments place later))))
+goes_on before after (Some stage) chosen place later parsed at next wrong found is =
+    let (none, other, same) = next stage refl (words_after [] (without_comments place later)) in
+    let there = record after { stage = stage } in
+    subst (λ stage. Reads (record after { stage = stage }) later parsed) (sym is)
+      (word_ended stage there place later parsed at none other
+        (found ∙ same ∙ sym (same_after stage after there (words_after [] (without_comments place later)) refl refl refl refl)))

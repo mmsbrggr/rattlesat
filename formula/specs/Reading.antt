@@ -1,0 +1,154 @@
+-- What a reader has read so far. `IsRead` is what callers rely on. The program's claim doesn't depend on this.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Numbers.Decimal use minus, value_after
+from Rattle.formula.specs.Dimacs use Formula, clauses_after, counted, parse, without_comments
+from Rattle.formula.specs.Text use are_digits, is_empty, is_same, natural, words_after
+from Rattle.formula.specs use InRange
+from Rattle.formula.types use
+    At, Count, Digits, End, Format, InComment, InLine, LineStart, Literal, Minus, Number, Problem, Refused, Variables,
+    dimacs-Formula, dimacs-Item as Item, dimacs-Place as Place, dimacs-Reader, dimacs-Spot as Spot, dimacs-Stage as Stage
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, length, true, ℕ, ⊤, ◌*◌, ◌++◌, ◌+◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+
+-- `Clauses` stands for a list of clauses.
+abbrev pub Read : Type 0
+Read = dimacs-Formula (List (List ℕ))
+
+abbrev pub Reader : Type 0
+Reader = dimacs-Reader (List (List ℕ))
+
+-- If the text is a formula, it is too large.
+abbrev pub IsTooLarge : (parsed : Option Formula) → Type 0
+IsTooLarge parsed =
+    (it : Formula) → parsed ≡ Some it → (2 ^ 30 < it.variables) ⊎ (2 ^ 32 ≤ length it.clauses)
+
+abbrev pub IsRead : (text : List ℕ) (read : Option Read) → Type 0
+IsRead text None = IsTooLarge (parse text)
+IsRead text (Some it) =
+    (it.variables ≤ 2 ^ 30)
+    × InRange it.variables it.clauses
+    × (parse text ≡ Some (record { variables = it.variables; clauses = it.clauses }))
+
+-- ---- Bytes
+
+abbrev pub is_comment : (place : Place) (byte : ℕ) → Bool
+is_comment LineStart byte = eqb byte 99
+is_comment InLine _ = false
+is_comment InComment _ = true
+
+abbrev pub next_place : (place : Place) (byte : ℕ) → Place
+next_place place byte = cond (eqb byte 10) LineStart (cond (is_comment place byte) InComment InLine)
+
+abbrev pub place_of : (spot : Spot) → Place
+place_of (At place) = place
+place_of Minus = InLine
+place_of (Digits _ _) = InLine
+
+-- ---- Numbers
+
+abbrev pub sign : (is_negative : Bool) → ℕ
+sign is_negative = cond is_negative 1 0
+
+abbrev pub item_from : (is_negative : Bool) (value : ℕ) → Item
+item_from _ zero = End
+item_from is_negative (suc v) = Literal (2 * v + sign is_negative)
+
+-- So that there is room for one more digit, and then for a literal.
+abbrev pub Fits : (spot : Spot) → Type 0
+Fits (At _) = ⊤
+Fits Minus = ⊤
+Fits (Digits _ value) = value ≤ 2 ^ 30
+
+-- This is the word before the spot, of which the reader only keeps the value.
+abbrev pub IsWord : (variables : ℕ) (spot : Spot) (word : List ℕ) → Type 0
+IsWord _ (At _) word = word ≡ []
+IsWord _ Minus word = word ≡ [ minus ]
+IsWord variables (Digits is_negative value) word =
+    (digits : List ℕ) × (word ≡ cond is_negative (minus ∷ digits) digits) × (digits ≢ [])
+      × (are_digits digits ≡ true) × (value_after 0 digits ≡ value) × (value ≤ variables)
+
+-- ---- Words
+
+abbrev pub with_word : (word : List ℕ) (words : List (List ℕ)) → List (List ℕ)
+with_word word words = cond (is_empty word) words (word ∷ words)
+
+abbrev pub joined : (front : List (List ℕ)) → Option (List (List ℕ)) → Option (List (List ℕ))
+joined _ None = None
+joined front (Some rest) = Some (front ++ rest)
+
+-- The formula, if these words come after the ones that the reader has read. It depends on the stage.
+abbrev pub after_header : (clauses : List (List ℕ)) (clause : List ℕ) (variables count : ℕ) (words : List (List ℕ)) → Option Formula
+after_header clauses clause variables count words =
+    counted variables count (joined clauses (clauses_after variables clause words))
+
+abbrev pub after_variables : (clauses : List (List ℕ)) (clause : List ℕ) (variables : ℕ) (words : List (List ℕ)) → Option Formula
+after_variables _ _ _ [] = None
+after_variables clauses clause variables (count ∷ words) = elim (natural count) [
+  | None ↦ None
+  | Some it ↦ after_header clauses clause variables it words
+]
+
+abbrev pub after_format : (clauses : List (List ℕ)) (clause : List ℕ) (words : List (List ℕ)) → Option Formula
+after_format _ _ [] = None
+after_format clauses clause (variables ∷ words) = elim (natural variables) [
+  | None ↦ None
+  | Some it ↦ after_variables clauses clause it words
+]
+
+abbrev pub after_problem : (clauses : List (List ℕ)) (clause : List ℕ) (words : List (List ℕ)) → Option Formula
+after_problem _ _ [] = None
+after_problem clauses clause (format ∷ words) = cond (is_same format [ 99, 110, 102 ]) (after_format clauses clause words) None
+
+abbrev pub after_nothing : (clauses : List (List ℕ)) (clause : List ℕ) (words : List (List ℕ)) → Option Formula
+after_nothing _ _ [] = None
+after_nothing clauses clause (problem ∷ words) = cond (is_same problem [ 112 ]) (after_problem clauses clause words) None
+
+abbrev pub after_stage : (stage : Stage) (reader : Reader) (words : List (List ℕ)) → Option Formula
+after_stage Problem reader words = after_nothing reader.clauses reader.clause words
+after_stage Format reader words = after_problem reader.clauses reader.clause words
+after_stage Variables reader words = after_format reader.clauses reader.clause words
+after_stage Count reader words = after_variables reader.clauses reader.clause reader.variables words
+after_stage Number reader words = after_header reader.clauses reader.clause reader.variables reader.count words
+after_stage Refused _ _ = None
+
+-- ---- The reader
+
+abbrev pub IsHeader : (stage : Stage) → Type 0
+IsHeader Problem = ⊤
+IsHeader Format = ⊤
+IsHeader Variables = ⊤
+IsHeader Count = ⊤
+IsHeader Number = ⊥
+IsHeader Refused = ⊥
+
+abbrev pub words_from : (reader : Reader) (word later : List ℕ) → List (List ℕ)
+words_from reader word later = words_after word (without_comments (place_of reader.spot) later)
+
+abbrev pub ReadsIn : (stage : Stage) (reader : Reader) (later : List ℕ) (parsed : Option Formula) → Type 0
+ReadsIn Refused _ _ parsed = IsTooLarge parsed
+ReadsIn Number reader later parsed =
+    (word : List ℕ) × IsWord reader.variables reader.spot word
+      × (parsed ≡ after_stage Number reader (words_from reader word later))
+ReadsIn Problem reader later parsed = parsed ≡ after_stage Problem reader (words_from reader reader.word later)
+ReadsIn Format reader later parsed = parsed ≡ after_stage Format reader (words_from reader reader.word later)
+ReadsIn Variables reader later parsed = parsed ≡ after_stage Variables reader (words_from reader reader.word later)
+ReadsIn Count reader later parsed = parsed ≡ after_stage Count reader (words_from reader reader.word later)
+
+-- If the rest of the text is `later`, then the whole text says `parsed`.
+abbrev pub Reads : (reader : Reader) (later : List ℕ) (parsed : Option Formula) → Type 0
+Reads reader later parsed = ReadsIn reader.stage reader later parsed
+
+-- The reader has read this text.
+abbrev pub Follows : (reader : Reader) (text : List ℕ) → Type 0
+Follows reader text = (later : List ℕ) → Reads reader later (parse (text ++ later))
+
+abbrev pub taking : (reader : Reader) → Item → Reader
+taking reader End = record reader { clause = []; clauses = reader.clauses ++ [ reader.clause ] }
+taking reader (Literal it) = record reader { clause = reader.clause ++ [ it ] }
+
+-- It has also read the number before this spot.
+abbrev pub with_item : (reader : Reader) (spot : Spot) → Reader
+with_item reader (At _) = reader
+with_item reader Minus = reader
+with_item reader (Digits is_negative value) = taking reader (item_from is_negative value)
