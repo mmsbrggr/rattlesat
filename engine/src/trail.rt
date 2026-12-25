@@ -5,9 +5,10 @@ use crate::order::Order;
 use crate::phases::Phases;
 use kernel::{Kernel, Refutation, negated};
 
+ghost { from Rattle.kernel.specs use negated };
 ghost { from Rattle.kernel.specs.Proof use IsRefuted };
 ghost { from Rattle.formula.specs use given_by, is_true };
-ghost { from native.List use get_elem?, get_or };
+ghost { from native.List use get_elem?, get_or, set };
 
 pub const UNSET: u8 = 0;
 pub const TRUE: u8 = 1;
@@ -237,8 +238,7 @@ impl Trail {
         ensures fewer { specs.unset self.new.values + 2 ≡ specs.unset self.old.values }
     {
         let origin = Origin { level: self.starts.len() as u32, reason, place: self.literals.len() as u32, other };
-        self.values[literal as usize] = TRUE;
-        self.values[negated(literal) as usize] = FALSE;
+        set_both(&mut self.values, literal, TRUE, FALSE);
         self.origins[variable_of(literal)] = origin;
         self.literals.push(literal);
     }
@@ -263,8 +263,7 @@ impl Trail {
         let place = self.literals.len();
         let origin = Origin { level: self.starts.len() as u32 + 1, reason: NONE, place: place as u32, other: NONE };
         self.starts.push(place);
-        self.values[literal as usize] = TRUE;
-        self.values[negated(literal) as usize] = FALSE;
+        set_both(&mut self.values, literal, TRUE, FALSE);
         self.origins[variable_of(literal)] = origin;
         self.literals.push(literal);
     }
@@ -292,8 +291,7 @@ impl Trail {
     pub fn eliminate(&mut self, variable: u32) {
         let positive = variable.wrapping_mul(2);
         if self.is_free(positive) {
-            self.values[positive as usize] = GONE;
-            self.values[negated(positive) as usize] = GONE;
+            set_both(&mut self.values, positive, GONE, GONE);
         }
     }
 
@@ -313,8 +311,7 @@ impl Trail {
             let Some(literal) = self.literals.pop() else {
                 break;
             };
-            self.values[literal as usize] = UNSET;
-            self.values[negated(literal) as usize] = UNSET;
+            set_both(&mut self.values, literal, UNSET, UNSET);
             phases.save(literal);
             order.release(literal / 2);
         }
@@ -337,4 +334,14 @@ impl Trail {
         }
         model
     }
+}
+
+/// Gives a literal and its negation their values.
+#[inline]
+fn set_both(values: &mut [u8], literal: u32, value: u8, other: u8)
+    requires { (literal < length values.old) × (length values.old % 2 ≡ 0) }
+    ensures { values.new ≡ set (set values.old literal value) (negated literal) other }
+{
+    values[literal as usize] = value;
+    values[negated(literal) as usize] = other;
 }

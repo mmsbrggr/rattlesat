@@ -316,6 +316,25 @@ undone_fits kernel before after level is_trail is_after undone fits =
 
 -- ---- One more literal
 
+-- What the values are when both literals of a variable got a new one.
+pub both_set : (before after : List ℕ) (count literal one other : ℕ) → length before ≡ 2 * count
+    → literal < length before → after ≡ set (set before literal one) (negated literal) other
+    → (length after ≡ length before) × (value after literal ≡ one) × (value after (negated literal) ≡ other)
+      × ((it : ℕ) → literal ≢ it → negated literal ≢ it → value after it ≡ value before it)
+both_set before after count literal one other sized within is =
+    let middle = set before literal one in
+    let size = length-set before literal one in
+    (ap length is ∙ length-set middle (negated literal) other ∙ size,
+      ap (λ values. value values literal) is
+      ∙ get_or-set-ne middle (negated literal) literal other 0 (negated_other literal)
+      ∙ get_or-set_same before literal one 0 within,
+      ap (λ values. value values (negated literal)) is
+      ∙ get_or-set_same middle (negated literal) other 0
+        (omega only (negated_below count literal (omega only (within, sized)), sized, size)),
+      λ it not_same not_negated. ap (λ values. value values it) is
+        ∙ get_or-set-ne middle (negated literal) it other 0 not_negated
+        ∙ get_or-set-ne before literal it one 0 not_same)
+
 -- What was assigned isn't the free literal or its negation.
 assigned_differs : (before : Trail) (literal other : ℕ) → IsTrail before → Free before.values literal
     → (value before.values other ≡ 1) ⊎ (value before.values other ≡ 2)
@@ -341,9 +360,9 @@ assigned_keeps before after literal reason level other is_trail free assigned kn
     let (not_same, not_negated, not_variable) = assigned_differs before literal other is_trail free known in
     let new : Origin = record {
         level = level; reason = reason; place = length before.literals; other = (origin after.origins literal).other } in
-    (ap (λ it. value it other) assigned.0
-      ∙ get_or-set-ne (set before.values literal 1) (negated literal) other 2 0 not_negated
-      ∙ get_or-set-ne before.values literal other 1 0 not_same,
+    let (_, _, _, stays) =
+      both_set before.values after.values (length before.origins) literal 1 2 is_trail.0.0 free.0 assigned.0 in
+    (stays other not_same not_negated,
       ap (λ it. origin it other) assigned.1
       ∙ get_or-set-ne before.origins (literal / 2) (other / 2) new nowhere not_variable)
 
@@ -373,17 +392,10 @@ pub assigned_new : (before after : Trail) (literal reason level : ℕ) → IsTra
 assigned_new before after literal reason level is_trail free assigned =
     let new : Origin = record {
         level = level; reason = reason; place = length before.literals; other = (origin after.origins literal).other } in
-    let sized = is_trail.0.0 in
-    let below : literal < 2 * length before.origins = omega only (free.0, sized) in
-    let negated_there : negated literal < length (set before.values literal 1) =
-      omega only (negated_below (length before.origins) literal below, sized, length-set before.values literal 1) in
-    (ap (λ it. value it literal) assigned.0
-      ∙ get_or-set-ne (set before.values literal 1) (negated literal) literal 2 0 (negated_other literal)
-      ∙ get_or-set_same before.values literal 1 0 free.0,
-      ap (λ it. value it (negated literal)) assigned.0
-      ∙ get_or-set_same (set before.values literal 1) (negated literal) 2 0 negated_there,
-      ap (λ it. origin it literal) assigned.1
-      ∙ get_or-set_same before.origins (literal / 2) new nowhere (omega only below))
+    let (_, is_true, is_false, _) =
+      both_set before.values after.values (length before.origins) literal 1 2 is_trail.0.0 free.0 assigned.0 in
+    (is_true, is_false, ap (λ it. origin it literal) assigned.1
+      ∙ get_or-set_same before.origins (literal / 2) new nowhere (omega only (free.0, is_trail.0.0)))
 
 -- What is assigned after is the literal, its negation, or was assigned before.
 pub assigned_only : (before after : Trail) (literal reason level other : ℕ) → IsTrail before
@@ -396,9 +408,10 @@ assigned_only before after literal reason level other is_trail free assigned kno
       | inl same ↦ inl same
       | inr not_same ↦ elim (same_or_not other (negated literal)) [
         | inl same ↦ inr (inl same)
-        | inr not_negated ↦ inr (inr (sym (ap (λ it. value it other) assigned.0
-            ∙ get_or-set-ne (set before.values literal 1) (negated literal) other 2 0 (λ same. not_negated (sym same))
-            ∙ get_or-set-ne before.values literal other 1 0 (λ same. not_same (sym same)))))
+        | inr not_negated ↦
+          let (_, _, _, stays) =
+            both_set before.values after.values (length before.origins) literal 1 2 is_trail.0.0 free.0 assigned.0 in
+          inr (inr (sym (stays other (λ same. not_same (sym same)) (λ same. not_negated (sym same)))))
       ]
     ]
 

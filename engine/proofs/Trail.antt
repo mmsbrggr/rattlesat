@@ -3,8 +3,8 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, same_or_not
 from Rattle.engine.crate.proofs.Facts use
-    assigned_keeps, assigned_length, assigned_new, assigned_only, at_push, below_or, false_negated, negated_below,
-    origin_negated, true_negated, value_within
+    assigned_keeps, assigned_length, assigned_new, assigned_only, at_push, below_or, both_set, false_negated,
+    negated_below, origin_negated, true_negated, value_within
 from Rattle.engine.specs use
     Assigned, Free, IsLevel, IsTrail, KnowsFixed, Levelled, OnTrail, Placed, Starting, nowhere, origin, unset, value
 from Rattle.engine.types use trail-Origin as Origin, trail-Trail as Trail
@@ -16,8 +16,8 @@ from RattleGenerated.Prelude use
     Bool, List, Some, [], cond, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌,
     ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use
-    get_elem?, get_or, get_or-append, get_or-append_right, get_or-eq_default, get_or-set-ne, get_or-set_same,
-    get_or-take, length-append, length-set, length-take, replicate, set
+    get_elem?, get_or, get_or-append, get_or-append_right, get_or-eq_default, get_or-set-ne, get_or-take, length-append,
+    length-set, length-take, replicate, set
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- How many are free
@@ -51,21 +51,26 @@ free_negated trail literal is_trail free =
       λ is. free.1 (sym twice ∙ false_negated trail (negated literal) is_trail is))
 
 -- Both literals of a variable get a value.
-pub unset_both : (trail : Trail) (literal one other : ℕ) → IsTrail trail → Free trail.values literal
+unset_two : (values : List ℕ) (count literal one other : ℕ) → length values ≡ 2 * count → literal < length values
+    → unset (set (set values literal one) (negated literal) other)
+        + free (value values literal) + free (value values (negated literal)) ≡ unset values + free one + free other
+unset_two values count literal one other sized within =
+    let middle = set values literal one in
+    let first = unset_set values literal one within in
+    let second = unset_set middle (negated literal) other
+      (omega only (negated_below count literal (omega only (within, sized)), sized, length-set values literal one)) in
+    let same : value middle (negated literal) ≡ value values (negated literal) =
+      get_or-set-ne values literal (negated literal) one 0 (λ same. negated_other literal (sym same)) in
+    omega only (first, second, ap free same)
+
+-- The same if the variable was free.
+unset_both : (trail : Trail) (literal one other : ℕ) → IsTrail trail → Free trail.values literal
     → unset (set (set trail.values literal one) (negated literal) other) + 2 ≡ unset trail.values + free one + free other
 unset_both trail literal one other is_trail free_literal =
     let free_other = free_negated trail literal is_trail free_literal in
-    let first = unset_set trail.values literal one free_literal.0 in
-    let middle = set trail.values literal one in
-    let second = unset_set middle (negated literal) other
-      (omega only (free_other.0, length-set trail.values literal one)) in
-    let same : value middle (negated literal) ≡ value trail.values (negated literal) =
-      get_or-set-ne trail.values literal (negated literal) one 0 (λ same. negated_other literal (sym same)) in
-    let is_one : free (value trail.values literal) ≡ 1 =
-      free_is (value trail.values literal) free_literal.1 free_literal.2 in
-    let is_other : free (value middle (negated literal)) ≡ 1 =
-      ap free same ∙ free_is (value trail.values (negated literal)) free_other.1 free_other.2 in
-    omega only (first, second, is_one, is_other)
+    omega only (unset_two trail.values (length trail.origins) literal one other is_trail.0.0 free_literal.0,
+      free_is (value trail.values literal) free_literal.1 free_literal.2,
+      free_is (value trail.values (negated literal)) free_other.1 free_other.2)
 
 -- ---- Levels
 
@@ -299,14 +304,10 @@ pub popped_is : (before after : Trail) (literal : ℕ) → IsShort before
     → IsShort after
 unfolding Placed OnTrail
 popped_is before after literal is_short popped origins values =
-    (omega only (same, is_short.0, ap length origins), counted, placed, on_trail)
+    (omega only (new.0, is_short.0, ap length origins), counted, placed, on_trail)
   where
     last : ℕ
     last = length after.literals
-    middle : List ℕ
-    middle = set before.values literal 0
-    same : length after.values ≡ length before.values
-    same = ap length values ∙ length-set middle (negated literal) 0 ∙ length-set before.values literal 0
     size : length before.literals ≡ last + 1
     size = ap length popped ∙ length-append after.literals [ literal ]
     old_there : (place other : ℕ) → get_elem? after.literals place ≡ Some other
@@ -317,29 +318,14 @@ popped_is before after literal is_short popped origins values =
     was : (literal < length before.values) × (value before.values literal ≡ 1)
         × (value before.values (negated literal) ≡ 2) × ((origin before.origins literal).place ≡ last)
     was = is_short.2 last literal (ap (λ it. get_elem? it last) popped ∙ at_end after.literals literal)
-    within_negated : negated literal < length middle
-    within_negated = omega only (negated_below (length before.origins) literal (omega only (was.0, is_short.0)),
-      is_short.0, length-set before.values literal 0)
+    new : (length after.values ≡ length before.values) × (value after.values literal ≡ 0)
+        × (value after.values (negated literal) ≡ 0)
+        × ((it : ℕ) → literal ≢ it → negated literal ≢ it → value after.values it ≡ value before.values it)
+    new = both_set before.values after.values (length before.origins) literal 0 0 is_short.0 was.0 values
     counted : 2 * length after.literals + unset after.values ≡ length after.values
-    counted =
-      let first = unset_set before.values literal 0 was.0 in
-      let second = unset_set middle (negated literal) 0 within_negated in
-      let taken : free (value before.values literal) ≡ 0 = taken_is (value before.values literal) (inl was.1) in
-      let taken_other : free (value middle (negated literal)) ≡ 0 =
-        ap free (get_or-set-ne before.values literal (negated literal) 0 0 (λ it. negated_other literal (sym it)))
-        ∙ taken_is (value before.values (negated literal)) (inr was.2) in
-      omega only (first, second, taken, taken_other, same, size, is_short.1, ap unset values)
-    is_unset : value after.values literal ≡ 0
-    is_unset = ap (λ it. value it literal) values
-      ∙ get_or-set-ne middle (negated literal) literal 0 0 (negated_other literal)
-      ∙ get_or-set_same before.values literal 0 0 was.0
-    is_unset_other : value after.values (negated literal) ≡ 0
-    is_unset_other = ap (λ it. value it (negated literal)) values
-      ∙ get_or-set_same middle (negated literal) 0 0 within_negated
-    stays : (other : ℕ) → literal ≢ other → negated literal ≢ other → value after.values other ≡ value before.values other
-    stays other not_same not_negated = ap (λ it. value it other) values
-      ∙ get_or-set-ne middle (negated literal) other 0 0 not_negated
-      ∙ get_or-set-ne before.values literal other 0 0 not_same
+    counted = omega only (unset_two before.values (length before.origins) literal 0 0 is_short.0 was.0,
+      taken_is (value before.values literal) (inl was.1), taken_is (value before.values (negated literal)) (inr was.2),
+      new.0, size, is_short.1, ap unset values)
     placed : Placed after.values after.origins after.literals
     placed place other found =
       let (within, is, is_not, at) = is_short.2 place other (old_there place other found) in
@@ -349,8 +335,8 @@ popped_is before after literal is_short popped origins values =
       let not_negated : negated literal ≢ other =
         λ here. omega only (ap (λ it. (origin before.origins it).place) here,
           ap (λ it. it.place) (origin_negated before.origins literal), at, was.3, early) in
-      (omega only (within, same), stays other not_same not_negated ∙ is,
-        stays (negated other)
+      (omega only (within, new.0), new.3 other not_same not_negated ∙ is,
+        new.3 (negated other)
           (λ here. not_negated (ap negated here ∙ negated_twice other))
           (λ here. not_same (sym (negated_twice literal) ∙ ap negated here ∙ negated_twice other))
         ∙ is_not,
@@ -358,20 +344,20 @@ popped_is before after literal is_short popped origins values =
     on_trail : OnTrail after.values after.origins after.literals
     on_trail =
       (λ other is.
-          let not_same : literal ≢ other = λ here. omega only (ap (value after.values) here, is_unset, is) in
+          let not_same : literal ≢ other = λ here. omega only (ap (value after.values) here, new.1, is) in
           let not_negated : negated literal ≢ other =
-            λ here. omega only (ap (value after.values) here, is_unset_other, is) in
-          let found = is_short.3.0 other (sym (stays other not_same not_negated) ∙ is) in
+            λ here. omega only (ap (value after.values) here, new.2, is) in
+          let found = is_short.3.0 other (sym (new.3 other not_same not_negated) ∙ is) in
           let place = (origin before.origins other).place in
           elim (at_push after.literals literal place (ap (λ it. get_elem? it place) (sym popped) ∙ found)) [
             | inl there ↦ ap (λ it. get_elem? after.literals (origin it other).place) origins ∙ there
             | inr here ↦ absurd (not_same (sym here.1))
           ],
         λ other is.
-          let not_same : literal ≢ other = λ here. omega only (ap (value after.values) here, is_unset, is) in
+          let not_same : literal ≢ other = λ here. omega only (ap (value after.values) here, new.1, is) in
           let not_negated : negated literal ≢ other =
-            λ here. omega only (ap (value after.values) here, is_unset_other, is) in
-          let found = is_short.3.1 other (sym (stays other not_same not_negated) ∙ is) in
+            λ here. omega only (ap (value after.values) here, new.2, is) in
+          let found = is_short.3.1 other (sym (new.3 other not_same not_negated) ∙ is) in
           let place = (origin before.origins other).place in
           elim (at_push after.literals literal place (ap (λ it. get_elem? it place) (sym popped) ∙ found)) [
             | inl there ↦ ap (λ it. get_elem? after.literals (origin it other).place) origins ∙ there
@@ -526,21 +512,9 @@ pub eliminated_is : (before after : Trail) (literal : ℕ) → IsTrail before �
     → after.origins ≡ before.origins → after.literals ≡ before.literals → after.starts ≡ before.starts
     → after.done ≡ before.done → IsTrail after
 eliminated_is before after literal is_trail free_literal values origins literals starts done =
-    let middle = set before.values literal 3 in
     let free_other = free_negated before literal is_trail free_literal in
-    let same : length after.values ≡ length before.values =
-      ap length values ∙ length-set middle (negated literal) 3 ∙ length-set before.values literal 3 in
-    let is_one : value after.values literal ≡ 3 =
-      ap (λ it. value it literal) values ∙ get_or-set-ne middle (negated literal) literal 3 0 (negated_other literal)
-      ∙ get_or-set_same before.values literal 3 0 free_literal.0 in
-    let is_other : value after.values (negated literal) ≡ 3 =
-      ap (λ it. value it (negated literal)) values
-      ∙ get_or-set_same middle (negated literal) 3 0 (omega only (free_other.0, length-set before.values literal 3)) in
-    let stays : (other : ℕ) → literal ≢ other → negated literal ≢ other
-        → value after.values other ≡ value before.values other =
-      λ other not_same not_negated. ap (λ it. value it other) values
-        ∙ get_or-set-ne middle (negated literal) other 3 0 not_negated
-        ∙ get_or-set-ne before.values literal other 3 0 not_same in
+    let (same, is_one, is_other, stays) =
+      both_set before.values after.values (length before.origins) literal 3 3 is_trail.0.0 free_literal.0 values in
     values_changed before after is_trail literals starts done
       (omega only (same, is_trail.0.0, ap length origins)) (omega only (same, is_trail.0.1)) (omega only same)
       (omega only (same, ap unset values, unset_both before literal 3 3 is_trail free_literal))
