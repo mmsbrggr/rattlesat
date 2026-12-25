@@ -8,19 +8,19 @@ bench/bench.py baseline                              # all solvers on all instan
 bench/fuzz.py                                        # 2000 random formulas
 ```
 
-`bench.py` builds the other solvers, downloads the instances and verifies their checksums. If you stop it, the same command continues where it was. Everything it downloads or builds goes to `bench/work/`, which git ignores.
+`bench.py` builds the other solvers, downloads the instances and verifies their checksums. If you stop it, the same command continues where it was. It doesn't notice that a solver has changed, so give a new file with `--out` to measure again. Everything it downloads or builds goes to `bench/work/`, which git ignores. The other scripts need it too, so run `bench.py` first.
 
 ## Results
 
-These are the 40 development instances with a limit of 300 seconds, measured on 24 and 25 December 2026. PAR-2 is the mean time in seconds, where an unsolved instance counts as 600.
+These are the results of version 0.1.0 on the 40 development instances with a limit of 300 seconds, measured on 24 and 25 December 2026. The current code hasn't been timed yet. PAR-2 is the mean time in seconds, where an unsolved instance counts as 600.
 
 | Solver | Solved | PAR-2 | easy (11) | medium (8) | structure (8) | old (13) |
 |---|--:|--:|--:|--:|--:|--:|
 | MiniSat 2.2 | 19 | 333.0 | 5 | 1 | 0 | 13 |
 | CaDiCaL 3.1.1 | 22 | 289.9 | 7 | 3 | 0 | 12 |
 | Kissat 4.0.5 | 29 | 201.8 | 11 | 4 | 1 | 13 |
-| RattleSAT | 32 | 150.9 | 10 | 5 | 4 | 13 |
-| RattleSAT, 6 threads | 34 | 119.9 | 10 | 7 | 4 | 13 |
+| RattleSAT 0.1.0 | 32 | 150.9 | 10 | 5 | 4 | 13 |
+| RattleSAT 0.1.0, 6 threads | 34 | 119.9 | 10 | 7 | 4 | 13 |
 
 With 6 threads, the wall time counts instead of the CPU time. This isn't a fair comparison with the others, since it uses 4.9 times as much CPU time as one thread in total.
 
@@ -30,7 +30,7 @@ No solver gave a wrong answer. The raw data is in `results/`, and `bench.py repo
 
 RattleSAT was tuned on these 40 instances. The 20 held-out instances haven't been run with it yet.
 
-The version that was timed is slightly older than the current one. When both do the same fixed amount of work on the 40 instances, they give the same answers and take the same time to within 1%. The instance `linear-equations` was timed separately, after a special solver written only for it had been removed. No solver solves it now.
+The version that was timed is slightly older than the release. When both do the same fixed amount of work on the 40 instances, they give the same answers and take the same time to within 1%. The instance `linear-equations` was timed separately, after a special solver written only for it had been removed. No solver solves it now.
 
 Its lead over Kissat comes from eight instances that are settled by symmetries or parity constraints. RattleSAT solves all eight in 0.1 seconds on average, and Kissat solves three. On the other 32, Kissat solves 26 with a PAR-2 of 158.2, and RattleSAT solves 24 with 188.6. There are 26 instances that both solve, and Kissat needs 793 seconds for them in total and RattleSAT 945.
 
@@ -73,7 +73,7 @@ Runs are done one at a time, because they slow each other down. With two at once
 
 ## Solvers
 
-`solvers.json` pins each solver to a commit. `minisat` has a one-line patch so that current versions of GCC accept it. `cadical-core` and `kissat-core` are the same solvers without simplification. `rattlesat` is the result of `bazel build -c opt //rattlesat`, and `rattlesat-6` is the same with 6 threads. [cake_lpr](https://github.com/tanyongkiam/cake_lpr) is built as well, to check proofs of unsatisfiability.
+`solvers.json` pins each solver to a commit. `minisat` has a one-line patch so that current versions of GCC accept it. `cadical-core` and `kissat-core` are the same solvers without simplification. `rattlesat` is the result of `bazel build //rattlesat`, and `rattlesat-6` is the same with 6 threads. [cake_lpr](https://github.com/tanyongkiam/cake_lpr) is built as well, to check proofs of unsatisfiability.
 
 ## Fuzzing
 
