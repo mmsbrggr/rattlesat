@@ -93,9 +93,9 @@ from Rattle.engine.crate.proofs.Facts use
     implied_fits, in_take, negated_below, remains_fits, remains_implies, remains_itself, remains_twice, undone_fits,
     value_within
 from Rattle.engine.crate.proofs.Steps use
-    Extends, Passed, among_rest, clause_fits, conflict_here, extends_fits, extends_learned, extends_new, extends_same,
-    extends_shorter, extends_twice, extends_watched, ground, ground_new, lesson_frees, lesson_implies, none_left,
-    passed_one, ready_still, refuted_ground, removed_watched, returned_fits, trail_fixes
+    Extends, Passed, among_rest, clause_fits, conflict_here, extended, extends_fits, extends_learned, extends_new,
+    extends_same, extends_shorter, extends_twice, extends_watched, ground, ground_new, lesson_frees, lesson_implies,
+    none_left, passed_one, ready_still, refuted_ground, removed_watched, returned_fits, trail_fixes
 from Rattle.engine.crate.proofs.Trail use
     AllFree, Reads, assigned_fewer, assigned_first, assigned_last, eliminated_is, empty_free, empty_is, fixed_more,
     free_push, free_set, free_zeros, grown_is, knows_all, last_early, levels_few, model_agrees, popped_is, reads_more,
@@ -1895,35 +1895,25 @@ pub impl-Engine-accept-invariant_of-self {𝓁} : impl-Engine-accept-invariant_o
 impl-Engine-accept-invariant_of-self known =
     let before = known.fields_of-self.kernel in
     let after = before in
-    let is = known.invariant_of-self in
     let extends : Extends before after = (extends_same before before refl refl) in
-    record {
-      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
-        known.ranges-fields_of-self.self-trail-invariant.is_trail
-        known.ranges-returned-self-trail.self-trail-invariant.is_trail
-        known.undo.ensures.value extends is.fits;
-      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
-      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
-        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
-    }
+    extended before after known.fields_of-self.trail known.borrow-undo-3.new known.fields_of-self.watches.lists
+      known.fields_of-self.analyzer
+      known.ranges-fields_of-self.self-trail-invariant.is_trail
+      known.ranges-returned-self-trail.self-trail-invariant.is_trail
+      known.undo.ensures.value extends known.invariant_of-self
 
 pub impl-Engine-accept-invariant_of-self-else-accept {𝓁} : impl-Engine-accept-invariant_of-self-else-accept-goal {𝓁}
 impl-Engine-accept-invariant_of-self-else-accept known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-accept.new in
-    let is = known.invariant_of-self in
     let extends : Extends before after =
       extends_same before after (known.accept-place.ensures.missing known.in-None-accept.is)
         known.accept-place.ensures.rest in
-    record {
-      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
-        known.ranges-fields_of-self.self-trail-invariant.is_trail
-        known.ranges-returned-self-trail.self-trail-invariant.is_trail
-        known.undo.ensures.value extends is.fits;
-      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
-      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
-        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
-    }
+    extended before after known.fields_of-self.trail known.borrow-undo-3.new known.fields_of-self.watches.lists
+      known.fields_of-self.analyzer
+      known.ranges-fields_of-self.self-trail-invariant.is_trail
+      known.ranges-returned-self-trail.self-trail-invariant.is_trail
+      known.undo.ensures.value extends known.invariant_of-self
 
 pub impl-Engine-accept-enter-requires-clause-unnamed-1 {𝓁}
     : impl-Engine-accept-enter-requires-clause-unnamed-1-goal {𝓁}
@@ -2009,96 +1999,71 @@ pub impl-Engine-replace-invariant_of-self {𝓁} : impl-Engine-replace-invariant
 impl-Engine-replace-invariant_of-self known =
     let before = known.fields_of-self.kernel in
     let after = before in
-    let is = known.invariant_of-self in
     let extends : Extends before after = (extends_same before before refl refl) in
-    record {
-      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
-        known.ranges-fields_of-self.self-trail-invariant.is_trail
-        known.ranges-returned-self-trail.self-trail-invariant.is_trail
-        known.undo.ensures.value extends is.fits;
-      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
-      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
-        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
-    }
+    extended before after known.fields_of-self.trail known.borrow-undo-3.new known.fields_of-self.watches.lists
+      known.fields_of-self.analyzer
+      known.ranges-fields_of-self.self-trail-invariant.is_trail
+      known.ranges-returned-self-trail.self-trail-invariant.is_trail
+      known.undo.ensures.value extends known.invariant_of-self
 
 pub impl-Engine-replace-invariant_of-self-in_err-new {𝓁} : impl-Engine-replace-invariant_of-self-in_err-new-goal {𝓁}
 impl-Engine-replace-invariant_of-self-in_err-new known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-learn.new in
-    let is = known.invariant_of-self in
     let extends : Extends before after =
       extends_learned before known.borrow-learn.new known.learn.result known.learn.ensures.learned
         (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
-    record {
-      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
-        known.ranges-fields_of-self.self-trail-invariant.is_trail
-        known.ranges-returned-self-trail.self-trail-invariant.is_trail
-        known.undo.ensures.value extends is.fits;
-      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
-      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
-        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
-    }
+    extended before after known.fields_of-self.trail known.borrow-undo-3.new known.fields_of-self.watches.lists
+      known.fields_of-self.analyzer
+      known.ranges-fields_of-self.self-trail-invariant.is_trail
+      known.ranges-returned-self-trail.self-trail-invariant.is_trail
+      known.undo.ensures.value extends known.invariant_of-self
 
 pub impl-Engine-replace-invariant_of-self-in_err-len {𝓁} : impl-Engine-replace-invariant_of-self-in_err-len-goal {𝓁}
 impl-Engine-replace-invariant_of-self-in_err-len known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-learn.new in
-    let is = known.invariant_of-self in
     let extends : Extends before after =
       extends_learned before known.borrow-learn.new known.learn.result known.learn.ensures.learned
         (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
-    record {
-      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
-        known.ranges-fields_of-self.self-trail-invariant.is_trail
-        known.ranges-returned-self-trail.self-trail-invariant.is_trail
-        known.undo.ensures.value extends is.fits;
-      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
-      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
-        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
-    }
+    extended before after known.fields_of-self.trail known.borrow-undo-3.new known.fields_of-self.watches.lists
+      known.fields_of-self.analyzer
+      known.ranges-fields_of-self.self-trail-invariant.is_trail
+      known.ranges-returned-self-trail.self-trail-invariant.is_trail
+      known.undo.ensures.value extends known.invariant_of-self
 
 pub impl-Engine-replace-invariant_of-self-in_err-old {𝓁} : impl-Engine-replace-invariant_of-self-in_err-old-goal {𝓁}
 impl-Engine-replace-invariant_of-self-in_err-old known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-set_note.new in
-    let is = known.invariant_of-self in
     let first : Extends before known.borrow-learn.new =
       extends_learned before known.borrow-learn.new known.learn.result known.learn.ensures.learned
         (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
     let extends : Extends before after =
       extends_twice before known.borrow-learn.new after first
         (known.set_note.ensures.remains, known.set_note.ensures.rest.0) in
-    record {
-      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
-        known.ranges-fields_of-self.self-trail-invariant.is_trail
-        known.ranges-returned-self-trail.self-trail-invariant.is_trail
-        known.undo.ensures.value extends is.fits;
-      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
-      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
-        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
-    }
+    extended before after known.fields_of-self.trail known.borrow-undo-3.new known.fields_of-self.watches.lists
+      known.fields_of-self.analyzer
+      known.ranges-fields_of-self.self-trail-invariant.is_trail
+      known.ranges-returned-self-trail.self-trail-invariant.is_trail
+      known.undo.ensures.value extends known.invariant_of-self
 
 pub impl-Engine-replace-invariant_of-self-then-len-le2 {𝓁}
     : impl-Engine-replace-invariant_of-self-then-len-le2-goal {𝓁}
 impl-Engine-replace-invariant_of-self-then-len-le2 known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-set_note.new in
-    let is = known.invariant_of-self in
     let first : Extends before known.borrow-learn.new =
       extends_learned before known.borrow-learn.new known.learn.result known.learn.ensures.learned
         (λ clause is. (known.learn.ensures.full clause is).0) known.learn.ensures.rest in
     let extends : Extends before after =
       extends_twice before known.borrow-learn.new after first
         (known.set_note.ensures.remains, known.set_note.ensures.rest.0) in
-    record {
-      fits = returned_fits before after known.fields_of-self.trail known.borrow-undo-3.new 0
-        known.ranges-fields_of-self.self-trail-invariant.is_trail
-        known.ranges-returned-self-trail.self-trail-invariant.is_trail
-        known.undo.ensures.value extends is.fits;
-      watched = extends_watched before after known.fields_of-self.watches.lists extends is.watched;
-      ready = ready_still known.fields_of-self.analyzer known.fields_of-self.trail.values
-        known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
-    }
+    extended before after known.fields_of-self.trail known.borrow-undo-3.new known.fields_of-self.watches.lists
+      known.fields_of-self.analyzer
+      known.ranges-fields_of-self.self-trail-invariant.is_trail
+      known.ranges-returned-self-trail.self-trail-invariant.is_trail
+      known.undo.ensures.value extends known.invariant_of-self
 
 pub impl-Engine-replace-invariant_of-self-then-not-remove {𝓁}
     : impl-Engine-replace-invariant_of-self-then-not-remove-goal {𝓁}

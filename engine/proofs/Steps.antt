@@ -234,6 +234,24 @@ pub ready_still : (analyzer : Analyzer) (before after : List ℕ) → length aft
     → IsReady analyzer before → IsReady analyzer after
 ready_still analyzer before after same ready = (ready.0 ∙ sym same, ready.1)
 
+-- The invariant of `Engine`.
+abbrev pub IsEngineOf : (kernel : kernel.State) (trail : Trail) (lists : List (List Watch)) (analyzer : Analyzer) → Type 0
+IsEngineOf kernel trail lists analyzer = record {
+  fits : Fits kernel trail;
+  watched : Watched kernel.memory (length kernel.is_fixed) lists;
+  ready : IsReady analyzer trail.values;
+}
+
+-- The trail went back to level 0, and the kernel kept its clauses.
+pub extended : (before after : kernel.State) (first second : Trail) (lists : List (List Watch)) (analyzer : Analyzer)
+    → IsTrail first → IsTrail second → Undone first 0 second → Extends before after
+    → IsEngineOf before first lists analyzer → IsEngineOf after second lists analyzer
+extended before after first second lists analyzer is_first is_second undone extends is = record {
+  fits = returned_fits before after first second 0 is_first is_second undone extends is.fits;
+  watched = extends_watched before after lists extends is.watched;
+  ready = ready_still analyzer first.values second.values undone.1 is.ready;
+}
+
 -- ---- Models
 
 pub trail_fixes : (is_fixed values : List Bool) (trail : Trail) → KnowsFixed is_fixed trail
