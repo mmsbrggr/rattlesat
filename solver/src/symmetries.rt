@@ -92,6 +92,7 @@ impl Symmetries {
         put(stamps, leader as usize, stamp)?;
         let mut place = 0;
         'reach: while let Some(literal) = at(&reached, place) {
+            // Each literal takes a step of three words, and one more in the orbit.
             if reached.len() > self.room / 4 {
                 self.is_full = true;
                 return Some(());
