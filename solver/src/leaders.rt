@@ -3,10 +3,13 @@
 //! - The clause "not the leader, or not the other" then gives "not the other".
 //! - A clause that has only the leader and others then gives the leader, and with it what that implies.
 //!
+//! First come the clauses of a clique, if there is one (see `cliques`).
+//!
 //! We look for those units here, only to pick the next leader. The search derives them again. A leader that gives
 //! none isn't worth its clauses: they made two of our instances harder, `or_randxor` and `coloring`.
 
 use engine::checked::{at, put};
+use crate::cliques::find_clique;
 use crate::graph::Graph;
 use crate::partition::Partition;
 use engine::trail::{FALSE, TRUE, UNSET};
@@ -18,6 +21,8 @@ const MOST_CLOSE: u64 = 0xfff;
 /// With at least one unit.
 const LEAST_KEY: u64 = 1 << 44;
 const CANDIDATES: usize = 16;
+/// Pairs are everywhere, and say little about where to start.
+const LEAST_CLIQUE: usize = 3;
 
 #[derive(Drop)]
 pub struct Leaders {
@@ -25,11 +30,17 @@ pub struct Leaders {
     values: Vec<u8>,
     assigned: Vec<u32>,
     done: usize,
-    /// By vertex: whether the clause has a variable of a leader.
+    /// By vertex: whether it is a literal of a leader's variable, or a clause that has one.
     is_close: Vec<bool>,
     /// Literals that stand for their cells: how many units they give, how many clauses they share with earlier
     /// leaders, and the literal, with lower ones first.
     heap: BinaryHeap<u64>,
+    /// Clauses that are best broken together, whether we looked for them, and how many had their turn.
+    clique: Vec<u32>,
+    has_clique: bool,
+    turn: usize,
+    /// Whether the leaders seem to refute the formula.
+    is_refuted: bool,
     pub work: u64,
 }
 
@@ -41,6 +52,10 @@ impl Leaders {
             done: 0,
             is_close: Vec::zeroed(graph.vertices as usize),
             heap: BinaryHeap::new(),
+            clique: Vec::new(),
+            has_clique: false,
+            turn: 0,
+            is_refuted: false,
             work: 0,
         }
     }
@@ -60,10 +75,43 @@ impl Leaders {
         Some(())
     }
 
-    /// The next leader, if there is one. Its cell has other vertices. Of the candidates that promise the most,
-    /// this takes the one that gives the most units, and if several do, one from the smallest cell. That leaves the
-    /// most symmetries for later leaders.
-    pub fn next(&mut self, graph: &Graph, partition: &Partition) -> Option<Option<u32>> {
+    /// The next leader, if there is one. Its cell has other vertices.
+    pub fn next(&mut self, graph: &Graph, partition: &Partition, limit: u64) -> Option<Option<u32>> {
+        if self.is_refuted {
+            return Some(None);
+        }
+        match self.next_in_clique(graph, partition, limit)? {
+            Some(leader) => Some(Some(leader)),
+            None => self.next_best(graph, partition),
+        }
+    }
+
+    /// The next one from the clique. The first call looks for that.
+    fn next_in_clique(&mut self, graph: &Graph, partition: &Partition, limit: u64) -> Option<Option<u32>> {
+        if !self.has_clique {
+            let (clique, work) = find_clique(graph, partition, &self.values, limit)?;
+            self.work = self.work.wrapping_add(work);
+            self.has_clique = true;
+            if clique.len() >= LEAST_CLIQUE {
+                self.clique = clique;
+            }
+        }
+        let mut turn = self.turn;
+        'clique: while let Some(clause) = at(&self.clique, turn) {
+            turn = turn.wrapping_add(1);
+            self.turn = turn;
+            for &literal in graph.neighbours(clause)? {
+                if at(&self.values, literal as usize)? == UNSET && self.is_implied(graph, partition, literal)? {
+                    return Some(Some(literal));
+                }
+            }
+        }
+        Some(None)
+    }
+
+    /// Of the candidates that promise the most, this takes the one that gives the most units, and if several do, one
+    /// from the smallest cell. That leaves the most symmetries for later leaders.
+    fn next_best(&mut self, graph: &Graph, partition: &Partition) -> Option<Option<u32>> {
         let mut candidates = Vec::new();
         let mut steps_left = u64::MAX;
         'candidates: while candidates.len() < CANDIDATES {
@@ -120,22 +168,24 @@ impl Leaders {
         }
         let is_implied = gain > 0;
         let mut close: u64 = 0;
-        for &clause in self.clauses(graph, negated(literal))? {
-            if at(&self.is_close, clause as usize)? {
+        for &implied in self.partners(graph, negated(literal))? {
+            if at(&self.is_close, implied as usize)? {
                 close = close.wrapping_add(1);
             }
-            if let [one, other] = graph.neighbours(clause)? {
-                let implied = if *one == negated(literal) { *other } else { *one };
-                if at(&self.values, implied as usize)? == UNSET
-                    && (is_implied || partition.cell_of(negated(implied))? == cell)
-                {
-                    gain = gain.wrapping_add(1);
-                }
+            if at(&self.values, implied as usize)? == UNSET && (is_implied || partition.cell_of(negated(implied))? == cell) {
+                gain = gain.wrapping_add(1);
             }
         }
-        for &clause in self.clauses(graph, literal)? {
-            if at(&self.is_close, clause as usize)? {
+        for &partner in self.partners(graph, literal)? {
+            if at(&self.is_close, partner as usize)? {
                 close = close.wrapping_add(1);
+            }
+        }
+        for literal in [literal, negated(literal)] {
+            for &clause in self.clauses(graph, literal)? {
+                if at(&self.is_close, clause as usize)? {
+                    close = close.wrapping_add(1);
+                }
             }
         }
         let gain = if gain < MOST_GAIN { gain } else { MOST_GAIN };
@@ -143,11 +193,18 @@ impl Leaders {
         Some(gain << 44 | close << 32 | (u32::MAX - literal) as u64)
     }
 
-    /// The clauses that have the literal. The graph has its negation first.
+    /// The longer clauses that have the literal.
     fn clauses<'a>(&mut self, graph: &'a Graph, literal: u32) -> Option<&'a [u32]> {
-        let neighbours = graph.neighbours(literal)?;
-        self.work = self.work.wrapping_add(neighbours.len() as u64);
-        neighbours.get(1..)
+        let clauses = graph.clauses(literal)?;
+        self.work = self.work.wrapping_add(clauses.len() as u64);
+        Some(clauses)
+    }
+
+    /// The other literals of its clauses of two.
+    fn partners<'a>(&mut self, graph: &'a Graph, literal: u32) -> Option<&'a [u32]> {
+        let partners = graph.partners(literal)?;
+        self.work = self.work.wrapping_add(partners.len() as u64);
+        Some(partners)
     }
 
     /// Whether some clause has only this literal and others of its cell, or the negation is in the cell too.
@@ -155,6 +212,11 @@ impl Leaders {
         let cell = partition.cell_of(literal)?;
         if partition.cell_of(negated(literal))? == cell {
             return Some(true);
+        }
+        for &partner in self.partners(graph, literal)? {
+            if partition.cell_of(partner)? == cell && at(&self.values, partner as usize)? == UNSET {
+                return Some(true);
+            }
         }
         'clauses: for &clause in self.clauses(graph, literal)? {
             let mut is_inside = true;
@@ -175,16 +237,19 @@ impl Leaders {
     /// Takes this leader. This is for the cells before the leader leaves its own.
     pub fn choose(&mut self, graph: &Graph, partition: &Partition, leader: u32) -> Option<()> {
         for literal in [leader, negated(leader)] {
+            put(&mut self.is_close, literal as usize, true)?;
             for &clause in self.clauses(graph, literal)? {
                 put(&mut self.is_close, clause as usize, true)?;
             }
         }
-        self.predict(graph, partition, leader)
+        self.is_refuted = !self.predict(graph, partition, leader)?;
+        Some(())
     }
 
     /// Assigns what follows from the leader's clauses, which is what the search finds if it tries the literals of
-    /// the cell.
-    fn predict(&mut self, graph: &Graph, partition: &Partition, leader: u32) -> Option<()> {
+    /// the cell. There may be a conflict. Then the leaders refute the formula, or the symmetries don't reach the whole
+    /// cell. We can't tell yet. This says whether there is none, and otherwise assigns nothing.
+    fn predict(&mut self, graph: &Graph, partition: &Partition, leader: u32) -> Option<bool> {
         // Each literal of the cell implies the leader.
         let members = partition.members(partition.cell_of(leader)?)?;
         let before = self.assigned.len();
@@ -202,7 +267,8 @@ impl Leaders {
             self.assign(literal)?;
         }
         if !self.propagate(graph)? {
-            return self.undo(before);
+            self.undo(before)?;
+            return Some(false);
         }
         // If the leader is false, all of them are.
         let known = self.assigned.len();
@@ -212,12 +278,14 @@ impl Leaders {
         let is_possible = at(&self.values, leader as usize)? == FALSE && self.propagate(graph)?;
         self.undo(known)?;
         if is_possible {
-            return Some(());
+            return Some(true);
         }
         self.assign(leader)?;
-        // There may be a conflict in the end. Then the leaders refute the formula, or the symmetries don't reach the
-        // whole cell. We can't tell yet, and go on as if this leader gave nothing.
-        if self.propagate(graph)? { Some(()) } else { self.undo(before) }
+        let is_fine = self.propagate(graph)?;
+        if !is_fine {
+            self.undo(before)?;
+        }
+        Some(is_fine)
     }
 
     fn assign(&mut self, literal: u32) -> Option<()> {
@@ -246,6 +314,12 @@ impl Leaders {
         'propagate: while let Some(literal) = at(&self.assigned, self.done) {
             steps_left = steps_left.checked_sub(1)?;
             self.done = self.done.wrapping_add(1);
+            for &implied in self.partners(graph, negated(literal))? {
+                if at(&self.values, implied as usize)? == FALSE {
+                    return Some(false);
+                }
+                self.assign(implied)?;
+            }
             'clauses: for &clause in self.clauses(graph, negated(literal))? {
                 let mut left = None;
                 let mut is_settled = false;

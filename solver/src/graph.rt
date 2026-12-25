@@ -1,84 +1,43 @@
-//! The original clauses as a graph. The first vertices are the literals, by number, and then come the clauses.
-//! A literal is next to its clauses and its negation. So the graph's symmetries are those of the clauses.
+//! The original clauses as a graph. The first vertices are the literals, by number, and then come the clauses with
+//! more than two literals. A literal is next to its negation, to the other literal of each clause of two, and to
+//! its longer clauses. So the graph's symmetries are those of the clauses, if they keep negations.
 
 use engine::checked::{NONE, at, put, small};
 use engine::notes::is_original;
 use kernel::{Kernel, negated};
 
+/// Two clauses with the same literals.
+#[derive(Clone, Copy)]
+pub struct Double {
+    pub clause: u32,
+    pub other: u32,
+}
+
+/// Which hashes the clauses have. The hash of a clause is the sum of those of its literals.
 #[derive(Drop)]
-pub struct Graph {
-    pub literals: u32,
-    pub vertices: u32,
-    /// By vertex: where its neighbours start, and where the last ones end.
-    starts: Vec<u32>,
-    neighbours: Vec<u32>,
-    /// By clause: its place in the kernel.
-    places: Vec<u32>,
-    /// Clauses by the hash of their literals, each at the first free place from there on, and `NONE`. Of clauses
-    /// with the same hash, only the first is here.
+struct Index {
+    /// The numbers of the clauses, each at the first free place from where its hash says, and `NONE`.
     table: Vec<u32>,
-    /// By clause: the hash.
+    /// By number.
     hashes: Vec<u64>,
 }
 
-impl Graph {
-    /// `None` also if there are too many clauses.
-    pub fn new(kernel: &Kernel, variables: u32) -> Option<Graph> {
-        let literals = variables.checked_mul(2)?;
-        // The negation counts as one neighbour.
-        let mut counts: Vec<u32> = vec![1; literals as usize];
-        let mut places = Vec::new();
-        let mut place = 0;
-        'count: while let Some(entry) = kernel.entry(place) {
-            if entry.is_clause && is_original(kernel, place)? {
-                for &literal in kernel.clause(place)? {
-                    let count = at(&counts, literal as usize)?;
-                    put(&mut counts, literal as usize, count.checked_add(1)?)?;
-                }
-                places.push(place);
-            }
-            place = entry.next;
+impl Index {
+    fn new(most: usize) -> Option<Index> {
+        let size = most.checked_mul(2)?.checked_next_power_of_two()?;
+        Some(Index { table: vec![NONE; size], hashes: Vec::new() })
+    }
+
+    /// Gives a clause with this hash the next number, unless there is one already. Then this gives the number of that.
+    fn add(&mut self, hash: u64) -> Option<Option<u32>> {
+        let place = self.look_up(hash)?;
+        let known = at(&self.table, place)?;
+        if known != NONE {
+            return Some(Some(known));
         }
-        let mut starts = Vec::new();
-        let mut total: u32 = 0;
-        for &count in &counts {
-            starts.push(total);
-            total = total.checked_add(count)?;
-        }
-        let mut neighbours: Vec<u32> = vec![0; total as usize];
-        // From here on, `counts` has the next free place of each literal.
-        for literal in 0..literals {
-            let start = at(&starts, literal as usize)?;
-            put(&mut neighbours, start as usize, negated(literal))?;
-            put(&mut counts, literal as usize, start.checked_add(1)?)?;
-        }
-        let mut vertex = literals;
-        let mut hashes = Vec::new();
-        for &place in &places {
-            starts.push(small(neighbours.len())?);
-            let mut hash: u64 = 0;
-            for &literal in kernel.clause(place)? {
-                let next = at(&counts, literal as usize)?;
-                put(&mut neighbours, next as usize, vertex)?;
-                put(&mut counts, literal as usize, next.checked_add(1)?)?;
-                neighbours.push(literal);
-                hash = hash.wrapping_add(hash_of(literal));
-            }
-            hashes.push(hash);
-            vertex = vertex.checked_add(1)?;
-        }
-        starts.push(small(neighbours.len())?);
-        let size = places.len().checked_mul(2)?.checked_next_power_of_two()?;
-        let mut graph = Graph { literals, vertices: vertex, starts, neighbours, places, table: vec![NONE; size], hashes };
-        let mut i = 0;
-        'fill: while let Some(hash) = at(&graph.hashes, i) {
-            let place = graph.look_up(hash)?;
-            if at(&graph.table, place)? == NONE {
-                put(&mut graph.table, place, small(i)?)?;
-            }
-            i = i.wrapping_add(1);
-        }
-        Some(graph)
+        put(&mut self.table, place, small(self.hashes.len())?)?;
+        self.hashes.push(hash);
+        Some(None)
     }
 
     /// Where a clause with this hash is in the table, or would be.
@@ -95,11 +54,102 @@ impl Graph {
             place = place.wrapping_add(1) & last;
         }
     }
+}
 
-    /// A clause for which the hashes of the literals add up to this one.
+#[derive(Drop)]
+pub struct Graph {
+    pub literals: u32,
+    pub vertices: u32,
+    /// By vertex: where its neighbours start, and where the last ones end.
+    starts: Vec<u32>,
+    /// By literal: where its longer clauses start.
+    middles: Vec<u32>,
+    neighbours: Vec<u32>,
+    /// For each neighbour of a literal that comes from a clause of two: the place of that clause in the kernel.
+    origins: Vec<u32>,
+    /// By clause: its place in the kernel. The longer ones come first, in the order of their vertices.
+    places: Vec<u32>,
+    index: Index,
+    /// Clauses that came twice. Those aren't in the graph.
+    pub doubles: Vec<Double>,
+}
+
+impl Graph {
+    /// `None` also if there are too many clauses.
+    pub fn new(kernel: &Kernel, variables: u32) -> Option<Graph> {
+        let literals = variables.checked_mul(2)?;
+        let mut longer = Vec::new();
+        let mut pairs = Vec::new();
+        let mut place = 0;
+        'collect: while let Some(entry) = kernel.entry(place) {
+            if entry.is_clause && is_original(kernel, place)? {
+                if kernel.clause(place)?.len() == 2 { pairs.push(place) } else { longer.push(place) }
+            }
+            place = entry.next;
+        }
+        let mut index = Index::new(longer.len().checked_add(pairs.len())?)?;
+        let mut places = Vec::new();
+        let mut doubles = Vec::new();
+        // By literal: how many longer clauses have it, and how many other neighbours it has. One is its negation.
+        let mut long: Vec<u32> = Vec::zeroed(literals as usize);
+        let mut short: Vec<u32> = vec![1; literals as usize];
+        enter(kernel, &longer, &mut index, &mut places, &mut doubles, &mut long)?;
+        let vertices = literals.checked_add(small(places.len())?)?;
+        enter(kernel, &pairs, &mut index, &mut places, &mut doubles, &mut short)?;
+        let mut starts = Vec::new();
+        let mut middles = Vec::new();
+        let mut total: u32 = 0;
+        for literal in 0..literals {
+            starts.push(total);
+            total = total.checked_add(at(&short, literal as usize)?)?;
+            middles.push(total);
+            total = total.checked_add(at(&long, literal as usize)?)?;
+        }
+        let mut neighbours: Vec<u32> = vec![0; total as usize];
+        let mut origins: Vec<u32> = vec![NONE; total as usize];
+        // From here on, these have the next free places of each literal.
+        for literal in 0..literals {
+            let start = at(&starts, literal as usize)?;
+            put(&mut neighbours, start as usize, negated(literal))?;
+            put(&mut short, literal as usize, start.checked_add(1)?)?;
+            put(&mut long, literal as usize, at(&middles, literal as usize)?)?;
+        }
+        let mut vertex = literals;
+        for &place in &places {
+            let clause = kernel.clause(place)?;
+            if let [one, other] = clause {
+                for (literal, partner) in [(*one, *other), (*other, *one)] {
+                    let next = add_one(&mut short, literal)?;
+                    put(&mut neighbours, next as usize, partner)?;
+                    put(&mut origins, next as usize, place)?;
+                }
+                continue;
+            }
+            starts.push(small(neighbours.len())?);
+            for &literal in clause {
+                let next = add_one(&mut long, literal)?;
+                put(&mut neighbours, next as usize, vertex)?;
+                neighbours.push(literal);
+            }
+            vertex = vertex.checked_add(1)?;
+        }
+        starts.push(small(neighbours.len())?);
+        Some(Graph { literals, vertices, starts, middles, neighbours, origins, places, index, doubles })
+    }
+
+    /// How many clauses there were.
+    pub fn clauses_read(&self) -> u64 {
+        (self.places.len() as u64).wrapping_add(self.doubles.len() as u64)
+    }
+
+    /// A longer clause for which the hashes of the literals add up to this one.
     pub fn clause_with(&self, hash: u64) -> Option<Option<u32>> {
-        let clause = at(&self.table, self.look_up(hash)?)?;
-        if clause == NONE { Some(None) } else { Some(Some(self.literals.checked_add(clause)?)) }
+        let clause = at(&self.index.table, self.index.look_up(hash)?)?;
+        if clause == NONE {
+            return Some(None);
+        }
+        let vertex = self.literals.checked_add(clause)?;
+        Some(if vertex < self.vertices { Some(vertex) } else { None })
     }
 
     /// How many neighbours all vertices have together.
@@ -107,6 +157,7 @@ impl Graph {
         self.neighbours.len() as u64
     }
 
+    /// A literal's negation comes first.
     #[inline]
     pub fn neighbours(&self, vertex: u32) -> Option<&[u32]> {
         let start = at(&self.starts, vertex as usize)? as usize;
@@ -114,6 +165,34 @@ impl Graph {
         if start <= end && end <= self.neighbours.len() { Some(&self.neighbours[start..end]) } else { None }
     }
 
+    /// The other literals of the clauses that have this literal and one more, and where those clauses are in the
+    /// kernel.
+    #[inline]
+    pub fn pairs(&self, literal: u32) -> Option<(&[u32], &[u32])> {
+        let start = (at(&self.starts, literal as usize)? as usize).checked_add(1)?;
+        let end = at(&self.middles, literal as usize)? as usize;
+        if start <= end && end <= self.neighbours.len() && end <= self.origins.len() {
+            Some((&self.neighbours[start..end], &self.origins[start..end]))
+        } else {
+            None
+        }
+    }
+
+    /// The other literals of its clauses of two.
+    #[inline]
+    pub fn partners(&self, literal: u32) -> Option<&[u32]> {
+        Some(self.pairs(literal)?.0)
+    }
+
+    /// The longer clauses that have this literal.
+    #[inline]
+    pub fn clauses(&self, literal: u32) -> Option<&[u32]> {
+        let start = at(&self.middles, literal as usize)? as usize;
+        let end = at(&self.starts, (literal as usize).wrapping_add(1))? as usize;
+        if start <= end && end <= self.neighbours.len() { Some(&self.neighbours[start..end]) } else { None }
+    }
+
+    /// Where a longer clause is in the kernel.
     pub fn place_of(&self, vertex: u32) -> Option<u32> {
         at(&self.places, vertex.checked_sub(self.literals)? as usize)
     }
@@ -124,8 +203,46 @@ impl Graph {
     }
 }
 
+/// Gives these clauses numbers, and counts how many of them have each literal.
+fn enter(
+    kernel: &Kernel,
+    clauses: &[u32],
+    index: &mut Index,
+    places: &mut Vec<u32>,
+    doubles: &mut Vec<Double>,
+    counts: &mut [u32],
+) -> Option<()> {
+    for &place in clauses {
+        let clause = kernel.clause(place)?;
+        let mut hash: u64 = 0;
+        for &literal in clause {
+            hash = hash.wrapping_add(hash_of(literal));
+        }
+        if let Some(number) = index.add(hash)? {
+            doubles.push(Double { clause: place, other: at(places, number as usize)? });
+            continue;
+        }
+        places.push(place);
+        for &literal in clause {
+            add_one(counts, literal)?;
+        }
+    }
+    Some(())
+}
+
+/// Counts one more for the literal, and gives the count before.
+fn add_one(counts: &mut [u32], literal: u32) -> Option<u32> {
+    let count = at(counts, literal as usize)?;
+    put(counts, literal as usize, count.checked_add(1)?)?;
+    Some(count)
+}
+
+/// Mixes the bits as the generator SplitMix does. Clauses add these up, so a last step that is linear would be of no
+/// use: then different pairs of literals with the same sum sometimes have the same hash.
 #[inline]
 pub fn hash_of(literal: u32) -> u64 {
-    let mixed = (literal as u64).wrapping_add(1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    (mixed ^ mixed >> 29).wrapping_mul(0xbf58_476d_1ce4_e5b9)
+    let mut hash = (literal as u64).wrapping_add(1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    hash = (hash ^ hash >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    hash = (hash ^ hash >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
+    hash ^ hash >> 31
 }

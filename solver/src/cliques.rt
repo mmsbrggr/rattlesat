@@ -1,0 +1,195 @@
+//! Finds clauses that are best broken together. In a colouring, there is a clause for each vertex that gives it one
+//! of the colours, and symmetries swap those. Two neighbours can't have the same colour. So in a clique, each vertex
+//! takes another colour, and it is best to go from one to the next: each leader then gives a unit, and rules out
+//! literals of the clauses that come later (as in Satsuma, by Anders, Codel and Heule). If there are more vertices
+//! than colours, that refutes the formula.
+//!
+//! A clique is built greedily, each time with the clause that leaves the most to choose from. The first clause may be
+//! a bad start, so there are some tries, each with one that is in no clique yet.
+
+use crate::graph::Graph;
+use crate::partition::Partition;
+use engine::checked::{NONE, at, put, small};
+use engine::trail::{TRUE, UNSET};
+use kernel::negated;
+
+const MOST_TRIES: u32 = 8;
+
+#[derive(Drop)]
+struct Finder<'a> {
+    graph: &'a Graph,
+    values: &'a [u8],
+    /// By literal: a clause that has it, and otherwise only literals of the same cell or false ones.
+    owners: Vec<u32>,
+    /// By vertex: the last choice after which the clause was still a neighbour of all that were chosen.
+    alive: Vec<u32>,
+    /// How many clauses were chosen, in all tries.
+    choices: u32,
+    work: u64,
+}
+
+/// Clauses whose literals are in one cell each, unless they are false, and which are neighbours of each other. There
+/// are none if no two such clauses are neighbours. Also gives the work.
+pub fn find_clique(graph: &Graph, partition: &Partition, values: &[u8], limit: u64) -> Option<(Vec<u32>, u64)> {
+    let mut finder = Finder {
+        graph,
+        values,
+        owners: vec![NONE; graph.literals as usize],
+        alive: Vec::zeroed(graph.vertices as usize),
+        choices: 0,
+        work: 0,
+    };
+    let starts = finder.starts(partition)?;
+    let mut is_covered: Vec<bool> = Vec::zeroed(graph.vertices as usize);
+    let mut largest = Vec::new();
+    let mut tries = 0;
+    for &(_, start) in &starts {
+        if tries >= MOST_TRIES || finder.work >= limit {
+            break;
+        }
+        if at(&is_covered, start as usize)? {
+            continue;
+        }
+        tries += 1;
+        let clique = finder.grow(start)?;
+        for &clause in &clique {
+            put(&mut is_covered, clause as usize, true)?;
+        }
+        if clique.len() > largest.len() {
+            largest = clique;
+            // Then there are more clauses than literals for them.
+            if largest.len() > finder.open(start)? {
+                break;
+            }
+        }
+    }
+    Some((largest, finder.work))
+}
+
+impl<'a> Finder<'a> {
+    /// All such clauses that have neighbours, each after the number that says how many it lacks. Those with the most
+    /// come first.
+    fn starts(&mut self, partition: &Partition) -> Option<Vec<(u32, u32)>> {
+        let mut clauses = Vec::new();
+        for clause in self.graph.literals..self.graph.vertices {
+            if self.is_alike(partition, clause)? {
+                clauses.push(clause);
+                for &literal in self.graph.neighbours(clause)? {
+                    if at(self.values, literal as usize)? == UNSET {
+                        put(&mut self.owners, literal as usize, clause)?;
+                    }
+                }
+            }
+        }
+        let mut starts = Vec::new();
+        for &clause in &clauses {
+            let mut count: u32 = 0;
+            for &implied in self.implied(clause)? {
+                let owner = at(&self.owners, negated(implied) as usize)?;
+                if owner != NONE && owner != clause {
+                    count = count.wrapping_add(1);
+                }
+            }
+            if count > 0 {
+                starts.push((u32::MAX - count, clause));
+            }
+        }
+        starts.sort_unstable();
+        Some(starts)
+    }
+
+    /// Whether the clause's literals are in one cell, which has several, unless they are false.
+    fn is_alike(&mut self, partition: &Partition, clause: u32) -> Option<bool> {
+        let mut cell = NONE;
+        for &literal in self.graph.neighbours(clause)? {
+            self.work = self.work.wrapping_add(1);
+            let value = at(self.values, literal as usize)?;
+            if value == TRUE {
+                return Some(false);
+            }
+            if value == UNSET {
+                let home = partition.cell_of(literal)?;
+                if cell != NONE && home != cell || partition.length_of(home)? < 2 {
+                    return Some(false);
+                }
+                cell = home;
+            }
+        }
+        Some(cell != NONE)
+    }
+
+    /// How many literals of the clause have no value.
+    fn open(&self, clause: u32) -> Option<usize> {
+        let mut count: usize = 0;
+        for &literal in self.graph.neighbours(clause)? {
+            if at(self.values, literal as usize)? == UNSET {
+                count = count.wrapping_add(1);
+            }
+        }
+        Some(count)
+    }
+
+    /// What follows from the clause's first literal without a value, by clauses of two. The other ones are alike.
+    fn implied(&mut self, clause: u32) -> Option<&'a [u32]> {
+        for &literal in self.graph.neighbours(clause)? {
+            if at(self.values, literal as usize)? == UNSET {
+                let implied = self.graph.partners(negated(literal))?;
+                self.work = self.work.wrapping_add(implied.len() as u64);
+                return Some(implied);
+            }
+        }
+        None
+    }
+
+    /// A clique with this clause.
+    fn grow(&mut self, start: u32) -> Option<Vec<u32>> {
+        let mut clique = vec![start];
+        let mut candidates = self.neighbours(start, true)?;
+        let mut steps_left = u64::MAX;
+        'grow: while let Some(best) = self.best(&candidates)? {
+            steps_left = steps_left.checked_sub(1)?;
+            clique.push(best);
+            candidates = self.neighbours(best, false)?;
+        }
+        Some(clique)
+    }
+
+    /// The candidate that is a neighbour of the most others.
+    fn best(&mut self, candidates: &[u32]) -> Option<Option<u32>> {
+        let mut best = None;
+        let mut most = 0;
+        for &clause in candidates {
+            let mut count: u32 = 1;
+            for &implied in self.implied(clause)? {
+                let owner = at(&self.owners, negated(implied) as usize)?;
+                if owner != NONE && owner != clause && at(&self.alive, owner as usize)? == self.choices {
+                    count = count.wrapping_add(1);
+                }
+            }
+            if count > most {
+                most = count;
+                best = Some(clause);
+            }
+        }
+        Some(best)
+    }
+
+    /// Chooses this clause, and gives its neighbours among those of all that were chosen before in this try.
+    fn neighbours(&mut self, clause: u32, is_first: bool) -> Option<Vec<u32>> {
+        let before = self.choices;
+        self.choices = small(before as usize + 1)?;
+        let mut neighbours = Vec::new();
+        for &implied in self.implied(clause)? {
+            let owner = at(&self.owners, negated(implied) as usize)?;
+            if owner == NONE || owner == clause {
+                continue;
+            }
+            let alive = at(&self.alive, owner as usize)?;
+            if alive == before || is_first && alive != self.choices {
+                put(&mut self.alive, owner as usize, self.choices)?;
+                neighbours.push(owner);
+            }
+        }
+        Some(neighbours)
+    }
+}

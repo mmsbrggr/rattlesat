@@ -5,6 +5,10 @@
 
 use engine::checked::{at, put, small};
 use crate::graph::Graph;
+use kernel::negated;
+
+/// What a negation counts as a neighbour, to tell it from the other literal of a clause of two.
+const NEGATION: u32 = 0x8000_0000;
 
 /// This cell was cut off that one.
 #[derive(Clone, Copy)]
@@ -287,8 +291,10 @@ impl Refiner {
             let neighbours = graph.neighbours(vertex)?;
             self.work = self.work.wrapping_add(2).wrapping_add(neighbours.len() as u64);
             for &other in neighbours {
+                // A clause's neighbours are literals, so this is only for a literal and its negation.
+                let share = if other == negated(vertex) { NEGATION } else { 1 };
                 let count = at(&self.counts, other as usize)?;
-                put(&mut self.counts, other as usize, count.wrapping_add(1))?;
+                put(&mut self.counts, other as usize, count.wrapping_add(share))?;
                 if count > 0 {
                     continue;
                 }

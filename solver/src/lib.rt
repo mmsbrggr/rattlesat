@@ -4,6 +4,7 @@
 #![total]
 
 mod clauses;
+mod cliques;
 mod congruence;
 mod eliminate;
 pub mod exchange;
