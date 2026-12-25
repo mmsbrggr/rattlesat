@@ -1,22 +1,51 @@
-//! Reads a formula in the DIMACS format, and says whether it has a model. `specs/Lib.antt` has what it
-//! claims. Its two loops over system calls follow Rattle's example `cat`.
+//! Reads a formula in the DIMACS format, and says whether it has a model. If it has none and a proof is asked for, it
+//! also writes that. `specs/Lib.antt` has what it claims.
+//!
+//! The claim is about the system calls in their order, so Linux's own call opens the files. They stay open until the
+//! program ends. The loops over reads and writes follow Rattle's example `cat`.
 
 #![targets("x86_64-linux")]
 #![never_panics]
 
+mod arguments;
+
+use arguments::{Asked, asked_by, looks_like_formula};
 use formula::dimacs::{self, Formula};
+use solver::prover::{Prover, Step};
 use solver::{Answer, Plan};
 use std::env;
 use std::io::{self, Errno};
+use std::os::linux;
 
-ghost { from Rattle.std.specs.System.Io use WritesOn, bytes_in, is_transfer };
 ghost { from Rattle.core.specs.Numbers.Decimal use of_natural };
 ghost { from Rattle.formula.specs use InRange };
+ghost { from Rattle.formula.specs.Dimacs use Formula as FormulaOf };
+ghost { from Rattle.formula.specs.Proof use IsProof };
+ghost { from Rattle.rattlesat.specs.Arguments use asked_by as asked_for };
+ghost { from Rattle.solver.specs use IsAnswer };
+ghost { from Rattle.solver.types use Satisfiable, Unsatisfiable };
+ghost { from Rattle.std.specs.System.Io use WritesOn, bytes_in, is_transfer };
+ghost { from Rattle.std.specs.System.Linux use Appends, is_string };
+ghost { from RattleIntegers.Integer use negsuc };
 ghost { from RattleLanguage.Options use all };
+ghost { from RattleLinuxSignatures.Signatures use may_open };
 
 const INPUT: u32 = 0;
 const OUTPUT: u32 = 1;
 const ERRORS: u32 = 2;
+
+/// For `openat`.
+const WORKING_DIRECTORY: u32 = 0xffff_ff9c;
+const O_WRONLY: u32 = 0x1;
+const O_CREAT: u32 = 0x40;
+const O_EXCL: u32 = 0x80;
+const O_NOCTTY: u32 = 0x100;
+const O_TRUNC: u32 = 0x200;
+const O_CLOEXEC: u32 = 0x8_0000;
+
+const TO_READ: u32 = O_CLOEXEC | O_NOCTTY;
+const TO_WRITE: u32 = O_CLOEXEC | O_NOCTTY | O_WRONLY | O_CREAT | O_TRUNC;
+const TO_WRITE_NEW: u32 = TO_WRITE | O_EXCL;
 
 /// The exit statuses.
 const UNKNOWN: u8 = 0;
@@ -26,42 +55,133 @@ const UNSATISFIABLE: u8 = 20;
 
 #[never_panics]
 fn main() -> u8
-    always io { specs.Own specs.Solving io.log }
-    ensures io { specs.Exits result (specs.all_calls io.log) }
+    always io { specs.Own (specs.Solving (asked_for this-call.inputs.arguments)) io.log }
+    ensures io { specs.Exits (asked_for this-call.inputs.arguments) result (specs.all_calls io.log) }
 {
-    match run() {
+    match run(asked_by(env::args())) {
         Ok(status) => status,
         Err(_) => FAILED,
     }
 }
 
-fn run() -> Result<u8, Errno>
+fn run(asked: Option<Asked>) -> Result<u8, Errno>
     requires io { [] ≡ io.old }
-    always io { specs.Own specs.Solving io.log }
-    ensures io { elim result [ Ok status ↦ specs.Exits status io.new | Err _ ↦ specs.HasFailed io.new ] }
+    always io { specs.Own (specs.Solving asked) io.log }
+    ensures io { elim result [ Ok status ↦ specs.Exits asked status io.new | Err _ ↦ specs.HasFailed io.new ] }
 {
-    let input = read_input()?;
-    let Some(formula) = dimacs::read(&input) else {
-        write_all(ERRORS, b"c not a formula in the DIMACS format, or too large\n")?;
-        return Ok(FAILED);
+    let Some(asked) = asked else {
+        return give_up(b"c usage: rattlesat [-f] [--threads=N] [formula.cnf [proof.out]]\n");
     };
-    drop(input);
-    let (status, text) = answer(&formula, threads());
+    let Some(input) = open_input(&asked) else {
+        return give_up(b"c can't open the formula\n");
+    };
+    let Ok(proof) = open_proof(&asked) else {
+        return give_up(b"c can't create the proof, or it would replace a formula (-f allows that)\n");
+    };
+    let text = read_all(input)?;
+    let Some(formula) = dimacs::read(&text) else {
+        return give_up(b"c not a formula in the DIMACS format, or too large\n");
+    };
+    drop(text);
+    let answer = search(&formula, asked.threads, proof)?;
+    let (status, text) = in_words(answer);
     write_all(OUTPUT, &text)?;
     Ok(status)
 }
 
-fn read_input() -> Result<Vec<u8>, Errno>
-    requires io { [] ≡ io.old }
-    always io { specs.Own (λ calls. all (is_transfer "read" 0) calls ≡ true) io.log }
+fn give_up(message: &[u8]) -> Result<u8, Errno>
+    always io { specs.Own (λ calls. (left : List ℕ) × WritesOn 2 message.now io.old calls left) io.log }
     ensures io {
-        elim result [ Ok input ↦ specs.HasRead io.new × (bytes_in 0 io.new ≡ input) | Err _ ↦ specs.HasFailed io.new ]
+        elim result [
+          | Ok status ↦ (status ≡ 1) × WritesOn 2 message.now io.old io.new []
+          | Err _ ↦ specs.HasFailed io.new
+        ]
+    }
+{
+    write_all(ERRORS, message)?;
+    Ok(FAILED)
+}
+
+// ---- The files
+
+/// `None` if it can't be opened.
+fn open_input(asked: &Asked) -> Option<u32>
+    requires io { [] ≡ io.old }
+    always io { specs.Own (specs.Working asked.now) io.log }
+    ensures io {
+        elim result [
+          | Some file ↦ (input : Option ℕ) × specs.Opens (specs.for_input asked.now) io.new input
+              × (file ≡ specs.or_standard input)
+          | None ↦ specs.GivesUp (Some asked.now) io.new specs.no_input
+        ]
+    }
+{
+    let Some(path) = &asked.input else {
+        return Some(INPUT);
+    };
+    if path.as_slice() == b"-" {
+        return Some(INPUT);
+    }
+    open(path, TO_READ, 0)
+}
+
+/// Like Kissat, it doesn't replace a file that looks like a formula. If the program was started without its standard
+/// streams, the new file may take the number of one, and then the answer would end up in the proof.
+fn open_proof(asked: &Asked) -> Result<Option<u32>, ()>
+    always io {
+        specs.Own
+          (λ calls. (input : Option ℕ) → specs.Opens (specs.for_input asked.now) io.old input → specs.Working asked.now calls)
+          io.log
+    }
+    ensures io {
+        (input : Option ℕ) → specs.Opens (specs.for_input asked.now) io.old input → elim result [
+          | Ok proof ↦ (it : specs.HasOpened asked.now io.new) × (it.input ≡ input) × (it.proof ≡ proof)
+          | Err _ ↦ specs.GivesUp (Some asked.now) io.new specs.no_proof
+        ]
+    }
+{
+    let Some(path) = &asked.proof else {
+        return Ok(None);
+    };
+    let flags = if looks_like_formula(path) && !asked.may_overwrite { TO_WRITE_NEW } else { TO_WRITE };
+    match open(path, flags, 0o666) {
+        Some(file) if file > ERRORS => Ok(Some(file)),
+        _ => Err(()),
+    }
+}
+
+fn open(path: &[u8], flags: u32, mode: u32) -> Option<u32>
+    requires path { is_string (path.now ++ [ 0 ]) ≡ true }
+    requires flags { may_open flags mode ≡ true }
+    always io { specs.Own (Appends (specs.opening flags mode path.now) io.old) io.log }
+    ensures io {
+        (it : Appends (specs.opening flags mode path.now) io.old io.new)
+        × elim result [ Some file ↦ it.call.result ≡ pos file | None ↦ (error : ℕ) × (it.call.result ≡ negsuc error) ]
+    }
+{
+    let mut text = path.to_vec();
+    text.push(0);
+    let answer = linux::openat(WORKING_DIRECTORY, &text, flags, mode);
+    if answer < 0 { None } else { Some(answer as u32) }
+}
+
+fn read_all(file: u32) -> Result<Vec<u8>, Errno>
+    always io {
+        specs.Own (λ calls. (reads : _) × (io.old ++ reads ≡ calls) × (all (is_transfer "read" file) reads ≡ true))
+          io.log
+    }
+    ensures io {
+        elim result [
+          | Ok input ↦ (reads : _) × (io.old ++ reads ≡ io.new) × specs.HasRead file reads
+              × (bytes_in file reads ≡ input)
+          | Err _ ↦ specs.HasFailed io.new
+        ]
     }
 {
     let mut input = Vec::new();
     let mut buffer = [0; 1 << 16];
     loop {
-        let count = io::read(INPUT, &mut buffer)?;
+        let count = io::read(file, &mut buffer)?;
         if count == 0 {
             return Ok(input);
         }
@@ -84,34 +204,50 @@ fn write_all(file: u32, text: &[u8]) -> Result<(), Errno>
     Ok(())
 }
 
-/// How many threads to use: the number that the command line gives, up to 99, or else 1. No claim says anything of
-/// it, since the answer is right with any number.
-fn threads() -> u32 {
-    let mut arguments = env::args();
-    let _program = arguments.next_bytes();
-    let Some(text) = arguments.next_bytes() else {
-        return 1;
-    };
-    let mut number = 0;
-    for &byte in text {
-        if byte < b'0' || byte > b'9' || number >= 10 {
-            return 1;
-        }
-        number = 10 * number + (byte - b'0') as u32;
+// ---- The answer
+
+/// It writes the proof while it searches, and then only with one thread.
+fn search(formula: &Formula, threads: u32, proof: Option<u32>) -> Result<Answer, Errno>
+    requires { formula.now.variables ≤ 2 ^ 30 }
+    requires in_range { InRange formula.now.variables formula.now.clauses }
+    always io { specs.Own (λ calls. (writes : _) × (io.old ++ writes ≡ calls) × specs.OnlyProves proof writes) io.log }
+    ensures io {
+        elim result [
+          | Ok answer ↦ IsAnswer formula.now.variables formula.now.clauses answer
+              × (writes : _) × (io.old ++ writes ≡ io.new) × specs.OnlyProves proof writes
+              × (answer ≡ Unsatisfiable → proof ≢ None → IsProof formula.now.clauses (specs.bytes_to proof writes))
+          | Err _ ↦ specs.HasFailed io.new
+        ]
     }
-    if number == 0 { 1 } else { number }
+{
+    let Some(file) = proof else {
+        return Ok(solver::solve(formula.variables, &formula.clauses, Plan::new(threads)));
+    };
+    let mut step = Prover::begin(formula.variables, &formula.clauses);
+    loop {
+        match step {
+            Step::Lines(lines, prover) => {
+                write_all(file, &lines)?;
+                step = prover.advance();
+            }
+            Step::Done(lines, answer) => {
+                write_all(file, &lines)?;
+                return Ok(answer);
+            }
+        }
+    }
 }
 
 /// The status to exit with, and the text to print.
-fn answer(formula: &Formula, threads: u32) -> (u8, Vec<u8>)
-    requires { formula.now.variables ≤ 2 ^ 30 }
-    requires in_range { InRange formula.now.variables formula.now.clauses }
+fn in_words(answer: Answer) -> (u8, Vec<u8>)
+    requires { (values : List Bool) → answer ≡ Satisfiable values → length values ≤ 2 ^ 30 }
     ensures {
-        specs.Answers (record { variables = formula.now.variables; clauses = formula.now.clauses })
-          result.0 result.1
+        (formula : FormulaOf)
+          → IsAnswer formula.variables formula.clauses answer → specs.Answers formula result.0 result.1
     }
+    ensures unsatisfiable { result.0 ≡ 20 → answer ≡ Unsatisfiable }
 {
-    match solver::solve(formula.variables, &formula.clauses, Plan::new(threads)) {
+    match answer {
         Answer::Satisfiable(values) => (SATISFIABLE, model_text(&values)),
         Answer::Unsatisfiable => (UNSATISFIABLE, b"s UNSATISFIABLE\n".to_vec()),
         // This only happens with at least 8 GB of clauses, as `solve` says.

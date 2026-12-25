@@ -1,0 +1,214 @@
+-- The claim about all calls, step by step.
+
+from Rattle.formula.specs.Dimacs use Formula, parse
+from Rattle.formula.specs.Proof use IsProof
+from Rattle.rattlesat.crate.proofs.Events use writes_since
+from Rattle.rattlesat.specs use
+    Answering, Answers, Exits, GivesUp, HasFailed, HasLoaded, HasOpened, HasRead, IsRefused, OnlyProves, Opens,
+    Refusing, Solving, Working, bytes_to, cannot_read, cannot_write, for_input, for_proof, no_file, no_formula,
+    no_input, no_proof, one_file, opens_input, opens_proof, or_standard, proves, reads, refusal, text_in
+from Rattle.rattlesat.types use arguments-Asked as Asked
+from Rattle.std.specs.System.Io use Exchange, WritesOn, bytes_in, is_transfer
+from Rattle.std.specs.System.Linux use Appends
+from Rattle.std.types use io-Errno as Errno
+from RattleDenotation.Platform use SystemRequest
+from RattleGenerated.Prelude use
+    Err, List, None, Ok, Option, Result, Some, [], inl, inr, pos, refl, true, ℕ, ℤ, ◌++◌, ◌∷◌, ◌<◌, ◌≡◌, ◌≢◌, ◌≤◌
+from RattleIntegers.Integer use negsuc
+from RattleLanguage.Options use all
+from std.List use append-nil
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Opening
+
+-- What `open` says of its result.
+abbrev pub Tells : (answer : ℤ) (result : Option ℕ) → Type 0
+Tells answer (Some file) = answer ≡ pos file
+Tells answer None = (error : ℕ) × (answer ≡ negsuc error)
+
+mod _ (asked : Asked) {before after : List Exchange} {request : SystemRequest} (it : Appends request before after) where
+  pub is_opening_input : [] ≡ before → for_input asked ≡ Some request → Working asked after
+  is_opening_input starts wanted =
+      subst (Working asked) (ap (◌++ [ it.call ]) starts ∙ it.is_next)
+        (opens_input it.call (wanted ∙ ap Some (sym it.is_call.0)))
+
+  pub is_opening_proof : (input : Option ℕ) → Opens (for_input asked) before input → for_proof asked ≡ Some request
+      → Working asked after
+  is_opening_proof input opened wanted =
+      subst (Working asked) it.is_next
+        (opens_proof before input it.call opened (wanted ∙ ap Some (sym it.is_call.0)))
+
+  pub input_is_open : (result : Option ℕ) → [] ≡ before → for_input asked ≡ Some request → Tells it.call.result result
+      → elim result as (λ _. Type 0) [
+        | Some file ↦ (input : Option ℕ) × Opens (for_input asked) after input × (file ≡ or_standard input)
+        | None ↦ GivesUp (Some asked) after no_input
+      ]
+  input_is_open (Some file) starts wanted is =
+      (Some file, subst (λ calls. Opens (for_input asked) calls (Some file)) (ap (◌++ [ it.call ]) starts ∙ it.is_next)
+        (one_file it.call file (wanted ∙ ap Some (sym it.is_call.0)) is), refl)
+  input_is_open None starts wanted (_, is) =
+      subst (λ calls. GivesUp (Some asked) calls no_input) (ap (◌++ [ it.call ]) starts ∙ it.is_next)
+        (cannot_read asked it.call (wanted ∙ ap Some (sym it.is_call.0)) λ _ never. absurd (cc only (is, never)))
+
+  pub proof_is_open : (input : Option ℕ) (file : ℕ) → Opens (for_input asked) before input
+      → for_proof asked ≡ Some request → it.call.result ≡ pos file → 2 < file
+      → (all : HasOpened asked after) × (all.input ≡ input) × (all.proof ≡ Some file)
+  proof_is_open input file opened wanted is high =
+      (record {
+        first = before;
+        second = [ it.call ];
+        in_order = it.is_next;
+        input = input;
+        proof = Some file;
+        opens_input = opened;
+        opens_proof = one_file it.call file (wanted ∙ ap Some (sym it.is_call.0)) is;
+        is_apart = λ descriptor same. subst (λ n. 2 < n) (cc only same) high;
+      }, refl, refl)
+
+  pub proof_is_shut : (input : Option ℕ) → Opens (for_input asked) before input
+      → for_proof asked ≡ Some request → ((file : ℕ) → it.call.result ≡ pos file → file ≤ 2)
+      → GivesUp (Some asked) after no_proof
+  proof_is_shut input opened wanted low =
+      subst (λ calls. GivesUp (Some asked) calls no_proof) it.is_next
+        (cannot_write asked before input it.call opened (wanted ∙ ap Some (sym it.is_call.0)) low)
+
+pub needs_no_proof : (asked : Asked) (calls : List Exchange) (input : Option ℕ) → Opens (for_input asked) calls input
+    → for_proof asked ≡ None
+    → (all : HasOpened asked calls) × (all.input ≡ input) × (all.proof ≡ None)
+needs_no_proof asked calls input opened none =
+    (record {
+      first = calls;
+      second = [];
+      in_order = append-nil calls;
+      input = input;
+      proof = None;
+      opens_input = opened;
+      opens_proof = no_file none;
+      is_apart = λ _ never. absurd (cc only never);
+    }, refl, refl)
+
+-- ---- Reading
+
+-- What `open_input` and then `open_proof` say.
+abbrev pub InputIsOpen : (asked : Asked) (file : ℕ) (calls : List Exchange) → Type 0
+InputIsOpen asked file calls = (input : Option ℕ) × Opens (for_input asked) calls input × (file ≡ or_standard input)
+
+abbrev pub AllIsOpen : (asked : Asked) (proof : Option ℕ) (before after : List Exchange) → Type 0
+AllIsOpen asked proof before after =
+    (input : Option ℕ) → Opens (for_input asked) before input
+      → (all : HasOpened asked after) × (all.input ≡ input) × (all.proof ≡ proof)
+
+mod _ (asked : Asked) {file : ℕ} {proof : Option ℕ} {before openings after : List Exchange}
+    (input_is_open : InputIsOpen asked file before) (all_is_open : AllIsOpen asked proof before openings) where
+  pub is_reading :
+      (reading : List Exchange) × (openings ++ reading ≡ after) × (all (is_transfer "read" file) reading ≡ true)
+      → Working asked after
+  is_reading (reading, in_order, are) =
+      let (input, opened, is) = input_is_open in
+      let (it, same, _) = all_is_open input opened in
+      let is_it : file ≡ or_standard it.input = is ∙ ap or_standard (sym same) in
+      subst (Working asked) in_order
+        (reads openings reading it (subst (λ file. all (is_transfer "read" file) reading ≡ true) is_it are))
+
+  pub loads : {text : List ℕ}
+      → (reading : List Exchange) × (openings ++ reading ≡ after) × HasRead file reading
+        × (bytes_in file reading ≡ text)
+      → (all : HasLoaded asked after) × (text_in all ≡ text) × (all.has_opened.proof ≡ proof)
+  loads (reading, in_order, read, gave) =
+      let (input, opened, is) = input_is_open in
+      let (it, same, same_proof) = all_is_open input opened in
+      let is_it : file ≡ or_standard it.input = is ∙ ap or_standard (sym same) in
+      (record {
+        openings = openings;
+        reads = reading;
+        in_order = in_order;
+        has_opened = it;
+        has_read = subst (λ file. HasRead file reading) is_it read;
+      }, ap (λ file. bytes_in file reading) (sym is_it) ∙ gave, same_proof)
+
+pub is_not_a_formula : (asked : Asked) (calls : List Exchange) (input : List ℕ) (it : HasLoaded asked calls)
+    → text_in it ≡ input → IsRefused input → GivesUp (Some asked) calls refusal
+is_not_a_formula asked calls input it is refused =
+    no_formula asked calls it (subst IsRefused (sym is) refused)
+
+-- ---- Giving up
+
+pub refusing : {asked : Option Asked} {before after : List Exchange} {text left : List ℕ}
+    → GivesUp asked before text → WritesOn 2 text before after left → Refusing asked after left
+refusing {before = before} {text = text} reason wrote =
+    let (writes, in_order, written) = writes_since wrote in
+    (before, writes, in_order, text, reason, written)
+
+pub is_refusing : {asked : Option Asked} {before after : List Exchange} {text : List ℕ}
+    → GivesUp asked before text → (left : List ℕ) × WritesOn 2 text before after left → Solving asked after
+is_refusing reason (left, wrote) = inl (left, refusing reason wrote)
+
+pub given_up : {asked : Option Asked} {it : Asked} {calls : List Exchange} {text : List ℕ}
+    → asked ≡ Some it → GivesUp (Some it) calls text → GivesUp asked calls text
+given_up {calls = calls} {text = text} is = subst (λ asked. GivesUp asked calls text) (sym is)
+
+pub gives_up : {asked : Option Asked} {before after : List Exchange} {text : List ℕ} (result : Result ℕ Errno)
+    → GivesUp asked before text
+    → elim result as (λ _. Type 0) [
+      | Ok status ↦ (status ≡ 1) × WritesOn 2 text before after []
+      | Err _ ↦ HasFailed after
+    ]
+    → elim result as (λ _. Type 0) [ Ok status ↦ Exits asked status after | Err _ ↦ HasFailed after ]
+gives_up (Ok _) reason (is, wrote) = inl (is, inr (refusing reason wrote))
+gives_up (Err _) _ failed = failed
+
+pub is_working : {asked : Option Asked} {it : Asked} {calls : List Exchange} → asked ≡ Some it → Working it calls
+    → Solving asked calls
+is_working {it = it} is working = inr (it, is, inl working)
+
+-- ---- Proving
+
+pub not_asked : (asked : Asked) {calls : List Exchange} {proof : Option ℕ} → Opens (for_proof asked) calls proof
+    → proof ≡ None → asked.proof ≡ None
+not_asked asked (no_file is) _ = go asked.proof is
+  where
+    go : (proof : Option (List ℕ)) → for_proof (record asked { proof = proof }) ≡ None → proof ≡ None
+    go None _ = refl
+    go (Some _) never = absurd (cc only never)
+not_asked _ (one_file _ _ _ _) never = absurd (cc only never)
+
+pub is_proving : (asked : Asked) {proof : Option ℕ} {before after : List Exchange} (it : HasLoaded asked before)
+    → it.has_opened.proof ≡ proof
+    → (writes : List Exchange) × (before ++ writes ≡ after) × OnlyProves proof writes
+    → Working asked after
+is_proving asked {before = before} it is (writes, in_order, are) =
+    subst (Working asked) in_order
+      (proves before writes it (subst (λ proof. OnlyProves proof writes) (sym is) are))
+
+-- ---- Answering
+
+pub answering : (asked : Asked) (formula : Formula) {proof : Option ℕ} {loading before after : List Exchange}
+    (it : HasLoaded asked loading) {input text left : List ℕ} {status : ℕ} {matters : Type 0}
+    → text_in it ≡ input
+    → it.has_opened.proof ≡ proof
+    → parse input ≡ Some formula
+    → (writes : List Exchange) × (loading ++ writes ≡ before) × OnlyProves proof writes
+      × (matters → proof ≢ None → IsProof formula.clauses (bytes_to proof writes))
+    → (status ≡ 20 → matters)
+    → Answers formula status text
+    → WritesOn 1 text before after left
+    → Answering asked after status left
+answering asked formula {loading = loading} it {text = text} is_input same parsed (proving, is_next, only, right)
+    when answers wrote =
+    let (writes, in_order, written) = writes_since wrote in
+    record {
+      loading = loading;
+      proving = proving;
+      writes = writes;
+      in_order = ap (◌++ writes) is_next ∙ in_order;
+      has_loaded = it;
+      formula = formula;
+      is_formula = ap parse is_input ∙ parsed;
+      only_proves = subst (λ proof. OnlyProves proof proving) (sym same) only;
+      is_proved = λ is_unsatisfiable needed.
+        subst (λ proof. IsProof formula.clauses (bytes_to proof proving)) (sym same)
+          (right (when is_unsatisfiable) λ none. needed (not_asked asked it.has_opened.opens_proof (same ∙ none)));
+      text = text;
+      is_right = answers;
+      written = written;
+    }

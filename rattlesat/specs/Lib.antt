@@ -1,16 +1,25 @@
--- What RattleSAT claims. `Dimacs` and `Lib` in `formula/specs` say what a file and a formula mean.
+-- What RattleSAT claims. In `formula/specs`, `Dimacs` and `Lib` say what a file and a formula mean, and `Proof` what
+-- a proof is. `Arguments` says what the command line asks for.
+
+pub mod Arguments
 
 from Prim.Native.Nat use suc
 from Rattle.core.specs.Numbers.Decimal use minus, of_natural
 from Rattle.formula.specs use Unsatisfiable, given_by, satisfies
 from Rattle.formula.specs.Dimacs use Formula, parse
+from Rattle.formula.specs.Proof use IsProof
+from Rattle.rattlesat.specs.Arguments use is_dash, looks_like_formula
+from Rattle.rattlesat.types use arguments-Asked as Asked
 pub from Rattle.std.specs.System.Io use Own, all_calls
 from Rattle.std.specs.System.Io use Exchange, bytes_in, bytes_out, is_transfer
+from Rattle.std.specs.System.Linux use request
+from RattleDenotation.Platform use SystemRequest
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], cond, length, pos, true, ℕ, ◌&&◌, ◌++◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], cond, false, length, not, pos, true, ℕ, ◌&&◌, ◌++◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌,
+    ◌≤◌, ◌⊎◌
 from RattleIntegers.Integer use negsuc
 from RattleLanguage.Options use all
-from std.Bool use false
+from std.Option use get_or
 from text.TextBytes use bytes
 
 -- ---- The answers
@@ -44,34 +53,131 @@ pub data Answers (formula : Formula) : (status : ℕ) (text : List ℕ) → Type
   unsatisfiable : Unsatisfiable formula.clauses → Answers formula 20 unsatisfiable_line
   unknown : Answers formula 0 unknown_line
 
--- What it writes to standard error if it can't read the formula.
+-- What it writes to standard error if it gives up.
+abbrev pub usage : List ℕ
+usage = bytes "c usage: rattlesat [-f] [--threads=N] [formula.cnf [proof.out]]\n"
+
+abbrev pub no_input : List ℕ
+no_input = bytes "c can't open the formula\n"
+
+abbrev pub no_proof : List ℕ
+no_proof = bytes "c can't create the proof, or it would replace a formula (-f allows that)\n"
+
 abbrev pub refusal : List ℕ
 refusal = bytes "c not a formula in the DIMACS format, or too large\n"
 
--- ---- The system calls
+-- ---- Opening the files
 
--- It read from standard input until a read gave nothing, and no read failed.
-abbrev pub is_input : Exchange → Bool
-is_input call = is_transfer "read" 0 call && elim call.result [ pos _ ↦ true | negsuc _ ↦ false ]
+-- The path is relative to the working directory, and ends with a 0.
+abbrev pub opening : (flags mode : ℕ) (path : List ℕ) → SystemRequest
+opening flags mode path = request "openat" [ 0xffffff9c, flags, mode ] [ path ++ [ 0 ] ]
 
-abbrev pub HasRead : (reads : List Exchange) → Type 0
-HasRead reads =
-    (all is_input reads ≡ true)
+-- To read.
+abbrev pub for_input : Asked → Option SystemRequest
+for_input asked = elim asked.input [
+  | None ↦ None
+  | Some path ↦ cond (is_dash path) None (Some (opening 0x80100 0 path))
+]
+
+-- To write to a new file, or over the old one. The flag 0x80 says that the file has to be new.
+abbrev pub for_proof : Asked → Option SystemRequest
+for_proof asked = elim asked.proof [
+  | None ↦ None
+  | Some path ↦
+      Some (opening (cond (looks_like_formula path && not asked.may_overwrite) 0x803c1 0x80341) 0x1b6 path)
+]
+
+-- It has opened this file, if there is one, and got this descriptor.
+pub data Opens (wanted : Option SystemRequest) : List Exchange → (descriptor : Option ℕ) → Type 0 where
+  no_file : wanted ≡ None → Opens wanted [] None
+  one_file : (call : Exchange) (descriptor : ℕ)
+      → wanted ≡ Some call.request
+      → call.result ≡ pos descriptor
+      → Opens wanted [ call ] (Some descriptor)
+
+-- It has opened all that it was asked to. The proof doesn't share a descriptor with standard output or error.
+pub record HasOpened (asked : Asked) (calls : List Exchange) : Type 0 where
+  pub first : List Exchange
+  pub second : List Exchange
+  pub in_order : first ++ second ≡ calls
+  pub input : Option ℕ
+  pub proof : Option ℕ
+  pub opens_input : Opens (for_input asked) first input
+  pub opens_proof : Opens (for_proof asked) second proof
+  pub is_apart : (descriptor : ℕ) → proof ≡ Some descriptor → 2 < descriptor
+
+-- ---- Reading and writing
+
+abbrev pub or_standard : (input : Option ℕ) → ℕ
+or_standard input = get_or input 0
+
+-- It read until a read gave nothing, and no read failed.
+abbrev pub is_input : (file : ℕ) → Exchange → Bool
+is_input file call = is_transfer "read" file call && elim call.result [ pos _ ↦ true | negsuc _ ↦ false ]
+
+abbrev pub HasRead : (file : ℕ) (reads : List Exchange) → Type 0
+HasRead file reads =
+    (all (is_input file) reads ≡ true)
     × (earlier : List Exchange) × (last : Exchange) × (earlier ++ [ last ] ≡ reads)
       × (last.result ≡ pos 0)
 
--- It has read all of its input, which is a formula. Since then it has only written the text's start.
-pub record Answering (calls : List Exchange) (status : ℕ) (left : List ℕ) : Type 0 where
+-- It has written all of the text but what is `left`, and done nothing else.
+abbrev pub HasWritten : (file : ℕ) (text left : List ℕ) (writes : List Exchange) → Type 0
+HasWritten file text left writes =
+    (all (is_transfer "write" file) writes ≡ true) × (bytes_out file writes ++ left ≡ text)
+
+-- It has opened its files, and has then read all of its input.
+pub record HasLoaded (asked : Asked) (calls : List Exchange) : Type 0 where
+  pub openings : List Exchange
   pub reads : List Exchange
+  pub in_order : openings ++ reads ≡ calls
+  pub has_opened : HasOpened asked openings
+  pub has_read : HasRead (or_standard has_opened.input) reads
+
+abbrev pub text_in : {asked : Asked} {calls : List Exchange} → HasLoaded asked calls → List ℕ
+text_in it = bytes_in (or_standard it.has_opened.input) it.reads
+
+-- With no proof there are no writes.
+abbrev pub OnlyProves : (proof : Option ℕ) (writes : List Exchange) → Type 0
+OnlyProves None writes = writes ≡ []
+OnlyProves (Some file) writes = all (is_transfer "write" file) writes ≡ true
+
+abbrev pub bytes_to : (proof : Option ℕ) (writes : List Exchange) → List ℕ
+bytes_to None _ = []
+bytes_to (Some file) writes = bytes_out file writes
+
+-- ---- What it has done so far
+
+-- It has printed nothing.
+pub data Working (asked : Asked) : List Exchange → Type 0 where
+  opens_input : (call : Exchange) → for_input asked ≡ Some call.request → Working asked [ call ]
+  opens_proof : (first : List Exchange) (input : Option ℕ) (call : Exchange)
+      → Opens (for_input asked) first input
+      → for_proof asked ≡ Some call.request
+      → Working asked (first ++ [ call ])
+  reads : (openings reads : List Exchange) (it : HasOpened asked openings)
+      → all (is_transfer "read" (or_standard it.input)) reads ≡ true
+      → Working asked (openings ++ reads)
+  proves : (loading writes : List Exchange) (it : HasLoaded asked loading)
+      → OnlyProves it.has_opened.proof writes
+      → Working asked (loading ++ writes)
+
+-- It has read a formula, and may have written a proof. Since then it has only printed the text's start. If the text
+-- says that there is no model, then the proof was whole.
+pub record Answering (asked : Asked) (calls : List Exchange) (status : ℕ) (left : List ℕ) : Type 0 where
+  pub loading : List Exchange
+  pub proving : List Exchange
   pub writes : List Exchange
-  pub in_order : reads ++ writes ≡ calls
-  pub has_read : HasRead reads
-  pub only_writes : all (is_transfer "write" 1) writes ≡ true
+  pub in_order : (loading ++ proving) ++ writes ≡ calls
+  pub has_loaded : HasLoaded asked loading
   pub formula : Formula
-  pub is_formula : parse (bytes_in 0 reads) ≡ Some formula
+  pub is_formula : parse (text_in has_loaded) ≡ Some formula
+  pub only_proves : OnlyProves has_loaded.has_opened.proof proving
+  pub is_proved : status ≡ 20 → asked.proof ≢ None
+      → IsProof formula.clauses (bytes_to has_loaded.has_opened.proof proving)
   pub text : List ℕ
   pub is_right : Answers formula status text
-  pub written : bytes_out 1 writes ++ left ≡ text
+  pub written : HasWritten 1 text left writes
 
 -- It isn't a formula, or has more than 2 ^ 30 variables or at least 2 ^ 32 clauses.
 abbrev pub IsRefused : (input : List ℕ) → Type 0
@@ -79,22 +185,35 @@ IsRefused input =
     (formula : Formula) → parse input ≡ Some formula
       → (2 ^ 30 < formula.variables) ⊎ (2 ^ 32 ≤ length formula.clauses)
 
--- It has read all of its input, which it has to refuse. Since then it has only written the start of the
--- refusal, and to standard error, so standard output is empty.
-abbrev pub Refusing : (calls : List Exchange) (left : List ℕ) → Type 0
-Refusing calls left =
-    (reads : List Exchange) × (writes : List Exchange) × (reads ++ writes ≡ calls)
-      × HasRead reads
-      × IsRefused (bytes_in 0 reads)
-      × (all (is_transfer "write" 2) writes ≡ true)
-      × (bytes_out 2 writes ++ left ≡ refusal)
+-- When it gives up, and what it then says.
+pub data GivesUp : (asked : Option Asked) (calls : List Exchange) (text : List ℕ) → Type 0 where
+  makes_no_sense : GivesUp None [] usage
+  cannot_read : (asked : Asked) (call : Exchange)
+      → for_input asked ≡ Some call.request
+      → ((descriptor : ℕ) → call.result ≢ pos descriptor)
+      → GivesUp (Some asked) [ call ] no_input
+  cannot_write : (asked : Asked) (first : List Exchange) (input : Option ℕ) (call : Exchange)
+      → Opens (for_input asked) first input
+      → for_proof asked ≡ Some call.request
+      → ((descriptor : ℕ) → call.result ≡ pos descriptor → descriptor ≤ 2)
+      → GivesUp (Some asked) (first ++ [ call ]) no_proof
+  no_formula : (asked : Asked) (calls : List Exchange) (it : HasLoaded asked calls)
+      → IsRefused (text_in it)
+      → GivesUp (Some asked) calls refusal
 
--- At any moment, it has only read, or it is refusing, or what it has printed is the start of a right answer.
-abbrev pub Solving : List Exchange → Type 0
-Solving calls =
-    (all (is_transfer "read" 0) calls ≡ true)
-    ⊎ ((left : List ℕ) × Refusing calls left)
-    ⊎ ((status : ℕ) × (left : List ℕ) × Answering calls status left)
+-- It has a reason to give up. Since then it has only written the start of the message, and to standard error, so
+-- standard output is empty.
+abbrev pub Refusing : (asked : Option Asked) (calls : List Exchange) (left : List ℕ) → Type 0
+Refusing asked calls left =
+    (earlier : List Exchange) × (writes : List Exchange) × (earlier ++ writes ≡ calls)
+      × (text : List ℕ) × GivesUp asked earlier text × HasWritten 2 text left writes
+
+-- At any moment, it is refusing, or it has printed nothing yet, or what it has printed is the start of a right answer.
+abbrev pub Solving : (asked : Option Asked) → List Exchange → Type 0
+Solving asked calls =
+    ((left : List ℕ) × Refusing asked calls left)
+    ⊎ ((it : Asked) × (asked ≡ Some it)
+      × (Working it calls ⊎ ((status : ℕ) × (left : List ℕ) × Answering it calls status left)))
 
 -- The last call gave an error.
 abbrev pub HasFailed : List Exchange → Type 0
@@ -102,7 +221,8 @@ HasFailed calls =
     (earlier : List Exchange) × (last : Exchange) × (earlier ++ [ last ] ≡ calls)
       × (error : ℕ) × (last.result ≡ negsuc error)
 
--- With status 1, a call has failed or it has refused the input. Otherwise it has printed a whole answer.
-abbrev pub Exits : (status : ℕ) → List Exchange → Type 0
-Exits status calls =
-    ((status ≡ 1) × (HasFailed calls ⊎ Refusing calls [])) ⊎ Answering calls status []
+-- With status 1, a call has failed or it has given up. Otherwise it has printed a whole answer.
+abbrev pub Exits : (asked : Option Asked) (status : ℕ) → List Exchange → Type 0
+Exits asked status calls =
+    ((status ≡ 1) × (HasFailed calls ⊎ Refusing asked calls []))
+    ⊎ ((it : Asked) × (asked ≡ Some it) × Answering it calls status [])

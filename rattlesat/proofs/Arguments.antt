@@ -1,0 +1,23 @@
+-- The command line's loops, and what the arguments become.
+
+from Rattle.rattlesat.specs use for_proof, opening
+from Rattle.rattlesat.specs.Arguments use looks_like_formula, with_arguments
+from Rattle.rattlesat.types use arguments-Asked as Asked
+from Rattle.std.specs.System.Linux use ends_at_first_zero
+from RattleGenerated.Prelude use Bool, List, None, Some, [], cond, false, not, refl, ℕ, ◌&&◌, ◌+◌, ◌++◌, ◌∷◌, ◌≡◌
+
+pub stays_none : (arguments : List (List ℕ)) → with_arguments None arguments ≡ None
+stays_none [] = refl
+stays_none (_ ∷ _) = refl
+
+pub zero_comes_early : (rest : List ℕ) → ends_at_first_zero (0 ∷ rest ++ [ 0 ]) ≡ false
+zero_comes_early [] = refl
+zero_comes_early (_ ∷ _) = refl
+
+pub proof_request : (asked : Asked) {path given : List ℕ} (looks : Bool) {flags : ℕ}
+    → asked.proof ≡ Some path
+    → given ≡ path
+    → looks ≡ looks_like_formula path
+    → flags ≡ cond (looks && not asked.may_overwrite) 0x803c1 0x80341
+    → for_proof asked ≡ Some (opening flags 0x1b6 given)
+proof_request asked looks wanted same is chosen = rw (wanted, same, chosen, is) refl

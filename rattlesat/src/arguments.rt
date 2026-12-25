@@ -1,0 +1,105 @@
+//! What the command line asks for. `specs/Arguments.antt` describes it.
+
+use formula::text::natural;
+use std::env::Args;
+
+ghost { use Rattle.rattlesat.specs.Arguments as described };
+ghost { from Rattle.std.specs.System.Linux use is_string };
+
+#[derive(Drop)]
+pub struct Asked {
+    /// A path, or `-` or none for standard input.
+    pub input: Option<Vec<u8>>,
+    pub proof: Option<Vec<u8>>,
+    pub may_overwrite: bool,
+    pub threads: u32,
+
+    ghost input_is_path: { (path : List ℕ) → input ≡ Some path → is_string (path ++ [ 0 ]) ≡ true },
+    ghost proof_is_path: { (path : List ℕ) → proof ≡ Some path → is_string (path ++ [ 0 ]) ≡ true },
+}
+
+/// `None` if it makes no sense.
+pub fn asked_by(mut arguments: Args) -> Option<Asked>
+    ensures { result ≡ described.asked_by arguments }
+{
+    let _program = arguments.next_bytes();
+    let mut asked = Asked { input: None, proof: None, may_overwrite: false, threads: 1 };
+    while let Some(argument) = arguments.next_bytes() {
+        asked = with_argument(asked, argument)?;
+    }
+    Some(asked)
+}
+
+fn with_argument(asked: Asked, argument: &[u8]) -> Option<Asked>
+    ensures { result ≡ described.with_argument asked argument.now }
+{
+    match argument {
+        [b'-', _, ..] => with_option(asked, argument),
+        _ => with_path(asked, argument),
+    }
+}
+
+fn with_option(mut asked: Asked, option: &[u8]) -> Option<Asked>
+    ensures { result ≡ described.with_option asked option.now }
+{
+    if option == b"-f" || option == b"--force" {
+        asked.may_overwrite = true;
+        return Some(asked);
+    }
+    if !option.starts_with(b"--threads=") {
+        return None;
+    }
+    let number = natural(option.split_at(10).1)?;
+    if number < 1 || number > 99 {
+        return None;
+    }
+    asked.threads = number;
+    Some(asked)
+}
+
+fn with_path(mut asked: Asked, path: &[u8]) -> Option<Asked>
+    ensures { result ≡ described.with_path asked path.now }
+{
+    if !is_path(path) {
+        return None;
+    }
+    let Some(input) = &asked.input else {
+        asked.input = Some(path.to_vec());
+        return Some(asked);
+    };
+    if asked.proof.is_some() || path == b"-" || path == input.as_slice() {
+        return None;
+    }
+    asked.proof = Some(path.to_vec());
+    Some(asked)
+}
+
+/// Linux takes up to 4095 bytes, and none of them is 0.
+fn is_path(text: &[u8]) -> bool
+    ensures { result ≡ is_string (text.now ++ [ 0 ]) }
+{
+    for &byte in text {
+        if byte == 0 {
+            return false;
+        }
+    }
+    text.len() < 4096
+}
+
+/// The same names as in Kissat.
+pub fn looks_like_formula(path: &[u8]) -> bool
+    ensures { result ≡ described.looks_like_formula path.now }
+{
+    path.ends_with(b".cnf")
+        || path.ends_with(b".cnf.7z")
+        || path.ends_with(b".cnf.bz2")
+        || path.ends_with(b".cnf.gz")
+        || path.ends_with(b".cnf.lzma")
+        || path.ends_with(b".cnf.xz")
+        || path.ends_with(b".dimacs")
+        || path.ends_with(b".dimacs.7z")
+        || path.ends_with(b".dimacs.bz2")
+        || path.ends_with(b".dimacs.gz")
+        || path.ends_with(b".dimacs.lzma")
+        || path.ends_with(b".dimacs.xz")
+}

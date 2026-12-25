@@ -1,7 +1,8 @@
 -- Examples that pin down the specification. Each holds by computing both sides.
 
-from Rattle.rattlesat.specs use model_text, unknown_line, unsatisfiable_line, value_line
-from RattleGenerated.Prelude use [], false, refl, true, ◌∷◌, ◌≡◌
+from Rattle.rattlesat.specs use for_input, for_proof, model_text, unknown_line, unsatisfiable_line, value_line
+from Rattle.rattlesat.specs.Arguments use asked_by, looks_like_formula, nothing_asked
+from RattleGenerated.Prelude use None, Some, [], false, refl, true, ◌∷◌, ◌≡◌
 from text.TextBytes use bytes
 
 three_variables : model_text [ true, false, true ] ≡ bytes "s SATISFIABLE\nv 1\nv -2\nv 3\nv 0\n"
@@ -20,6 +21,46 @@ unsatisfiable_bytes = refl
 unknown_bytes : unknown_line ≡ [ 115, 32, 85, 78, 75, 78, 79, 87, 78, 10 ]
 unknown_bytes = refl
 
-small_model_bytes :
-    model_text [ false ] ≡ [ 115, 32, 83, 65, 84, 73, 83, 70, 73, 65, 66, 76, 69, 10, 118, 32, 45, 49, 10, 118, 32, 48, 10 ]
+small_model_bytes : model_text [ false ]
+    ≡ [ 115, 32, 83, 65, 84, 73, 83, 70, 73, 65, 66, 76, 69, 10, 118, 32, 45, 49, 10, 118, 32, 48, 10 ]
 small_model_bytes = refl
+
+-- ---- The command line
+
+no_arguments : asked_by [ bytes "rattlesat" ] ≡ Some nothing_asked
+no_arguments = refl
+
+two_paths : asked_by [ bytes "rattlesat", bytes "a.cnf", bytes "a.drat" ]
+    ≡ Some (record nothing_asked { input = Some (bytes "a.cnf"); proof = Some (bytes "a.drat") })
+two_paths = refl
+
+options_between : asked_by [ bytes "rattlesat", bytes "--threads=12", bytes "a", bytes "-f", bytes "b" ]
+    ≡ Some (record { input = Some (bytes "a"); proof = Some (bytes "b"); may_overwrite = true; threads = 12 })
+options_between = refl
+
+unknown_option : asked_by [ bytes "rattlesat", bytes "-v" ] ≡ None
+unknown_option = refl
+
+no_threads : asked_by [ bytes "rattlesat", bytes "--threads=0" ] ≡ None
+no_threads = refl
+
+same_file_twice : asked_by [ bytes "rattlesat", bytes "a", bytes "a" ] ≡ None
+same_file_twice = refl
+
+third_path : asked_by [ bytes "rattlesat", bytes "a", bytes "b", bytes "c" ] ≡ None
+third_path = refl
+
+empty_name : asked_by [ bytes "rattlesat", [] ] ≡ Some (record nothing_asked { input = Some [] })
+empty_name = refl
+
+compressed : looks_like_formula (bytes "a.cnf.xz") ≡ true
+compressed = refl
+
+not_a_formula : looks_like_formula (bytes "a.cnf.drat") ≡ false
+not_a_formula = refl
+
+standard_input : for_input (record nothing_asked { input = Some (bytes "-") }) ≡ None
+standard_input = refl
+
+no_proof_file : for_proof nothing_asked ≡ None
+no_proof_file = refl

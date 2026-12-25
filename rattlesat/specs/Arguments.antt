@@ -1,0 +1,68 @@
+-- The command line: `rattlesat [options] [formula [proof]]`, as in Kissat. Options may come anywhere.
+--
+--     -f, --force     Also write the proof over a file whose name looks like a formula's.
+--     --threads=N     Search with 1 to 99 threads.
+
+from Rattle.core.specs.Sequences.Search use ends_with, starts_with
+from Rattle.core.specs.Traits.Cmp use list_eq
+from Rattle.formula.specs.Text use natural
+from Rattle.rattlesat.types use arguments-Asked as Asked
+from Rattle.std.specs.System.Linux use is_string
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, leb, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌
+from RattleLanguage.Options use any
+from text.TextBytes use bytes
+
+-- A formula from standard input, and no proof.
+abbrev pub nothing_asked : Asked
+nothing_asked = record { input = None; proof = None; may_overwrite = false; threads = 1 }
+
+abbrev pub is_dash : (path : List ℕ) → Bool
+is_dash path = list_eq eqb path (bytes "-")
+
+-- The formula comes first. Linux has to take the path, and the proof can't go over the formula or to standard output.
+abbrev pub with_path : Asked → (path : List ℕ) → Option Asked
+with_path asked path = cond (is_string (path ++ [ 0 ])) (elim asked.input [
+    | None ↦ Some (record asked { input = Some path })
+    | Some input ↦ elim asked.proof [
+        | None ↦ cond (is_dash path || list_eq eqb path input) None (Some (record asked { proof = Some path }))
+        | Some _ ↦ None
+      ]
+  ]) None
+
+abbrev pub with_threads : Asked → (number : Option ℕ) → Option Asked
+with_threads _ None = None
+with_threads asked (Some number) = cond (leb 1 number && leb number 99) (Some (record asked { threads = number })) None
+
+abbrev pub with_option : Asked → (option : List ℕ) → Option Asked
+with_option asked option =
+    cond (list_eq eqb option (bytes "-f") || list_eq eqb option (bytes "--force"))
+      (Some (record asked { may_overwrite = true }))
+      (cond (starts_with eqb option (bytes "--threads=")) (with_threads asked (natural (drop 10 option))) None)
+
+-- A lone `-` isn't one: it stands for standard input.
+abbrev pub is_option : (argument : List ℕ) → Bool
+is_option (first ∷ _ ∷ _) = eqb first 45
+is_option _ = false
+
+abbrev pub with_argument : Asked → (argument : List ℕ) → Option Asked
+with_argument asked argument = cond (is_option argument) (with_option asked argument) (with_path asked argument)
+
+abbrev pub with_arguments : Option Asked → (arguments : List (List ℕ)) → Option Asked
+with_arguments asked [] = asked
+with_arguments None (_ ∷ _) = None
+with_arguments (Some asked) (argument ∷ rest) = with_arguments (with_argument asked argument) rest
+
+-- What the command line asks for, if it makes sense. The first argument is the program's own name.
+abbrev pub asked_by : (arguments : List (List ℕ)) → Option Asked
+asked_by arguments = with_arguments (Some nothing_asked) (drop 1 arguments)
+
+abbrev pub formula_names : List (List ℕ)
+formula_names = [
+  bytes ".cnf", bytes ".cnf.7z", bytes ".cnf.bz2", bytes ".cnf.gz", bytes ".cnf.lzma", bytes ".cnf.xz",
+  bytes ".dimacs", bytes ".dimacs.7z", bytes ".dimacs.bz2", bytes ".dimacs.gz", bytes ".dimacs.lzma",
+  bytes ".dimacs.xz"
+]
+
+abbrev pub looks_like_formula : (path : List ℕ) → Bool
+looks_like_formula path = any (ends_with eqb path) formula_names
