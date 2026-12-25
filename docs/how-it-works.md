@@ -62,7 +62,7 @@ The threads exchange fixed literals and their best learned clauses. A kernel can
 
 The program reads the formula in pieces, so the text is never in memory as a whole. The clauses go into one list of numbers. The kernel copies them, and the list is freed before the search starts. The proof that an assignment is right still goes back to the original formula, but only the contracts refer to it. When clauses are removed, the kernel closes the gaps in place.
 
-A simplification frees its lists when it is done. Some of these lists could grow much larger than the formula, for example the sums of parity constraints. These lists belong to types with a limit, and it is proved that the limit holds. A technique that reaches its limit gives up or leaves something out, which can't change the answer.
+A simplification frees its lists when it is done. Some of them could grow much larger than the formula. The lists of parity constraints, of symmetries, and of clauses that match while a variable is added therefore belong to types with a limit, and it is proved that the limit holds. A technique that reaches its limit gives up or leaves something out, which can't change the answer. Other lists have no proved limit, such as the watches, or the steps that the search for symmetries records to compare them.
 
 ## Proof files
 
