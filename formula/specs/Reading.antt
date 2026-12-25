@@ -6,10 +6,10 @@ from Rattle.formula.specs.Dimacs use Formula, clauses_after, counted, parse, wit
 from Rattle.formula.specs.Text use are_digits, is_empty, is_same, natural, words_after
 from Rattle.formula.specs use InRange
 from Rattle.formula.types use
-    At, Count, Digits, End, Format, InComment, InLine, LineStart, Literal, Minus, Number, Problem, Refused, Variables,
-    dimacs-Formula, dimacs-Item as Item, dimacs-Place as Place, dimacs-Reader, dimacs-Spot as Spot, dimacs-Stage as Stage
+    At, Count, Digits, End, Format, InLine, Literal, Minus, Number, Problem, Refused, Variables, dimacs-Formula,
+    dimacs-Item as Item, dimacs-Place as Place, dimacs-Reader, dimacs-Spot as Spot, dimacs-Stage as Stage
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], cond, eqb, false, length, true, ℕ, ⊤, ◌*◌, ◌++◌, ◌+◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], cond, length, true, ℕ, ⊤, ◌*◌, ◌++◌, ◌+◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 
 -- `Clauses` stands for a list of clauses.
 abbrev pub Read : Type 0
