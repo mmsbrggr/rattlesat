@@ -3,6 +3,9 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take, same_or_not
 from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
+pub from Rattle.formula.specs.Lemmas.Literals use negated_is, negated_true
+from Rattle.formula.specs.Lemmas.Lists use some_same
+from Rattle.formula.specs.Lemmas.Truth use and_both, both, either
 from Rattle.kernel.specs use
     Added, Agree, ClauseAt, Contains, Entails, Grows, Keeps, Listed, Models, Poured, Refuted, Satisfied,
     Settled, Shaped, below, negated
@@ -16,25 +19,6 @@ from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Literals
 
-pub negated_is : (literal : ℕ) → negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2
-negated_is literal = bit_xor_step literal 1 ∙ ap (λ it. it * 2 + (literal % 2 + 1) % 2) (bit_xor-zero (literal / 2))
-
-pub negated_near : (literal : ℕ) → negated literal ≤ literal + 1
-negated_near literal = omega only (negated_is literal)
-
-pub negated_true : (assignment : ℕ → Bool) (literal : ℕ)
-    → is_true assignment (negated literal) ≡ not (is_true assignment literal)
-negated_true assignment literal =
-    let half : negated literal / 2 ≡ literal / 2 = omega only (negated_is literal) in
-    let parity : negated literal % 2 ≡ (literal % 2 + 1) % 2 = omega only (negated_is literal) in
-    let cases : (literal % 2 ≡ 0) ⊎ (literal % 2 ≡ 1) = omega in
-    elim cases [
-      | inl even ↦ let odd : negated literal % 2 ≡ 1 = omega only (parity, even) in
-        grind_qf only (half, even, odd)
-      | inr odd ↦ let even : negated literal % 2 ≡ 0 = omega only (parity, odd) in
-        grind_qf only (half, even, odd)
-    ]
-
 clash : (assignment : ℕ → Bool) (literal : ℕ)
     → is_true assignment literal ≡ true
     → is_true assignment (negated literal) ≡ true
@@ -46,10 +30,6 @@ clash assignment literal one other = absurd (grind_qf only (negated_true assignm
 pub decide : (it : Bool) → (it ≡ true → ⊥) → it ≡ false
 decide true never = absurd (never refl)
 decide false _ = refl
-
-either : (one other : Bool) → (one || other) ≡ true → (one ≡ true) ⊎ (other ≡ true)
-either true _ _ = inl refl
-either false _ holds = inr holds
 
 pub true_literal : (assignment : ℕ → Bool) (clause : List ℕ)
     → satisfies_clause assignment clause ≡ true
@@ -150,9 +130,6 @@ listed_popped before after members literal listed last cleared other marked =
       | inl same ↦ absurd (differs (some_same (sym last ∙ ap (get_elem? members) (sym same) ∙ is)))
       | inr below ↦ (at, at_take members (length members - 1) at below ∙ is)
     ]
-  where
-    some_same : {one two : ℕ} → Some one ≡ Some two → one ≡ two
-    some_same same = cc
 
 -- ---- Loops over a clause
 
@@ -290,23 +267,15 @@ keeps_accepted shared _ _ clause _ _ shaped entails small added keeps assignment
           (sym (same_clause shared assignment other clause agree small) ∙ entails assignment holds),
         fixed))
 
-both : (one other : Bool) → one ≡ true → other ≡ true → (one && other) ≡ true
-both true _ _ holds = holds
-both false _ never _ = absurd (grind only never)
-
 pub satisfies_more : (assignment : ℕ → Bool) (clauses : List (List ℕ)) (clause : List ℕ)
     → satisfies assignment clauses ≡ true
     → satisfies_clause assignment clause ≡ true
     → satisfies assignment (clauses ++ [ clause ]) ≡ true
-satisfies_more assignment [] clause _ holds = both (satisfies_clause assignment clause) true holds refl
+satisfies_more assignment [] clause _ holds = and_both (satisfies_clause assignment clause) true holds refl
 satisfies_more assignment (first ∷ rest) clause all holds =
-    let (here, later) = split_and (satisfies_clause assignment first) (satisfies assignment rest) all in
-    both (satisfies_clause assignment first) (satisfies assignment (rest ++ [ clause ])) here
+    let (here, later) = both (satisfies_clause assignment first) (satisfies assignment rest) all in
+    and_both (satisfies_clause assignment first) (satisfies assignment (rest ++ [ clause ])) here
       (satisfies_more assignment rest clause later holds)
-  where
-    split_and : (one other : Bool) → (one && other) ≡ true → (one ≡ true) × (other ≡ true)
-    split_and true _ holds = (refl, holds)
-    split_and false _ never = absurd (grind only never)
 
 pub poured_clause : (memory : List ℕ) (is_fixed : List Bool) (clauses : List (List ℕ)) (at : ℕ) (clause : List ℕ)
     → ClauseAt memory at clause

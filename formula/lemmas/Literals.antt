@@ -1,0 +1,38 @@
+-- A literal and its negation, for all proofs.
+
+from Rattle.formula.specs use is_true
+from Rattle.formula.specs.Proof use negated
+from RattleGenerated.Prelude use Bool, inl, inr, not, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.Bits use bit_xor-zero, bit_xor_step
+from std.Path use ap, ◌∙◌
+
+pub negated_is : (literal : ℕ) → negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2
+negated_is literal = bit_xor_step literal 1 ∙ ap (λ it. it * 2 + (literal % 2 + 1) % 2) (bit_xor-zero (literal / 2))
+
+pub negated_half : (literal : ℕ) → negated literal / 2 ≡ literal / 2
+negated_half literal = omega only (negated_is literal)
+
+pub negated_near : (literal : ℕ) → negated literal ≤ literal + 1
+negated_near literal = omega only (negated_is literal)
+
+pub negated_twice : (literal : ℕ) → negated (negated literal) ≡ literal
+negated_twice literal = omega only (negated_is literal, negated_is (negated literal))
+
+pub negated_other : (literal : ℕ) → negated literal ≢ literal
+negated_other literal same = omega only (negated_is literal, same)
+
+-- A variable has only two literals.
+pub same_variable : (one other : ℕ) → one / 2 ≡ other / 2 → (one ≡ other) ⊎ (one ≡ negated other)
+same_variable one other same = omega only (negated_is other, same)
+
+pub negated_true : (assignment : ℕ → Bool) (literal : ℕ)
+    → is_true assignment (negated literal) ≡ not (is_true assignment literal)
+negated_true assignment literal =
+    let is = negated_is literal in
+    let cases : (literal % 2 ≡ 0) ⊎ (literal % 2 ≡ 1) = omega in
+    elim cases [
+      | inl even ↦ let odd : negated literal % 2 ≡ 1 = omega only (is, even) in
+        grind_qf only (negated_half literal, even, odd)
+      | inr odd ↦ let even : negated literal % 2 ≡ 0 = omega only (is, odd) in
+        grind_qf only (negated_half literal, even, odd)
+    ]

@@ -3,6 +3,7 @@
 
 pub mod Clauses
 pub mod Dimacs
+pub mod Lemmas
 pub mod Proof
 pub mod Reading
 pub mod Text

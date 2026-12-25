@@ -3,7 +3,11 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take, same_or_not
 from Rattle.formula.specs use is_true, satisfies_clause
-from Rattle.kernel.crate.proofs.Logic use Passed, negated_true, passed_one, satisfied_by, true_literal
+from Rattle.formula.specs.Lemmas.Literals use negated_true
+pub from Rattle.formula.specs.Lemmas.Lists use get_elem?-get_or
+from Rattle.formula.specs.Lemmas.Lists use at_push, at_taken
+from Rattle.formula.specs.Lemmas.Truth use true_or_false
+from Rattle.kernel.crate.proofs.Logic use Passed, passed_one, satisfied_by, true_literal
 from Rattle.kernel.crate.proofs.Memory use Same
 from Rattle.kernel.specs use
     Added, AllMarked, AllReachable, AllStay, AllSymmetric, Checked, Choosable, Complete, Contains, Covered, Covers,
@@ -22,35 +26,6 @@ from native.List use
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- ---- Lists
-
-pub get_elem?-get_or : {A : Type 0} (list : List A) (at : ℕ) (default : A) {it : A}
-    → get_elem? list at ≡ Some it
-    → get_or list at default ≡ it
-get_elem?-get_or list at default found =
-    let is : Some (get_or list at default) ≡ Some _ =
-      sym (get_elem?-eq-get_or list default (at_bound list at found)) ∙ found in
-    grind only is
-
--- What a list has after adding one at the end.
-pub at_push : {A : Type 0} (front : List A) (last : A) (at : ℕ) {it : A}
-    → get_elem? (front ++ [ last ]) at ≡ Some it
-    → (get_elem? front at ≡ Some it) ⊎ (last ≡ it)
-at_push [] _ zero found = inr (some_same found)
-  where
-    some_same : {A : Type 0} {one two : A} → Some one ≡ Some two → one ≡ two
-    some_same same = cc
-at_push [] _ (suc _) found = absurd (grind only found)
-at_push (_ ∷ _) _ zero found = inl found
-at_push (_ ∷ rest) last (suc at) found = at_push rest last at found
-
-pub from_take : {A : Type 0} (list : List A) (count at : ℕ) {it : A}
-    → get_elem? (take count list) at ≡ Some it
-    → (at < count) × (get_elem? list at ≡ Some it)
-from_take _ zero _ found = absurd (grind only found)
-from_take [] (suc _) _ found = absurd (grind only found)
-from_take (_ ∷ _) (suc _) zero found = (omega, found)
-from_take (_ ∷ rest) (suc count) (suc at) found =
-    let (within, is) = from_take rest count at found in (omega only within, is)
 
 pub take_shorter : {A : Type 0} (count more : ℕ) (list : List A)
     → count ≤ more
@@ -80,7 +55,7 @@ pub take_less : {A : Type 0} (list : List A) (count more at : ℕ) {it : A}
     → get_elem? (take count list) at ≡ Some it
     → get_elem? (take more list) at ≡ Some it
 take_less list count more at less found =
-    let (within, is) = from_take list count at found in at_take list more at (omega only (within, less)) ∙ is
+    let (within, is) = at_taken list count at found in at_take list more at (omega only (within, less)) ∙ is
 
 -- ---- What the moves say about the images
 
@@ -270,10 +245,6 @@ ordered_before _ groups group ordered =
     (λ at it found. ordered at it (at_front groups [ group ] at (at_bound groups at found) ∙ found),
       ordered (length groups) group (at_end groups group))
 
-decided : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
-decided true = inl refl
-decided false = inr refl
-
 pub choosable_more : (symmetries : List Symmetry) (memory : List ℕ) (is_fixed : List Bool) (groups : List Group)
     (group : Group)
     → Preserved symmetries memory is_fixed groups
@@ -282,7 +253,7 @@ pub choosable_more : (symmetries : List Symmetry) (memory : List ℕ) (is_fixed 
     → Choosable memory is_fixed (groups ++ [ group ])
 choosable_more symmetries memory is_fixed groups group preserved reachable choosable assignment model =
     let (one, models, ordered) = choosable assignment model in
-    elim (decided (satisfies_clause one group.others)) [
+    elim (true_or_false (satisfies_clause one group.others)) [
       | inl some ↦
         let (literal, within, holds) = true_literal one group.others some in
         let (other, (models_other, ordered_other), leads) =
@@ -404,7 +375,7 @@ pub all_more : {A : Type 0} (P : A → Type 0) (list : List A) (count : ℕ) (la
     → P last
     → (at : ℕ) (it : A) → get_elem? (take (count + 1) list) at ≡ Some it → P it
 all_more P list count last is all here at it found =
-    let (within, there) = from_take list (count + 1) at found in
+    let (within, there) = at_taken list (count + 1) at found in
     let cases : (at < count) ⊎ (at ≡ count) = omega only within in
     elim cases [
       | inl before ↦ all at it (at_take list count at before ∙ there)

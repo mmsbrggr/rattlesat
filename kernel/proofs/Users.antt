@@ -3,10 +3,11 @@
 
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, same_or_not, swap_moves
+from Rattle.formula.specs.Lemmas.Lists use at_push, some_same
+from Rattle.formula.specs.Lemmas.Truth use never_both
 from Rattle.kernel.crate.proofs.Logic use marked_before, still_marked
 from Rattle.kernel.crate.proofs.Memory use Alike, literals_same, part_is, word_is, word_set
 from Rattle.kernel.crate.proofs.Needed use block_first, block_literals, marked_within, same_literals, same_word
-from Rattle.kernel.crate.proofs.Symmetry use at_push
 from Rattle.kernel.specs use
     Contains, HasNew, IsWatched, Listed, Marks, Opened, Rearranged, Remains, RemainsBut, Resolves, SameLiterals, Shaped,
     Starts, end_of, literals_at, mark, negated, word
@@ -142,9 +143,6 @@ no_more_one clause is_fixed except before marks literal no_more within differs f
         same (within, differs, free))
     ]
 
-both_ways : (one : Bool) → one ≡ true → one ≡ false → ⊥
-both_ways _ is not = absurd (grind only (is, not))
-
 pub starts_with : (clause : List ℕ) (is_fixed before after : List Bool)
     → Closed before
     → NoMore clause is_fixed None before after
@@ -152,12 +150,12 @@ pub starts_with : (clause : List ℕ) (is_fixed before after : List Bool)
     → Starts clause is_fixed after
 starts_with _ is_fixed before _ closed no_more opened =
     (λ literal marked. elim (no_more literal marked) [
-        | inl was ↦ absurd (both_ways (get_or before literal false) was (closed literal))
+        | inl was ↦ absurd (never_both was (closed literal))
         | inr (within, _, free) ↦ (within, free)
       ],
       λ literal within free. elim (opened literal within) [
         | inl never ↦ absurd (grind only never)
-        | inr (inl fixed) ↦ absurd (both_ways (get_or is_fixed (negated literal) false) fixed free)
+        | inr (inl fixed) ↦ absurd (never_both fixed free)
         | inr (inr marked) ↦ marked
       ])
 
@@ -178,12 +176,9 @@ resolves_with _ literal is_fixed before _ small no_more grows opened =
         grows other (get_or-set-ne before (negated literal) other false false (λ same. differs (sym same)) ∙ was),
       λ other within differs free. elim (opened other within) [
         | inl same ↦ absurd (differs (some_same (sym same)))
-        | inr (inl fixed) ↦ absurd (both_ways (get_or is_fixed (negated other) false) fixed free)
+        | inr (inl fixed) ↦ absurd (never_both fixed free)
         | inr (inr marked) ↦ marked
       ])
-  where
-    some_same : {one two : ℕ} → Some one ≡ Some two → one ≡ two
-    some_same same = cc
 
 -- ---- Collecting the derived clause
 
@@ -253,8 +248,6 @@ forced clause values gone other x y first second is which small rest =
       ],
       small, λ literal (at, found). at_place literal at found)
   where
-    some_same : {one two : ℕ} → Some one ≡ Some two → one ≡ two
-    some_same same = cc
     back : gone ≡ bit_xor (bit_xor x y) other
     back = sym (bit_xor_cancel_left (bit_xor x y) gone) ∙ ap (bit_xor (bit_xor x y)) (sym is)
     at_place : (literal at : ℕ) → get_elem? clause at ≡ Some literal

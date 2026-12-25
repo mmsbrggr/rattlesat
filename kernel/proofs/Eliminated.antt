@@ -4,7 +4,10 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
 from Rattle.formula.specs use is_true, satisfies, satisfies_clause
-from Rattle.kernel.crate.proofs.Logic use negated_true, satisfied_by, true_literal
+from Rattle.formula.specs.Lemmas.Literals use negated_half, negated_true, same_variable
+from Rattle.formula.specs.Lemmas.Lists use some_same
+from Rattle.formula.specs.Lemmas.Truth use never_both, true_or_false
+from Rattle.kernel.crate.proofs.Logic use satisfied_by, true_literal
 from Rattle.kernel.crate.proofs.Needed use marked_within, same_literals, still_needed
 from Rattle.kernel.specs use Contains, Everywhere, Shaped, below, literals_at, negated
 from Rattle.kernel.specs.Back use
@@ -17,13 +20,6 @@ from native.Bits use bit_xor-zero, bit_xor_step
 from native.List use get_elem?, get_or
 from std.Path use ap, subst, sym, ◌∙◌
 
-decided : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
-decided true = inl refl
-decided false = inr refl
-
-never_both : {it : Bool} → it ≡ true → it ≡ false → ⊥
-never_both one other = absurd (grind only (one, other))
-
 -- What holds for the first item and for the others.
 pub first_and : {A : Type 0} (Holds : A → Type 0) (first : A) (rest : List A)
     → Holds first → ((it : A) → Contains it rest → Holds it) → (it : A) → Contains it (first ∷ rest) → Holds it
@@ -31,16 +27,6 @@ first_and Holds first _ here _ it (zero, found) = let same : first ≡ it = cc i
 first_and _ _ _ _ others it (suc at, found) = others it (at, found)
 
 -- ---- The literals of one variable
-
-negated_is : (literal : ℕ) → negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2
-negated_is literal = bit_xor_step literal 1 ∙ ap (λ it. it * 2 + (literal % 2 + 1) % 2) (bit_xor-zero (literal / 2))
-
-pub negated_half : (literal : ℕ) → negated literal / 2 ≡ literal / 2
-negated_half literal = omega only (negated_is literal)
-
--- A variable has only two literals.
-pub same_variable : (one other : ℕ) → one / 2 ≡ other / 2 → (one ≡ other) ⊎ (one ≡ negated other)
-same_variable one other same = omega only (negated_is other, same)
 
 -- They differ at most in this variable.
 abbrev pub Near : (variable : ℕ) (one other : ℕ → Bool) → Type 0
@@ -81,7 +67,7 @@ not_both _ _ _ (literal, within, differs, holds) fails = never_both holds (fails
 
 pub false_literal : (assignment : ℕ → Bool) (clause : List ℕ) (literal : ℕ)
     → satisfies_clause assignment clause ≡ false → Contains literal clause → is_true assignment literal ≡ false
-false_literal assignment clause literal fails (at, is) = elim (decided (is_true assignment literal)) [
+false_literal assignment clause literal fails (at, is) = elim (true_or_false (is_true assignment literal)) [
   | inl holds ↦ absurd (never_both (satisfied_by assignment clause at literal is holds) fails)
   | inr never ↦ never
 ]
@@ -213,9 +199,6 @@ in_saved memory literal (place ∷ rest) older entry within =
     first : (at : ℕ) → get_elem? ((literal ∷ literals_at memory place) ∷ older) at ≡ Some entry
         → ((it : ℕ) × Contains it (place ∷ rest) × ((literal ∷ literals_at memory it) ≡ entry)) ⊎ Contains entry older
     first zero found = inl (place, (0, refl), some_same found)
-      where
-        some_same : {one two : List ℕ} → Some one ≡ Some two → one ≡ two
-        some_same same = cc
     first (suc at) found = inr (at, found)
 
 pub saved_below : (limit : ℕ) (memory : List ℕ) (literal : ℕ) (places : List ℕ) (older : List (List ℕ))
@@ -282,7 +265,7 @@ pub others_true : (before : List ℕ) (is_fixed : List Bool) (literal : ℕ) (wi
     → TrueBut assignment (literal / 2) (literals_at before other)
 others_true before _ literal with against gate has_gate assignment fixed defines needed which resolved
     one other in_with in_against fails =
-    elim (decided has_gate) [
+    elim (true_or_false has_gate) [
       | inr none ↦ second one other fails (resolved one other in_with in_against (inl none))
       | inl some ↦
         let (place, in_gate, _, false_one) = defines some assignment fixed in

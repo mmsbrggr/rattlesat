@@ -1,0 +1,35 @@
+-- Small facts about the items of lists, for all proofs.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound
+from RattleGenerated.Prelude use List, Some, [], inl, inr, take, ℕ, ◌++◌, ◌<◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use get_elem?, get_elem?-eq-get_or, get_or
+from std.Path use sym, ◌∙◌
+
+pub some_same : {A : Type 0} {one other : A} → Some one ≡ Some other → one ≡ other
+some_same same = cc
+
+pub get_elem?-get_or : {A : Type 0} (list : List A) (at : ℕ) (default : A) {it : A}
+    → get_elem? list at ≡ Some it
+    → get_or list at default ≡ it
+get_elem?-get_or list at default found =
+    some_same (sym (get_elem?-eq-get_or list default (at_bound list at found)) ∙ found)
+
+-- What a list has after adding one at the end.
+pub at_push : {A : Type 0} (front : List A) (last : A) (at : ℕ) {it : A}
+    → get_elem? (front ++ [ last ]) at ≡ Some it
+    → (get_elem? front at ≡ Some it) ⊎ (last ≡ it)
+at_push [] _ zero found = inr (some_same found)
+at_push [] _ (suc _) found = absurd (grind only found)
+at_push (_ ∷ _) _ zero found = inl found
+at_push (_ ∷ rest) last (suc at) found = at_push rest last at found
+
+-- What a part has, the list has.
+pub at_taken : {A : Type 0} (list : List A) (count at : ℕ) {it : A}
+    → get_elem? (take count list) at ≡ Some it
+    → (at < count) × (get_elem? list at ≡ Some it)
+at_taken _ zero _ found = absurd (grind only found)
+at_taken [] (suc _) _ found = absurd (grind only found)
+at_taken (_ ∷ _) (suc _) zero found = (omega, found)
+at_taken (_ ∷ rest) (suc count) (suc at) found =
+    let (within, is) = at_taken rest count at found in (omega only within, is)

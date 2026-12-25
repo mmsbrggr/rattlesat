@@ -3,9 +3,10 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, same_or_not
 from Rattle.formula.specs use is_true, satisfies_clause
-from Rattle.kernel.crate.proofs.Logic use negated_true, true_literal
+from Rattle.formula.specs.Lemmas.Literals use negated_true
+from Rattle.formula.specs.Lemmas.Lists use at_push, get_elem?-get_or
+from Rattle.kernel.crate.proofs.Logic use true_literal
 from Rattle.kernel.crate.proofs.Memory use passes_at
-from Rattle.kernel.crate.proofs.Symmetry use at_push, get_elem?-get_or
 from Rattle.kernel.specs use
     Added, AllFollow, AllHold, AllMarked, ClauseAt, Contains, Holds, Satisfied, Says, Spelled, below, negated, odd
 from Rattle.kernel.types use parity-Parity as Parity

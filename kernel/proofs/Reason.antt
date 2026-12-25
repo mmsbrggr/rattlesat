@@ -2,8 +2,10 @@
 
 from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
 from Rattle.formula.specs use is_true, satisfies_clause
+from Rattle.formula.specs.Lemmas.Literals use negated_true
+from Rattle.formula.specs.Lemmas.Truth use never_both, true_or_false
 from Rattle.kernel.crate.proofs.Logic use
-    Passed, listed_popped, negated_true, passed_one, satisfied_by, still_marked, true_literal
+    Passed, listed_popped, passed_one, satisfied_by, still_marked, true_literal
 from Rattle.kernel.specs use ClauseAt, Contains, Listed, Small, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use
     AllFalse, Clashes, Closed, Defines, FalseBut, Fixes, Follows, IsLeft, IsNeeded
@@ -13,13 +15,6 @@ from RattleGenerated.Prelude use
     ◌≤◌, ◌⊎◌
 from native.List use get_elem?, get_or, get_or-eq_default, get_or-set-ne, set
 from std.Path use ap, subst, sym, ◌∙◌
-
-true_or_false : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
-true_or_false true = inl refl
-true_or_false false = inr refl
-
-not_both : {it : Bool} → it ≡ true → it ≡ false → ⊥
-not_both holds never = grind only (holds, never)
 
 -- After the loop, all have been passed.
 pub passed_all : {A : Type 0} (all : List A) {Holds : A → Type 0}
@@ -43,7 +38,7 @@ closed_one before after members literal listed last cases =
         still_marked before literal other within (ap (λ it. get_or it other false) (sym is) ∙ marked)
       | inr (past, is) ↦
         let was : get_or before other false ≡ true = ap (λ it. get_or it other false) (sym is) ∙ marked in
-        (λ same. not_both was (get_or-eq_default before false (subst (λ it. length before ≤ it) same past)), was)
+        (λ same. never_both was (get_or-eq_default before false (subst (λ it. length before ≤ it) same past)), was)
     ]
 
 -- ---- What is left of a clause
@@ -159,7 +154,7 @@ defines_both _ _ _ _ test one other closed_one closed_other clash clash_other as
     only_this is_open literal closed never it marked = elim (same_or_not literal it) [
       | inl same ↦ ap (is_true assignment) (sym same) ∙ never
       | inr differs ↦
-        absurd (not_both (sym (get_or-set-ne is_open literal it true false differs) ∙ marked) (closed it))
+        absurd (never_both (sym (get_or-set-ne is_open literal it true false differs) ∙ marked) (closed it))
     ]
 
 -- ---- A clause that follows
@@ -208,12 +203,12 @@ follows_clash memory _ _ clause _ variable _ large small (_, is) within needed c
           let (place, here) = within literal marked in
           elim (true_or_false (is_true assignment literal)) [
             | inr so ↦ so
-            | inl holds ↦ absurd (not_both (satisfied_by assignment clause place literal here holds) never)
+            | inl holds ↦ absurd (never_both (satisfied_by assignment clause place literal here holds) never)
           ] in
         let (place, among, marked, none) = clash assignment fixes all_false in
         let (differs, is_needed) = needed place among in
         let (literal, (it, here), holds) =
           true_literal assignment (literals_at memory place) (others place differs is_needed) in
         let below = small place marked it literal here in
-        absurd (not_both holds (none literal (it, here) (omega only (below, large))))
+        absurd (never_both holds (none literal (it, here) (omega only (below, large))))
     ]

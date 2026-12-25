@@ -1,0 +1,28 @@
+-- Small facts about truth values, for all proofs. The library has the laws of `&&` and `||`.
+
+from RattleGenerated.Prelude use Bool, false, inl, inr, refl, true, ◌&&◌, ◌||◌, ◌≡◌, ◌⊎◌
+
+pub true_or_false : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
+true_or_false true = inl refl
+true_or_false false = inr refl
+
+pub never_both : {it : Bool} → it ≡ true → it ≡ false → ⊥
+never_both one other = absurd (grind only (one, other))
+
+pub both : (one other : Bool) → (one && other) ≡ true → (one ≡ true) × (other ≡ true)
+both true _ holds = (refl, holds)
+both false _ never = absurd (grind only never)
+
+pub and_both : (one other : Bool) → one ≡ true → other ≡ true → (one && other) ≡ true
+and_both _ _ first second = grind_qf only (first, second)
+
+pub either : (one other : Bool) → (one || other) ≡ true → (one ≡ true) ⊎ (other ≡ true)
+either true _ _ = inl refl
+either false _ holds = inr holds
+
+pub or_left : (one other : Bool) → one ≡ true → (one || other) ≡ true
+or_left _ _ holds = grind_qf only holds
+
+pub or_right : (one other : Bool) → other ≡ true → (one || other) ≡ true
+or_right true _ _ = refl
+or_right false _ holds = holds

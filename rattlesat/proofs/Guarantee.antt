@@ -3,6 +3,8 @@ from RattleGenerated.Prelude use ThisTarget
 mod Guarantee ⦃this_target : ThisTarget⦄ where
 
 from Rattle.formula.specs.Dimacs use Formula, parse
+from Rattle.formula.specs.Lemmas.Lists use some_same
+from Rattle.formula.specs.Lemmas.Truth use both
 from Rattle.formula.specs.Proof use IsProof
 from Rattle.rattlesat.crate.proofs.Events use are_reads, in_parts
 from Rattle.rattlesat.crate.proofs.Runs use not_asked
@@ -56,13 +58,6 @@ is_name wanted name is = path_by_compare wanted name (go (compare wanted name) i
     go Ordering.lt is = absurd cc
     go Ordering.gt is = absurd cc
 
-some_is : {A : Type 0} {a b : A} → Some a ≡ Some b → a ≡ b
-some_is is = cc
-
-both : (a b : Bool) → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
-both true _ is = (refl, is)
-both false _ is = absurd cc
-
 abbrev named : String → Exchange → Exchange
 named name call = record call { request = record call.request { name = name } }
 
@@ -89,7 +84,7 @@ input_opens asked request is = go asked.input is
         → cond standard None (Some (opening 0x80100 0 path)) ≡ Some request
         → IsOpening request
     chosen true _ never = absurd (cc only never)
-    chosen false path is = (0x80100, 0, path, sym (some_is is))
+    chosen false path is = (0x80100, 0, path, sym (some_same is))
 
     go : (input : Option (List ℕ)) → for_input (record asked { input = input }) ≡ Some request
         → IsOpening request
@@ -103,7 +98,7 @@ proof_opens asked request is = go asked.proof is
     go : (proof : Option (List ℕ)) → for_proof (record asked { proof = proof }) ≡ Some request
         → IsOpening request
     go None never = absurd (cc only never)
-    go (Some path) is = (_, 0x1b6, path, sym (some_is is))
+    go (Some path) is = (_, 0x1b6, path, sym (some_same is))
 
 -- Opening a file reads and writes nothing.
 mod _ (part : Exchange → List ℕ)

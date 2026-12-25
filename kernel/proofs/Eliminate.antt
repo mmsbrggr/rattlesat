@@ -3,11 +3,14 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, same_or_not
 from Rattle.formula.specs use is_true, satisfies_clause
+from Rattle.formula.specs.Lemmas.Literals use negated_is, negated_true
+from Rattle.formula.specs.Lemmas.Lists use get_elem?-get_or
+from Rattle.formula.specs.Lemmas.Truth use true_or_false
 from Rattle.kernel.crate.proofs.Count use tally_appended, tally_removed, uses_needed
-from Rattle.kernel.crate.proofs.Logic use Passed, negated_true, passed_one, satisfied_by, still_marked, true_literal
+from Rattle.kernel.crate.proofs.Logic use Passed, passed_one, satisfied_by, still_marked, true_literal
 from Rattle.kernel.crate.proofs.Memory use below_append, below_is, literals_same, removed, word_set
 from Rattle.kernel.crate.proofs.Needed use block_literals, block_needed, marked_within, same_literals, still_needed
-from Rattle.kernel.crate.proofs.Symmetry use Among, among_rest, get_elem?-get_or
+from Rattle.kernel.crate.proofs.Symmetry use Among, among_rest
 from Rattle.kernel.specs use
     Added, Contains, Everywhere, Listed, Models, Satisfied, Shaped, below, end_of, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use
@@ -91,10 +94,6 @@ collecting_pushed source left variable _ _ collected literal collecting within o
         passed
         (λ _ holds differs so. satisfied_front assignment collected literal (holds differs so))
         (λ _ so. satisfied_end assignment collected literal so))
-
-true_or_false : (it : Bool) → (it ≡ true) ⊎ (it ≡ false)
-true_or_false true = inl refl
-true_or_false false = inr refl
 
 -- One of a literal and its negation is true.
 pub joined_never : (source : List ℕ) (variable : ℕ) (is_fixed : List Bool) (left before collected : List ℕ)
@@ -383,9 +382,6 @@ pub old_literals : (before memory : List ℕ) (is_fixed : List Bool) (at : ℕ)
 old_literals before _ _ at (shaped, shaped_after, (rest, new, _), _, _) marked =
     ap (λ it. literals_at it at) new
     ∙ same_literals before rest at shaped (subst Shaped new shaped_after) marked
-
-negated_is : (literal : ℕ) → negated literal ≡ literal / 2 * 2 + (literal % 2 + 1) % 2
-negated_is literal = bit_xor_step literal 1 ∙ ap (λ it. it * 2 + (literal % 2 + 1) % 2) (bit_xor-zero (literal / 2))
 
 -- A clause has a true literal of another variable, or it has this literal and it's true.
 true_but_or : (assignment : ℕ → Bool) (clause : List ℕ) (literal : ℕ)
