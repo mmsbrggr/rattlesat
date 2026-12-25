@@ -58,7 +58,6 @@ from Rattle.solver.crate.given use
     parity-impl-System-substitute-given,
     parity-implied-given,
     parity-merge-given,
-    parity-place_of_pair-given,
     partition-impl-Partition-undo-given,
     partition-impl-Refiner-refine-given,
     partition-impl-Refiner-split-given,
@@ -798,18 +797,8 @@ parity-implied = record {
 
 abbrev pub parity-merge {𝓁} : parity-merge-given {𝓁, _}
 parity-merge = record {
-  merge = λ _. ⊤;
+  merge = λ now. (now.i ≤ length now.one.now) × (now.j ≤ length now.other.now);
   merge-measure = λ now. length now.one + length now.other - now.i - now.j;
-  one = λ _. ⊤;
-  one-measure = λ now. 2 ^ 64 - now.i;
-  other = λ _. ⊤;
-  other-measure = λ now. 2 ^ 64 - now.j;
-}
-
-abbrev pub parity-place_of_pair {𝓁} : parity-place_of_pair-given {𝓁, _}
-parity-place_of_pair = record {
-  halve = λ _. ⊤;
-  halve-measure = λ now. now.high - now.low;
 }
 
 abbrev pub solve {𝓁} : solve-given {𝓁, _}

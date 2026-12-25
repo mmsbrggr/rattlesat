@@ -171,24 +171,10 @@ fn key(one: u32, other: u32) -> u64 {
 
 /// The place of the clause with these two literals, or `NONE`.
 fn place_of_pair(pairs: &[(u64, u32)], one: u32, other: u32) -> u32 {
-    let wanted = key(one, other);
-    let mut low = 0;
-    let mut high = pairs.len();
-    'halve: while low < high {
-        let middle = low + (high - low) / 2;
-        let Some((found, place)) = at(pairs, middle) else {
-            return NONE;
-        };
-        if found == wanted {
-            return place;
-        }
-        if found < wanted {
-            low = middle + 1;
-        } else {
-            high = middle;
-        }
+    match pairs.binary_search_by_key(&key(one, other), |&(found, _)| found) {
+        Ok(index) => pairs[index].1,
+        Err(_) => NONE,
     }
-    NONE
 }
 
 /// The clause is false for these values. The first variable has the highest bit.
@@ -251,24 +237,9 @@ fn merge(one: &[u32], other: &[u32]) -> Vec<u32> {
             j += 1;
         }
     }
-    'one: while i < one.len() {
-        merged.push(one[i]);
-        i += 1;
-    }
-    'other: while j < other.len() {
-        merged.push(other[j]);
-        j += 1;
-    }
+    merged.extend_from_copies(&one[i..]);
+    merged.extend_from_copies(&other[j..]);
     merged
-}
-
-fn has(variables: &[u32], variable: u32) -> bool {
-    for &other in variables {
-        if other == variable {
-            return true;
-        }
-    }
-    false
 }
 
 /// Without this variable.
@@ -437,7 +408,7 @@ impl System {
                 let its = &self.rows[row as usize].variables;
                 self.work = self.work.wrapping_add(1 + its.len() as u64 / PER_STEP);
                 // A row may be listed twice.
-                if !has(its, variable) || has(&with, row) {
+                if !its.contains(&variable) || with.contains(&row) {
                     continue;
                 }
                 with.push(row);
