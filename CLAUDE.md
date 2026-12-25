@@ -1,6 +1,6 @@
 # RattleSAT
 
-A fast SAT solver in Rattle, proved correct down to the executable's bytes. docs/how-it-works.md explains the design, docs/proof.md the theorem, docs/techniques.md lists the techniques with their papers, and bench/README.md explains the benchmarks.
+A fast SAT solver in Rattle, proved correct down to the executable's bytes. docs/how-it-works.md explains the design, docs/proof.md the theorem, docs/techniques.md lists the techniques with their papers, bench/README.md explains the benchmarks, and CONTRIBUTING.md shows how to check and test a change.
 
 ## Rules
 
