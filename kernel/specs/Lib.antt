@@ -370,6 +370,10 @@ odd assignment (literal ∷ rest) =
 abbrev pub Holds : (assignment : ℕ → Bool) (row : Parity) → Type 0
 Holds assignment row = odd assignment row.literals ≡ row.is_odd
 
+abbrev pub entries : (rows : List Parity) → ℕ
+entries [] = 0
+entries (row ∷ rows) = length row.literals + entries rows
+
 -- Every model of the clauses keeps these constraints.
 abbrev pub AllHold : (memory : List ℕ) (rows : List Parity) → Type 0
 AllHold memory rows =

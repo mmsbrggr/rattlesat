@@ -54,6 +54,8 @@ from Rattle.kernel.crate.needs use
     impl-Kernel-is_shared-returns-goal,
     parity-add_short-loop-clause-preserved-goal, parity-add_short-loop-row-preserved-goal,
     parity-add_short-returns-then-is_none-goal, parity-spell-returns-goal,
+    parity-impl-Rows-forget-invariant_of-self-goal, parity-impl-Rows-forget-returns-goal,
+    parity-impl-Rows-push-invariant_of-self-goal,
     parity-add_up-loop-source-preserved-goal, parity-add_up-loop-sum-preserved-goal,
     parity-merge-merge-preserved-goal, parity-merge-returns-goal, parity-says-returns-clause-said-goal,
     parity-says-returns-clause-same-goal, parity-says-returns-then-len-eq0-clause-said-goal,
@@ -107,7 +109,7 @@ from Rattle.kernel.crate.proofs.Memory use
     Same, added, below_append, below_is, below_more, carries_first, carries_one, copies_one, copies_first, ends_within, everywhere_first,
     literals_small, no_ends, literals_swapped, literals_watched, noted, part_is, passes_at, removed, second_is_word, second_small, second_word_small, borrowed, literals_length, starts_at, within_end, word_is
 from Rattle.kernel.crate.proofs.Parity use
-    all_hold_more, marked_back, merge_one, merge_opposite, merge_other, merge_same, says_all, says_both, says_never,
+    all_hold_more, all_hold_without, entries_less, entries_more, marked_back, merge_one, merge_opposite, merge_other, merge_same, says_all, says_both, says_never,
     splits_end, IsFirst, entails_one, entails_two, follow_more, follow_none, one_is, spelled_one, two_are
 from Rattle.kernel.crate.proofs.Reason use
     clashes_now, closed_one, defines_both, follows_always, follows_clash, leaves_one, narrows_one,
@@ -1416,7 +1418,7 @@ impl-Kernel-add_parities-invariant_of-self-2 known =
     let hold : AllHold it.memory rows =
       rw known.deref.ensures.value at (known.add_up-rows.ensures.value rows known.in-Some.is) in
     let spelled : Spelled it.memory (length it.is_fixed) rows after =
-      rw (known.deref-2.ensures.value, known.len-2.ensures.value) at known.add_short.ensures.value in
+      rw (known.all.ensures.value, known.len-2.ensures.value) at known.add_short.ensures.value in
     let (shaped_after, all) = spelled invariant.shaped in
     record {
       ranged = invariant.ranged;
@@ -1961,6 +1963,24 @@ parity-says-returns-clause-same known _ _ =
         (kept_too ∙ second ∙ ap (λ m. set m (negated literal) true) restored)
       ∙ marked_back marks (negated literal) free_too
 
+pub parity-impl-Rows-push-invariant_of-self {𝓁} : parity-impl-Rows-push-invariant_of-self-goal {𝓁}
+parity-impl-Rows-push-invariant_of-self known =
+    grind_qf (entries_more known.fields_of-self.rows known.args.row)
+
+pub parity-impl-Rows-forget-invariant_of-self {𝓁} : parity-impl-Rows-forget-invariant_of-self-goal {𝓁}
+parity-impl-Rows-forget-invariant_of-self known =
+    let rows = known.fields_of-self.rows in
+    let row = known.element-value-2.value in
+    let found : get_elem? rows known.args.index ≡ Some row = grind_qf in
+    grind_qf (entries_less rows known.args.index row false found)
+
+pub parity-impl-Rows-forget-returns {𝓁} : parity-impl-Rows-forget-returns-goal {𝓁}
+parity-impl-Rows-forget-returns known memory hold =
+    let rows = known.fields_of-self.rows in
+    let after : known.borrow-deref_mut.new ≡ set rows known.args.index (record { literals = []; is_odd = false }) = grind_qf in
+    rw (known.end-self, after)
+      (all_hold_without memory rows known.args.index (subst (AllHold memory) known.fields_of-self.is hold))
+
 pub parity-add_up-loop-source-preserved {𝓁} : parity-add_up-loop-source-preserved-goal {𝓁}
 parity-add_up-loop-source-preserved known =
     let row = known.in-Some.field-0.now.parity in
@@ -1969,7 +1989,7 @@ parity-add_up-loop-source-preserved known =
     let same = known.says.ensures.same known.in_ok-says.field-0 known.in_ok-says.is in
     let list : known.deref.result.now ≡ row.literals = grind_qf in
     let said = rw list at known.says.ensures.said known.in_ok-says.field-0 known.in_ok-says.is in
-    (rw (known.push.ensures.value, copy)
+    (rw (known.push.ensures.value _ known.in_ok-push.is, copy)
         (all_hold_more known.args.memory.now known.loop-source.rows row hold
           (says_all known.args.memory.now known.loop-source.marks row unmarked said)),
       rw same unmarked)
@@ -1977,14 +1997,24 @@ parity-add_up-loop-source-preserved known =
 pub parity-add_up-loop-sum-preserved {𝓁} : parity-add_up-loop-sum-preserved-goal {𝓁}
 parity-add_up-loop-sum-preserved known =
     let rows = known.loop-sum.rows in
-    let first : get_elem? rows known.one.result ≡ Some known.element-value.value = grind_qf in
-    let second : get_elem? rows known.other.result ≡ Some known.element-value-2.value = grind_qf in
-    rw known.push-2.ensures.value
-      (all_hold_more known.args.memory.now rows known.merge-row.result known.loop-sum.invariant
-        λ assignment satisfied.
-          known.merge-row.ensures.value assignment
-            (known.loop-sum.invariant assignment satisfied known.element-value.value (known.one.result, first))
-            (known.loop-sum.invariant assignment satisfied known.element-value-2.value (known.other.result, second)))
+    let first : get_elem? rows known.one.result ≡ Some known.element-all.value = grind_qf in
+    let second : get_elem? rows known.other.result ≡ Some known.element-all-2.value = grind_qf in
+    let memory = known.args.memory.now in
+    let longer : AllHold memory known.borrow-push-2.new =
+      rw (known.push-2.ensures.value _ known.in_ok-push-2.is)
+        (all_hold_more memory rows known.merge-row.result known.loop-sum.invariant
+          λ assignment satisfied.
+            known.merge-row.ensures.value assignment
+              (known.loop-sum.invariant assignment satisfied known.element-all.value (known.one.result, first))
+              (known.loop-sum.invariant assignment satisfied known.element-all-2.value (known.other.result, second))) in
+    let without_one : AllHold memory known.if-end_need.rows = elim known.if-end_need.branch [
+      | inl way ↦ rw way.rows-is (way.forget.ensures.value memory longer)
+      | inr way ↦ rw way.rows-is longer
+    ] in
+    elim known.if-end_need-2.branch [
+      | inl way ↦ rw way.rows-is (way.forget-then-end_need.ensures.value memory without_one)
+      | inr way ↦ rw way.rows-is without_one
+    ]
 
 pub parity-spell-returns {𝓁} : parity-spell-returns-goal {𝓁}
 parity-spell-returns known =

@@ -52,6 +52,8 @@ from Rattle.solver.crate.given use
     occurrences-impl-Occurrences-settle-given,
     occurrences-impl-Occurrences-touch_all-given,
     parity-find-given,
+    parity-impl-Rows-forget_uses-given,
+    parity-impl-Rows-new-given,
     parity-impl-System-eliminate-given,
     parity-impl-System-keep_needed-given,
     parity-impl-System-replace-given,
@@ -107,7 +109,8 @@ from Rattle.solver.crate.given use
     worker-run_alone-given,
     worker-search_together-given,
     worker-trade-given
-from Rattle.solver.specs use HasStarted, Paced, SamePace, entries, potential
+from Rattle.solver.specs use HasStarted, Paced, SamePace, entries, potential, row_entries
+from Rattle.solver.types use parity-MOST_ENTRIES as MOST_ENTRIES
 from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
 
 abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
@@ -749,7 +752,15 @@ parity-find = record {
   count = λ _. ⊤;
   count-measure = λ now. 2 ^ 64 - now.place;
   loop-hash = λ _. ⊤;
-  loop-system = λ _. ⊤;
+}
+
+abbrev pub parity-impl-Rows-new {𝓁} : parity-impl-Rows-new-given {𝓁, _}
+parity-impl-Rows-new = record { loop-uses = λ now. entries now.uses ≡ 0; }
+
+abbrev pub parity-impl-Rows-forget_uses {𝓁} : parity-impl-Rows-forget_uses-given {𝓁, _}
+parity-impl-Rows-forget_uses = record {
+  forget = λ now. row_entries now.self.old.rows + entries now.self.old.uses + now.self.old.room ≤ MOST_ENTRIES;
+  forget-measure = λ now. length now.self.uses;
 }
 
 abbrev pub parity-impl-System-eliminate {𝓁} : parity-impl-System-eliminate-given {𝓁, _}
@@ -781,6 +792,8 @@ parity-impl-System-replace = record {
 
 abbrev pub parity-impl-System-substitute {𝓁} : parity-impl-System-substitute-given {𝓁, _}
 parity-impl-System-substitute = record {
+  loop-pivot = λ _. ⊤;
+  loop-name-in-Some = λ _. ⊤;
   back = λ _. ⊤;
   back-measure = λ now. length now.pivots;
   loop-hash = λ _. ⊤;

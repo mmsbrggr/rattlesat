@@ -19,6 +19,11 @@ from Rattle.engine.types use Conflict
 from Rattle.solver.crate.needs use
     exchange-impl-Batch-K-push-invariant_of-self-goal,
     search-impl-Search-advance-search-preserved-4-goal,
+    parity-impl-Rows-add-invariant_of-self-goal,
+    parity-impl-Rows-add_use-invariant_of-self-goal,
+    parity-impl-Rows-forget_uses-forget-preserved-goal,
+    parity-impl-Rows-new-loop-uses-preserved-goal,
+    parity-impl-Rows-replace-invariant_of-self-goal,
     prover-impl-Prover-advance-invariant_of-result-goal,
     prover-impl-Prover-advance-returns-clause-less-goal,
     prover-impl-Prover-advance-returns-goal,
@@ -61,7 +66,8 @@ from Rattle.solver.crate.needs use
 from Rattle.solver.crate.proofs.Said use last_of, says_all, says_more, says_nothing
 from Rattle.solver.crate.proofs.Pace use
     fewer_free, first_paced, grown, learned_less, round_paced, same_paced, traded, went_back
-from Rattle.solver.crate.proofs.Uses use changed, entries_append, no_longer, popped
+from Rattle.solver.crate.proofs.Uses use
+    changed, entries_append, entries_last, entries_set, no_longer, popped, row_entries_append, row_entries_set
 from Rattle.solver.specs use
     HasSaid, HasStarted, HasToTrade, IsOnTrack, IsRight, IsStep, Paced, Proving, entries, potential
 use Rattle.solver.types as types
@@ -761,3 +767,35 @@ prover-impl-Prover-advance-returns-clause-less known lines next is =
                 absurd (omega only (none, has.1))
           ]
     ]
+
+-- ---- The room for parities
+
+pub parity-impl-Rows-new-loop-uses-preserved {𝓁} : parity-impl-Rows-new-loop-uses-preserved-goal {𝓁}
+parity-impl-Rows-new-loop-uses-preserved known =
+    grind_qf (entries_append known.loop-uses.uses known.new.result)
+
+pub parity-impl-Rows-add-invariant_of-self {𝓁} : parity-impl-Rows-add-invariant_of-self-goal {𝓁}
+parity-impl-Rows-add-invariant_of-self known =
+    grind_qf (row_entries_append known.args.self.old.rows known.args.row)
+
+pub parity-impl-Rows-replace-invariant_of-self {𝓁} : parity-impl-Rows-replace-invariant_of-self-goal {𝓁}
+parity-impl-Rows-replace-invariant_of-self known =
+    let rows = known.args.self.old.rows in
+    let old = known.element-value.value in
+    let found : get_elem? rows known.args.index ≡ Some old = grind_qf only (known.deref.ensures.value, known.element-value.is, known.index.is) in
+    grind_qf (row_entries_set rows known.args.index known.args.row found)
+
+pub parity-impl-Rows-add_use-invariant_of-self {𝓁} : parity-impl-Rows-add_use-invariant_of-self-goal {𝓁}
+parity-impl-Rows-add_use-invariant_of-self known =
+    let uses = known.args.self.old.uses in
+    let list = known.element-value.value in
+    let found : get_elem? uses known.args.variable ≡ Some list =
+      grind_qf only (known.deref_mut.ensures.before, known.element-value.is, known.index.is) in
+    grind_qf (entries_set uses known.args.variable (list ++ [ known.args.row ]) found, length-append list [ known.args.row ])
+
+pub parity-impl-Rows-forget_uses-forget-preserved {𝓁} : parity-impl-Rows-forget_uses-forget-preserved-goal {𝓁}
+parity-impl-Rows-forget_uses-forget-preserved known =
+    let uses = known.forget.self-uses in
+    let last = known.in-Some.field-0 in
+    let found : get_elem? uses (length uses - 1) ≡ Some last = grind_qf only (known.pop.ensures.last, known.in-Some.is) in
+    grind_qf (entries_last uses found)

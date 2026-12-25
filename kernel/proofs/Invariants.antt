@@ -281,6 +281,7 @@ parity-says-size _ _ literals _ _ _ = length literals.now
 abbrev pub parity-add_up {𝓁} : parity-add_up-given {𝓁, _}
 parity-add_up = record {
   loop-source = λ now. AllHold now.memory.now now.rows × Unmarked now.marks;
+  loop-later = λ _. ⊤;
   loop-sum = λ now. AllHold now.memory.now now.rows;
 }
 

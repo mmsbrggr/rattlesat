@@ -9,7 +9,7 @@ from Rattle.kernel.specs.Proof use IsRefuted, Knows, Leads
 use Rattle.solver.types as types
 from Rattle.solver.types use
     Answer, Done, Found, Full, Lines, Model, OutOfRoom, Paused, Refuted, Satisfiable,
-    prover-Step as Step, search-Progress as Progress, search-Search as Search, worker-Start as Start
+    parity-Row as Row, prover-Step as Step, search-Progress as Progress, search-Search as Search, worker-Start as Start
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, eqb, length, take, true, ℕ, ⊤, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 
@@ -120,9 +120,13 @@ HasStarted start search engine =
     (engine.problem ≡ record { variables = start.variables; clauses = start.clauses.now; required = start.required; told_from = None })
     × Paced start.first.now.reduction search engine
 
--- ---- Lists of gates
+-- ---- Memory
 
 -- How many entries these lists have together.
 abbrev pub entries : (lists : List (List ℕ)) → ℕ
 entries [] = 0
 entries (list ∷ rest) = length list + entries rest
+
+abbrev pub row_entries : (rows : List Row) → ℕ
+row_entries [] = 0
+row_entries (row ∷ rest) = length row.variables + row_entries rest

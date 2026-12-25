@@ -1,7 +1,9 @@
 -- How the number of entries in all lists changes.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.solver.specs use entries
+from Rattle.core.specs.Lemmas.Unsafe.Elements use with_last
+from Rattle.solver.specs use entries, row_entries
+from Rattle.solver.types use parity-Row as Row
 from RattleGenerated.Prelude use List, Some, [], length, take, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌∷◌, ◌≡◌, ◌≤◌
 from native.List use get_elem?, length-take, set
 from std.Path use ap, sym
@@ -39,3 +41,26 @@ popped (first ∷ rest) _ is = grind (is, length-take)
 
 pub no_longer : (list : List ℕ) (count : ℕ) → length (take count list) ≤ length list
 no_longer list count = grind (length-take)
+
+pub entries_last : (lists : List (List ℕ)) {last : List ℕ}
+    → get_elem? lists (length lists - 1) ≡ Some last
+    → entries (take (length lists - 1) lists) + length last ≡ entries lists
+entries_last lists {last} found =
+    let split : lists ≡ take (length lists - 1) lists ++ [ last ] = with_last lists (length lists - 1) omega found in
+    omega only (ap entries split, entries_append (take (length lists - 1) lists) last)
+
+-- ---- The same for the rows of parity constraints
+
+pub row_entries_append : (rows : List Row) (row : Row)
+    → row_entries (rows ++ [ row ]) ≡ row_entries rows + length row.variables
+row_entries_append [] _ = omega
+row_entries_append (first ∷ rest) row = grind only (row_entries_append rest row)
+
+pub row_entries_set : (rows : List Row) (at : ℕ) {before : Row} (after : Row)
+    → get_elem? rows at ≡ Some before
+    → row_entries (set rows at after) + length before.variables ≡ row_entries rows + length after.variables
+row_entries_set [] _ _ found = absurd grind
+row_entries_set (row ∷ rest) zero {before} after found =
+    let same : row ≡ before = grind_qf only found in
+    omega only (ap (λ (it : Row). length it.variables) same)
+row_entries_set (row ∷ rest) (suc at) after found = omega only (row_entries_set rest at after found)

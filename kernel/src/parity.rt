@@ -6,6 +6,10 @@
 //! and do the sums.
 
 use crate::{add, are_below, clause_at, negated};
+use core::marker::Model;
+
+/// So the constraints take at most 128 MB, or twice that with the room that they keep for more.
+const MOST_LITERALS: usize = 1 << 25;
 
 ghost { from Rattle.kernel.specs.Back use Extended };
 
@@ -32,28 +36,90 @@ pub struct Sum {
     pub other: u32,
 }
 
-/// The sources and the sums. `None` if one of them makes no sense.
-pub fn add_up(memory: &[u32], literals: usize, sources: &[Source], sums: &[Sum]) -> Option<Vec<Parity>>
+/// A list of constraints, which together have at most `MOST_LITERALS` literals.
+#[derive(Drop)]
+pub struct Rows {
+    rows: Vec<Parity>,
+    /// How many more literals fit.
+    room: usize,
+    ghost bounded: { specs.entries rows + room ≤ types.parity-MOST_LITERALS },
+}
+
+impl Model for Rows {
+    ghost Value = { List types.parity-Parity };
+    ghost Rows = { λ rows room. rows };
+}
+
+impl Rows {
+    fn new() -> Rows
+        ensures { result ≡ [] }
+    {
+        Rows { rows: Vec::new(), room: MOST_LITERALS }
+    }
+
+    pub fn all(&self) -> &[Parity]
+        ensures { result.now ≡ self.now }
+    {
+        &self.rows
+    }
+
+    /// `None` if there is no room.
+    fn push(&mut self, row: Parity) -> Option<()>
+        ensures { (it : _) → result ≡ Some it → self.new ≡ self.old ++ [ row ] }
+    {
+        self.room = self.room.checked_sub(row.literals.len())?;
+        self.rows.push(row);
+        Some(())
+    }
+
+    /// Replaces a constraint by one without literals, unless it is short.
+    fn forget(&mut self, index: usize)
+        ensures { (memory : List ℕ) → specs.AllHold memory self.old → specs.AllHold memory self.new }
+    {
+        if index >= self.rows.len() || self.rows[index].literals.len() <= 2 {
+            return;
+        }
+        self.room += self.rows[index].literals.len();
+        self.rows[index] = Parity { literals: Vec::new(), is_odd: false };
+    }
+}
+
+/// The sources and the sums, but for long ones that no other sum needs any more. `None` if one of them makes no sense,
+/// or if there is no room for them.
+pub fn add_up(memory: &[u32], literals: usize, sources: &[Source], sums: &[Sum]) -> Option<Rows>
     requires { specs.Shaped memory.now }
     ensures { (it : _) → result ≡ Some it → specs.AllHold memory.now it }
 {
-    let mut rows = Vec::new();
+    let mut rows = Rows::new();
     let mut marks = Vec::zeroed(literals);
     for source in sources {
         let parity = &source.parity;
         says(memory, &mut marks, &parity.literals, parity.is_odd, &source.clauses, 0)?;
         let mut literals = Vec::new();
         literals.extend_from_copies(&parity.literals);
-        rows.push(Parity { literals, is_odd: parity.is_odd });
+        rows.push(Parity { literals, is_odd: parity.is_odd })?;
+    }
+    // By number: how many sums still need it.
+    let mut waiting = Vec::zeroed(sources.len().checked_add(sums.len())?);
+    for later in sums {
+        begin_need(&mut waiting, later.one);
+        begin_need(&mut waiting, later.other);
     }
     for &sum in sums {
         let one = sum.one as usize;
         let other = sum.other as usize;
-        if one >= rows.len() || other >= rows.len() {
+        let all = rows.all();
+        if one >= all.len() || other >= all.len() {
             return None;
         }
-        let row = merge(&rows[one], &rows[other]);
-        rows.push(row);
+        let row = merge(&all[one], &all[other]);
+        rows.push(row)?;
+        if end_need(&mut waiting, sum.one) {
+            rows.forget(one);
+        }
+        if end_need(&mut waiting, sum.other) {
+            rows.forget(other);
+        }
     }
     Some(rows)
 }
@@ -71,6 +137,23 @@ pub fn add_short(memory: &mut Vec<u32>, rows: &[Parity], limit: usize)
             }
         }
     }
+}
+
+fn begin_need(waiting: &mut [u32], number: u32) {
+    let index = number as usize;
+    if index < waiting.len() {
+        waiting[index] = waiting[index].saturating_add(1);
+    }
+}
+
+/// Says whether this was the last sum that needed it.
+fn end_need(waiting: &mut [u32], number: u32) -> bool {
+    let index = number as usize;
+    if index >= waiting.len() {
+        return false;
+    }
+    waiting[index] = waiting[index].saturating_sub(1);
+    waiting[index] == 0
 }
 
 /// The clauses that say a constraint on at most two literals, and none for a longer one.

@@ -1,5 +1,6 @@
 -- Why sums of parity constraints hold, and why clauses can say one. None of it cites a goal.
 
+from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, same_or_not
 from Rattle.formula.specs use is_true, satisfies_clause
 from Rattle.formula.specs.Lemmas.Literals use negated_true
@@ -7,7 +8,8 @@ from Rattle.formula.specs.Lemmas.Lists use at_push, get_elem?-get_or
 from Rattle.kernel.crate.proofs.Logic use true_literal
 from Rattle.kernel.crate.proofs.Memory use passes_at
 from Rattle.kernel.specs use
-    Added, AllFollow, AllHold, AllMarked, ClauseAt, Contains, Holds, Satisfied, Says, Spelled, below, negated, odd
+    Added, AllFollow, AllHold, AllMarked, ClauseAt, Contains, Holds, Satisfied, Says, Spelled, below, entries, negated,
+    odd
 from Rattle.kernel.types use parity-Parity as Parity
 from RattleGenerated.Prelude use
     Bool, List, Some, [], cond, drop, false, inl, inr, length, not, refl, true, ℕ, ◌++◌, ◌+◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
@@ -32,6 +34,17 @@ odd_append assignment (literal ∷ rest) other =
     split true false true is = ap not is
     split true false false is = ap not is
     split false _ _ is = is
+
+pub entries_more : (rows : List Parity) (row : Parity) → entries (rows ++ [ row ]) ≡ entries rows + length row.literals
+entries_more [] _ = omega
+entries_more (first ∷ rows) row = omega (entries_more rows row)
+
+pub entries_less : (rows : List Parity) (at : ℕ) (row : Parity) (is_odd : Bool) → get_elem? rows at ≡ Some row
+    → entries (set rows at (record { literals = []; is_odd = is_odd })) + length row.literals ≡ entries rows
+entries_less [] _ _ _ found = absurd (cc only found)
+entries_less (first ∷ rows) zero row _ found =
+    let same : first ≡ row = cc only found in omega only (ap (λ (it : Parity). length it.literals) same)
+entries_less (first ∷ rows) (suc at) row is_odd found = omega only (entries_less rows at row is_odd found)
 
 -- The sum so far, and what is left of both lists.
 abbrev pub Splits : (assignment : ℕ → Bool) (literals : List ℕ) (is_odd : Bool) (one other : List ℕ) → Type 0
@@ -167,6 +180,23 @@ all_hold_more _ rows row hold new assignment satisfied it (at, found) = elim (at
   | inl old ↦ hold assignment satisfied it (at, old)
   | inr same ↦ subst (Holds assignment) same (new assignment satisfied)
 ]
+
+at_forgotten : (rows : List Parity) (at place : ℕ) (new row : Parity) → get_elem? (set rows at new) place ≡ Some row
+    → (get_elem? rows place ≡ Some row) ⊎ (new ≡ row)
+at_forgotten [] _ _ _ _ found = absurd (cc only found)
+at_forgotten (_ ∷ _) zero zero _ _ found = inr (cc only found)
+at_forgotten (_ ∷ _) zero (suc _) _ _ found = inl found
+at_forgotten (_ ∷ _) (suc _) zero _ _ found = inl found
+at_forgotten (_ ∷ rows) (suc at) (suc place) new row found = at_forgotten rows at place new row found
+
+-- A constraint without literals holds if it is even.
+pub all_hold_without : (memory : List ℕ) (rows : List Parity) (at : ℕ) → AllHold memory rows
+    → AllHold memory (set rows at (record { literals = []; is_odd = false }))
+all_hold_without _ rows at hold assignment satisfied row (place, found) =
+    elim (at_forgotten rows at place (record { literals = []; is_odd = false }) row found) [
+      | inl old ↦ hold assignment satisfied row (place, old)
+      | inr same ↦ subst (Holds assignment) same refl
+    ]
 
 -- ---- What clauses say
 

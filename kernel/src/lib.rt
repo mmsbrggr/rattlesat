@@ -660,7 +660,7 @@ impl Kernel {
     }
 
     /// Adds up parity constraints, and adds a clause for each source or sum that has at most two literals: see
-    /// `parity`. Says whether all of them make sense, and otherwise adds nothing.
+    /// `parity`. Says whether all of them make sense and there was room, and otherwise adds nothing.
     pub fn add_parities(&mut self, sources: &[Source], sums: &[Sum]) -> bool
         ensures { self.new.problem ≡ self.old.problem }
     {
@@ -672,7 +672,7 @@ impl Kernel {
             return false;
         };
         self.is_counted = false;
-        add_short(&mut self.memory, &rows, self.is_fixed.len());
+        add_short(&mut self.memory, rows.all(), self.is_fixed.len());
         true
     }
 
