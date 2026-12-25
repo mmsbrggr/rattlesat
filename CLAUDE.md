@@ -5,10 +5,12 @@ A fast SAT solver in Rattle, proved correct down to the executable's bytes. docs
 ## Rules
 
 - **Native Rattle only:** `.rt` files, contracts before code, invariants and models on types. No Rust dialect, no `.rs` files, no line-by-line ports of other solvers. Note where each idea comes from.
-- **Stay away from the known holes:** no foreign code, no axioms, no `dyn`, no named impls. `proved = False` only in benchmark targets.
+- **Stay away from the known holes:** no `unsafe`, no foreign code, no axioms, no `dyn`, no named impls. `proved = False` only in benchmark targets.
 - **Only a clean Bazel build of the whole program counts as verified.** `.dev` gives no verdict, and a library can build with a false contract.
 - **Never get a proof through by weakening a contract, strengthening a `requires`, or leaving out a module.** If a claim can't be proved, say which goal is open.
 - **Test the binary too:** Rattle's front end is trusted and has known silent miscompiles. Fuzz against CaDiCaL, check UNSAT answers with `cake_lpr`, and plant bugs to see proofs fail.
+- **Refactor instead of adding a workaround,** even if many contracts change.
+- **Standard interfaces only:** input, output, command line and proof files work as in Kissat, CaDiCaL and the SAT Competition.
 - **No reverse engineering of closed-source solvers.**
 - **Don't tune on the held-out benchmark set,** and don't time a solver while a Rattle or Bazel build runs.
 
