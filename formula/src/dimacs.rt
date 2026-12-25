@@ -5,7 +5,7 @@ use crate::text::{is_space, natural};
 
 ghost { from Rattle.formula.specs.Clauses use are_smaller };
 ghost { from Rattle.formula.specs.Dimacs use is_comment as is_in_comment, next_place as place_after, parse };
-ghost { from Rattle.formula.specs.Reading use Fits, Follows, IsHeader, IsRead, IsTooLarge, Reads, after_stage, item_from, with_item, with_word };
+ghost { from Rattle.formula.specs.Reading use Extends, Fits, Follows, IsHeader, IsRead, IsTooLarge, Reads, after_stage, item_from, with_item, with_word };
 ghost { from Rattle.formula.specs.Reading use place_of as place_at };
 
 #[derive(Drop)]
@@ -16,6 +16,9 @@ pub struct Formula {
 
 /// So that each literal fits in a `u32`.
 const MOST_VARIABLES: u32 = 1 << 30;
+
+/// A longer word in the header is wrong, or it is a number that starts with zeros or is too large.
+const LONGEST_WORD: usize = 10;
 
 #[derive(Clone, Copy)]
 pub enum Place {
@@ -60,13 +63,14 @@ pub enum Spot {
 pub struct Reader {
     stage: Stage,
     spot: Spot,
-    /// The start of a word in the header.
+    /// The start of a word in the header, maybe without some zeros in front.
     word: Vec<u8>,
     variables: u32,
     count: u32,
     /// The literals of a clause that hasn't ended yet.
     clause: Vec<u32>,
     clauses: Clauses,
+    ghost short: { length word ≤ types.dimacs-LONGEST_WORD },
     ghost small: { variables ≤ 2 ^ 30 },
     ghost fits: { Fits spot },
     ghost smaller: { are_smaller clause ≡ true },
@@ -154,10 +158,29 @@ impl Reader {
             return;
         }
         if !is_space(byte) {
-            self.word.push(byte);
+            if self.extend_word(byte).is_none() {
+                self.stage = Stage::Refused;
+            }
             return;
         }
         self.stage = self.end_word().unwrap_or(Stage::Refused);
+    }
+
+    /// Adds a byte to the word in the header. `None` if this can't become a word that makes sense.
+    #[total]
+    fn extend_word(&mut self, byte: u8) -> Option<()>
+        requires { IsHeader self.old.stage }
+        ensures { Extends self.old byte result self.new }
+    {
+        if self.word.len() == LONGEST_WORD {
+            if self.word[0] != b'0' {
+                return None;
+            }
+            // No number needs this zero, and other words are wrong with or without it.
+            self.word.remove(0);
+        }
+        self.word.push(byte);
+        Some(())
     }
 
     /// Ends a word of the header, if there is one, and gives the next stage.

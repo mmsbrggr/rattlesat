@@ -106,6 +106,19 @@ after_stage Refused _ _ = None
 
 -- ---- The reader
 
+-- The reader has another byte of a word, and may leave out a zero. If it stops, then the word is wrong or too large,
+-- whatever comes next.
+abbrev pub Extends : (before : Reader) (byte : ℕ) (result : Option ⊤) (after : Reader) → Type 0
+Extends before byte result after =
+    (more : List ℕ) (words : List (List ℕ)) →
+      elim result [
+        | Some _ ↦
+            (after ≡ record before { word = after.word }) × (after.word ≢ [])
+            × (after_stage before.stage before ((before.word ++ byte ∷ more) ∷ words)
+              ≡ after_stage before.stage before ((after.word ++ more) ∷ words))
+        | None ↦ IsTooLarge (after_stage before.stage before ((before.word ++ byte ∷ more) ∷ words))
+      ]
+
 abbrev pub IsHeader : (stage : Stage) → Type 0
 IsHeader Problem = ⊤
 IsHeader Format = ⊤

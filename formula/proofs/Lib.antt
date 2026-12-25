@@ -15,19 +15,21 @@ from Rattle.formula.crate.needs use
     clauses-impl-Clauses-push-invariant_of-self-goal, clauses-impl-Clauses-push-overflow_add-count-goal,
     clauses-impl-Clauses-push-returns-goal, clauses-impl-Iter-a-next-returns-then-words-eq4294967295-clause-some-goal,
     clauses-impl-Iter-a-next-scan-preserved-goal, dimacs-impl-Reader-end_item-invariant_of-self-goal,
-    dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong-goal, dimacs-impl-Reader-finish-returns-goal,
+    dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong-goal,
+    dimacs-impl-Reader-extend_word-returns-then-deref-ne48-goal, dimacs-impl-Reader-finish-returns-goal,
     dimacs-impl-Reader-finish-returns-in_err-end_item-goal, dimacs-impl-Reader-finish-returns-in_err-end_word-goal,
     dimacs-impl-Reader-into_formula-returns-goal, dimacs-impl-Reader-read_clauses-loop-byte-preserved-2-goal,
     dimacs-impl-Reader-read_clauses-returns-else-byte-eq45-goal, dimacs-impl-Reader-read_clauses-returns-else-spot-goal,
     dimacs-impl-Reader-read_clauses-returns-then-value-variables-goal, dimacs-impl-Reader-read_header-returns-goal,
+    dimacs-impl-Reader-read_header-returns-then-not-is_space-goal,
     text-natural-returns-in_err-checked_mul-clause-large-goal, text-natural-returns-in_err-value-clause-large-goal
 from Rattle.formula.crate.proofs.Clauses use IsEnded, no_more_clauses, pass, pushed, pushed_ended, stop
 from Rattle.formula.crate.proofs.Joining use joined_nothing, joined_one
 from Rattle.formula.crate.proofs.Ranged use parsed_in_range
 from Rattle.formula.crate.proofs.Reading use
     IsInNumber, ReadsOn, after_word, at_spot, ending_item, ending_minus, ending_word, finished, from_header, goes_on,
-    is_minus, item_smaller, nothing, nothing_after, reads_comment, reads_digit, reads_minus, reads_space, reads_wrong,
-    same_after, same_stage, smaller_more, value_at
+    in_word, is_minus, item_smaller, nothing, nothing_after, out_of_room, reads_comment, reads_digit, reads_minus, reads_space, reads_wrong,
+    same_after, same_stage, smaller_more, value_at, word_goes_on
 from Rattle.formula.crate.proofs.Words use digit_grows, natural_is, same_is
 from Rattle.formula.specs.Clauses use clauses_from, clauses_in, end
 from Rattle.formula.specs.Dimacs use Formula, is_comment, next_place, parse, without_comments
@@ -38,9 +40,9 @@ from Rattle.formula.specs.Text use is_same, words_after
 from Rattle.formula.types use
     At, Count, Digits, Format, InComment, Minus, Number, Problem, Refused, Variables, dimacs-Stage as Stage
 from RattleGenerated.Prelude use
-    List, Option, Some, [], drop, false, inl, inr, leb, length, refl, take, ℕ, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌,
+    List, None, Option, Some, [], drop, false, inl, inr, leb, length, refl, take, true, ℕ, ⊤, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌,
     ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.List use drop-drop, lengths
+from native.List use drop-drop, get_elem?, length-append, lengths
 from std.List use append-nil, append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 
@@ -128,6 +130,7 @@ pub dimacs-impl-Reader-end_item-invariant_of-self {𝓁} : dimacs-impl-Reader-en
 dimacs-impl-Reader-end_item-invariant_of-self known =
     let before = known.ranges.self-invariant in
     record {
+      short = before.short;
       small = before.small;
       fits = before.fits;
       smaller = elim known.match-spot.branch [
@@ -155,6 +158,62 @@ dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong known _ words =
     ] in
     let some : with_word word words ≡ word ∷ words = has_first word (grind only (known.if-len-eq0.is, known.len.ensures.value)) words in
     nothing (rw (known.in-Format.is, some, differs) refl)
+
+same_first : (word rest : List ℕ) → 0 < length word → get_elem? (word ++ rest) 0 ≡ get_elem? word 0
+same_first [] _ some = absurd (omega only some)
+same_first (_ ∷ _) _ _ = refl
+
+pub dimacs-impl-Reader-extend_word-returns-then-deref-ne48 {𝓁} : dimacs-impl-Reader-extend_word-returns-then-deref-ne48-goal {𝓁}
+dimacs-impl-Reader-extend_word-returns-then-deref-ne48 known more words =
+    let before = known.args.self.old in
+    let long : length before.word ≡ 10 = sym known.len.ensures.value ∙ known.if-len-eq10.is in
+    let longer = length-append before.word (known.args.byte ∷ more) in
+    out_of_room before.stage before (before.word ++ known.args.byte ∷ more) words known.requires (omega only (long, longer))
+      (λ zero_first. grind_qf only
+        (zero_first, same_first before.word (known.args.byte ∷ more) (omega only long), known.deref.ensures.value,
+          known.element-value.is, known.if-deref-ne48.is))
+
+stopped : (result : Option ⊤) (stage : Stage) → elim result [ Some _ ↦ false | None ↦ true ] ≡ true
+    → Refused ≡ elim result [ Some _ ↦ stage | None ↦ Refused ]
+stopped None _ _ = refl
+stopped (Some _) _ is = absurd (cc only is)
+
+went_on : (result : Option ⊤) (stage : Stage) → elim result [ Some _ ↦ false | None ↦ true ] ≡ false
+    → stage ≡ elim result [ Some _ ↦ stage | None ↦ Refused ]
+went_on None _ is = absurd (cc only is)
+went_on (Some _) _ _ = refl
+
+pub dimacs-impl-Reader-read_header-returns-then-not-is_space {𝓁} :
+    dimacs-impl-Reader-read_header-returns-then-not-is_space-goal {𝓁}
+dimacs-impl-Reader-read_header-returns-then-not-is_space known later parsed given =
+    let before = known.args.self.old in
+    let byte = known.args.byte in
+    let place = place_of before.spot in
+    let next : known.next_place.result ≡ next_place place byte =
+      known.next_place.ensures.value ∙ ap (λ it. next_place it byte) known.place_of-place.ensures.value in
+    let outside = ap (λ it. is_comment it byte) (sym known.place_of-place.ensures.value)
+      ∙ sym known.is_comment.ensures.value ∙ known.if-is_comment.is in
+    let letter = sym known.is_space.ensures.value ∙ known.if-not-is_space.is in
+    let there = at_spot before (At known.next_place.result) in
+    let refused = known.is_none.ensures.value in
+    let chosen : known.if-is_none.self-stage
+          ≡ elim known.extend_word.result [ Some _ ↦ known.borrow-extend_word.new.stage | None ↦ Refused ] =
+      elim known.if-is_none.branch [
+        | inl way ↦ way.self-stage-is ∙ stopped known.extend_word.result known.borrow-extend_word.new.stage
+            (sym refused ∙ way.if-is_none.is)
+        | inr way ↦ way.self-stage-is ∙ went_on known.extend_word.result known.borrow-extend_word.new.stage
+            (sym refused ∙ way.if-is_none.is)
+      ] in
+    let rest = words_after (before.word ++ [ byte ]) (without_comments known.next_place.result later) in
+    let found : parsed ≡ after_stage before.stage there rest =
+      from_header before.stage before (byte ∷ later) parsed known.requires given
+      ∙ ap (after_stage before.stage before)
+          (in_word place byte before.word later outside letter
+            ∙ ap (λ it. words_after (before.word ++ [ byte ]) (without_comments it later)) (sym next))
+      ∙ sym (same_after before.stage before there rest refl refl refl refl) in
+    rw known.end-self
+      (word_goes_on there known.borrow-extend_word.new byte known.extend_word.result known.if-is_none.self-stage
+        known.next_place.result later parsed known.requires refl known.extend_word.ensures.value found chosen)
 
 pub dimacs-impl-Reader-read_header-returns {𝓁} : dimacs-impl-Reader-read_header-returns-goal {𝓁}
 dimacs-impl-Reader-read_header-returns known later parsed given =

@@ -10,16 +10,18 @@ from Rattle.formula.specs.Clauses use are_smaller, end
 from Rattle.formula.specs.Dimacs use
     Formula, clauses_after, counted, is_comment, item, item_of, next_place, without_comments
 from Rattle.formula.specs.Reading use
-    Fits, IsHeader, IsTooLarge, IsWord, Reader, Reads, ReadsIn, after_format, after_header, after_nothing,
+    Extends, Fits, IsHeader, IsTooLarge, IsWord, Reader, Reads, ReadsIn, after_format, after_header, after_nothing,
     after_problem, after_stage, after_variables, item_from, joined, place_of, sign, taking, with_item, with_word,
     words_from
-from Rattle.formula.specs.Text use are_digits, is_space, natural, words_after
+from Rattle.formula.specs.Text use are_digits, is_same, is_space, natural, words_after
 from Rattle.formula.types use
     At, Count, Digits, End, Format, InComment, InLine, LineStart, Literal, Minus, Number, Problem, Refused, Variables,
     dimacs-Item as Item, dimacs-Place as Place, dimacs-Spot as Spot, dimacs-Stage as Stage
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, false, inl, inr, leb, length, refl, true, ℕ, ⊤, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
     ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from native.Nat use pow-suc
 from std.List use append-nil, append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 
@@ -110,20 +112,30 @@ some_one : (word : List ℕ) (byte : ℕ) → word ++ [ byte ] ≢ []
 some_one [] byte is = cc only is
 some_one (_ ∷ _) byte is = cc only is
 
--- The first word starts with what is known of it.
-first_word : (start later : List ℕ) → start ≢ []
-    → (more : List ℕ) × (words : List (List ℕ)) × (words_after start later ≡ (start ++ more) ∷ words)
-first_word [] _ some = absurd (some refl)
-first_word (first ∷ start) [] _ = ([], [], ap (◌∷ []) (sym (append-nil (first ∷ start))))
-first_word (first ∷ start) (byte ∷ later) some =
-    by_space (is_space byte) refl (first_word (first ∷ (start ++ [ byte ])) later (λ none. cc only none))
+-- The first word starts with what is known of it, and what follows doesn't depend on that.
+first_words : (one other later : List ℕ) → one ≢ [] → other ≢ []
+    → (more : List ℕ) × (words : List (List ℕ)) × (words_after one later ≡ (one ++ more) ∷ words)
+      × (words_after other later ≡ (other ++ more) ∷ words)
+first_words [] _ _ some _ = absurd (some refl)
+first_words (_ ∷ _) [] _ _ some = absurd (some refl)
+first_words (first ∷ one) (start ∷ other) [] _ _ =
+    ([], [], ap (◌∷ []) (sym (append-nil (first ∷ one))), ap (◌∷ []) (sym (append-nil (start ∷ other))))
+first_words (first ∷ one) (start ∷ other) (byte ∷ later) _ _ =
+    by_space (is_space byte) refl
+      (first_words (first ∷ (one ++ [ byte ])) (start ∷ (other ++ [ byte ])) later (λ none. cc only none) (λ none. cc only none))
   where
     by_space : (space : Bool) → is_space byte ≡ space
         → ((more : List ℕ) × (words : List (List ℕ))
-          × (words_after (first ∷ (start ++ [ byte ])) later ≡ ((first ∷ (start ++ [ byte ])) ++ more) ∷ words))
-        → (more : List ℕ) × (words : List (List ℕ)) × (words_after (first ∷ start) (byte ∷ later) ≡ ((first ∷ start) ++ more) ∷ words)
-    by_space true is _ = ([], words_after [] later, grind_qf only (is, append-nil start))
-    by_space false is (more, words, found) = (byte ∷ more, words, grind only (is, found, append_assoc start [ byte ] more))
+          × (words_after (first ∷ (one ++ [ byte ])) later ≡ ((first ∷ (one ++ [ byte ])) ++ more) ∷ words)
+          × (words_after (start ∷ (other ++ [ byte ])) later ≡ ((start ∷ (other ++ [ byte ])) ++ more) ∷ words))
+        → (more : List ℕ) × (words : List (List ℕ))
+          × (words_after (first ∷ one) (byte ∷ later) ≡ ((first ∷ one) ++ more) ∷ words)
+          × (words_after (start ∷ other) (byte ∷ later) ≡ ((start ∷ other) ++ more) ∷ words)
+    by_space true is _ =
+        ([], words_after [] later, grind_qf only (is, append-nil one), grind_qf only (is, append-nil other))
+    by_space false is (more, words, found, same) =
+        (byte ∷ more, words, grind only (is, found, append_assoc one [ byte ] more),
+          grind only (is, same, append_assoc other [ byte ] more))
 
 none_after : (reader : Reader) (word : List ℕ) (words : List (List ℕ))
     → item reader.variables word ≡ None → after_stage Number reader (word ∷ words) ≡ None
@@ -138,7 +150,7 @@ bad_word : (reader : Reader) (word later : List ℕ) → word ≢ [] → IsBad r
     → after_stage Number reader (words_after word later) ≡ None
 unfolding IsBad
 bad_word reader word later some bad =
-    let (more, words, found) = first_word word later some in
+    let (more, words, found, _) = first_words word word later some some in
     ap (after_stage Number reader) found ∙ none_after reader (word ++ more) words (bad more)
 
 pub nothing : {parsed : Option Formula} → parsed ≡ None → IsTooLarge parsed
@@ -487,6 +499,85 @@ has_room Count _ _ _ _ _ = tt
 has_room Number _ place at none _ = (place, at, none)
 has_room Refused _ _ _ _ other = absurd (other refl)
 
+-- ---- Long words in the header
+
+differs : (word key : List ℕ) → length key < length word → is_same word key ≡ false
+differs [] _ longer = absurd (omega only longer)
+differs (_ ∷ _) [] _ = refl
+differs (first ∷ word) (letter ∷ key) longer = grind only (differs word key, longer)
+
+grows : (count value : ℕ) (digits : List ℕ) → count ≤ length digits → value * 10 ^ count ≤ value_after value digits
+grows zero value digits _ = omega only (value_grows value digits)
+grows (suc _) _ [] few = absurd (omega only few)
+grows (suc count) value (byte ∷ rest) few =
+    let more = grows count (value * 10 + (byte - 48)) rest (omega only few) in
+    grind only (more, pow-suc 10 count)
+
+-- A number with more than ten digits, of which the first isn't 0.
+long_is_large : (first : ℕ) (rest : List ℕ) (n : ℕ) → first ≢ 48 → 10 ≤ length rest → natural (first ∷ rest) ≡ Some n
+    → 10 ^ 10 ≤ n
+long_is_large first rest n other long is =
+    let digit : 49 ≤ first = grind only (is, other) in
+    let whole : value_after (first - 48) rest ≡ n = grind_qf only is in
+    omega only (grows 10 (first - 48) rest long, whole, digit)
+
+counted_says : (variables count : ℕ) (clauses : Option (List (List ℕ))) (it : Formula) → counted variables count clauses ≡ Some it
+    → (it.variables ≡ variables) × (length it.clauses ≡ count)
+counted_says _ _ None _ is = absurd (cc only is)
+counted_says variables count (Some clauses) it is = grind_qf only is
+
+large_count : (clauses : List (List ℕ)) (clause : List ℕ) (variables : ℕ) (count : Option ℕ) (words : List (List ℕ))
+    → ((n : ℕ) → count ≡ Some n → 10 ^ 10 ≤ n)
+    → IsTooLarge (elim count [ None ↦ None | Some it ↦ after_header clauses clause variables it words ])
+large_count _ _ _ None _ _ = nothing refl
+large_count clauses clause variables (Some count) words large = λ it is.
+    inr (omega only (large count refl, (counted_says variables count (joined clauses (clauses_after variables clause words)) it is).1))
+
+large_variables : (clauses : List (List ℕ)) (clause : List ℕ) (variables : Option ℕ) (words : List (List ℕ))
+    → ((n : ℕ) → variables ≡ Some n → 10 ^ 10 ≤ n)
+    → IsTooLarge (elim variables [ None ↦ None | Some it ↦ after_variables clauses clause it words ])
+large_variables _ _ None _ _ = nothing refl
+large_variables _ _ (Some _) [] _ = nothing refl
+large_variables clauses clause (Some variables) (count ∷ words) large = λ it is.
+    inl (omega only (large variables refl, by_count it (natural count) is))
+  where
+    by_count : (it : Formula) (count : Option ℕ)
+        → elim count [ None ↦ None | Some it ↦ after_header clauses clause variables it words ] ≡ Some it
+        → it.variables ≡ variables
+    by_count _ None is = absurd (cc only is)
+    by_count it (Some count) is = (counted_says variables count (joined clauses (clauses_after variables clause words)) it is).0
+
+-- Whatever comes next, such a word is wrong or too large.
+pub out_of_room : (stage : Stage) (reader : Reader) (word : List ℕ) (words : List (List ℕ)) → IsHeader stage
+    → 10 < length word → get_elem? word 0 ≢ Some 48 → IsTooLarge (after_stage stage reader (word ∷ words))
+out_of_room Problem reader word words _ long _ = nothing (rw (differs word [ 112 ] (omega only long)) refl)
+out_of_room Format reader word words _ long _ = nothing (rw (differs word [ 99, 110, 102 ] (omega only long)) refl)
+out_of_room Variables reader [] words _ long _ = absurd (omega only long)
+out_of_room Variables reader (first ∷ rest) words _ long other =
+    large_variables reader.clauses reader.clause (natural (first ∷ rest)) words
+      (λ n. long_is_large first rest n (λ zero_first. other (ap Some zero_first)) (omega only long))
+out_of_room Count reader [] words _ long _ = absurd (omega only long)
+out_of_room Count reader (first ∷ rest) words _ long other =
+    large_count reader.clauses reader.clause reader.variables (natural (first ∷ rest)) words
+      (λ n. long_is_large first rest n (λ zero_first. other (ap Some zero_first)) (omega only long))
+out_of_room Number _ _ _ never _ _ = absurd never
+out_of_room Refused _ _ _ never _ _ = absurd never
+
+zero_says_nothing : (rest : List ℕ) → 0 < length rest → natural (48 ∷ rest) ≡ natural rest
+zero_says_nothing [] some = absurd (omega only some)
+zero_says_nothing (byte ∷ rest) _ = grind_qf
+
+-- A long word may as well lose a zero in front.
+pub without_zero : (stage : Stage) (reader : Reader) (rest : List ℕ) (words : List (List ℕ)) → IsHeader stage
+    → 3 < length rest
+    → after_stage stage reader ((48 ∷ rest) ∷ words) ≡ after_stage stage reader (rest ∷ words)
+without_zero Problem reader rest words _ long = rw (differs rest [ 112 ] (omega only long)) refl
+without_zero Format reader rest words _ long = rw (differs rest [ 99, 110, 102 ] (omega only long)) refl
+without_zero Variables reader rest words _ long = rw (zero_says_nothing rest (omega only long)) refl
+without_zero Count reader rest words _ long = rw (zero_says_nothing rest (omega only long)) refl
+without_zero Number _ _ _ never _ = absurd never
+without_zero Refused _ _ _ never _ = absurd never
+
 -- A word of the header has ended, and `stage` is the next one.
 pub word_ended : (stage : Stage) (reader : Reader) (place : Place) (later : List ℕ) (parsed : Option Formula)
     → reader.spot ≡ At place → reader.word ≡ [] → stage ≢ Refused
@@ -539,3 +630,48 @@ goes_on before after (Some stage) chosen place later parsed at next wrong found 
     subst (λ stage. Reads (record after { stage = stage }) later parsed) (sym is)
       (word_ended stage there place later parsed at none other
         (found ∙ same ∙ sym (same_after stage after there (words_after [] (without_comments place later)) refl refl refl refl)))
+
+in_header : (stage : Stage) (reader : Reader) → IsHeader stage → HasRoom stage reader
+in_header Problem _ _ = tt
+in_header Format _ _ = tt
+in_header Variables _ _ = tt
+in_header Count _ _ = tt
+in_header Number _ never = absurd never
+in_header Refused _ never = absurd never
+
+-- So is what `extend_word` says after another byte of a word.
+pub word_goes_on : (before after : Reader) (byte : ℕ) (result : Option ⊤) (chosen : Stage) (place : Place) (later : List ℕ)
+    (parsed : Option Formula)
+    → IsHeader before.stage
+    → before.spot ≡ At place
+    → Extends before byte result after
+    → parsed ≡ after_stage before.stage before (words_after (before.word ++ [ byte ]) (without_comments place later))
+    → chosen ≡ elim result [ Some _ ↦ after.stage | None ↦ Refused ]
+    → Reads (record after { stage = chosen }) later parsed
+word_goes_on before after byte None chosen place later parsed header at extends found is =
+    let start = before.word ++ [ byte ] in
+    let some : start ≢ [] = λ none. grind only none in
+    let (more, words, first, _) = first_words start start (without_comments place later) some some in
+    let whole : parsed ≡ after_stage before.stage before ((before.word ++ byte ∷ more) ∷ words) =
+      found ∙ ap (after_stage before.stage before) (first ∙ ap (◌∷ words) (append_assoc before.word [ byte ] more)) in
+    subst (λ stage. Reads (record after { stage = stage }) later parsed) (sym is)
+      (subst IsTooLarge (sym whole) (extends more words))
+word_goes_on before after byte (Some _) chosen place later parsed header at extends found is =
+    let start = before.word ++ [ byte ] in
+    let some : start ≢ [] = λ none. grind only none in
+    let text = without_comments place later in
+    let (_, still, _) = extends [] [] in
+    let (more, words, first, next) = first_words start after.word text some still in
+    let (now, _, same) = extends more words in
+    let stage : after.stage ≡ before.stage = ap (λ (it : Reader). it.stage) now in
+    let spot : after.spot ≡ At place = ap (λ (it : Reader). it.spot) now ∙ at in
+    let there = record after { stage = before.stage } in
+    let whole : parsed ≡ after_stage before.stage there (words_from there there.word later) =
+      found ∙ ap (after_stage before.stage before) (first ∙ ap (◌∷ words) (append_assoc before.word [ byte ] more))
+      ∙ same
+      ∙ ap (after_stage before.stage before) (sym next ∙ ap (λ it. words_after after.word (without_comments (place_of it) later)) (sym spot))
+      ∙ sym (same_after before.stage before there (words_from there there.word later)
+          (ap (λ (it : Reader). it.variables) now) (ap (λ (it : Reader). it.count) now)
+          (ap (λ (it : Reader). it.clause) now) (ap (λ (it : Reader). it.clauses) now)) in
+    subst (λ stage. Reads (record after { stage = stage }) later parsed) (sym (is ∙ stage))
+      (to_header before.stage there later parsed (in_header before.stage there header) whole)
