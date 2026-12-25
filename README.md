@@ -84,7 +84,7 @@ These are the results of version 0.1.0. The current code hasn't been timed yet. 
 
 ## Documentation
 
-- [How RattleSAT works](docs/how-it-works.md)
+- [How RattleSAT works, and how to work on it](docs/how-it-works.md)
 - [Techniques and where they come from](docs/techniques.md)
 - [What is proved, and what you have to trust](docs/proof.md)
 - [Benchmarks and fuzzing](bench/README.md)

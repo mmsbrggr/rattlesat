@@ -10,7 +10,7 @@ RattleSAT is a CDCL solver. It guesses values for variables, follows what they i
 | [`solver`](../solver) | Heuristics, simplification, symmetries, parity constraints and threads |
 | [`rattlesat`](../rattlesat) | The command line program |
 
-Each folder has the code in `src/`, the specification in `specs/` and the proofs in `proofs/`.
+Each folder has the code in `src/`, the specification in `specs/` and the proofs in `proofs/`. `kernel/lemmas/` has lemmas for the proofs of other folders.
 
 ## The kernel
 
@@ -70,4 +70,8 @@ With a proof, RattleSAT uses only one thread, and the steps that the kernel can'
 
 ## Working on the code
 
-`bazel run //solver:solver.dev` checks one folder's proofs quickly and prints the open goals. It is meant for development and gives no guarantee. Only `bazel build //rattlesat` checks everything. The compiler optimizes with a profile, `rattlesat/profile.txt`, which `bench/profile.sh` measures. An outdated profile makes the program a little slower, but it can't make it wrong. [`CLAUDE.md`](../CLAUDE.md) has the project's rules.
+`bazel run //solver:solver.dev` checks one folder's proofs and prints the open goals. For `solver`, the first run takes a few minutes and prints nothing until it is done. Later runs only check what changed. This is meant for development and gives no guarantee. Only `bazel build //rattlesat` checks everything.
+
+There are no Bazel tests. [bench/README.md](../bench/README.md) describes how to test the finished program on small instances and random formulas, and how to see whether a change makes it faster.
+
+The compiler optimizes with a profile, `rattlesat/profile.txt`, which `bench/profile.sh` measures. An outdated profile makes the program a little slower, but it can't make it wrong. [`CLAUDE.md`](../CLAUDE.md) has the project's rules.
