@@ -1,4 +1,4 @@
--- What a formula means. Together with `Dimacs` and the program's own `specs/`, this is all of
+-- What a formula means. Together with `Dimacs`, `Text`, `Proof` and the program's own `specs/`, this is all of
 -- RattleSAT's claim that needs to be read and believed.
 
 pub mod Clauses

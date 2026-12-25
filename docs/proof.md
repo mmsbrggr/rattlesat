@@ -14,7 +14,7 @@ data Answers (formula : Formula) : (status : ℕ) (text : List ℕ) → Type 0 w
   unknown : Answers formula 0 unknown_line
 ```
 
-The contract of `main` follows the program's system calls in their order. The program opens the files that the command line asks for, reads the formula to its end, parses it, writes the proof if one was asked for, and only then prints one of these texts. If it exits with status 1, a system call failed or it gave up. It gives up if the command line makes no sense, a file can't be opened, or the input is refused. Input is refused if it isn't in the DIMACS format, has more than 2^30 variables, or has at least 2^32 clauses. The contract also holds at every moment while the program runs, so whatever it has printed so far is the start of a right answer.
+The contract of `main` follows the program's system calls in their order. The program opens the files that the command line asks for, reads the formula to its end, writes the proof if one was asked for, and only then prints one of these texts. If it exits with status 1, a system call failed or it gave up. It gives up if the command line makes no sense, a file can't be opened, or the input is refused. Input is refused if it isn't in the DIMACS format, has more than 2^30 variables, or has at least 2^32 clauses. The contract also holds at every moment while the program runs, so whatever it has printed so far is the start of a right answer.
 
 If a proof was asked for and the program has printed even one byte of `s UNSATISFIABLE`, then the bytes that it has written to the proof file are a whole proof for the formula that it read. [`formula/specs/Proof.antt`](../formula/specs/Proof.antt) says what a proof is: lines in the binary DRAT format, where each added clause follows from the ones before it by reverse unit propagation, up to the empty clause. In [`formula/proofs/Refutation.antt`](../formula/proofs/Refutation.antt), it is proved that a formula with such a proof has no model.
 
@@ -22,9 +22,8 @@ By itself, this would allow a program that always prints `s UNKNOWN`. The contra
 
 ```agda
 elim result [
-  | Satisfiable values ↦
-      (length values ≡ variables) × (satisfies (given_by values) clauses.now ≡ true)
-  | Unsatisfiable ↦ HasNoModel clauses.now
+  | Satisfiable values ↦ (length values ≡ variables) × (satisfies (given_by values) clauses ≡ true)
+  | Unsatisfiable ↦ HasNoModel clauses
   | Full full ↦ 2 ^ 31 ≤ length full.memory + 2 + length full.clause
 ]
 ```
@@ -42,6 +41,8 @@ You don't have to read the code or the proofs to know what was proved, but you d
 - [`formula/specs/Proof.antt`](../formula/specs/Proof.antt) defines when the bytes of a file are a proof for a formula.
 - [`rattlesat/specs/Lib.antt`](../rattlesat/specs/Lib.antt) defines what the program may open, read, write and print.
 - [`rattlesat/specs/Arguments.antt`](../rattlesat/specs/Arguments.antt) defines what the command line asks for.
+
+The two other files in `formula/specs/` describe how the program reads and stores a formula. The theorem doesn't depend on them.
 
 ## What is not proved
 
