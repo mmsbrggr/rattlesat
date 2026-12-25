@@ -21,6 +21,8 @@ This relies on Rattle's proof checker and on its models of the processor and of 
 
 The [latest release](https://github.com/mmsbrggr/rattlesat/releases/latest) has an executable for Linux on x86-64. It needs a processor with AVX2 and nothing else.
 
+This page describes the current source code. The released version 0.1.0 only reads from standard input, takes the number of threads as its argument, as in `rattlesat 6 < example.cnf`, and can't write proofs.
+
 ### Building from source
 
 Building also checks all proofs. You need GCC, [rustup](https://rustup.rs), and [Bazelisk](https://github.com/bazelbuild/bazelisk) installed as `bazel`.
@@ -46,7 +48,7 @@ The executable is `bazel-bin/rattlesat/rattlesat`.
 
 ## Usage
 
-RattleSAT reads a formula in the [DIMACS format](https://satcompetition.github.io/2026/rules.html), from a file or from standard input:
+RattleSAT reads a formula in the [DIMACS format](https://satcompetition.github.io/2026/benchmarks.html), from a file or from standard input:
 
 ```console
 $ cat example.cnf
@@ -74,11 +76,11 @@ Instances solved within 300 seconds on one thread, out of 40 from the SAT Compet
 
 | | All 40 | 8 with symmetries or parity constraints | 32 others |
 |---|--:|--:|--:|
-| RattleSAT | 32 | 8 | 24 |
+| RattleSAT 0.1.0 | 32 | 8 | 24 |
 | Kissat 4.0.5 | 29 | 3 | 26 |
 | CaDiCaL 3.1.1 | 22 | 1 | 21 |
 
-RattleSAT was tuned on these instances, so this is not an independent comparison. [bench/README.md](bench/README.md) describes the method and has the full results.
+These are the results of version 0.1.0. The current code hasn't been timed yet. RattleSAT was tuned on these instances, so this is not an independent comparison. [bench/README.md](bench/README.md) describes the method and has the full results.
 
 ## Documentation
 
