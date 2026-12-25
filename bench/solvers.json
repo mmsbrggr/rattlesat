@@ -7,12 +7,17 @@
     "kissat": {"git": "https://github.com/arminbiere/kissat.git", "commit": "33c079a734580d31b0b11ed1552e7579b00ffe95",
       "build": "./configure && make -j4"},
     "cake_lpr": {"git": "https://github.com/tanyongkiam/cake_lpr.git", "commit": "2f20b1486c7c22d9e78417c6e956004b3f0bf1f2",
-      "build": "make cake_lpr"}
+      "build": "make cake_lpr"},
+    "isasat": {"git": "https://github.com/IsaFoL/IsaFoL.git", "commit": "304fbf4a361c36e71f4a913d9629a2d8e47a00e3",
+      "build": "make -C Weidenbach_Book/IsaSAT/code/src competition"}
   },
   "solvers": {
     "minisat": {"command": "{src}/minisat/build/release/bin/minisat {cnf} {out}.model", "stop": "INT", "model": "{out}.model"},
     "cadical": {"command": "{src}/cadical/build/cadical {cnf}", "stop": "TERM", "model": "{out}"},
+    "cadical-lrat": {"command": "{src}/cadical/build/cadical --lrat --no-binary {cnf} {out}.lrat", "stop": "TERM", "model": "{out}",
+      "check": "{src}/cake_lpr/cake_lpr {cnf} {out}.lrat"},
     "kissat": {"command": "{src}/kissat/build/kissat {cnf}", "stop": "TERM", "model": "{out}"},
+    "isasat": {"command": "{src}/isasat/Weidenbach_Book/IsaSAT/code/src/isasat {cnf}", "stop": "TERM", "model": "{out}"},
     "cadical-core": {"command": "{src}/cadical/build/cadical --plain --lucky=0 --walk=0 {cnf}", "stop": "TERM", "model": "{out}"},
     "kissat-core": {"command": "{src}/kissat/build/kissat --simplify=0 --preprocess=0 --lucky=0 --rephase=0 {cnf}", "stop": "TERM", "model": "{out}"},
     "rattlesat": {"command": "{root}/bazel-bin/rattlesat/rattlesat", "stdin": true, "stop": "TERM", "model": "{out}"},

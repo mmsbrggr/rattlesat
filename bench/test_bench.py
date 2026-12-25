@@ -91,6 +91,37 @@ class Harness(unittest.TestCase):
         if float(result["cpu_s"]) <= 2:
             self.skipTest("the machine is too busy to use more")
 
+    def checked(self, checker):
+        proof = self.dir / "checker"
+        proof.write_text(checker)
+        proof.chmod(0o755)
+        path = self.dir / "solver"
+        path.write_text(LIAR_UNSAT.replace("exit", 'echo "a proof" > "$2.lrat"\nexit'))
+        path.chmod(0o755)
+        bench.CONFIG["solvers"]["fake"] = {"command": f"{path} {{cnf}} {{out}}", "stop": "TERM", "model": "{out}",
+                                           "check": f"{proof} {{cnf}} {{out}}.lrat"}
+        self.addCleanup(bench.CONFIG["solvers"].pop, "fake")
+        return bench.run_one("fake", dict(self.row, result="unsat"), 1, 5, 1)
+
+    def test_a_checked_proof_counts(self):
+        result = self.checked("#!/bin/sh\ngrep -q 'a proof' $2 && echo 's VERIFIED UNSAT'\n")
+        self.assertEqual(result["status"], "unsat")
+        self.assertNotEqual(result["check_s"], "")
+        self.assertEqual(list(bench.LOGS.glob("*.lrat")), [])
+
+    def test_a_refused_proof_does_not_count(self):
+        self.assertEqual(self.checked("#!/bin/sh\necho 's NOT VERIFIED'\n")["status"], "unchecked")
+
+    def test_checking_takes_time(self):
+        row = {"solver": "x", "status": "unsat", "cpu_s": "80", "check_s": "30"}
+        self.assertEqual(bench.with_checking(row, 100)["status"], "timeout")
+        self.assertEqual(bench.with_checking(row, 120)["status"], "unsat")
+        self.assertEqual(bench.with_checking(dict(row, status="sat", check_s=""), 100)["status"], "sat")
+
+    def test_only_what_is_needed_is_built(self):
+        self.assertEqual(set(bench.sources_of(["kissat"])), {"kissat"})
+        self.assertEqual(set(bench.sources_of(["cadical-lrat"])), {"cadical", "cake_lpr"})
+
     def test_the_checksum_is_enforced(self):
         with self.assertRaises(SystemExit):
             bench.fetch([dict(self.row, sha256="0" * 64)])

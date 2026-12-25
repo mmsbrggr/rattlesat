@@ -1,6 +1,6 @@
 # Benchmarks
 
-This folder compares RattleSAT with other solvers and tests it on random formulas. You need GCC, make, git, curl, zlib, Python 3 and about 1 GB of disk space.
+This folder compares RattleSAT with other solvers and tests it on random formulas. You need GCC, make, git, curl, xz, zlib, Python 3.11 and about 1 GB of disk space.
 
 ```sh
 bench/bench.py run --set smoke --solvers rattlesat   # small instances with known answers
@@ -74,7 +74,7 @@ Runs are done one at a time, because they slow each other down. With two at once
 
 ## Solvers
 
-`solvers.json` pins each solver to a commit. `minisat` has a one-line patch so that current versions of GCC accept it. `cadical-core` and `kissat-core` are the same solvers without simplification. `rattlesat` is the result of `bazel build //rattlesat`, and `rattlesat-6` is the same with 6 threads. [cake_lpr](https://github.com/tanyongkiam/cake_lpr) is built as well, to check proofs of unsatisfiability.
+`solvers.json` pins each solver to a commit. `minisat` has a one-line patch so that current versions of GCC accept it. `cadical-core` and `kissat-core` are the same solvers without simplification. `rattlesat` is the result of `bazel build //rattlesat`, and `rattlesat-6` is the same with 6 threads. `cadical-lrat` is CaDiCaL writing a proof for each unsatisfiable formula, which [cake_lpr](https://github.com/tanyongkiam/cake_lpr) then checks. `isasat` is the version of [IsaSAT](https://github.com/IsaFoL/IsaFoL) from SAT Competition 2026. It needs clang, and it crashes on `no-variables`, a formula without clauses.
 
 ## Fuzzing
 

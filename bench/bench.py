@@ -5,15 +5,17 @@
     bench/bench.py run --set smoke     # one set, in under a minute per solver
     bench/bench.py report FILE         # tables from an earlier run
 """
-import argparse, collections, concurrent.futures, csv, hashlib, json, lzma, os, pathlib, platform, queue, re, shutil
-import signal, statistics, subprocess, sys, time, urllib.request
+import argparse, collections, concurrent.futures, csv, hashlib, json, os, pathlib, platform, queue, re, shutil
+import signal, statistics, subprocess, sys, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 WORK = HERE / "work"
 SOURCES, CNF, LOGS = WORK / "solvers", WORK / "cnf", WORK / "logs"
 CONFIG = json.loads((HERE / "solvers.json").read_text())
 FIELDS = ["set", "name", "solver", "status", "cpu_s", "wall_s", "mem_mb", "other_cpu", "conflicts", "propagations",
-          "decisions"]
+          "decisions", "check_s"]
+# How long a checker may take for a proof, as a multiple of the solver's limit.
+CHECKING = 10
 EXPECTED = {10: "sat", 20: "unsat"}
 
 
@@ -32,14 +34,20 @@ def cnf_path(row):
 
 # Setup
 
-def setup():
-    """Clones each source at its commit and builds it, unless that commit is already built."""
+def sources_of(solvers):
+    """The sources that these solvers and their checkers are built from."""
+    text = " ".join(CONFIG["solvers"][s][key] for s in solvers for key in ("command", "check") if key in CONFIG["solvers"][s])
+    return {name: source for name, source in CONFIG["sources"].items() if f"{{src}}/{name}/" in text}
+
+
+def setup(solvers):
+    """Clones the sources of these solvers at their commits and builds them, unless that commit is already built."""
     SOURCES.mkdir(parents=True, exist_ok=True)
     checker = WORK / "check_model"
     new = WORK / f"check_model-{os.getpid()}"  # a fuzzer may be using the old one
     sh(f"cc -O2 -Wall -o {new} {HERE / 'check_model.c'}")
     new.replace(checker)
-    for name, source in CONFIG["sources"].items():
+    for name, source in sources_of(solvers).items():
         folder, stamp = SOURCES / name, SOURCES / f"{name}.built"
         want = hashlib.sha256(json.dumps(source).encode() + (
             (HERE / source["patch"]).read_bytes() if "patch" in source else b"")).hexdigest()
@@ -63,13 +71,11 @@ def fetch(rows):
     def one(row):
         path = cnf_path(row)
         if not path.exists():
-            url = f"https://benchmark-database.de/file/{row['source']}"
-            with urllib.request.urlopen(url, timeout=120) as reply:
-                data = lzma.decompress(reply.read())
-            part = path.with_suffix(".part")
-            part.write_bytes(data)
+            url, part = f"https://benchmark-database.de/file/{row['source']}", path.with_suffix(".part")
+            sh(f"set -o pipefail; curl -sSfL --retry 3 '{url}' | xz -dc > '{part}'", executable="/bin/bash")
             part.rename(path)
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        with open(path, "rb") as file:  # Some have several gigabytes.
+            digest = hashlib.file_digest(file, "sha256").hexdigest()
         if row.get("sha256") and digest != row["sha256"]:
             raise SystemExit(f"{path} has checksum {digest}, not {row['sha256']}")
         return digest
@@ -102,7 +108,7 @@ def statistic(text, name):
 
 
 def threads_of(solver):
-    return CONFIG["solvers"][solver].get("threads", 1)
+    return CONFIG["solvers"].get(solver, {}).get("threads", 1)
 
 
 def seconds(row):
@@ -149,10 +155,29 @@ def run_one(solver, row, core, timeout, memory_gb):
     status = judge(process.returncode, row, cnf, model)
     if stopped is not None or (wall if threads > 1 else cpu) > timeout:
         status = "wrong" if status == "wrong" else "timeout"
+    checked = ""
+    if "check" in spec:
+        if status == "unsat":
+            status, checked = check_proof(spec["check"].format(src=SOURCES, cnf=cnf, out=out).split(), core, CHECKING * timeout)
+        for proof in LOGS.glob(f"{out.name}.*"):
+            proof.unlink()
     text = out.read_text(errors="replace")
     return {"set": row["set"], "name": row["name"], "solver": solver, "status": status, "cpu_s": f"{cpu:.2f}",
             "wall_s": f"{wall:.2f}", "mem_mb": usage.ru_maxrss // 1024, "other_cpu": f"{other:.2f}",
-            "conflicts": statistic(text, "conflicts"), "propagations": statistic(text, "propagations"), "decisions": statistic(text, "decisions")}
+            "conflicts": statistic(text, "conflicts"), "propagations": statistic(text, "propagations"), "decisions": statistic(text, "decisions"),
+            "check_s": checked}
+
+
+def check_proof(command, core, limit):
+    """Runs a proof checker, and gives the new status and its CPU time."""
+    limits = ["prlimit", f"--cpu={limit}", "taskset", "-c", str(core)]
+    process = subprocess.Popen(limits + command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    text = process.stdout.read()
+    _, status, usage = os.wait4(process.pid, 0)
+    process.returncode = os.waitstatus_to_exitcode(status)
+    process.stdout.close()
+    took = usage.ru_utime + usage.ru_stime
+    return "unsat" if b"s VERIFIED UNSAT" in text else "unchecked", f"{took:.2f}"
 
 
 def judge(code, row, cnf, model):
@@ -229,14 +254,25 @@ def par2(rows, timeout):
     return sum(seconds(r) if r["status"] in ("sat", "unsat") else 2 * timeout for r in rows) / len(rows)
 
 
+def with_checking(row, timeout):
+    """The same run if the time for checking the proof counts, too."""
+    took = float(row["cpu_s"]) + float(row["check_s"] or 0)
+    status = "timeout" if row["status"] == "unsat" and took > timeout else row["status"]
+    return dict(row, solver=f"{row['solver']}, with checking", cpu_s=f"{took:.2f}", status=status)
+
+
 def report(files, timeout):
     rows = [r for f in files for r in csv.DictReader(open(f))]
-    order = list(CONFIG["solvers"])
+    order = []
+    for name, spec in CONFIG["solvers"].items():
+        order += [name, f"{name}, with checking"] if "check" in spec else [name]
+        if "check" in spec:
+            rows += [with_checking(r, timeout) for r in rows if r["solver"] == name]
     groups = collections.defaultdict(list)
     for r in rows:
         groups[r["set"], r["solver"]].append(r)
     lines = []
-    for set_ in ("smoke", "dev", "heldout"):
+    for set_ in dict.fromkeys(r["set"] for r in rows):
         solvers = sorted({s for g, s in groups if g == set_}, key=order.index)
         if not solvers:
             continue
@@ -249,7 +285,7 @@ def report(files, timeout):
                       if r["propagations"] and float(r["cpu_s"]) >= 1]
             speed = f"{statistics.median(speeds):.1f}" if speeds else "-"
             lines.append(f"| {solver} | {count('sat', 'unsat')}/{len(group)} | {count('sat')} | {count('unsat')} | "
-                         f"{count('wrong', 'error')} | {par2(group, timeout):.1f} | {sum(float(r['cpu_s']) for r in group):.0f} | "
+                         f"{count('wrong', 'error', 'unchecked')} | {par2(group, timeout):.1f} | {sum(float(r['cpu_s']) for r in group):.0f} | "
                          f"{speed} |")
         lines.append("")
     return "\n".join(lines)
@@ -259,6 +295,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=["setup", "fetch", "run", "report", "baseline"])
     parser.add_argument("files", nargs="*", type=pathlib.Path)
+    parser.add_argument("--instances", type=pathlib.Path, default=HERE / "instances.csv")
     parser.add_argument("--set", default="smoke,dev,heldout")
     parser.add_argument("--solvers", default=",".join(CONFIG["baseline"]))
     parser.add_argument("--timeout", type=int, default=300, help="seconds for each run: CPU time, or wall time with several threads")
@@ -266,9 +303,9 @@ def main():
     parser.add_argument("--memory", type=int, default=8, help="GiB for each run")
     parser.add_argument("--out", type=pathlib.Path, default=WORK / "baseline.csv")
     options = parser.parse_args()
-    rows = instances(options.set.split(",")) if options.action != "setup" else []
+    rows = instances(options.set.split(","), options.instances) if options.action != "setup" else []
     if options.action in ("setup", "baseline", "run"):
-        setup()
+        setup(options.solvers.split(","))
     if options.action in ("fetch", "baseline", "run"):
         fetch(rows)
     if options.action in ("run", "baseline"):
