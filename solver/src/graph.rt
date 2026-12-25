@@ -67,6 +67,8 @@ pub struct Graph {
     neighbours: Vec<u32>,
     /// For each neighbour of a literal that comes from a clause of two: the place of that clause in the kernel.
     origins: Vec<u32>,
+    /// By literal: how much further back those neighbours are than their origins.
+    shifts: Vec<u32>,
     /// By clause: its place in the kernel. The longer ones come first, in the order of their vertices.
     places: Vec<u32>,
     index: Index,
@@ -103,17 +105,27 @@ impl Graph {
         enter(kernel, &longer, &mut index, &mut places, &mut doubles, &mut long)?;
         let vertices = literals.checked_add(small(places.len())?)?;
         enter(kernel, &pairs, &mut index, &mut places, &mut doubles, &mut short)?;
+        drop(longer);
+        drop(pairs);
         let mut starts = Vec::new();
         let mut middles = Vec::new();
-        let mut total: u32 = 0;
+        let mut shifts = Vec::new();
+        let mut end: u32 = 0;
+        let mut in_pairs: u32 = 0;
+        let mut in_longer: u32 = 0;
         for literal in 0..literals {
-            starts.push(total);
-            total = total.checked_add(at(&short, literal as usize)?)?;
-            middles.push(total);
-            total = total.checked_add(at(&long, literal as usize)?)?;
+            starts.push(end);
+            shifts.push(end.checked_add(1)?.checked_sub(in_pairs)?);
+            let few = at(&short, literal as usize)?;
+            let more = at(&long, literal as usize)?;
+            middles.push(end.checked_add(few)?);
+            end = end.checked_add(few)?.checked_add(more)?;
+            in_pairs = in_pairs.checked_add(few.checked_sub(1)?)?;
+            in_longer = in_longer.checked_add(more)?;
         }
-        let mut neighbours: Vec<u32> = vec![0; total as usize];
-        let mut origins: Vec<u32> = vec![NONE; total as usize];
+        // The longer clauses come after the literals.
+        let mut neighbours: Vec<u32> = Vec::zeroed(end.checked_add(in_longer)? as usize);
+        let mut origins: Vec<u32> = Vec::zeroed(in_pairs as usize);
         // From here on, these have the next free places of each literal.
         for literal in 0..literals {
             let start = at(&starts, literal as usize)?;
@@ -128,20 +140,21 @@ impl Graph {
                 for (literal, partner) in [(*one, *other), (*other, *one)] {
                     let next = add_one(&mut short, literal as usize)?;
                     put(&mut neighbours, next as usize, partner)?;
-                    put(&mut origins, next as usize, place)?;
+                    put(&mut origins, next.checked_sub(at(&shifts, literal as usize)?)? as usize, place)?;
                 }
                 continue;
             }
-            starts.push(small(neighbours.len())?);
+            starts.push(end);
             for &literal in clause {
                 let next = add_one(&mut long, literal as usize)?;
                 put(&mut neighbours, next as usize, vertex)?;
-                neighbours.push(literal);
+                put(&mut neighbours, end as usize, literal)?;
+                end = end.checked_add(1)?;
             }
             vertex = vertex.checked_add(1)?;
         }
-        starts.push(small(neighbours.len())?);
-        Some(Graph { literals, vertices, starts, middles, neighbours, origins, places, index, doubles })
+        starts.push(end);
+        Some(Graph { literals, vertices, starts, middles, neighbours, origins, shifts, places, index, doubles })
     }
 
     /// How many clauses there were.
@@ -176,19 +189,19 @@ impl Graph {
     /// kernel.
     #[inline]
     pub fn pairs(&self, literal: u32) -> Option<(&[u32], &[u32])> {
-        let start = (at(&self.starts, literal as usize)? as usize).checked_add(1)?;
-        let end = at(&self.middles, literal as usize)? as usize;
-        if start <= end && end <= self.neighbours.len() && end <= self.origins.len() {
-            Some((&self.neighbours[start..end], &self.origins[start..end]))
-        } else {
-            None
-        }
+        let partners = self.partners(literal)?;
+        let shift = at(&self.shifts, literal as usize)?;
+        let start = at(&self.starts, literal as usize)?.checked_add(1)?.checked_sub(shift)? as usize;
+        let end = at(&self.middles, literal as usize)?.checked_sub(shift)? as usize;
+        if start <= end && end <= self.origins.len() { Some((partners, &self.origins[start..end])) } else { None }
     }
 
     /// The other literals of its clauses of two.
     #[inline]
     pub fn partners(&self, literal: u32) -> Option<&[u32]> {
-        Some(self.pairs(literal)?.0)
+        let start = (at(&self.starts, literal as usize)? as usize).checked_add(1)?;
+        let end = at(&self.middles, literal as usize)? as usize;
+        if start <= end && end <= self.neighbours.len() { Some(&self.neighbours[start..end]) } else { None }
     }
 
     /// The longer clauses that have this literal.

@@ -151,6 +151,11 @@ fn find(graph: Graph) -> Option<Found> {
         cell = cell.checked_add(length)?;
     }
     let levels = descend(&graph, &mut left, &mut refiner, &mut leaders, &mut trace, limit)?;
+    // Without a leader, the second partition and the tables for guesses aren't needed.
+    if levels.len() == 0 {
+        let work = refiner.work.wrapping_add(leaders.work);
+        return Some(Found { symmetries: Vec::new(), rounds: Vec::new(), orbits: Vec::new(), work });
+    }
     let mut parents = Vec::new();
     let mut images = Vec::new();
     for literal in 0..graph.literals {
