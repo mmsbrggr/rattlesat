@@ -30,7 +30,7 @@ from Rattle.formula.specs use given_by
 from Rattle.formula.specs.Proof use code, code_within, is_within, literals
 from Rattle.kernel.crate.proofs.Checker use Copied
 from Rattle.kernel.crate.proofs.Propagation use Within
-from Rattle.kernel.crate.proofs.Lines use Opens, has_digits
+from Rattle.kernel.crate.proofs.Lines use Once, Opens, has_digits
 from Rattle.kernel.specs.Proof use copies, count
 from Rattle.kernel.specs use
     AllHold, AllReachable, AllStay, AllSymmetric, Choosable, Contains, Covered, Everywhere, Grows, Holds, Listed,
@@ -66,7 +66,8 @@ impl-Kernel-a-learn = record {
     Listed it.is_open it.members
     × (length it.is_open ≡ length it.is_fixed)
     × (below (length it.is_fixed) now.clause ≡ true)
-    × Collected now.args.self.old.is_open it.is_open now.clause;
+    × Collected now.args.self.old.is_open it.is_open now.clause
+    × Once it.is_open now.clause;
   collect-measure = λ now. length now.fields_of-self.members;
 }
 

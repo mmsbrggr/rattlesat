@@ -99,7 +99,7 @@ from Rattle.kernel.crate.proofs.Checker use
 from Rattle.kernel.crate.proofs.Propagation use
     derived_on, derived_resolved, derived_started, derives_clash, derives_none, derives_fixed, gathered, has_contains,
     contains_has, has_first, has_more, keeps_derived, none_derived
-from Rattle.kernel.crate.proofs.Lines use code_last, code_next, fits, opens_first, opens_last, opens_one
+from Rattle.kernel.crate.proofs.Lines use code_last, code_next, fits, once_one, opens_first, opens_last, opens_one
 from Rattle.kernel.specs.Proof use AreLast, Derives, before_of, is_copy
 from Rattle.kernel.crate.proofs.Memory use
     Same, added, below_append, below_is, below_more, carries_first, carries_one, copies_one, copies_first, ends_within, everywhere_first,
@@ -1002,7 +1002,7 @@ impl-Kernel-a-learn-collect-preserved known =
     let before = known.collect.self-is_open in
     let after = known.after-if-at-len.self-is_open in
     let literal = known.in-Some.field-0 in
-    let (listed, sized, small, collected) = known.collect.invariant in
+    let (listed, sized, small, collected, once) = known.collect.invariant in
     let last : get_elem? members (length members - 1) ≡ Some literal = grind_qf in
     elim known.after-if-at-len.branch [
       | inl way ↦
@@ -1016,7 +1016,8 @@ impl-Kernel-a-learn-collect-preserved known =
           rw added
             (below_append (length it.is_fixed) known.collect.clause [ literal ] ∙ grind only (small, sized, within)),
           rw (cleared, added)
-            (collected_one known.args.self.old.is_open before known.collect.clause literal within was_marked collected))
+            (collected_one known.args.self.old.is_open before known.collect.clause literal within was_marked collected),
+          rw (cleared, added) (once_one before known.collect.clause literal within was_marked once))
       | inr way ↦
         let unmarked : get_or before literal false ≡ false = elim way.not-then-at-len.branch [
           | inl outside ↦ grind (get_or-eq_default before false {n = literal})
@@ -1030,7 +1031,8 @@ impl-Kernel-a-learn-collect-preserved known =
             (listed_popped before before members literal listed last differs),
           rw way.self-is_open-is sized,
           rw way.clause-is small,
-          rw (way.self-is_open-is, way.clause-is) collected)
+          rw (way.self-is_open-is, way.clause-is) collected,
+          rw (way.self-is_open-is, way.clause-is) once)
     ]
 
 pub impl-Kernel-a-learn-invariant_of-self-2 {𝓁} : impl-Kernel-a-learn-invariant_of-self-2-goal {𝓁}
@@ -1040,7 +1042,7 @@ impl-Kernel-a-learn-invariant_of-self-2 known =
     let clause = known.collect.clause in
     let after = known.borrow-add.new in
     let step = known.after-if-note-lt8 in
-    let (listed, sized, small, collected) = known.collect.invariant in
+    let (listed, sized, small, collected, once) = known.collect.invariant in
     let adds : Added it.memory clause after = rw known.deref-2.ensures.value at known.add-place.ensures.value in
     let appended : Appended it.memory known.args.note clause known.add-place.result after =
       rw known.deref-2.ensures.value at known.add-place.ensures.appended in
@@ -1097,7 +1099,7 @@ impl-Kernel-a-learn-invariant_of-self-2 known =
         | inr way ↦ rw way.self-lines-is
             (untold it.lines after it.is_fixed (nothing_there known.is_some.ensures.value way.if-is_some.is))
         | inl way ↦ rw (way.self-lines-is, way.tell_learned.ensures.value, way.deref-then-is_some.ensures.value)
-            (told_learned it.lines it.memory after it.is_fixed clause derives
+            (told_learned it.lines it.memory after it.is_fixed clause derives once.0
               (λ other. rw (sym is) at (copies_appended it.memory known.args.note clause other invariant.shaped
                 (rw is at shaped_after))) invariant.told)
       ];
@@ -2886,7 +2888,7 @@ impl-Kernel-a-learn-returns-else-add-clause-full known clause returned =
     let invariant = known.invariant_of-self in
     let own = known.collect.clause in
     let same : own ≡ clause = grind only returned in
-    let (_, _, small, _) = known.collect.invariant in
+    let (_, _, small, _, _) = known.collect.invariant in
     let adds = known.add-place.ensures in
     let still : known.borrow-add.new ≡ it.memory = rw known.in-None-add.is at adds.appended in
     let (_, few, _, _) = invariant.ranged in
@@ -2901,7 +2903,7 @@ impl-Kernel-a-learn-returns-clause-learned known place returned =
     let invariant = known.invariant_of-self in
     let clause = known.collect.clause in
     let after = known.borrow-add.new in
-    let (listed, _, _, collected) = known.collect.invariant in
+    let (listed, _, _, collected, _) = known.collect.invariant in
     let adds : Added it.memory clause after = rw known.deref-2.ensures.value at known.add-place.ensures.value in
     let appended : Appended it.memory known.args.note clause known.add-place.result after =
       rw known.deref-2.ensures.value at known.add-place.ensures.appended in

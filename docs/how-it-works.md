@@ -16,7 +16,7 @@ Each folder has the code in `src/`, the specification in `specs/` and the proofs
 
 Only the kernel can declare a formula unsatisfiable. It owns the clauses and offers a small set of operations on them, such as resolving two clauses or removing one that follows from another. Each operation is proved sound, and the rest of the solver can change clauses only through them. A mistake in a heuristic can therefore make the solver slower, but it can't lead to a wrong answer. Proof assistants of the HOL family are built the same way.
 
-Other verified approaches let an ordinary solver write a certificate and check it afterwards. Here the proof is about the solver, so there is nothing to check after a run. A new technique needs a proof once, but no certificate format.
+Other verified approaches let an ordinary solver write a certificate and check it afterwards. Here the proof is about the solver, so there is nothing that has to be checked after a run. RattleSAT can still write a proof file for others to check.
 
 ## Termination
 
@@ -55,6 +55,16 @@ A group of clauses can say that an odd or even number of certain variables is tr
 The first thread starts alone. It breaks symmetries, solves parity constraints and simplifies, so easy formulas are finished before other threads are started. The others then continue from its simplified formula, each with its own kernel. They differ in how often they restart and which values they try first.
 
 The threads exchange fixed literals and their best learned clauses. A kernel can't recheck a clause from another thread, so its interface asks for a proof that the clause follows from the shared formula. The type `Batch` in `exchange.rt` carries that proof, and only clauses from a kernel can be put into one. A batch is written once and only read afterwards, so no thread waits for a lock.
+
+## Proof files
+
+`rattlesat formula.cnf proof.out` also writes a proof if the formula is unsatisfiable, in the binary DRAT format that Kissat and CaDiCaL write by default. Checkers like drat-trim read it.
+
+The kernel writes the lines, since it is the only place where clauses change. [`lines.rt`](../kernel/src/lines.rt) turns each step into bytes: a new clause becomes an addition, and a clause that is removed becomes a deletion. It is proved that the lines so far always lead a checker to the same clauses that the kernel has. The search hands the lines out step by step (`Prover` in [`prover.rt`](../solver/src/prover.rt)), so the program writes them while it searches and doesn't keep them in memory.
+
+Checkers read the format in slightly different ways, so the files avoid what they disagree on. drat-trim ignores the deletion of a clause with one literal, so none is deleted. dsr-trim refuses a new clause that contains a literal and its negation, and if the first literal comes twice, it reads the rest as a witness. So the kernel writes no such clause. Both guess from the first bytes whether a file is binary, and a deletion there can mislead dsr-trim, so the first line is always an addition.
+
+With a proof, RattleSAT uses only one thread, and the steps that the kernel can't write down yet are off: variable elimination and addition, replacing equivalent literals, symmetries and parity constraints. Some formulas that are easy without a proof are therefore out of reach with one. Nothing changes if no proof is asked for.
 
 ## Working on the code
 

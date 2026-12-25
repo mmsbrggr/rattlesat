@@ -2,7 +2,8 @@
 
 from Prim.Native.Nat use suc, zero
 from Rattle.formula.specs.Proof use
-    Allowed, IsProof, Refutes, Step, adds, after, conflicts as conflicts_there, deletes, has, implies as implies_there,
+    Allowed, IsProof, Refutes, Step, adds, after, conflicts as conflicts_there, deletes, has, has_repeats,
+    implies as implies_there,
     is_alike, is_always_true, is_among, is_long, is_within, line, lines, without
 from Rattle.kernel.crate.proofs.Count use total_alike, total_less, total_quiet, total_with
 from Rattle.kernel.crate.proofs.Propagation use
@@ -488,13 +489,14 @@ leads_one _ _ later bytes step one leads clauses covers =
 -- A clause that the kernel derives.
 pub leads_adds : (before : Snapshot) (bytes : List ℕ) (memory new : List ℕ) (is_fixed : List Bool) (clause : List ℕ)
     → is_always_true clause ≡ false
+    → has_repeats clause ≡ false
     → Derives memory is_fixed clause
     → ((it : List ℕ) → copies new it ≡ copies memory it + cond (is_alike it clause) 1 0)
     → Leads before bytes (at_once memory is_fixed)
     → Leads before (bytes ++ line (adds clause)) (at_once new is_fixed)
-leads_adds before bytes memory new is_fixed clause plain derives more =
+leads_adds before bytes memory new is_fixed clause plain once derives more =
     leads_one before (at_once memory is_fixed) (at_once new is_fixed) bytes (adds clause) λ clauses covers.
-      ((plain, follows clauses memory is_fixed clause covers plain derives, tt),
+      ((plain, once, follows clauses memory is_fixed clause covers plain derives, tt),
         knows_added clauses memory new is_fixed clause more covers)
 
 -- One that is always true gets no line.
@@ -533,7 +535,7 @@ pub leads_fixes : (before : Snapshot) (bytes : List ℕ) (memory : List ℕ) (is
 leads_fixes before bytes memory is_fixed literal within derives =
     leads_one before (at_once memory is_fixed) (at_once memory (set is_fixed literal true)) bytes (adds [ literal ])
       λ clauses covers.
-        ((refl, follows clauses memory is_fixed [ literal ] covers refl derives, tt),
+        ((refl, refl, follows clauses memory is_fixed [ literal ] covers refl derives, tt),
           knows_fixed ([ literal ] ∷ clauses) memory is_fixed literal within
             (or_left (is_alike [ literal ] [ literal ]) (is_among [ literal ] clauses) (alike_itself [ literal ]))
             (λ it plain. omega only (covers.0 it plain),
@@ -600,16 +602,17 @@ derived_alike before after at is_fixed is_open (_, still, _, _) =
 
 pub told_learned : (lines : Option Lines) (before after : List ℕ) (is_fixed : List Bool) (clause : List ℕ)
     → Derives before is_fixed clause
+    → has_repeats clause ≡ false
     → ((it : List ℕ) → copies after it ≡ copies before it + cond (is_alike it clause) 1 0)
     → AreTold lines before is_fixed
     → AreTold (more_lines lines (learned clause)) after is_fixed
-told_learned None _ _ _ _ _ _ _ = tt
-told_learned (Some it) before after is_fixed clause derives more told = elim (known (is_always_true clause)) [
+told_learned None _ _ _ _ _ _ _ _ = tt
+told_learned (Some it) before after is_fixed clause derives once more told = elim (known (is_always_true clause)) [
   | inl always ↦ subst (λ x. Leads it.before (it.bytes ++ cond x [] (line (adds clause))) (at_once after is_fixed))
       (sym always) (subst (λ x. Leads it.before x (at_once after is_fixed)) (sym (append-nil it.bytes))
         (leads_past it.before it.bytes before after is_fixed clause always more told))
   | inr plain ↦ subst (λ x. Leads it.before (it.bytes ++ cond x [] (line (adds clause))) (at_once after is_fixed))
-      (sym plain) (leads_adds it.before it.bytes before after is_fixed clause plain derives more told)
+      (sym plain) (leads_adds it.before it.bytes before after is_fixed clause plain once derives more told)
 ]
 
 pub told_removed : (lines : Option Lines) (before after : List ℕ) (is_fixed : List Bool) (at : ℕ)

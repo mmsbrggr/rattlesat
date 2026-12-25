@@ -14,7 +14,9 @@ data Answers (formula : Formula) : (status : ℕ) (text : List ℕ) → Type 0 w
   unknown : Answers formula 0 unknown_line
 ```
 
-The contract of `main` says that the program reads standard input to its end, parses it as a formula, and prints one of these texts. If it exits with status 1, a system call failed or the input was refused. Input is refused if it isn't in the DIMACS format, has more than 2^30 variables, or has at least 2^32 clauses. The contract also holds at every moment while the program runs, so whatever it has printed so far is the start of a right answer.
+The contract of `main` follows the program's system calls in their order. The program opens the files that the command line asks for, reads the formula to its end, parses it, writes the proof if one was asked for, and only then prints one of these texts. If it exits with status 1, a system call failed or it gave up. It gives up if the command line makes no sense, a file can't be opened, or the input is refused. Input is refused if it isn't in the DIMACS format, has more than 2^30 variables, or has at least 2^32 clauses. The contract also holds at every moment while the program runs, so whatever it has printed so far is the start of a right answer.
+
+If a proof was asked for and the program has printed even one byte of `s UNSATISFIABLE`, then the bytes that it has written to the proof file are a whole proof for the formula that it read. [`formula/specs/Proof.antt`](../formula/specs/Proof.antt) says what a proof is: lines in the binary DRAT format, where each added clause follows from the ones before it by reverse unit propagation, up to the empty clause. In [`formula/proofs/Refutation.antt`](../formula/proofs/Refutation.antt), it is proved that a formula with such a proof has no model.
 
 By itself, this would allow a program that always prints `s UNKNOWN`. The contract of `solve` in [`solver/src/lib.rt`](../solver/src/lib.rt) rules that out:
 
@@ -33,15 +35,19 @@ The program also has no undefined behaviour and never panics. The proofs use no 
 
 ## Checking the statement yourself
 
-You don't have to read the code or the proofs to know what was proved, but you do have to read the specification. It is about 250 lines long:
+You don't have to read the code or the proofs to know what was proved, but you do have to read the specification. It is about 550 lines long:
 
 - [`formula/specs/Lib.antt`](../formula/specs/Lib.antt) defines formulas and when an assignment satisfies them.
 - [`formula/specs/Dimacs.antt`](../formula/specs/Dimacs.antt) and [`Text.antt`](../formula/specs/Text.antt) define which formula a file describes.
-- [`rattlesat/specs/Lib.antt`](../rattlesat/specs/Lib.antt) defines what the program may read and print.
+- [`formula/specs/Proof.antt`](../formula/specs/Proof.antt) defines when the bytes of a file are a proof for a formula.
+- [`rattlesat/specs/Lib.antt`](../rattlesat/specs/Lib.antt) defines what the program may open, read, write and print.
+- [`rattlesat/specs/Arguments.antt`](../rattlesat/specs/Arguments.antt) defines what the command line asks for.
 
 ## What is not proved
 
 Termination is proved for `solve`, not for the whole program. The operating system can block a read or a write forever, so Rattle can't prove that a program with input and output ends. The contract of `main` also doesn't say that `s UNKNOWN` means a full memory. That is only in the contract of `solve`.
+
+The claim about files is about the calls that the program makes. It doesn't say what the file system does with the bytes, or what other programs do to the files in the meantime. The claim that a proof is right is about the definition in `Proof.antt`. That checkers like drat-trim accept the same files was only tested.
 
 The proof assumes that the machine doesn't run out of memory or stack. If it does, the program aborts without an answer. For termination with several threads, it also assumes that no thread is starved.
 
@@ -59,6 +65,6 @@ Rattle's [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb756
 
 ## Testing
 
-Because of these gaps, the finished executable is tested as well. `bench/fuzz.py` runs it on random formulas and compares the answers with CaDiCaL's. Each assignment is checked against the formula. For each unsatisfiable formula, CaDiCaL writes a proof, which is then checked by [cake_lpr](https://github.com/tanyongkiam/cake_lpr), a checker that was verified with other tools.
+Because of these gaps, the finished executable is tested as well. `bench/fuzz.py` runs it on random formulas and compares the answers with CaDiCaL's. Each assignment is checked against the formula. For each unsatisfiable formula, CaDiCaL writes a proof, which is then checked by [cake_lpr](https://github.com/tanyongkiam/cake_lpr), a checker that was verified with other tools. RattleSAT's own proof files were tested too: [drat-trim](https://github.com/marijnheule/drat-trim) and [dsr-trim](https://github.com/ccodel/dsr-trim) checked them and added hints, and the verified checkers `cake_lpr` and `cake_lsr` accepted the results.
 
 To test the proofs themselves, 68 bugs were planted in the source on purpose, one at a time. The proofs failed for all of them, although for some only because a name in the proof no longer matched.

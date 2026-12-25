@@ -1,15 +1,16 @@
 -- How the lines of a proof file are written. None of it cites a goal.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.formula.specs.Proof use code_within, has, is_always_true, is_within
+from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
+from Rattle.formula.specs.Proof use code_within, has, has_repeats, is_always_true, is_within
 from Rattle.kernel.crate.proofs.Checker use fair_within
 from Rattle.kernel.crate.proofs.Propagation use Within, has_cases, negated_other, negated_twice, not_both
 from Rattle.kernel.crate.proofs.Logic use marked_before, marks_more
 from Rattle.kernel.specs use negated
 from Rattle.kernel.specs.Back use Closed
 from RattleGenerated.Prelude use
-    Bool, List, [], cond, false, inl, inr, length, ltb, refl, true, ℕ, ◌%◌, ◌+◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
-from native.List use get_or, get_or-set_same, set
+    Bool, List, [], cond, eqb, false, inl, inr, length, ltb, refl, true, ℕ, ◌%◌, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or, get_or-set-ne, get_or-set_same, set
 from std.Path use ap, sym, ◌∙◌
 
 -- ---- Numbers
@@ -91,3 +92,33 @@ opens_last clause is_open (_, all, apart) =
   where
     is_marked : (literal : ℕ) → has literal clause ≡ true → get_or is_open literal false ≡ true
     is_marked literal is = elim (all literal is) [ inl never ↦ absurd (grind_qf only never) | inr it ↦ it ]
+
+-- ---- Clauses without repetitions
+
+-- Each literal is closed when it goes into the clause.
+abbrev pub Once : (is_open : List Bool) (clause : List ℕ) → Type 0
+Once is_open clause =
+    (has_repeats clause ≡ false) × ((literal : ℕ) → has literal clause ≡ true → get_or is_open literal false ≡ false)
+
+has_push : (other : ℕ) (clause : List ℕ) (literal : ℕ) → has other (clause ++ [ literal ]) ≡ has other clause || eqb other literal
+has_push _ [] _ = grind
+has_push other (_ ∷ rest) literal = grind_qf (has_push other rest literal)
+
+repeats_push : (clause : List ℕ) (literal : ℕ)
+    → has_repeats clause ≡ false → has literal clause ≡ false → has_repeats (clause ++ [ literal ]) ≡ false
+repeats_push [] _ _ _ = refl
+repeats_push (first ∷ rest) literal once new = grind (has_push first rest literal, repeats_push rest literal)
+
+pub once_one : (is_open : List Bool) (clause : List ℕ) (literal : ℕ)
+    → literal < length is_open
+    → get_or is_open literal false ≡ true
+    → Once is_open clause
+    → Once (set is_open literal false) (clause ++ [ literal ])
+once_one is_open clause literal within marked (once, closed) =
+    (repeats_push clause literal once (grind (closed literal)),
+      λ other is. elim (same_or_not literal other) [
+        | inl same ↦ ap (λ it. get_or (set is_open literal false) it false) (sym same)
+            ∙ get_or-set_same is_open literal false false within
+        | inr differs ↦ get_or-set-ne is_open literal other false false differs
+            ∙ closed other (grind only (is, has_push other clause literal, differs))
+      ])

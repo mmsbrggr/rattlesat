@@ -21,8 +21,8 @@ after_then clauses (deletes clause ∷ rest) other = after_then (without clause 
 pub allowed_then : (clauses : List (List ℕ)) (one other : List Step)
     → Allowed clauses one → Allowed (after clauses one) other → Allowed clauses (one ++ other)
 allowed_then _ [] _ _ second = second
-allowed_then clauses (adds clause ∷ rest) other (plain, follows, more) second =
-    (plain, follows, allowed_then (clause ∷ clauses) rest other more second)
+allowed_then clauses (adds clause ∷ rest) other (plain, once, follows, more) second =
+    (plain, once, follows, allowed_then (clause ∷ clauses) rest other more second)
 allowed_then clauses (deletes clause ∷ rest) other (long, among, more) second =
     (long, among, allowed_then (without clause clauses) rest other more second)
 

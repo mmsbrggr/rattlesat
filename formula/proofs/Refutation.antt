@@ -129,7 +129,7 @@ pub after_true : (assignment : ℕ → Bool) (clauses : List (List ℕ)) (steps 
     → Allowed clauses steps
     → satisfies assignment (after clauses steps) ≡ true
 after_true _ _ [] holds _ = holds
-after_true assignment clauses (adds clause ∷ rest) holds (_, follows, more) =
+after_true assignment clauses (adds clause ∷ rest) holds (_, _, follows, more) =
     after_true assignment (clause ∷ clauses) rest
       (and_both (satisfies_clause assignment clause) (satisfies assignment clauses)
         (refutes_true assignment clauses clause holds follows) holds) more

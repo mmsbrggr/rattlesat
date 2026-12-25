@@ -37,6 +37,10 @@ abbrev pub is_always_true : (clause : List ℕ) → Bool
 is_always_true [] = false
 is_always_true (literal ∷ rest) = has (negated literal) rest || is_always_true rest
 
+abbrev pub has_repeats : (clause : List ℕ) → Bool
+has_repeats [] = false
+has_repeats (literal ∷ rest) = has literal rest || has_repeats rest
+
 -- Whether it has two different literals.
 abbrev pub is_long : (clause : List ℕ) → Bool
 is_long [] = false
@@ -69,12 +73,13 @@ after clauses [] = clauses
 after clauses (adds clause ∷ rest) = after (clause ∷ clauses) rest
 after clauses (deletes clause ∷ rest) = after (without clause clauses) rest
 
--- Checkers may refuse a new clause that is always true. They ignore that a clause with one literal is deleted, so that
--- isn't allowed either.
+-- Checkers may refuse a new clause that is always true. If the first literal comes again, then those of DPR and DSR read
+-- the rest as a witness. They ignore that a clause with one literal is deleted. So none of this is allowed.
 abbrev pub Allowed : (clauses : List (List ℕ)) (steps : List Step) → Type 0
 Allowed _ [] = ⊤
 Allowed clauses (adds clause ∷ rest) =
-    (is_always_true clause ≡ false) × Refutes clauses clause × Allowed (clause ∷ clauses) rest
+    (is_always_true clause ≡ false) × (has_repeats clause ≡ false) × Refutes clauses clause
+      × Allowed (clause ∷ clauses) rest
 Allowed clauses (deletes clause ∷ rest) =
     (is_long clause ≡ true) × (is_among clause clauses ≡ true) × Allowed (without clause clauses) rest
 

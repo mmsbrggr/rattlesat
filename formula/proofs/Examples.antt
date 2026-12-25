@@ -90,7 +90,7 @@ no_clause = refl
 four : IsProof [ [ 0, 2 ], [ 1, 2 ], [ 0, 3 ], [ 1, 3 ] ] [ 97, 4, 0, 100, 4, 2, 0, 97, 0 ]
 four = record {
   steps = [ adds [ 2 ], deletes [ 2, 0 ] ];
-  allowed = (refl, implies [ 0, 2 ] [ 2 ] 0 refl refl (conflicts [ 1, 2 ] [ 1, 2 ] refl refl), (refl, refl, tt));
+  allowed = (refl, refl, implies [ 0, 2 ] [ 2 ] 0 refl refl (conflicts [ 1, 2 ] [ 1, 2 ] refl refl), (refl, refl, tt));
   ends = implies [ 2 ] [] 2 refl refl (implies [ 0, 3 ] [ 3 ] 0 refl refl (conflicts [ 1, 3 ] [ 1, 3 ] refl refl));
   written = refl;
 }
