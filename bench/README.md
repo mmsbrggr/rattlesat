@@ -81,7 +81,11 @@ Runs are done one at a time, because they slow each other down. With two at once
 
 ## Fuzzing
 
-`fuzz.py` runs RattleSAT and CaDiCaL on small random formulas and compares the answers. It checks each assignment against the formula, and checks CaDiCaL's proof with cake_lpr when the formula is unsatisfiable. Use `--seed` and `--count` to choose the formulas. Each run of the solver may use 2 GiB of memory, or another amount with `--memory`, since none of these small formulas should need more. CaDiCaL and cake_lpr have no such limit.
+`fuzz.py` runs RattleSAT and CaDiCaL on small random formulas and compares the answers. It checks each assignment against the formula, and checks CaDiCaL's proof with cake_lpr when the formula is unsatisfiable. Use `--seed` and `--count` to choose the formulas, and `--threads` for several threads.
+
+With `--proofs`, RattleSAT also writes a proof for each unsatisfiable formula. [drat-trim](https://github.com/marijnheule/drat-trim) checks it and adds hints, and cake_lpr checks the result. As a control, drat-trim has to refuse the same proof for those clauses that a random assignment satisfies.
+
+Each run of the solver may use 2 GiB of memory, or another amount with `--memory`, since none of these small formulas should need more. CaDiCaL and cake_lpr have no such limit.
 
 ## Comparing versions
 

@@ -22,9 +22,10 @@ FIELDS = ["set", "name", "solver", "status", "cpu_s", "wall_s", "mem_mb", "other
 CHECKING = 10
 EXPECTED = {10: "sat", 20: "unsat"}
 SETS = ["smoke", "dev", "heldout"]
+FOR_FUZZING = ["cadical", "cake_lpr", "drat-trim"]
 # The sets and solvers of each action, unless the command line names others.
 DEFAULTS = {
-    "setup": ([], CONFIG["baseline"] + ["cadical-lrat"]),
+    "setup": ([], CONFIG["baseline"]),
     "fetch": (SETS, []),
     "check": (["smoke"], ["rattlesat"]),
     "run": (["dev"], ["rattlesat"]),
@@ -56,19 +57,21 @@ def cnf_path(row):
 # Setup
 
 def sources_of(solvers):
-    """The sources that these solvers and their checkers are built from."""
+    """What these solvers and their checkers are built from."""
     text = " ".join(CONFIG["solvers"][s][key] for s in solvers for key in ("command", "check") if key in CONFIG["solvers"][s])
-    return {name: source for name, source in CONFIG["sources"].items() if f"{{src}}/{name}/" in text}
+    return [name for name in CONFIG["sources"] if f"{{src}}/{name}/" in text]
 
 
-def setup(solvers):
-    """Clones the sources of these solvers at their commits and builds them, unless that commit is already built."""
+def setup(names):
+    """Clones these sources at their commits and builds them, unless that commit is already built."""
     SOURCES.mkdir(parents=True, exist_ok=True)
     checker = WORK / "check_model"
     new = WORK / f"check_model-{os.getpid()}"  # a fuzzer may be using the old one
     sh(f"cc -O2 -Wall -o {new} {HERE / 'check_model.c'}")
     new.replace(checker)
-    for name, source in sources_of(solvers).items():
+    for name, source in CONFIG["sources"].items():
+        if name not in names:
+            continue
         folder, stamp = SOURCES / name, SOURCES / f"{name}.built"
         want = hashlib.sha256(json.dumps(source).encode() + (
             (HERE / source["patch"]).read_bytes() if "patch" in source else b"")).hexdigest()
@@ -243,16 +246,17 @@ def run(rows, solvers, out, timeout, jobs, memory_gb):
     """Adds the runs that the file doesn't have yet. All runs of a solver in it are with the same program."""
     if jobs > 1 and any(threads_of(s) > 1 for s in solvers):
         raise SystemExit("a solver with several threads needs --jobs 1")
-    about, before, now = out.with_suffix(".json"), {}, programs(solvers)
+    about, before, now, done = out.with_suffix(".json"), {}, programs(solvers), set()
     if out.exists():
         with open(out) as file:
-            if next(csv.reader(file), None) != FIELDS:
+            earlier = csv.DictReader(file)
+            if earlier.fieldnames != FIELDS:
                 raise SystemExit(f"{out} has other columns, so give another file with --out")
+            done = {(r["name"], r["solver"]) for r in earlier}
         before = json.loads(about.read_text()).get("programs", {}) if about.exists() else {}
     if changed := [s for s in solvers if before.get(s, now[s]) != now[s]]:
         raise SystemExit(f"{', '.join(changed)} changed since the runs in {out}, so give another file with --out")
     about.write_text(json.dumps(environment(timeout, jobs, memory_gb, before | now), indent=1) + "\n")
-    done = {(r["name"], r["solver"]) for r in csv.DictReader(open(out))} if out.exists() else set()
     tasks = [(s, r) for i, r in enumerate(rows) for s in solvers[i % len(solvers):] + solvers[:i % len(solvers)]
              if (r["name"], s) not in done]
     # Core 0 and the last ones stay free for the rest of the system and for this script.
@@ -357,7 +361,7 @@ def main():
     if missing := set(sets) - {r["set"] for r in rows}:
         parser.error(f"{options.instances} has no set {', '.join(sorted(missing))}")
     if options.action in ("setup", "check", "run", "baseline"):
-        setup(solvers)
+        setup(sources_of(solvers) + (FOR_FUZZING if options.action == "setup" else []))
     if options.action in ("fetch", "check", "run", "baseline"):
         fetch(rows)
     if options.action == "check":

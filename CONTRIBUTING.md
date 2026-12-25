@@ -16,9 +16,10 @@ For `solver`, the first run of `.dev` takes a few minutes and prints nothing unt
 Part of Rattle has to be trusted, as [docs/proof.md](docs/proof.md) explains, so the finished program is tested, too. There are no Bazel tests.
 
 ```sh
-bench/bench.py check   # small instances with known answers
-bench/bench.py setup   # once, builds the solvers that the next line needs
-bench/fuzz.py          # random formulas, compared with CaDiCaL
+bench/bench.py check     # small instances with known answers
+bench/bench.py setup     # once, builds the programs that fuzz.py needs
+bench/fuzz.py            # random formulas, compared with CaDiCaL
+bench/fuzz.py --proofs   # the same, and checks the proofs that RattleSAT writes
 ```
 
 [bench/README.md](bench/README.md) describes these scripts, and how to see whether a change makes RattleSAT faster.

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Tests of the harness itself, with small fake solvers. Run: python3 bench/test_bench.py"""
-import csv, pathlib, subprocess, tempfile, unittest
+import csv, pathlib, random, subprocess, tempfile, unittest
 
 import bench
+import fuzz
 
 LIAR_SAT = "#!/bin/sh\necho 's SATISFIABLE'\necho 'v -1 -2 0'\nexit 10\n"
 LIAR_UNSAT = "#!/bin/sh\necho 's UNSATISFIABLE'\nexit 20\n"
@@ -129,8 +130,19 @@ class Harness(unittest.TestCase):
         self.assertEqual(bench.with_checking(dict(row, status="sat", check_s=""), 100)["status"], "sat")
 
     def test_only_what_is_needed_is_built(self):
-        self.assertEqual(set(bench.sources_of(["kissat"])), {"kissat"})
-        self.assertEqual(set(bench.sources_of(["cadical-lrat"])), {"cadical", "cake_lpr"})
+        self.assertEqual(bench.sources_of(["kissat"]), ["kissat"])
+        self.assertEqual(bench.sources_of(["cadical-lrat"]), ["cadical", "cake_lpr"])
+
+    @unittest.skipUnless(fuzz.DRAT_TRIM.exists() and fuzz.CAKE.exists() and fuzz.CADICAL.exists(), "bench.py setup hasn't run")
+    def test_a_damaged_proof_is_refused(self):
+        cnf, proof = self.dir / "all.cnf", self.dir / "all.proof"
+        clauses = [[a * x, b * y] for x, y in ((1, 2), (2, 3)) for a in (1, -1) for b in (1, -1)]
+        cnf.write_text("\n".join(fuzz.lines_of(3, clauses)) + "\n")
+        subprocess.run([fuzz.CADICAL, "-q", "--no-binary", cnf, proof], stdout=subprocess.DEVNULL)
+        check = lambda: fuzz.problem_of(random.Random(0), 3, clauses, cnf, proof, self.dir / "hints", self.dir / "part")
+        self.assertIsNone(check())
+        proof.write_text("0\n")  # Only the empty clause is left.
+        self.assertEqual(check(), "drat-trim refuses the proof")
 
     def test_the_checksum_is_enforced(self):
         with self.assertRaises(SystemExit):

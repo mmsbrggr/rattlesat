@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Compares a solver with CaDiCaL on random small formulas. It checks each model with check_model, and each
+"""Compares RattleSAT with CaDiCaL on random small formulas. It checks each model with check_model, and each
 UNSAT by a proof from CaDiCaL that cake_lpr accepts.
 
     bench/fuzz.py                                # 2000 formulas with the seeds from 0
     bench/fuzz.py --count 500 --seed 10000 --solver PATH
+    bench/fuzz.py --threads 6
+    bench/fuzz.py --proofs                       # RattleSAT writes proofs, which are checked as well
 
-The solver reads DIMACS from standard input. An "s UNKNOWN" counts as a failure, and so does running out of memory.
-Failing inputs are kept in bench/work/fuzz.
+The solver reads the formula from standard input, or from a file if it writes a proof. drat-trim checks that proof and
+adds hints, and cake_lpr checks the result. As a control, drat-trim also gets the proof with clauses that have a
+model, and has to refuse it. An "s UNKNOWN" counts as a failure, and so does running out of memory. Failing inputs
+are kept in bench/work/fuzz.
 """
 import argparse, collections, concurrent.futures, os, pathlib, random, subprocess, sys
 
@@ -15,7 +19,7 @@ import bench
 HERE = pathlib.Path(__file__).resolve().parent
 WORK = HERE / "work"
 CADICAL, CHECKER, FAILED = WORK / "solvers/cadical/build/cadical", WORK / "check_model", WORK / "fuzz"
-CAKE = WORK / "solvers/cake_lpr/cake_lpr"
+CAKE, DRAT_TRIM = WORK / "solvers/cake_lpr/cake_lpr", WORK / "solvers/drat-trim/drat-trim"
 ANSWERS = {10: "s SATISFIABLE", 20: "s UNSATISFIABLE"}
 
 
@@ -227,21 +231,40 @@ def text_of(rng, n, clauses):
     return "\n".join(lines) + (rng.choice(["\n", "", "\r\n"]) if clauses else "\n")
 
 
-def one(solver, seed, timeout, memory_gb):
+def is_accepted(checker, cnf, proof, *options):
+    return b"s VERIFIED" in subprocess.run([checker, cnf, proof, *options], capture_output=True).stdout
+
+
+def problem_of(rng, n, clauses, cnf, proof, hints, part):
+    """What is wrong with a proof that these clauses have no model, if anything is."""
+    if not is_accepted(DRAT_TRIM, cnf, proof, "-L", hints):
+        return "drat-trim refuses the proof"
+    if not is_accepted(CAKE, cnf, hints):
+        return "cake_lpr refuses the proof with drat-trim's hints"
+    model = [rng.random() < 0.5 for _ in range(n + 1)]
+    part.write_text("\n".join(lines_of(n, [c for c in clauses if any(model[abs(x)] == (x > 0) for x in c)])) + "\n")
+    if is_accepted(DRAT_TRIM, part, proof):
+        return "drat-trim accepts the proof for clauses that have a model"
+    return None
+
+
+def one(solver, seed, threads, proofs, timeout, memory_gb):
     rng = random.Random(seed)
     formula = clauses_of(rng)
     text = text_of(rng, *formula)
     FAILED.mkdir(parents=True, exist_ok=True)
     name = f"{seed}-{os.getpid()}"  # several fuzzers may run at once
-    cnf, given, out, proof = (FAILED / f"{name}.{end}" for end in ("cnf", "given", "out", "lrat"))
-    cnf.write_text("\n".join(lines_of(*formula)) + "\n")
+    files = cnf, given, out, lrat, proof, part = [FAILED / f"{name}.{end}" for end in ("cnf", "given", "out", "lrat", "proof", "part")]
+    # Only the tested solver gets clauses with a literal twice. drat-trim's hints for them don't suit cake_lpr.
+    once = formula[0], [list(dict.fromkeys(c)) for c in formula[1]]
+    cnf.write_text("\n".join(lines_of(*once)) + "\n")
     given.write_text(text)
-    want = subprocess.run([CADICAL, "-q", "-n", "--lrat", "--no-binary", cnf, proof], capture_output=True).returncode
-    if want == 20 and b"s VERIFIED UNSAT" not in subprocess.run([CAKE, cnf, proof], capture_output=True).stdout:
+    want = subprocess.run([CADICAL, "-q", "-n", "--lrat", "--no-binary", cnf, lrat], capture_output=True).returncode
+    if want == 20 and not is_accepted(CAKE, cnf, lrat):
         return seed, "cake_lpr refuses CaDiCaL's proof", want
-    proof.unlink()
+    command = ["prlimit", f"--as={int(memory_gb * 2**30)}", solver] + ([f"--threads={threads}"] if threads else [])
     try:
-        got = subprocess.run(["prlimit", f"--as={int(memory_gb * 2**30)}", solver], input=text.encode(), capture_output=True, timeout=timeout)
+        got = subprocess.run(command + ([given, proof] if proofs else []), input=text.encode(), capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return seed, "timeout", want
     out.write_bytes(got.stdout)
@@ -255,9 +278,11 @@ def one(solver, seed, timeout, memory_gb):
         problem = "the model is wrong"
     elif want == 20 and len(lines) != 1:
         problem = "text after the answer"
+    elif want == 20 and proofs:
+        problem = problem_of(rng, *once, cnf, proof, lrat, part)
     if problem is None:
-        for path in cnf, given, out:
-            path.unlink()
+        for path in files:
+            path.unlink(missing_ok=True)
     return seed, problem, want
 
 
@@ -266,15 +291,18 @@ def main():
     parser.add_argument("--solver", type=pathlib.Path, default=HERE.parent / "bazel-bin/rattlesat/rattlesat")
     parser.add_argument("--count", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--threads", type=int)
+    parser.add_argument("--proofs", action="store_true", help="let the solver write proofs, and check them")
     parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--memory", type=float, default=2, help="GiB for each run of the solver")
     parser.add_argument("--jobs", type=int, default=4)
     options = parser.parse_args()
     bench.need("bazel build //rattlesat", options.solver)
-    bench.need("bench/bench.py setup", CADICAL, CAKE, CHECKER)
+    bench.need("bench/bench.py setup", CADICAL, CAKE, CHECKER, DRAT_TRIM)
+    run = lambda seed: one(options.solver, seed, options.threads, options.proofs, options.timeout, options.memory)
     counts = collections.Counter()
     with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
-        for seed, problem, want in pool.map(lambda s: one(options.solver, s, options.timeout, options.memory), range(options.seed, options.seed + options.count)):
+        for seed, problem, want in pool.map(run, range(options.seed, options.seed + options.count)):
             counts["failed" if problem else ANSWERS.get(want, want)] += 1
             if problem:
                 print(f"seed {seed}: {problem}", flush=True)
