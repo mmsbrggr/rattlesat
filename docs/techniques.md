@@ -18,6 +18,7 @@ These are the techniques that RattleSAT uses, the files that implement them, and
 | Phase saving | [`phases.rt`](../engine/src/phases.rt) | [Pipatsrisawat and Darwiche 2007](https://doi.org/10.1007/978-3-540-72788-0_28) |
 | Target phases and rephasing | [`phases.rt`](../engine/src/phases.rt) | [Cai et al. 2022](https://doi.org/10.1613/jair.1.13666) |
 | Two alternating restart modes | [`restarts.rt`](../solver/src/restarts.rt) | [Oh 2015](https://doi.org/10.1007/978-3-319-24318-4_23), [CaDiCaL](https://github.com/arminbiere/cadical) |
+| Restarts after conflicts with more glue than usual | [`restarts.rt`](../solver/src/restarts.rt) | [Audemard and Simon 2012](https://doi.org/10.1007/978-3-642-33558-7_11) (Glucose), [Biere and Fröhlich 2019](https://doi.org/10.29007/89dw) |
 | Luby restarts | [`restarts.rt`](../solver/src/restarts.rt) | [Luby et al. 1993](https://doi.org/10.1016/0020-0190(93)90029-9) |
 | Reusing the trail after a restart | [`lib.rt`](../engine/src/lib.rt) | [van der Tak et al. 2011](https://doi.org/10.3233/SAT190082) |
 
