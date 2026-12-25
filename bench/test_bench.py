@@ -29,6 +29,12 @@ class Harness(unittest.TestCase):
                                            "threads": threads}
         return bench.run_one("fake", dict(self.row, result=result), 1, timeout, 1)
 
+    def test_a_check_says_whether_all_answers_are_right(self):
+        self.answer(HONEST)
+        self.assertTrue(bench.check([self.row], ["fake"], 5, 1, 1))
+        self.answer(LIAR_UNSAT)
+        self.assertFalse(bench.check([self.row], ["fake"], 5, 1, 1))
+
     def test_a_true_model_counts(self):
         result = self.answer(HONEST)
         self.assertEqual((result["status"], result["propagations"]), ("sat", 1234))

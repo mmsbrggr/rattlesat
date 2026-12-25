@@ -3,13 +3,16 @@
 This folder compares RattleSAT with other solvers and tests it on random formulas. You need GCC, make, git, curl, xz, zlib, Python 3.11 and about 1 GB of disk space.
 
 ```sh
-bench/bench.py run --set smoke --solvers rattlesat   # small instances with known answers
-bench/bench.py run --set dev --solvers rattlesat     # the results below, takes an hour
-bench/bench.py baseline                              # the other solvers on all instances, takes hours
-bench/fuzz.py                                        # 2000 random formulas
+bench/bench.py check      # small instances with known answers, takes seconds
+bench/bench.py setup      # builds the other solvers
+bench/fuzz.py             # 2000 random formulas
+bench/bench.py run        # times the development instances, takes an hour
+bench/bench.py baseline   # the other solvers on all instances, takes hours
 ```
 
-`bench.py` builds the other solvers, downloads the instances and verifies their checksums. If you stop it, the same command continues where it was. It doesn't notice that a solver has changed, so give a new file with `--out` to measure again. Everything it downloads or builds goes to `bench/work/`, which git ignores. The other scripts need it too, so run `bench.py` first.
+RattleSAT itself has to be built first, with `bazel build //rattlesat`. `check` only looks at the answers, so other programs may run at the same time. It ends with status 1 if an answer is wrong.
+
+`bench.py` downloads the instances and verifies their checksums. If you stop it, the same command continues where it was. It doesn't notice that a solver has changed, so give a new file with `--out` to measure again. Everything it downloads or builds goes to `bench/work/`, which git ignores. The other scripts need it too, so run `bench.py` first.
 
 ## Results
 

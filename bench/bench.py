@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Builds the reference solvers, fetches the instances, times the solvers and prints the tables. See README.md.
 
-    bench/bench.py baseline            # everything: setup, fetch, run all sets, report
-    bench/bench.py run --set smoke     # one set, in under a minute per solver
-    bench/bench.py report FILE         # tables from an earlier run
+    bench/bench.py check               # only the answers of RattleSAT, on small instances
+    bench/bench.py run                 # times RattleSAT on the development instances
+    bench/bench.py baseline            # times MiniSat, CaDiCaL and Kissat on all instances
+    bench/bench.py report FILE..       # tables from earlier runs
+    bench/bench.py setup               # builds the solvers that fuzz.py and the comparisons need
+
+Each action also builds and downloads what it needs. --set and --solvers choose something else to run.
 """
 import argparse, collections, concurrent.futures, csv, hashlib, json, os, pathlib, platform, queue, re, shutil
-import signal, statistics, subprocess, sys, time
+import signal, statistics, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 WORK = HERE / "work"
@@ -17,15 +21,25 @@ FIELDS = ["set", "name", "solver", "status", "cpu_s", "wall_s", "mem_mb", "other
 # How long a checker may take for a proof, as a multiple of the solver's limit.
 CHECKING = 10
 EXPECTED = {10: "sat", 20: "unsat"}
+SETS = ["smoke", "dev", "heldout"]
+# The sets and solvers of each action, unless the command line names others.
+DEFAULTS = {
+    "setup": ([], CONFIG["baseline"] + ["cadical-lrat"]),
+    "fetch": (SETS, []),
+    "check": (["smoke"], ["rattlesat"]),
+    "run": (["dev"], ["rattlesat"]),
+    "baseline": (SETS, CONFIG["baseline"]),
+    "report": ([], []),
+}
 
 
 def sh(command, **options):
     subprocess.run(command, shell=True, check=True, **options)
 
 
-def instances(sets=None, file=HERE / "instances.csv"):
-    rows = list(csv.DictReader(open(file)))
-    return [r for r in rows if not sets or r["set"] in sets]
+def instances(sets, file):
+    with open(file) as rows:
+        return [r for r in csv.DictReader(rows) if r["set"] in sets]
 
 
 def cnf_path(row):
@@ -192,19 +206,26 @@ def judge(code, row, cnf, model):
     return answer
 
 
-def busy():
-    """What else is loading the machine, if anything is."""
-    for name in ("rattle-bootstrap",):
-        if subprocess.run(["systemctl", "--user", "is-active", "-q", name]).returncode == 0:
-            return f"the service {name} is running"
+def stop_if_busy():
     if subprocess.run(["pgrep", "-x", "rattle|antt|cargo|rustc"], stdout=subprocess.DEVNULL).returncode == 0:
-        return "a Rattle build is running"
-    return None
+        raise SystemExit("refusing to time solvers while a Rattle build is running")
+
+
+def check(rows, solvers, timeout, jobs, memory_gb):
+    """Looks only at the answers, so the machine may be busy. Returns whether all are right."""
+    with tempfile.TemporaryDirectory() as folder:
+        out = pathlib.Path(folder) / "check.csv"
+        run(rows, solvers, out, timeout, jobs, memory_gb)
+        with open(out) as file:
+            results = list(csv.DictReader(file))
+    bad = [r for r in results if r["status"] not in ("sat", "unsat")]
+    print(f"{len(results) - len(bad)} of {len(results)} answers are right")
+    for r in bad:
+        print(f"{r['solver']} on {r['name']}: {r['status']}")
+    return not bad
 
 
 def run(rows, solvers, out, timeout, jobs, memory_gb):
-    if reason := busy():
-        raise SystemExit(f"refusing to time solvers: {reason}")
     if jobs > 1 and any(threads_of(s) > 1 for s in solvers):
         raise SystemExit("a solver with several threads needs --jobs 1")
     done = {(r["name"], r["solver"]) for r in csv.DictReader(open(out))} if out.exists() else set()
@@ -293,23 +314,33 @@ def report(files, timeout):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["setup", "fetch", "run", "report", "baseline"])
+    parser.add_argument("action", choices=list(DEFAULTS))
     parser.add_argument("files", nargs="*", type=pathlib.Path)
     parser.add_argument("--instances", type=pathlib.Path, default=HERE / "instances.csv")
-    parser.add_argument("--set", default="smoke,dev,heldout")
-    parser.add_argument("--solvers", default=",".join(CONFIG["baseline"]))
+    parser.add_argument("--set", help="sets of instances, with commas between them")
+    parser.add_argument("--solvers", help="names from solvers.json, with commas between them")
     parser.add_argument("--timeout", type=int, default=300, help="seconds for each run: CPU time, or wall time with several threads")
     parser.add_argument("--jobs", type=int, default=1, help="runs at the same time, each on a core of its own")
     parser.add_argument("--memory", type=int, default=8, help="GiB for each run")
     parser.add_argument("--out", type=pathlib.Path, default=WORK / "baseline.csv")
     options = parser.parse_args()
-    rows = instances(options.set.split(","), options.instances) if options.action != "setup" else []
-    if options.action in ("setup", "baseline", "run"):
-        setup(options.solvers.split(","))
-    if options.action in ("fetch", "baseline", "run"):
+    sets, solvers = DEFAULTS[options.action]
+    sets = options.set.split(",") if options.set else sets
+    solvers = options.solvers.split(",") if options.solvers else solvers
+    if unknown := set(solvers) - set(CONFIG["solvers"]):
+        parser.error(f"solvers.json has no {', '.join(sorted(unknown))}")
+    rows = instances(sets, options.instances)
+    if missing := set(sets) - {r["set"] for r in rows}:
+        parser.error(f"{options.instances} has no set {', '.join(sorted(missing))}")
+    if options.action in ("setup", "check", "run", "baseline"):
+        setup(solvers)
+    if options.action in ("fetch", "check", "run", "baseline"):
         fetch(rows)
+    if options.action == "check":
+        sys.exit(not check(rows, solvers, options.timeout, options.jobs, options.memory))
     if options.action in ("run", "baseline"):
-        run(rows, options.solvers.split(","), options.out, options.timeout, options.jobs, options.memory)
+        stop_if_busy()
+        run(rows, solvers, options.out, options.timeout, options.jobs, options.memory)
     if options.action in ("report", "run", "baseline"):
         print(report(options.files or [options.out], options.timeout))
 

@@ -5,7 +5,7 @@
     bench/freeze_instances.py --probe    # times the smoke pool, and keeps the quick ones
     bench/freeze_instances.py            # leaves the smoke pool out
 """
-import argparse, csv, hashlib, sys
+import argparse, csv
 
 import bench
 
@@ -41,8 +41,7 @@ def main():
     bench.fetch(pool)
     quick = []
     if options.probe:
-        if reason := bench.busy():
-            sys.exit(f"refusing to time solvers: {reason}")
+        bench.stop_if_busy()
         for row in pool:
             runs = [bench.run_one(s, row, 1, int(SMOKE_LIMIT) + 1, 8) for s in bench.CONFIG["baseline"]]
             slowest = max(float(r["cpu_s"]) for r in runs)
