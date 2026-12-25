@@ -228,6 +228,23 @@ Counts clause trail before after count =
         → IsBefore trail limit literal)
       → count_seen after (latest trail limit) ≡ count_seen before (latest trail limit) + count
 
+-- It has resolved back to this place of the trail. Each open literal is false, above level 0 and before this place.
+-- Before it, a variable is seen exactly if the negation of its literal on the trail is open. So many of the last level
+-- are.
+abbrev pub Resolving : (trail : Trail) (is_seen is_open : List Bool) (place left : ℕ) → Type 0
+Resolving trail is_seen is_open place left =
+    (place ≤ length trail.literals)
+    × ((literal : ℕ) → get_or is_open literal false ≡ true
+        → (value trail.values literal ≡ 2)
+          × (1 ≤ (origin trail.origins literal).level)
+          × ((origin trail.origins literal).place < place))
+    × ((at literal : ℕ) → at < place → get_elem? trail.literals at ≡ Some literal
+        → get_or is_seen (literal / 2) false ≡ true → get_or is_open (negated literal) false ≡ true)
+    × ((at literal : ℕ) → at < place → get_elem? trail.literals at ≡ Some literal
+        → get_or is_open (negated literal) false ≡ true → get_or is_seen (literal / 2) false ≡ true)
+    × (left ≡ count_seen is_seen (latest trail place))
+    × (1 ≤ left)
+
 -- All literals of the derived clause are false since level 1 or later, and only the negation of this one since the
 -- last level.
 abbrev pub Derives : (is_open : List Bool) (trail : Trail) (last : ℕ) → Type 0

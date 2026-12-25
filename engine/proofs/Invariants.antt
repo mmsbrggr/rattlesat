@@ -16,11 +16,11 @@ from Rattle.engine.crate.given use
     propagate-visit-given, queue-impl-Queue-next-given, queue-impl-Queue-number-given,
     trail-impl-Trail-for_worker-given, trail-impl-Trail-model-given, trail-impl-Trail-renew-given,
     trail-impl-Trail-undo-given
-from Rattle.engine.crate.proofs.Analyze use Arranging, Lists, Resolving, Seeing
+from Rattle.engine.crate.proofs.Analyze use Arranging, Lists, Seeing
 from Rattle.engine.crate.proofs.Steps use Among, Passed
 from Rattle.engine.crate.proofs.Trail use AllFixed, AllFree, FixedTrue, IsShort, Reads
 from Rattle.engine.crate.proofs.Watch use Visiting
-from Rattle.engine.specs use AllGood, Derives, Fits, GoesOn, IsTrail, Watched, origin, value
+from Rattle.engine.specs use AllGood, Derives, Fits, GoesOn, IsTrail, Resolving, Watched, origin, value
 from Rattle.kernel.specs use Contains, Remains, below, literals_at
 from RattleGenerated.Prelude use [], length, take, true, ℕ, ⊤, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≤◌, ◌⊎◌
 from native.List use get_or

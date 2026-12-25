@@ -5,10 +5,10 @@ from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_take, same_or_not, take_at
 from Rattle.engine.crate.proofs.Facts use
     all_below, assigned_place, at_dropped, below_is, below_or, false_negated, in_pushed, in_rest, last_in, on_trail,
-    origin_negated, remains_implies, same_origin, still_in, value_within
+    origin_negated, same_origin, still_in, value_within
 from Rattle.engine.specs use
-    Counts, Derives, Implies, IsTrail, KnowsFixed, OnTrail, Placed, Reasoned, Sees, Starting, count_seen, latest,
-    origin, value
+    Counts, Derives, Implies, IsTrail, KnowsFixed, OnTrail, Placed, Reasoned, Resolving, Sees, Starting, count_seen,
+    latest, origin, value
 from Rattle.engine.types use trail-Trail as Trail
 from Rattle.formula.specs.Lemmas.Lists use at_taken, get_elem?-get_or, some_same
 from Rattle.formula.specs.Lemmas.Literals use negated_half, negated_twice, same_variable
@@ -214,13 +214,15 @@ latest_has trail limit at from small found =
 
 -- With the literal at the next place.
 pub latest_next : (trail : Trail) (at : ℕ) {literal : ℕ} → last_start trail ≤ at
-    → get_elem? trail.literals at ≡ Some literal → latest trail (suc at) ≡ latest trail at ++ [ literal ]
+    → get_elem? trail.literals at ≡ Some literal → latest trail (at + 1) ≡ latest trail at ++ [ literal ]
 unfolding latest
 latest_next trail at {literal} from found =
     let within = at_bound trail.literals at found in
     let size : last_start trail ≤ length (take at trail.literals) =
       omega only (from, within, length-take at trail.literals) in
-    ap (drop (last_start trail)) (take_at trail.literals at found)
+    let next : at + 1 ≡ suc at = omega in
+    ap (λ it. drop (last_start trail) (take it trail.literals)) next
+    ∙ ap (drop (last_start trail)) (take_at trail.literals at found)
     ∙ drop-append_of_le (last_start trail) (take at trail.literals) [ literal ] size
 
 -- If one of them is marked, the last level starts before this place.
@@ -365,32 +367,16 @@ seeing_one trail clause rest before marks seen count after literal is_trail halv
 
 -- ---- Resolving
 
--- Each open literal is false, above level 0 and before this place. Before it, a variable is seen exactly if the
--- negation of its literal on the trail is open. So many of the last level are.
-abbrev pub Resolving : (trail : Trail) (is_seen is_open : List Bool) (place left : ℕ) → Type 0
-Resolving trail is_seen is_open place left =
-    (place ≤ length trail.literals)
-    × ((literal : ℕ) → get_or is_open literal false ≡ true
-        → (value trail.values literal ≡ 2)
-          × (1 ≤ (origin trail.origins literal).level)
-          × ((origin trail.origins literal).place < place))
-    × ((at literal : ℕ) → at < place → get_elem? trail.literals at ≡ Some literal
-        → get_or is_seen (literal / 2) false ≡ true → get_or is_open (negated literal) false ≡ true)
-    × ((at literal : ℕ) → at < place → get_elem? trail.literals at ≡ Some literal
-        → get_or is_open (negated literal) false ≡ true → get_or is_seen (literal / 2) false ≡ true)
-    × (left ≡ count_seen is_seen (latest trail place))
-    × (1 ≤ left)
-
--- The clause is false, and has a literal of the last level. `copy` is the same clause, maybe in another order.
-pub resolving_first : (trail : Trail) (is_fixed : List Bool) (clause copy : List ℕ) (before after is_open : List Bool)
+-- The clause is false, and has a literal of the last level.
+pub resolving_first : (trail : Trail) (is_fixed : List Bool) (clause : List ℕ) (before after is_open : List Bool)
     → (count : ℕ) → IsTrail trail → KnowsFixed is_fixed trail → 1 ≤ length trail.starts
     → ((other : ℕ) → Contains other clause → value trail.values other ≡ 2)
     → ((literal : ℕ) × Contains literal clause × ((origin trail.origins literal).level ≡ length trail.starts))
-    → SameLiterals clause copy → Listed before [] → Starts clause is_fixed is_open
-    → Sees copy trail.origins before after → Counts copy trail before after count
+    → Listed before [] → Starts clause is_fixed is_open
+    → Sees clause trail.origins before after → Counts clause trail before after count
     → Resolving trail after is_open (length trail.literals) count
-resolving_first trail is_fixed clause copy before after is_open count is_trail knows levels all_false
-  (last, in_clause, is_last) (_, to, back) none (opens, all_open) (_, marks, only) counts =
+resolving_first trail is_fixed clause before after is_open count is_trail knows levels all_false
+  (last, in_clause, is_last) none (opens, all_open) (_, marks, only) counts =
     (omega,
       λ literal opened.
         let (within, free) = opens literal opened in
@@ -399,8 +385,7 @@ resolving_first trail is_fixed clause copy before after is_open count is_trail k
           (assigned_place trail literal is_trail (inr is_false)).0),
       λ at literal _ found seen. elim (only (literal / 2) seen) [
         | inl was ↦ let (never, there) = none (literal / 2) was in absurd (omega only (at_bound [] never there))
-        | inr (other, within, same, above) ↦
-          let inside = back other within in
+        | inr (other, inside, same, above) ↦
           let is = is_negation trail at literal other is_trail found (all_false other inside) same in
           ap (λ it. get_or is_open it false) (sym is)
           ∙ all_open other inside (is_free is_fixed trail other knows above)
@@ -410,14 +395,14 @@ resolving_first trail is_fixed clause copy before after is_open count is_trail k
         let is_false = all_false (negated literal) within in
         let above = not_fixed is_fixed trail (negated literal) is_trail knows is_false free in
         ap (λ it. get_or after it false) (sym (negated_half literal))
-        ∙ marks (negated literal) (to (negated literal) within) above,
+        ∙ marks (negated literal) within above,
       omega only (total, count_none before (latest trail (length trail.literals)) none),
       omega only (total, count_none before (latest trail (length trail.literals)) none, some))
   where
     total : count_seen after (latest trail (length trail.literals))
       ≡ count_seen before (latest trail (length trail.literals)) + count
     total = counts (length trail.literals) λ literal within _.
-      let is_false = all_false literal (back literal within) in
+      let is_false = all_false literal within in
       (inr is_false, (assigned_place trail literal is_trail (inr is_false)).0)
     last_false : value trail.values last ≡ 2
     last_false = all_false last in_clause
@@ -430,7 +415,7 @@ resolving_first trail is_fixed clause copy before after is_open count is_trail k
         count_has after (latest trail (length trail.literals)) (negated last)
           ((origin trail.origins last).place - last_start trail, there)
           (ap (λ it. get_or after it false) (negated_half last)
-            ∙ marks last (to last in_clause) (omega only (is_last, levels)))
+            ∙ marks last in_clause (omega only (is_last, levels)))
     ]
 
 -- An open literal at this place is the negation of the one on the trail.
@@ -449,10 +434,10 @@ resolving_starts trail is_seen is_open place left (_, _, _, _, count, some) =
 -- The variable at the next place isn't seen.
 pub resolving_skip : (trail : Trail) (is_seen is_open : List Bool) (at left literal : ℕ) → IsTrail trail
     → get_elem? trail.literals at ≡ Some literal → get_or is_seen (literal / 2) false ≡ false
-    → Resolving trail is_seen is_open (suc at) left → Resolving trail is_seen is_open at left
+    → Resolving trail is_seen is_open (at + 1) left → Resolving trail is_seen is_open at left
 resolving_skip trail is_seen is_open at left literal is_trail found unseen resolving =
     let (within, opens, seen_open, open_seen, count, some) = resolving in
-    let from = resolving_starts trail is_seen is_open (suc at) left resolving in
+    let from = resolving_starts trail is_seen is_open (at + 1) left resolving in
     let next = latest_next trail at (omega only from) found in
     let more = ap (count_seen is_seen) next ∙ count_append is_seen (latest trail at) [ literal ] in
     (omega only within,
@@ -477,10 +462,10 @@ resolving_skip trail is_seen is_open at left literal is_trail found unseen resol
 -- How many are left before this place, if its variable is seen.
 pub resolving_less : (trail : Trail) (is_seen is_open : List Bool) (at left literal : ℕ)
     → get_elem? trail.literals at ≡ Some literal → get_or is_seen (literal / 2) false ≡ true
-    → Resolving trail is_seen is_open (suc at) left → left ≡ count_seen is_seen (latest trail at) + 1
+    → Resolving trail is_seen is_open (at + 1) left → left ≡ count_seen is_seen (latest trail at) + 1
 resolving_less trail is_seen is_open at left literal found seen resolving =
     let (_, _, _, _, count, _) = resolving in
-    let from = resolving_starts trail is_seen is_open (suc at) left resolving in
+    let from = resolving_starts trail is_seen is_open (at + 1) left resolving in
     let next = latest_next trail at (omega only from) found in
     let more = ap (count_seen is_seen) next ∙ count_append is_seen (latest trail at) [ literal ] in
     omega only (count, more, count_it is_seen literal seen)
@@ -491,10 +476,10 @@ resolving_less trail is_seen is_open at left literal found seen resolving =
 -- This literal is of the last level.
 pub resolving_last_level : (trail : Trail) (is_seen is_open : List Bool) (at left literal : ℕ) → IsTrail trail
     → 1 ≤ length trail.starts → get_elem? trail.literals at ≡ Some literal
-    → Resolving trail is_seen is_open (suc at) left
+    → Resolving trail is_seen is_open (at + 1) left
     → (origin trail.origins literal).level ≡ length trail.starts
 resolving_last_level trail is_seen is_open at left literal is_trail levels found resolving =
-    let from = resolving_starts trail is_seen is_open (suc at) left resolving in
+    let from = resolving_starts trail is_seen is_open (at + 1) left resolving in
     let (_, is_true, _, place) = literal_at trail at literal is_trail found in
     elim (which_level trail literal is_trail levels (inl is_true)) [
       | inl (is, _) ↦ is
@@ -505,7 +490,7 @@ resolving_last_level trail is_seen is_open at left literal is_trail levels found
 pub resolving_done : (trail : Trail) (is_seen is_open : List Bool) (at left literal : ℕ) → IsTrail trail
     → 1 ≤ length trail.starts → get_elem? trail.literals at ≡ Some literal
     → get_or is_seen (literal / 2) false ≡ true → left ≤ 1
-    → Resolving trail is_seen is_open (suc at) left → Derives is_open trail literal
+    → Resolving trail is_seen is_open (at + 1) left → Derives is_open trail literal
 resolving_done trail is_seen is_open at left literal is_trail levels found seen few resolving =
     let (_, opens, seen_open, open_seen, _, _) = resolving in
     let less = resolving_less trail is_seen is_open at left literal found seen resolving in
@@ -535,7 +520,7 @@ resolving_done trail is_seen is_open at left literal is_trail levels found seen 
 pub resolving_reason : (memory : List ℕ) (trail : Trail) (is_seen is_open : List Bool) (at left literal : ℕ)
     → IsTrail trail → Reasoned memory trail → 1 ≤ length trail.starts → get_elem? trail.literals at ≡ Some literal
     → get_or is_seen (literal / 2) false ≡ true → 1 < left
-    → Resolving trail is_seen is_open (suc at) left
+    → Resolving trail is_seen is_open (at + 1) left
     → Implies memory trail ((origin trail.origins literal).reason) literal at
 unfolding Reasoned Starting
 resolving_reason memory trail is_seen is_open at left literal is_trail reasoned levels found seen many resolving =
@@ -557,19 +542,19 @@ resolving_reason memory trail is_seen is_open at left literal is_trail reasoned 
         ]
     ]
 
--- The clause with the literal at this place has replaced its negation. `copy` is the same clause.
-pub resolving_one : (trail : Trail) (is_fixed : List Bool) (clause copy : List ℕ)
+-- The clause with the literal at this place has replaced its negation.
+pub resolving_one : (trail : Trail) (is_fixed : List Bool) (clause : List ℕ)
     → (before after opened opened_after : List Bool) (at left count literal : ℕ) → IsTrail trail
     → KnowsFixed is_fixed trail → 1 ≤ length trail.starts
     → get_elem? trail.literals at ≡ Some literal → get_or before (literal / 2) false ≡ true → 1 < left
     → ((other : ℕ) → Contains other clause
         → (other ≡ literal) ⊎ ((value trail.values other ≡ 2) × ((origin trail.origins other).place < at)))
-    → SameLiterals clause copy → Resolves clause literal is_fixed opened opened_after
-    → Sees copy trail.origins before after → Counts copy trail before after count
-    → Resolving trail before opened (suc at) left
+    → Resolves clause literal is_fixed opened opened_after
+    → Sees clause trail.origins before after → Counts clause trail before after count
+    → Resolving trail before opened (at + 1) left
     → Resolving trail after opened_after at (left - 1 + count)
-resolving_one trail is_fixed clause copy before after opened opened_after at left count literal is_trail knows levels
-  found seen many implied (_, to, back) (only_open, stay_open, all_open) (stays, marks, only) counts resolving =
+resolving_one trail is_fixed clause before after opened opened_after at left count literal is_trail knows levels
+  found seen many implied (only_open, stay_open, all_open) (stays, marks, only) counts resolving =
     let (within, opens, seen_open, open_seen, _, _) = resolving in
     let less = resolving_less trail before opened at left literal found seen resolving in
     -- What is new in the clause.
@@ -581,7 +566,7 @@ resolving_one trail is_fixed clause copy before after opened opened_after at lef
         | inl same ↦ absurd (differs same)
         | inr (is_false, sooner) ↦ (is_false, not_fixed is_fixed trail other is_trail knows is_false free, sooner)
       ] in
-    let total = counts at λ other inside unseen. elim (implied other (back other inside)) [
+    let total = counts at λ other inside unseen. elim (implied other inside) [
       | inl same ↦ absurd (never_both (ap (λ it. get_or before (it / 2) false) same ∙ seen) unseen)
       | inr (is_false, sooner) ↦ (inr is_false, sooner)
     ] in
@@ -607,12 +592,12 @@ resolving_one trail is_fixed clause copy before after opened opened_after at lef
               differs (sym (negated_half other) ∙ ap (λ it. it / 2) same ∙ negated_half literal)
           | inr (new_one, inside, half, above) ↦
             let not_it : new_one ≢ literal = λ same. differs (sym half ∙ ap (λ it. it / 2) same) in
-            elim (implied new_one (back new_one inside)) [
+            elim (implied new_one inside) [
               | inl same ↦ absurd (not_it same)
               | inr (is_false, _) ↦
                 let is = is_negation trail place other new_one is_trail there is_false half in
                 ap (λ it. get_or opened_after it false) (sym is)
-                ∙ all_open new_one (back new_one inside) not_it (is_free is_fixed trail new_one knows above)
+                ∙ all_open new_one inside not_it (is_free is_fixed trail new_one knows above)
             ]
         ],
       λ place other sooner there is_open. elim (only_open (negated other) is_open) [
@@ -620,7 +605,7 @@ resolving_one trail is_fixed clause copy before after opened opened_after at lef
         | inr (inside, differs, free) ↦
           let (_, above, _) = new (negated other) inside differs free in
           ap (λ it. get_or after it false) (sym (negated_half other))
-          ∙ marks (negated other) (to (negated other) inside) above
+          ∙ marks (negated other) inside above
       ],
       omega only (total, less),
       omega only many)
@@ -809,10 +794,10 @@ implied_below memory trail at literal limit is_true (_, _, others) =
 -- ---- One turn of the loop
 
 pub resolving_next : (trail : Trail) (is_seen is_open : List Bool) (place at left : ℕ) → at ≡ place - 1
-    → Resolving trail is_seen is_open place left → Resolving trail is_seen is_open (suc at) left
+    → Resolving trail is_seen is_open place left → Resolving trail is_seen is_open (at + 1) left
 resolving_next trail is_seen is_open place at left is resolving =
     let from = resolving_starts trail is_seen is_open place left resolving in
-    let next : place ≡ suc at = omega only (from, is) in
+    let next : place ≡ at + 1 = omega only (from, is) in
     subst (λ it. Resolving trail is_seen is_open it left) next resolving
 
 pub resolving_small : (trail : Trail) (is_seen is_open : List Bool) (place left : ℕ) → IsTrail trail
@@ -823,21 +808,3 @@ resolving_small trail is_seen is_open place left ((_, small, _), total, _, _, _,
     let size = length-drop (last_start trail) (take place trail.literals) in
     let taken = length-take place trail.literals in
     omega only (count, few, size, taken, small, total)
-
--- The clauses that were there `first` have moved around twice, before and after it resolves with one of them.
-pub resolving_step : (first now noted : List ℕ) (trail : Trail) (is_fixed before after opened opened_after : List Bool)
-    → (at left count literal reason : ℕ) (copy : List ℕ) → IsTrail trail → KnowsFixed is_fixed trail
-    → 1 ≤ length trail.starts → get_elem? trail.literals at ≡ Some literal
-    → get_or before (literal / 2) false ≡ true → 1 < left → Implies first trail reason literal at
-    → Remains first now → Remains now noted → copy ≡ literals_at noted reason
-    → Resolves (literals_at now reason) literal is_fixed opened opened_after
-    → Sees copy trail.origins before after → Counts copy trail before after count
-    → Resolving trail before opened (suc at) left
-    → Resolving trail after opened_after at (left - 1 + count)
-resolving_step first now noted trail is_fixed before after opened opened_after at left count literal reason copy
-  is_trail knows levels found seen many implied remains remains_after is_copy resolves sees counts resolving =
-    let (marked, _, others) = remains_implies first now trail reason literal at remains implied in
-    let same = subst (SameLiterals (literals_at now reason)) (sym is_copy)
-      (remains_literals now noted reason remains_after marked) in
-    resolving_one trail is_fixed (literals_at now reason) copy before after opened opened_after at left count literal
-      is_trail knows levels found seen many others same resolves sees counts resolving

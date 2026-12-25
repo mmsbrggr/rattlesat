@@ -9,7 +9,7 @@ use kernel::{Kernel, negated};
 
 ghost { from Rattle.kernel.specs use Contains, IsFull, Listed, Remains, literals_at, mark, word };
 ghost { from Rattle.kernel.specs use below as kernel_below };
-ghost { from native.List use get_or };
+ghost { from native.List use get_elem?, get_or };
 
 #[derive(Drop)]
 pub struct Analyzer {
@@ -137,22 +137,38 @@ impl Analyzer {
     {
         kernel.facts();
         kernel.start(conflict);
-        self.note_use(kernel, trail, conflict);
+        prove! { kernel_below (length trail.now.values) (literals_at kernel.old.memory conflict) ≡ true };
         let mut left = self.see(kernel.literals_of(conflict), trail);
+        self.note_use(kernel, trail, conflict);
         let mut place = trail.literals().len();
         'resolve: loop {
             place -= 1;
             let literal = trail.literals()[place];
-            if !self.is_seen[variable_of(literal)] {
+            prove! {
+                (get_elem? trail.now.literals place ≡ Some literal)
+                  × (literal / 2 < length self.old.is_seen)
+                  × specs.Resolving trail.now self.old.is_seen kernel.old.is_open (place + 1) left
+            };
+            if !self.is_marked(literal) {
                 continue;
             }
             if left <= 1 {
                 return literal;
             }
             let reason = trail.reason_of(literal);
+            prove! {
+                (get_or self.old.is_seen (literal / 2) false ≡ true)
+                  × specs.Implies kernel.old.memory trail.now reason literal place
+                  × (kernel_below (length trail.now.values) (literals_at kernel.old.memory reason) ≡ true)
+            };
             kernel.resolve(reason, literal);
+            let more = self.see(kernel.literals_of(reason), trail);
+            prove! {
+                (kernel.old.is_deriving ≡ true)
+                  × specs.Resolving trail.now self.old.is_seen kernel.old.is_open place (left - 1 + more)
+            };
+            left = left - 1 + more;
             self.note_use(kernel, trail, reason);
-            left = left - 1 + self.see(kernel.literals_of(reason), trail);
         }
     }
 
@@ -284,6 +300,14 @@ impl Analyzer {
             i = i.wrapping_add(1);
         }
         Some(true)
+    }
+
+    #[inline]
+    fn is_marked(&self, literal: u32) -> bool
+        requires { literal / 2 < length self.now.is_seen }
+        ensures { result ≡ get_or self.now.is_seen (literal / 2) false }
+    {
+        self.is_seen[variable_of(literal)]
     }
 
     /// Marks the clause's variables, and counts the new ones of the current level. All of them are assigned.
