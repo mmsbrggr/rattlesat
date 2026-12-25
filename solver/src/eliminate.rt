@@ -2,7 +2,7 @@
 //! have it, so they replace those if they aren't more (Davis and Putnam, SatELite). If the variable is
 //! defined by a gate, only resolutions with the gate's clauses matter.
 
-use engine::checked::{NONE, at, put, variable_of};
+use engine::checked::{NONE, at, put};
 use crate::occurrences::Occurrences;
 use engine::trail::{Trail, UNSET};
 use kernel::{Kernel, negated};
@@ -17,8 +17,6 @@ const MOST_TRIPLES: usize = 30;
 #[derive(Drop)]
 pub struct Eliminator {
     finder: Finder,
-    /// The places of clauses to resolve.
-    pairs: Vec<(u32, u32)>,
     /// How many more clauses there may be after eliminating a variable.
     pub bound: usize,
     pub eliminated: u64,
@@ -164,7 +162,7 @@ impl Side {
 
 impl Eliminator {
     pub fn new() -> Eliminator {
-        Eliminator { finder: Finder::new(), pairs: Vec::new(), bound: 0, eliminated: 0 }
+        Eliminator { finder: Finder::new(), bound: 0, eliminated: 0 }
     }
 
     /// Eliminates the variable, unless that gives too many clauses. Says whether it did.
@@ -229,18 +227,18 @@ impl Eliminator {
         Some(true)
     }
 
-    /// Finds the pairs whose resolvents aren't always true. Says whether there are few enough.
+    /// Counts the pairs whose resolvents aren't always true. Says whether there are few enough.
     fn find_pairs(
-        &mut self,
+        &self,
         kernel: &Kernel,
         occurrences: &mut Occurrences,
         marks: &mut Vec<bool>,
         positive: u32,
     ) -> Option<bool> {
-        self.pairs.clear();
         let most = self.finder.positive.clauses.len().wrapping_add(self.finder.negative.clauses.len()).wrapping_add(self.bound);
         let has_gate = self.finder.positive.gate > 0;
         let mut work = 0u64;
+        let mut pairs = 0usize;
         let mut is_fine = true;
         let mut i = 0;
         'one: while is_fine && i < self.finder.positive.clauses.len() {
@@ -257,8 +255,8 @@ impl Eliminator {
                     let other = kernel.clause(other_place)?;
                     work = work.wrapping_add(1 + other.len() as u64 / 8);
                     if let Some(more) = count_new(marks, other, negated(positive))? {
-                        self.pairs.push((place, other_place));
-                        is_fine = self.pairs.len() <= most && clause.len().wrapping_add(more) <= LONGEST;
+                        pairs = pairs.wrapping_add(1);
+                        is_fine = pairs <= most && clause.len().wrapping_add(more) <= LONGEST;
                     }
                 }
                 j += 1;
