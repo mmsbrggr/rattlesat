@@ -35,6 +35,16 @@ class Harness(unittest.TestCase):
         self.answer(LIAR_UNSAT)
         self.assertFalse(bench.check([self.row], ["fake"], 5, 1, 1))
 
+    def test_a_file_has_only_runs_of_one_program(self):
+        self.answer(HONEST)
+        out = self.dir / "runs.csv"
+        for _ in range(2):
+            bench.run([self.row], ["fake"], out, 5, 1, 1)
+        self.assertEqual(len(out.read_text().splitlines()), 2)
+        self.answer(HONEST + "\n")
+        with self.assertRaises(SystemExit):
+            bench.run([self.row], ["fake"], out, 5, 1, 1)
+
     def test_a_true_model_counts(self):
         result = self.answer(HONEST)
         self.assertEqual((result["status"], result["propagations"]), ("sat", 1234))

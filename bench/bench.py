@@ -225,9 +225,25 @@ def check(rows, solvers, timeout, jobs, memory_gb):
     return not bad
 
 
+def programs(solvers):
+    """The checksum of each solver's program."""
+    paths = {s: CONFIG["solvers"][s]["command"].split()[0].format(src=SOURCES, root=HERE.parent) for s in solvers}
+    return {s: hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest() for s, path in paths.items()}
+
+
 def run(rows, solvers, out, timeout, jobs, memory_gb):
+    """Adds the runs that the file doesn't have yet. All runs of a solver in it are with the same program."""
     if jobs > 1 and any(threads_of(s) > 1 for s in solvers):
         raise SystemExit("a solver with several threads needs --jobs 1")
+    about, before, now = out.with_suffix(".json"), {}, programs(solvers)
+    if out.exists():
+        with open(out) as file:
+            if next(csv.reader(file), None) != FIELDS:
+                raise SystemExit(f"{out} has other columns, so give another file with --out")
+        before = json.loads(about.read_text()).get("programs", {}) if about.exists() else {}
+    if changed := [s for s in solvers if before.get(s, now[s]) != now[s]]:
+        raise SystemExit(f"{', '.join(changed)} changed since the runs in {out}, so give another file with --out")
+    about.write_text(json.dumps(environment(timeout, jobs, memory_gb, before | now), indent=1) + "\n")
     done = {(r["name"], r["solver"]) for r in csv.DictReader(open(out))} if out.exists() else set()
     tasks = [(s, r) for i, r in enumerate(rows) for s in solvers[i % len(solvers):] + solvers[:i % len(solvers)]
              if (r["name"], s) not in done]
@@ -256,16 +272,15 @@ def run(rows, solvers, out, timeout, jobs, memory_gb):
             file.flush()
             print(f"[{count}/{len(tasks)}] {result['solver']:14} {result['status']:8} {seconds(result):8.2f} s  "
                   f"{result['name'][:70]}", flush=True)
-    out.with_suffix(".json").write_text(json.dumps(environment(timeout, jobs, memory_gb), indent=1) + "\n")
 
 
-def environment(timeout, jobs, memory_gb):
+def environment(timeout, jobs, memory_gb, sums):
     first = lambda command: subprocess.run(command, shell=True, capture_output=True, text=True).stdout.strip()
     return {
         "date": time.strftime("%Y-%m-%d"), "timeout_cpu_s": timeout, "parallel_runs": jobs, "memory_limit_gb": memory_gb,
         "cpu": first("lscpu | sed -n 's/^Model name: *//p'"), "kernel": platform.release(), "gcc": first("gcc --version | head -1"),
         "governor": first("cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"),
-        "commits": {name: source["commit"] for name, source in CONFIG["sources"].items()},
+        "commits": {name: source["commit"] for name, source in CONFIG["sources"].items()}, "programs": sums,
     }
 
 
