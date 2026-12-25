@@ -10,6 +10,7 @@ pub mod Refutation
 pub mod Reading
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front
 from Rattle.core.specs.Numbers.Decimal use value_after
 from Rattle.formula.crate.needs use
     clauses-impl-Clauses-push-invariant_of-self-goal, clauses-impl-Clauses-push-overflow_add-count-goal,
@@ -28,8 +29,8 @@ from Rattle.formula.crate.proofs.Joining use joined_nothing, joined_one
 from Rattle.formula.crate.proofs.Ranged use parsed_in_range
 from Rattle.formula.crate.proofs.Reading use
     IsInNumber, ReadsOn, after_word, at_spot, ending_item, ending_minus, ending_word, finished, from_header, goes_on,
-    in_word, is_minus, item_smaller, nothing, nothing_after, out_of_room, reads_comment, reads_digit, reads_minus, reads_space, reads_wrong,
-    same_after, same_stage, smaller_more, value_at, word_goes_on
+    in_word, is_minus, item_smaller, nothing, nothing_after, out_of_room, reads_comment, reads_digit, reads_minus,
+    reads_space, reads_wrong, same_after, same_stage, smaller_more, value_at, word_goes_on
 from Rattle.formula.crate.proofs.Words use digit_grows, natural_is, same_is
 from Rattle.formula.specs.Clauses use clauses_from, clauses_in, end
 from Rattle.formula.specs.Dimacs use Formula, is_comment, next_place, parse, without_comments
@@ -40,9 +41,9 @@ from Rattle.formula.specs.Text use is_same, words_after
 from Rattle.formula.types use
     At, Count, Digits, Format, InComment, Minus, Number, Problem, Refused, Variables, dimacs-Stage as Stage
 from RattleGenerated.Prelude use
-    List, None, Option, Some, [], drop, false, inl, inr, leb, length, refl, take, true, ℕ, ⊤, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌,
-    ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.List use drop-drop, get_elem?, length-append, lengths
+    List, None, Option, Some, [], drop, false, inl, inr, leb, length, refl, take, true, ℕ, ⊤, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
+    ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use drop-drop, length-append, lengths
 from std.List use append-nil, append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 
@@ -159,10 +160,6 @@ dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong known _ words =
     let some : with_word word words ≡ word ∷ words = has_first word (grind only (known.if-len-eq0.is, known.len.ensures.value)) words in
     nothing (rw (known.in-Format.is, some, differs) refl)
 
-same_first : (word rest : List ℕ) → 0 < length word → get_elem? (word ++ rest) 0 ≡ get_elem? word 0
-same_first [] _ some = absurd (omega only some)
-same_first (_ ∷ _) _ _ = refl
-
 pub dimacs-impl-Reader-extend_word-returns-then-deref-ne48 {𝓁} : dimacs-impl-Reader-extend_word-returns-then-deref-ne48-goal {𝓁}
 dimacs-impl-Reader-extend_word-returns-then-deref-ne48 known more words =
     let before = known.args.self.old in
@@ -170,7 +167,7 @@ dimacs-impl-Reader-extend_word-returns-then-deref-ne48 known more words =
     let longer = length-append before.word (known.args.byte ∷ more) in
     out_of_room before.stage before (before.word ++ known.args.byte ∷ more) words known.requires (omega only (long, longer))
       (λ zero_first. grind_qf only
-        (zero_first, same_first before.word (known.args.byte ∷ more) (omega only long), known.deref.ensures.value,
+        (zero_first, at_front before.word (known.args.byte ∷ more) 0 (omega only long), known.deref.ensures.value,
           known.element-value.is, known.if-deref-ne48.is))
 
 stopped : (result : Option ⊤) (stage : Stage) → elim result [ Some _ ↦ false | None ↦ true ] ≡ true

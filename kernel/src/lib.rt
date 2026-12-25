@@ -176,7 +176,7 @@ impl Kernel {
     {
         let literals = 2 * variables as usize;
         let mut memory = Vec::new();
-        make_room(&mut memory, original.words());
+        make_room(&mut memory, words_of(original));
         let mut left = required;
         let mut rest = original.iter();
         'copy: while let Some(clause) = rest.next() {
@@ -940,6 +940,11 @@ fn add(memory: &mut Vec<u32>, clause: &[u32], note: u32) -> Option<u32>
     memory.push(note << 16);
     memory.extend_from_copies(clause);
     Some(at as u32)
+}
+
+/// How many words the clauses take in the memory.
+fn words_of(clauses: &Clauses) -> usize {
+    clauses.literals().saturating_add(clauses.len().saturating_mul(HEAD))
 }
 
 /// Room for so many more words. The memory is the largest thing that we have, so it doesn't grow to twice its size.

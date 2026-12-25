@@ -37,10 +37,10 @@ impl Clauses {
         self.count
     }
 
-    /// How many literals there are, and two more for each clause.
+    /// How many literals all clauses have together.
     #[total]
-    pub fn words(&self) -> usize {
-        self.words.len().saturating_add(self.count)
+    pub fn literals(&self) -> usize {
+        self.words.len().saturating_sub(self.count)
     }
 
     /// Adds a clause at the end.

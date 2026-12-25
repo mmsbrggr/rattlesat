@@ -563,21 +563,6 @@ out_of_room Count reader (first ∷ rest) words _ long other =
 out_of_room Number _ _ _ never _ _ = absurd never
 out_of_room Refused _ _ _ never _ _ = absurd never
 
-zero_says_nothing : (rest : List ℕ) → 0 < length rest → natural (48 ∷ rest) ≡ natural rest
-zero_says_nothing [] some = absurd (omega only some)
-zero_says_nothing (byte ∷ rest) _ = grind_qf
-
--- A long word may as well lose a zero in front.
-pub without_zero : (stage : Stage) (reader : Reader) (rest : List ℕ) (words : List (List ℕ)) → IsHeader stage
-    → 3 < length rest
-    → after_stage stage reader ((48 ∷ rest) ∷ words) ≡ after_stage stage reader (rest ∷ words)
-without_zero Problem reader rest words _ long = rw (differs rest [ 112 ] (omega only long)) refl
-without_zero Format reader rest words _ long = rw (differs rest [ 99, 110, 102 ] (omega only long)) refl
-without_zero Variables reader rest words _ long = rw (zero_says_nothing rest (omega only long)) refl
-without_zero Count reader rest words _ long = rw (zero_says_nothing rest (omega only long)) refl
-without_zero Number _ _ _ never _ = absurd never
-without_zero Refused _ _ _ never _ = absurd never
-
 -- A word of the header has ended, and `stage` is the next one.
 pub word_ended : (stage : Stage) (reader : Reader) (place : Place) (later : List ℕ) (parsed : Option Formula)
     → reader.spot ≡ At place → reader.word ≡ [] → stage ≢ Refused

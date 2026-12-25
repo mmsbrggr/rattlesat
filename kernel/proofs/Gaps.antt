@@ -1,16 +1,15 @@
 -- `Kernel::compact` closes the gaps between clauses in place. None of this cites a goal.
 
-from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from Prim.Native.Nat use suc
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_drop, drop_next
 from Rattle.kernel.crate.proofs.Checker use Copied, copied_skip
-from Rattle.kernel.crate.proofs.Memory use Carries, carries_first, ends_within, literals_length, within_end, word_at, word_is
+from Rattle.kernel.crate.proofs.Memory use
+    Carries, carries_first, ends_within, literals_length, within_end, word_at, word_is
 from Rattle.kernel.crate.proofs.Returns use Compacted, compacted_first, compacted_skip
 from Rattle.kernel.specs use Shaped, end_of, literals_at, mark, word
-from RattleGenerated.Prelude use
-    List, Some, [], drop, length, refl, take, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+from RattleGenerated.Prelude use List, Some, [], drop, length, refl, take, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
 from native.List use
-    drop-append, drop-drop, drop_of_length-le, get_elem?, get_or, length-append, length-drop, length-take_of_le,
-    set, take_left
+    drop-append, drop-drop, drop_of_length-le, get_elem?, length-append, length-drop, length-take_of_le, set, take_left
 from std.List use append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 
@@ -33,31 +32,17 @@ closing_skip before now to at within small (behind, size, same, carries, compact
       compacted_skip before (take to now) at within small compacted,
       copied_skip before (take to now) at small same_copies)
 
-head_is : (one other rest : List ℕ) (value : ℕ) → one ≡ other → one ≡ value ∷ rest → get_elem? other 0 ≡ Some value
-head_is one other rest value same is = ap (λ it. get_elem? it 0) (sym same ∙ is)
-
-first_is : (words : List ℕ) (at : ℕ) → get_elem? (drop at words) 0 ≡ get_elem? words at
-first_is words zero = refl
-first_is [] (suc at) = refl
-first_is (_ ∷ words) (suc at) = first_is words at
-
 -- So a word that is still to come can be read from either.
 pub same_word : (before now : List ℕ) (at value : ℕ) → drop at now ≡ drop at before
     → get_elem? now at ≡ Some value → get_elem? before at ≡ Some value
 same_word before now at value same found =
-    sym (first_is before at) ∙ ap (λ it. get_elem? it 0) (sym same) ∙ first_is now at ∙ found
+    sym (at_drop before at) ∙ ap (λ it. get_elem? it 0) (sym same) ∙ at_drop now at ∙ found
 
 set_behind : (front rest : List ℕ) (i value : ℕ) → set (front ++ rest) (length front + i) value ≡ front ++ set rest i value
 set_behind [] rest i value = ap (λ n. set rest n value) omega
 set_behind (x ∷ front) rest i value =
     let next : length (x ∷ front) + i ≡ suc (length front + i) = omega in
     ap (λ n. set (x ∷ (front ++ rest)) n value) next ∙ ap (x ∷◌) (set_behind front rest i value)
-
-found_behind : (front rest : List ℕ) (i : ℕ) → get_elem? (front ++ rest) (length front + i) ≡ get_elem? rest i
-found_behind [] rest i = ap (get_elem? rest) omega
-found_behind (x ∷ front) rest i =
-    let next : length (x ∷ front) + i ≡ suc (length front + i) = omega in
-    ap (get_elem? (x ∷ (front ++ rest))) next ∙ found_behind front rest i
 
 pub whole_clause : (before : List ℕ) (at first : ℕ) → Shaped before → get_elem? before at ≡ Some first → mark ≤ first
     → take (end_of before at - at) (drop at before) ≡ first ∷ word before (at + 1) ∷ literals_at before at
@@ -95,8 +80,7 @@ shifted_second before now to at first within shaped found marked (behind, same_l
     let front = take to now in
     let place : to + 1 ≡ length front + 1 = omega only (front_length before now to at within behind same_length) in
     ap (λ it. get_elem? it (to + 1)) (shifted_is before now to at first shaped found marked same)
-    ∙ ap (get_elem? (front ++ (first ∷ word before (at + 1) ∷ (literals_at before at ++ drop (to + size) now)))) place
-    ∙ found_behind front (first ∷ word before (at + 1) ∷ (literals_at before at ++ drop (to + size) now)) 1
+    ∙ at_back front (first ∷ word before (at + 1) ∷ (literals_at before at ++ drop (to + size) now)) (to + 1) 1 place
 
 pub moved : (before now after : List ℕ) (to at first value : ℕ) → at < length before → Shaped before
     → get_elem? before at ≡ Some first → mark ≤ first → Closing before now to at

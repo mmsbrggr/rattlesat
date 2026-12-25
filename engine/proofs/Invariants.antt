@@ -2,18 +2,18 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.engine.crate.given use
-    analyze-arrange-given, analyze-impl-Analyzer-collect_implied-given, analyze-impl-Analyzer-collect_blocks-given,
-    analyze-impl-Analyzer-find_gone-given, analyze-impl-Analyzer-find_unmarked-given,
-    analyze-impl-Analyzer-glue-given, analyze-impl-Analyzer-note_failed-given, analyze-impl-Analyzer-resolve-given,
-    analyze-impl-Analyzer-see-given, analyze-impl-Analyzer-shorten-given, analyze-impl-Analyzer-shrink_along-given,
-    analyze-impl-Analyzer-shrink_block-given,
-    analyze-impl-Analyzer-try_derive-given, analyze-impl-Analyzer-unmark-given, heap-impl-Heap-rescale-given,
-    heap-impl-Heap-rise-given, heap-impl-Heap-sink-given, highest_level-given, impl-Engine-accept-given,
-    impl-Engine-count_kept-given, impl-Engine-finish-given, order-impl-Order-bump-given,
-    order-impl-Order-next-given, phases-impl-Phases-fill-given, phases-impl-Phases-fit-given,
-    phases-impl-Phases-flip-given, phases-impl-Phases-take_best-given, phases-impl-Record-clear-given,
-    propagate-attach_all-given, propagate-impl-Watches-drop_watch-given, propagate-impl-Watches-make_room-given, propagate-impl-Watches-reset-given,
-    propagate-propagate-given, propagate-visit-given, queue-impl-Queue-next-given, queue-impl-Queue-number-given,
+    analyze-arrange-given, analyze-impl-Analyzer-collect_blocks-given, analyze-impl-Analyzer-collect_implied-given,
+    analyze-impl-Analyzer-find_gone-given, analyze-impl-Analyzer-find_unmarked-given, analyze-impl-Analyzer-glue-given,
+    analyze-impl-Analyzer-note_failed-given, analyze-impl-Analyzer-resolve-given, analyze-impl-Analyzer-see-given,
+    analyze-impl-Analyzer-shorten-given, analyze-impl-Analyzer-shrink_along-given,
+    analyze-impl-Analyzer-shrink_block-given, analyze-impl-Analyzer-try_derive-given,
+    analyze-impl-Analyzer-unmark-given, heap-impl-Heap-rescale-given, heap-impl-Heap-rise-given,
+    heap-impl-Heap-sink-given, highest_level-given, impl-Engine-accept-given, impl-Engine-count_kept-given,
+    impl-Engine-finish-given, order-impl-Order-bump-given, order-impl-Order-next-given, phases-impl-Phases-fill-given,
+    phases-impl-Phases-fit-given, phases-impl-Phases-flip-given, phases-impl-Phases-take_best-given,
+    phases-impl-Record-clear-given, propagate-attach_all-given, propagate-impl-Watches-drop_watch-given,
+    propagate-impl-Watches-make_room-given, propagate-impl-Watches-reset-given, propagate-propagate-given,
+    propagate-visit-given, queue-impl-Queue-next-given, queue-impl-Queue-number-given,
     trail-impl-Trail-for_worker-given, trail-impl-Trail-model-given, trail-impl-Trail-renew-given,
     trail-impl-Trail-undo-given
 from Rattle.engine.crate.proofs.Analyze use Arranging, Lists, Resolving, Seeing
