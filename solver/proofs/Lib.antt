@@ -659,8 +659,8 @@ prover-impl-Prover-a-begin-returns known =
       told_from = Some now;
     } in
     let has = says_nothing clauses now (known.new.ensures.covered _ known.in-Ok.is) in
-    let same : known.borrow-tell.new.problem ≡ problem =
-        known.tell.ensures.told ∙ ap (λ (it : Problem). record it { told_from = Some now })
+    let same : known.borrow-copy_one.new.problem ≡ problem =
+        known.copy_one.ensures.value ∙ known.tell.ensures.told ∙ ap (λ (it : Problem). record it { told_from = Some now })
           (known.new.ensures.value _ known.in-Ok.is
             ∙ ap (λ required. record problem { required = required; told_from = None }) known.len.ensures.value) in
     elim known.match-new-2.branch [

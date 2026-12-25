@@ -47,7 +47,7 @@ fn main() -> u8 {
     let Ok(kernel) = Kernel::new(formula.variables, &formula.clauses, formula.clauses.len()) else {
         return FAILED;
     };
-    let Some(mut engine) = Engine::new(kernel, Parts::new(formula.variables)) else {
+    let Ok(mut engine) = Engine::new(kernel, Parts::new(formula.variables)) else {
         return FAILED;
     };
     let mut search = Search::new(formula.variables);
@@ -57,7 +57,7 @@ fn main() -> u8 {
             Progress::Model(model) => {
                 break if satisfies(&model, &formula.clauses) { Some(Answer::Satisfiable(model)) } else { None };
             }
-            Progress::Refuted => break Some(Answer::Unsatisfiable),
+            Progress::Refuted(_) => break Some(Answer::Unsatisfiable),
             Progress::OutOfRoom(full) => break Some(Answer::Full(full)),
             Progress::Paused(next) => {
                 engine = next;

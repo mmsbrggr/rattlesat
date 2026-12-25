@@ -4,7 +4,7 @@ use crate::search::{Progress, Search};
 use crate::{Answer, STEPS};
 use core::marker::Model;
 use engine::{Engine, Parts};
-use kernel::{Kernel, Refutation};
+use kernel::{Kernel, NEEDED, Refutation, negated};
 
 ghost { from Rattle.formula.specs use InRange };
 ghost { from Rattle.formula.specs.Proof use IsProof };
@@ -45,6 +45,7 @@ impl<'a> Prover<'a> {
             Err(full) => return Step::Done(Vec::new(), Answer::Full(full)),
         };
         kernel.tell();
+        copy_one(&mut kernel);
         match Engine::new(kernel, Parts::new(variables)) {
             Ok(engine) => Step::Lines(Vec::new(), Prover { engine, search: Search::new(variables) }),
             Err(refutation) => end(refutation),
@@ -73,6 +74,36 @@ impl<'a> Prover<'a> {
             }
         }
     }
+}
+
+/// Checkers guess from the first bytes whether a file is binary, and there a deletion can pass for text. So the first
+/// line adds a clause: a copy of one that the formula has, which is deleted again.
+fn copy_one(kernel: &mut Kernel)
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+{
+    let mut place = 0;
+    'find: while let Some(entry) = kernel.entry(place) {
+        if entry.is_clause && kernel.start(place) && !is_always_true(kernel, place) {
+            if let Ok(copy) = kernel.learn(NEEDED) {
+                kernel.remove(copy, &[]);
+            }
+            return;
+        }
+        place = entry.next;
+    }
+}
+
+/// Whether the derived clause, which has the literals of this one, also has the negation of one.
+fn is_always_true(kernel: &Kernel, place: u32) -> bool {
+    let Some(clause) = kernel.clause(place) else {
+        return false;
+    };
+    for &literal in clause {
+        if kernel.is_open(negated(literal)) {
+            return true;
+        }
+    }
+    false
 }
 
 fn end<'a>(refutation: Refutation) -> Step<'a>
