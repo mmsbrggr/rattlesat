@@ -58,6 +58,12 @@ The first thread starts alone. It breaks symmetries, solves parity constraints a
 
 The threads exchange fixed literals and their best learned clauses. A kernel can't recheck a clause from another thread, so its interface asks for a proof that the clause follows from the shared formula. The type `Batch` in `exchange.rt` carries that proof, and only clauses from a kernel can be put into one. A batch is written once and only read afterwards, so no thread waits for a lock.
 
+## Memory
+
+The program reads the formula in pieces, so the text is never in memory as a whole. The clauses go into one list of numbers. The kernel copies them, and the list is freed before the search starts. The proof that an assignment is right still goes back to the original formula, but only the contracts refer to it. When clauses are removed, the kernel closes the gaps in place.
+
+A simplification frees its lists when it is done. Some of these lists could grow much larger than the formula, for example the sums of parity constraints. These lists belong to types with a limit, and it is proved that the limit holds. A technique that reaches its limit gives up or leaves something out, which can't change the answer.
+
 ## Proof files
 
 `rattlesat formula.cnf proof.out` also writes a proof if the formula is unsatisfiable, in the binary DRAT format that Kissat and CaDiCaL write by default. Checkers like drat-trim read it.
