@@ -62,7 +62,7 @@ count() {
     --library-crates core,os,access,heap,global,alloc,std --crate-name try --output "$work/counting" "${crates[@]}") >&2
   rm -f "$work/counts"
   for source in $(awk -F, '$1 == "dev" { print $6 }' "$root/bench/instances.csv"); do
-    COUNTS=$work/counts "$work/counting" 9000 $steps < "$root/bench/work/cnf/$source.cnf" > /dev/null || true
+    (ulimit -v 8388608 && COUNTS=$work/counts "$work/counting" 9000 $steps) < "$root/bench/work/cnf/$source.cnf" > /dev/null || true
   done
   COUNTS=$work/counts LINES=$1 "$work/counting"
 }
