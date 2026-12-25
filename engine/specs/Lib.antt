@@ -2,12 +2,12 @@
 
 from Rattle.engine.types use
     Conflict, Settled, analyze-Analyzer as Analyzer, analyze-Learned as Learned, propagate-Outcome as Outcome,
-    propagate-Watch as Watch,
-    trail-Origin as Origin, trail-Trail as Trail
+    propagate-Watch as Watch, trail-Origin as Origin, trail-Trail as Trail
 from Rattle.kernel.specs use Contains, Problem, literals_at, mark, negated, word
 use Rattle.kernel.specs as kernel
 from RattleGenerated.Prelude use
-    Bool, List, Option, Some, [], cond, drop, eqb, false, length, true, ℕ, ⊤, ◌*◌, ◌+◌, ◌++◌, ◌-◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, Some, [], cond, drop, eqb, false, length, true, ℕ, ⊤, ◌*◌, ◌+◌, ◌++◌, ◌-◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌,
+    ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use get_elem?, get_or, set, take
 
 -- What clauses see of an engine. The problem never changes.

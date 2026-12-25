@@ -84,14 +84,13 @@ from Rattle.engine.crate.needs use
     trail-impl-Trail-is_free-returns-clause-not-goal, trail-impl-Trail-is_free-returns-goal,
     trail-impl-Trail-last_start-returns-goal, trail-impl-Trail-level_of-returns-goal,
     trail-impl-Trail-model-model-preserved-goal, trail-impl-Trail-model-returns-clause-agrees-goal,
-    trail-impl-Trail-new-invariant_of-result-goal, trail-impl-Trail-place_of-returns-goal,
-    trail-impl-Trail-reason_of-returns-goal, trail-impl-Trail-renew-fixed-preserved-goal,
-    trail-impl-Trail-renew-gone-init-goal, trail-impl-Trail-renew-gone-preserved-goal,
-    trail-impl-Trail-renew-known-init-goal, trail-impl-Trail-renew-known-preserved-goal,
-    trail-impl-Trail-renew-returns-clause-unnamed-2-goal, trail-impl-Trail-undo-in_bounds-value-2-goal,
-    trail-impl-Trail-undo-in_bounds-value-3-goal, trail-impl-Trail-undo-invariant_of-self-goal,
-    trail-impl-Trail-undo-returns-goal, trail-impl-Trail-undo-unassign-init-goal,
-    trail-impl-Trail-undo-unassign-preserved-goal
+    trail-impl-Trail-new-invariant_of-result-goal, trail-impl-Trail-reason_of-returns-goal,
+    trail-impl-Trail-renew-fixed-preserved-goal, trail-impl-Trail-renew-gone-init-goal,
+    trail-impl-Trail-renew-gone-preserved-goal, trail-impl-Trail-renew-known-init-goal,
+    trail-impl-Trail-renew-known-preserved-goal, trail-impl-Trail-renew-returns-clause-unnamed-2-goal,
+    trail-impl-Trail-undo-in_bounds-value-2-goal, trail-impl-Trail-undo-in_bounds-value-3-goal,
+    trail-impl-Trail-undo-invariant_of-self-goal, trail-impl-Trail-undo-returns-goal,
+    trail-impl-Trail-undo-unassign-init-goal, trail-impl-Trail-undo-unassign-preserved-goal
 from Rattle.engine.crate.proofs.Analyze use
     Lists, Resolving, clause_below, false_below, gone_one, gone_reason, implied_below, last_start, lists_less,
     lists_more, lists_new, literal_at, remains_literals, remains_marked, resolving_done, resolving_first,
@@ -224,12 +223,6 @@ trail-impl-Trail-reason_of-returns known =
     let found : get_elem? known.args.self.now.origins (known.args.literal / 2) ≡ Some known.element-value.value =
       grind_qf only (known.element-value.is, known.deref.ensures.value, known.variable_of.ensures.value) in
     ap (λ it. it.reason) (sym (get_elem?-get_or known.args.self.now.origins (known.args.literal / 2) nowhere found))
-
-pub trail-impl-Trail-place_of-returns {𝓁} : trail-impl-Trail-place_of-returns-goal {𝓁}
-trail-impl-Trail-place_of-returns known =
-    let found : get_elem? known.args.self.now.origins (known.args.literal / 2) ≡ Some known.element-value.value =
-      grind_qf only (known.element-value.is, known.deref.ensures.value, known.variable_of.ensures.value) in
-    ap (λ it. it.place) (sym (get_elem?-get_or known.args.self.now.origins (known.args.literal / 2) nowhere found))
 
 pub trail-impl-Trail-last_start-returns {𝓁} : trail-impl-Trail-last_start-returns-goal {𝓁}
 trail-impl-Trail-last_start-returns known =

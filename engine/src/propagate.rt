@@ -8,7 +8,7 @@ use crate::trail::{FALSE, TRUE, Trail};
 use core::mem;
 use kernel::{Kernel, Watched, negated};
 
-ghost { from Rattle.kernel.specs use Contains, literals_at, mark, word };
+ghost { from Rattle.kernel.specs use literals_at, mark, word };
 ghost { from native.List use get_or, set };
 
 /// A watch has this bit beside the clause's place if the clause has two literals.

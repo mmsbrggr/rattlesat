@@ -64,11 +64,6 @@ pub false_at : (trail : Trail) (literal : ℕ) → IsTrail trail → value trail
 unfolding OnTrail
 false_at trail literal (_, _, _, only, _, _) is_false = only.1 literal is_false
 
-pub true_at : (trail : Trail) (literal : ℕ) → IsTrail trail → value trail.values literal ≡ 1
-    → get_elem? trail.literals ((origin trail.origins literal).place) ≡ Some literal
-unfolding OnTrail
-true_at trail literal (_, _, _, only, _, _) is_true = only.0 literal is_true
-
 -- If the variable of a false literal is at this place, the literal's negation is.
 pub is_negation : (trail : Trail) (at literal other : ℕ) → IsTrail trail
     → get_elem? trail.literals at ≡ Some literal → value trail.values other ≡ 2 → other / 2 ≡ literal / 2

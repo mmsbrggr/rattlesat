@@ -4,8 +4,8 @@ use Rattle.kernel.specs as kernel
 from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_set, at_take, same_or_not
 from Rattle.engine.specs use
-    Assigned, Fits, Free, Implies, IsFalse, IsGood, IsLevel, IsTrail, KnowsFixed, Levelled, OnTrail, Placed, Reasoned,
-    Starting, Undone, Watched, nowhere, origin, unset, value
+    Assigned, Fits, Free, Implies, IsGood, IsLevel, IsTrail, KnowsFixed, Levelled, OnTrail, Placed, Reasoned, Starting,
+    Undone, Watched, nowhere, origin, value
 from Rattle.engine.types use propagate-Watch as Watch, trail-Origin as Origin, trail-Trail as Trail
 from Rattle.formula.specs.Lemmas.Lists use at_taken, get_elem?-get_or, some_same
 from Rattle.formula.specs.Lemmas.Literals use negated_half, negated_is, negated_other, negated_twice, same_variable
@@ -105,10 +105,6 @@ negated_below count literal below = omega only (negated_is literal, below)
 
 -- ---- The trail
 
-pub unset_bound : (values : List ℕ) → unset values ≤ length values
-unset_bound [] = omega
-unset_bound (one ∷ rest) = grind_qf (unset_bound rest)
-
 -- Where the values say something, there is a literal.
 pub value_within : (values : List ℕ) (literal : ℕ)
     → (value values literal ≡ 1) ⊎ (value values literal ≡ 2) → literal < length values
@@ -162,20 +158,6 @@ assigned_place trail literal is_trail known =
     (at_bound trail.literals place found,
       subst (λ one. IsLevel trail.starts place one.level) (same_origin trail.origins it literal same)
         (is_trail.4 place it found))
-
--- Of two literals, the one at the lower level comes first.
-pub lower_first : (trail : Trail) (one other : ℕ) → IsTrail trail
-    → (value trail.values one ≡ 1) ⊎ (value trail.values one ≡ 2)
-    → (value trail.values other ≡ 1) ⊎ (value trail.values other ≡ 2)
-    → (origin trail.origins one).level < (origin trail.origins other).level
-    → (origin trail.origins one).place < (origin trail.origins other).place
-lower_first trail one other is_trail known_one known_other lower =
-    let level = (origin trail.origins one).level in
-    let (_, _, ends) = (assigned_place trail one is_trail known_one).1 in
-    let (there, begins, _) = (assigned_place trail other is_trail known_other).1 in
-    let end = ends level omega (omega only (lower, there)) in
-    let begin = begins level lower in
-    omega only (end, begin)
 
 -- ---- Going back
 
@@ -574,13 +556,6 @@ fixed_fits kernel kernel_after before after literal reason is_trail is_after gro
       ground_reasoned kernel_after.memory after is_after (ap length starts ∙ ground))
 
 -- ---- Other clauses
-
-pub remains_false : (before after values : List ℕ) (at : ℕ) → Remains before after
-    → IsFalse before values at → IsFalse after values at
-unfolding Remains
-remains_false before after values at remains (marked, all_false) =
-    let (still, (_, _, back)) = remains at marked in
-    (still, λ other has. all_false other (back other has))
 
 pub remains_itself : (memory : List ℕ) → Remains memory memory
 unfolding Remains

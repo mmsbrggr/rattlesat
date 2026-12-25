@@ -6,8 +6,8 @@ from Rattle.engine.crate.proofs.Facts use
     assigned_keeps, assigned_place, below_is, false_negated, in_append, in_drop, in_pushed, in_set, in_take,
     remains_fits, remains_good, remains_watched
 from Rattle.engine.specs use
-    AllGood, Assigned, Fits, Forces, Free, GoesOn, Implies, IsFalse, IsGood, IsPair, IsTrail, KnowsFixed, Reasoned,
-    SameTrail, Watched, nowhere, unset, value
+    AllGood, Assigned, Fits, Forces, Free, GoesOn, Implies, IsGood, IsPair, IsTrail, KnowsFixed, Reasoned, SameTrail,
+    Watched, nowhere, unset, value
 from Rattle.engine.types use propagate-Watch as Watch, trail-Trail as Trail
 from Rattle.formula.specs.Lemmas.Lists use get_elem?-get_or
 from Rattle.formula.specs.Lemmas.Literals use negated_half
@@ -186,19 +186,6 @@ ground_refuted kernel trail at literal is_trail (_, (_, fixes), _) ground (_, _,
 
 -- ---- Steps
 
-pub goes_none : (kernel kernel_after : kernel.State) (trail trail_after : Trail)
-    → kernel_after ≡ kernel → SameTrail trail trail_after → GoesOn kernel kernel_after trail trail_after
-goes_none kernel kernel_after trail trail_after same (values, _, _, starts) =
-    (ap (λ it. it.problem) same, ap (λ it. length it.memory) same, ap (λ it. length it.is_fixed) same, starts,
-      subst (λ it. unset it ≤ unset trail.values) (sym values) omega)
-
-pub goes_twice : (one two three : kernel.State) (before between after : Trail) → GoesOn one two before between
-    → GoesOn two three between after → GoesOn one three before after
-goes_twice one two three before between after (problem, memory, fixed, starts, fewer)
-    (problem_too, memory_too, fixed_too, starts_too, fewer_too) =
-    (problem_too ∙ problem, memory_too ∙ memory, fixed_too ∙ fixed, starts_too ∙ starts,
-      omega only (fewer, fewer_too))
-
 pub same_fits : (kernel : kernel.State) (before after : Trail) → SameTrail before after → Fits kernel before
     → Fits kernel after
 unfolding KnowsFixed Reasoned
@@ -298,14 +285,6 @@ pair_forces memory values at one other (marked, _, has, only_two) is_false =
     (marked, has, λ literal is_in. elim (only_two literal is_in) [
       | inl same ↦ inr (ap (value values) same ∙ is_false)
       | inr same ↦ inl same
-    ])
-
-pub forces_false : (memory values : List ℕ) (at literal : ℕ) → Forces memory values at literal
-    → value values literal ≡ 2 → IsFalse memory values at
-forces_false memory values at literal (marked, _, rest) is_false =
-    (marked, λ other has. elim (rest other has) [
-      | inl same ↦ ap (value values) same ∙ is_false
-      | inr is ↦ is
     ])
 
 pub forces_implies : (memory : List ℕ) (trail : Trail) (at literal : ℕ) → IsTrail trail

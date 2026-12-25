@@ -5,7 +5,6 @@ use crate::order::Order;
 use crate::phases::Phases;
 use kernel::{Kernel, Refutation, negated};
 
-ghost { from Rattle.kernel.specs use Contains, mark };
 ghost { from Rattle.kernel.specs.Proof use IsRefuted };
 ghost { from Rattle.formula.specs use given_by, is_true };
 ghost { from native.List use get_elem?, get_or };
@@ -150,15 +149,6 @@ impl Trail {
         ensures { result ≡ (specs.origin self.now.origins literal).reason }
     {
         self.origins[variable_of(literal)].reason
-    }
-
-    /// Of an assigned literal, or its negation.
-    #[inline]
-    pub fn place_of(&self, literal: u32) -> u32
-        requires { literal < length self.now.values }
-        ensures { result ≡ (specs.origin self.now.origins literal).place }
-    {
-        self.origins[variable_of(literal)].place
     }
 
     // The same for hints, which don't know that the literal is assigned.
