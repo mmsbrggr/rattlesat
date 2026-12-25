@@ -12,13 +12,13 @@ ghost { from Rattle.solver.types use Done, Lines, Unsatisfiable };
 
 /// It uses one thread. For now it does without the simplifications that a proof file can't have yet.
 #[derive(Drop)]
-pub struct Prover<'a> {
-    engine: Engine<'a>,
+pub struct Prover {
+    engine: Engine,
     search: Search,
     ghost paced: { specs.Paced 2000 search engine × (search.is_worker ≡ false) },
 }
 
-impl<'a> Model for Prover<'a> {
+impl Model for Prover {
     ghost Value = { specs.Proving };
     ghost Prover = {
         λ engine search. record { problem = engine.problem; ahead = specs.potential 2000 search engine }
@@ -26,16 +26,16 @@ impl<'a> Model for Prover<'a> {
 }
 
 #[derive(Drop)]
-pub enum Step<'a> {
+pub enum Step {
     /// It goes on after these lines.
-    Lines(Vec<u8>, Prover<'a>),
+    Lines(Vec<u8>, Prover),
     /// If there is no model, these lines end the proof.
     Done(Vec<u8>, Answer),
 }
 
-impl<'a> Prover<'a> {
+impl Prover {
     /// The first step.
-    pub fn begin(variables: u32, clauses: &'a [Vec<u32>]) -> Step<'a>
+    pub fn begin(variables: u32, clauses: &Vec<Vec<u32>>) -> Step
         requires { variables ≤ 2 ^ 30 }
         requires in_range { InRange variables clauses.now }
         ensures { specs.IsStep variables clauses.now [] result }
@@ -53,7 +53,7 @@ impl<'a> Prover<'a> {
     }
 
     /// The next step. There is always less ahead, so this ends.
-    pub fn advance(self) -> Step<'a>
+    pub fn advance(self) -> Step
         ensures {
             (variables : ℕ) (clauses : List (List ℕ)) (said : List ℕ) → specs.IsProving variables clauses said self
               → specs.IsStep variables clauses said result
@@ -106,7 +106,7 @@ fn is_always_true(kernel: &Kernel, place: u32) -> bool {
     false
 }
 
-fn end<'a>(refutation: Refutation) -> Step<'a>
+fn end(refutation: Refutation) -> Step
     ensures { result ≡ Done (elim refutation.lines [ Some lines ↦ lines | None ↦ [] ]) Unsatisfiable }
 {
     let lines = match refutation.lines {

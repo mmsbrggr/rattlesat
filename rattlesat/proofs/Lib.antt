@@ -256,7 +256,7 @@ pub search-loop-step-preserved {𝓁} : search-loop-step-preserved-goal {𝓁}
 search-loop-step-preserved known =
     let (writes, said, in_order, written, step) = known.loop-step.invariant in
     let wrote = subst (λ lines. WritesOn known.in-Some.field-0 lines known.loop-step.io known.write_all.io [])
-      known.deref-in-Lines.ensures.value (rw known.in_ok-write_all.is at known.write_all.ensures.io) in
+      known.deref.ensures.value (rw known.in_ok-write_all.is at known.write_all.ensures.io) in
     let (all_writes, is_next, all_written) = writes_on (writes, in_order, written) wrote in
     (all_writes, said ++ known.in-Lines.field-0, is_next, all_written,
       known.advance-step.ensures.value _ _ _ (rw known.in-Lines.is at step))

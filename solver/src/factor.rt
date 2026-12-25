@@ -65,7 +65,7 @@ impl Factorer {
     /// reaches the limit. A new variable has to save more than `least` clauses. Gives the number of variables.
     pub fn run(
         &mut self,
-        kernel: &mut Kernel<'_>,
+        kernel: &mut Kernel,
         trail: &mut Trail,
         occurrences: &mut Occurrences,
         marks: &mut Vec<bool>,
@@ -109,7 +109,7 @@ impl Factorer {
     /// Chooses literals and columns for this literal. Says whether they save enough clauses.
     fn find(
         &mut self,
-        kernel: &Kernel<'_>,
+        kernel: &Kernel,
         occurrences: &mut Occurrences,
         marks: &mut Vec<bool>,
         literal: u32,
@@ -190,7 +190,7 @@ impl Factorer {
     /// Finds the clauses that differ from the column's clause only in having another literal for this one.
     fn find_matches(
         &mut self,
-        kernel: &Kernel<'_>,
+        kernel: &Kernel,
         occurrences: &mut Occurrences,
         marks: &mut Vec<bool>,
         literal: u32,
@@ -252,7 +252,7 @@ impl Factorer {
     /// literal, and then the one with the nearest number.
     fn best(
         &mut self,
-        kernel: &Kernel<'_>,
+        kernel: &Kernel,
         occurrences: &mut Occurrences,
         literal: u32,
     ) -> Option<Option<(usize, usize, usize)>> {
@@ -305,7 +305,7 @@ impl Factorer {
     /// numbers are (Haberlandt, Green and Heule).
     fn paths_to(
         &mut self,
-        kernel: &Kernel<'_>,
+        kernel: &Kernel,
         occurrences: &mut Occurrences,
         from: u32,
         to: u32,
@@ -342,7 +342,7 @@ impl Factorer {
     }
 
     /// Counts the paths of two steps to each variable. If there are too many, it leaves all at 0.
-    fn count_paths(&mut self, kernel: &Kernel<'_>, occurrences: &mut Occurrences, from: u32) -> Option<()> {
+    fn count_paths(&mut self, kernel: &Kernel, occurrences: &mut Occurrences, from: u32) -> Option<()> {
         self.forget_paths()?;
         let mut work = 0u64;
         for first in [from, negated(from)] {
@@ -423,7 +423,7 @@ impl Factorer {
     /// positive literal, or `None` inside if there is no room.
     fn replace(
         &mut self,
-        kernel: &mut Kernel<'_>,
+        kernel: &mut Kernel,
         trail: &mut Trail,
         occurrences: &mut Occurrences,
         marks: &mut Vec<bool>,

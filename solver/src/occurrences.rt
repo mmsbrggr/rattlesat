@@ -43,7 +43,7 @@ impl Occurrences {
     }
 
     /// Starts afresh with the original clauses that the kernel has.
-    pub fn collect(&mut self, kernel: &Kernel<'_>, variables: u32) -> Option<()> {
+    pub fn collect(&mut self, kernel: &Kernel, variables: u32) -> Option<()> {
         self.clear();
         let literals = (variables as usize).wrapping_mul(2);
         self.counts = Vec::zeroed(literals);
@@ -80,7 +80,7 @@ impl Occurrences {
         self.conflict = None;
     }
 
-    pub fn add(&mut self, kernel: &Kernel<'_>, place: u32) -> Option<()> {
+    pub fn add(&mut self, kernel: &Kernel, place: u32) -> Option<()> {
         let number = small(self.places.len())?;
         let clause = kernel.clause(place)?;
         let mut sign = 0;
@@ -154,7 +154,7 @@ impl Occurrences {
     }
 
     /// The reason is as in the kernel.
-    pub fn remove(&mut self, kernel: &mut Kernel<'_>, number: u32, reason: &[u32]) -> Option<()>
+    pub fn remove(&mut self, kernel: &mut Kernel, number: u32, reason: &[u32]) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let place = self.forget(kernel, number)?;
@@ -162,7 +162,7 @@ impl Occurrences {
     }
 
     /// Leaves out a clause that the kernel is about to remove, and gives its place.
-    pub fn forget(&mut self, kernel: &Kernel<'_>, number: u32) -> Option<u32> {
+    pub fn forget(&mut self, kernel: &Kernel, number: u32) -> Option<u32> {
         let place = self.place_of(number)?;
         for &literal in kernel.clause(place)? {
             let count = at(&self.counts, literal as usize)?;
@@ -174,7 +174,7 @@ impl Occurrences {
     }
 
     /// Adds the clause that the kernel derived, and gives its place.
-    pub fn learn(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail) -> Option<u32>
+    pub fn learn(&mut self, kernel: &mut Kernel, trail: &mut Trail) -> Option<u32>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let place = kernel.learn(0).ok()?;
@@ -183,7 +183,7 @@ impl Occurrences {
     }
 
     /// Adds a new clause of the kernel. If it has one literal, that is assigned.
-    pub fn enter(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail, place: u32) -> Option<()>
+    pub fn enter(&mut self, kernel: &mut Kernel, trail: &mut Trail, place: u32) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let clause = kernel.clause(place)?;
@@ -204,7 +204,7 @@ impl Occurrences {
     }
 
     /// Removes the clauses of literals that were assigned, and shortens those of their negations.
-    pub fn settle(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail) -> Option<()>
+    pub fn settle(&mut self, kernel: &mut Kernel, trail: &mut Trail) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let mut steps_left = u64::MAX;

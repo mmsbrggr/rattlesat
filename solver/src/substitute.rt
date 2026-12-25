@@ -25,7 +25,7 @@ struct Graph {
 }
 
 impl Graph {
-    fn new(kernel: &Kernel<'_>, literals: usize) -> Option<Graph> {
+    fn new(kernel: &Kernel, literals: usize) -> Option<Graph> {
         let mut starts: Vec<u32> = Vec::zeroed(literals.wrapping_add(2));
         let mut place = 0;
         'count: while let Some(entry) = kernel.entry(place) {
@@ -94,7 +94,7 @@ impl Substituter {
     /// Replaces all literals that aren't the leader of their circle. Says whether there were any.
     pub fn run(
         &mut self,
-        kernel: &mut Kernel<'_>,
+        kernel: &mut Kernel,
         trail: &mut Trail,
         occurrences: &mut Occurrences,
         variables: u32,
@@ -243,7 +243,7 @@ impl Substituter {
 
     /// Derives for each literal of a circle that it implies the leader. Goes along the arrows backwards, which
     /// are those of the negations forwards.
-    fn link(&self, kernel: &mut Kernel<'_>, graph: &Graph, links: &mut Vec<u32>, leader: u32) -> Option<()>
+    fn link(&self, kernel: &mut Kernel, graph: &Graph, links: &mut Vec<u32>, leader: u32) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let mut queue = Vec::new();
@@ -280,7 +280,7 @@ impl Substituter {
     }
 
     /// Replaces the literals in all clauses. Some may get a literal and its negation.
-    fn replace(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail, links: &Vec<u32>) -> Option<Outcome>
+    fn replace(&mut self, kernel: &mut Kernel, trail: &mut Trail, links: &Vec<u32>) -> Option<Outcome>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let mut gone: Vec<u32> = Vec::new();
@@ -349,7 +349,7 @@ impl Substituter {
     }
 
     /// Derives that neither this literal nor its negation can be true, from arrows both ways.
-    fn refute(&mut self, kernel: &mut Kernel<'_>, graph: &Graph, trail: &mut Trail, literal: u32) -> Option<u32>
+    fn refute(&mut self, kernel: &mut Kernel, graph: &Graph, trail: &mut Trail, literal: u32) -> Option<u32>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let one = self.imply_negation(kernel, graph, literal)?;
@@ -358,7 +358,7 @@ impl Substituter {
     }
 
     /// Derives that the literal is false, from arrows that lead from it to its negation.
-    fn imply_negation(&mut self, kernel: &mut Kernel<'_>, graph: &Graph, literal: u32) -> Option<u32>
+    fn imply_negation(&mut self, kernel: &mut Kernel, graph: &Graph, literal: u32) -> Option<u32>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         // By literal: the arrow that led to it.

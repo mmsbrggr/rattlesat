@@ -61,7 +61,7 @@ impl Finder {
     }
 
     /// Looks for an and gate with this output, which is one of the variable's literals.
-    pub fn find_and(&mut self, kernel: &Kernel<'_>, marks: &mut Vec<bool>, output: u32) -> Option<bool> {
+    pub fn find_and(&mut self, kernel: &Kernel, marks: &mut Vec<bool>, output: u32) -> Option<bool> {
         if output % 2 == 0 {
             find_and(kernel, marks, output, &mut self.positive, &mut self.negative)
         } else {
@@ -71,7 +71,7 @@ impl Finder {
 
     /// Looks for clauses that say that the variable is one literal if another one, the test, is true, and a
     /// third one if not. Gives the test and the two. If those are each other's negation, this is an exclusive or.
-    pub fn find_choice(&mut self, kernel: &Kernel<'_>, positive: u32) -> Option<Option<(u32, u32, u32)>> {
+    pub fn find_choice(&mut self, kernel: &Kernel, positive: u32) -> Option<Option<(u32, u32, u32)>> {
         collect_triples(kernel, &self.positive, positive, &mut self.triples)?;
         collect_triples(kernel, &self.negative, negated(positive), &mut self.other_triples)?;
         if self.triples.len() > MOST_TRIPLES || self.other_triples.len() > MOST_TRIPLES {
@@ -170,7 +170,7 @@ impl Eliminator {
     /// Eliminates the variable, unless that gives too many clauses. Says whether it did.
     pub fn eliminate(
         &mut self,
-        kernel: &mut Kernel<'_>,
+        kernel: &mut Kernel,
         trail: &mut Trail,
         occurrences: &mut Occurrences,
         marks: &mut Vec<bool>,
@@ -232,7 +232,7 @@ impl Eliminator {
     /// Finds the pairs whose resolvents aren't always true. Says whether there are few enough.
     fn find_pairs(
         &mut self,
-        kernel: &Kernel<'_>,
+        kernel: &Kernel,
         occurrences: &mut Occurrences,
         marks: &mut Vec<bool>,
         positive: u32,
@@ -273,7 +273,7 @@ impl Eliminator {
     }
 }
 
-fn collect_triples(kernel: &Kernel<'_>, side: &Side, literal: u32, triples: &mut Vec<Triple>) -> Option<()> {
+fn collect_triples(kernel: &Kernel, side: &Side, literal: u32, triples: &mut Vec<Triple>) -> Option<()> {
     triples.clear();
     let mut i = 0;
     'clauses: while i < side.clauses.len() {
@@ -323,7 +323,7 @@ fn count_new(marks: &[bool], clause: &[u32], except: u32) -> Option<Option<usize
 /// Looks for clauses that say that the output is true exactly if all inputs are: one with the output and the
 /// negations of the inputs, and for each input one with it and the output's negation.
 fn find_and(
-    kernel: &Kernel<'_>,
+    kernel: &Kernel,
     marks: &mut Vec<bool>,
     output: u32,
     long: &mut Side,
@@ -361,7 +361,7 @@ fn find_and(
 }
 
 /// Marks the other literals of the clauses with two literals.
-fn mark_inputs(kernel: &Kernel<'_>, marks: &mut Vec<bool>, output: u32, side: &Side, mark: bool) -> Option<()> {
+fn mark_inputs(kernel: &Kernel, marks: &mut Vec<bool>, output: u32, side: &Side, mark: bool) -> Option<()> {
     let mut i = 0;
     'pairs: while i < side.clauses.len() {
         let (_, place) = side.clauses[i];
@@ -379,7 +379,7 @@ fn mark_inputs(kernel: &Kernel<'_>, marks: &mut Vec<bool>, output: u32, side: &S
 }
 
 /// Moves one clause of two literals with this one to those of the gate.
-fn choose_pair(kernel: &Kernel<'_>, side: &mut Side, literal: u32) -> Option<()> {
+fn choose_pair(kernel: &Kernel, side: &mut Side, literal: u32) -> Option<()> {
     let mut i = side.gate;
     'find: while i < side.clauses.len() {
         let (_, place) = side.clauses[i];
@@ -399,7 +399,7 @@ fn other_literal(clause: &[u32], literal: u32) -> Option<u32> {
 }
 
 /// Leaves out the clauses, and gives their places in ascending order.
-fn forget(kernel: &Kernel<'_>, occurrences: &mut Occurrences, clauses: &[(u32, u32)]) -> Option<Vec<u32>> {
+fn forget(kernel: &Kernel, occurrences: &mut Occurrences, clauses: &[(u32, u32)]) -> Option<Vec<u32>> {
     let mut places = Vec::new();
     for &(number, _) in clauses {
         places.push(occurrences.forget(kernel, number)?);

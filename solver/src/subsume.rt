@@ -13,7 +13,7 @@ const MOST_CLAUSES: u32 = 1000;
 
 /// Compares each new clause with the others, until the work reaches the limit.
 pub fn subsume(
-    kernel: &mut Kernel<'_>,
+    kernel: &mut Kernel,
     trail: &mut Trail,
     occurrences: &mut Occurrences,
     marks: &mut Vec<bool>,
@@ -53,7 +53,7 @@ pub fn subsume(
 
 /// Finds the clauses that this one makes redundant, with `NONE`, or shorter, with the literal that can go.
 fn find(
-    kernel: &Kernel<'_>,
+    kernel: &Kernel,
     occurrences: &mut Occurrences,
     marks: &mut Vec<bool>,
     number: u32,
@@ -94,7 +94,7 @@ fn find(
 }
 
 fn find_in(
-    kernel: &Kernel<'_>,
+    kernel: &Kernel,
     occurrences: &Occurrences,
     marks: &[bool],
     number: u32,

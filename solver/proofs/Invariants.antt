@@ -6,6 +6,7 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 use Rattle.solver.crate.given as given
 
+from Rattle.engine.contracts use Engine-read-Hidden
 from Rattle.solver.crate.given use
     clauses-clean-given,
     clauses-reduce-given,
@@ -98,7 +99,6 @@ from Rattle.solver.crate.given use
     worker-run_alone-given,
     worker-search_together-given,
     worker-trade-given
-from Rattle.kernel.contracts use lines-Lines-read-Hidden
 from Rattle.solver.specs use HasStarted, Paced, SamePace, potential
 from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
 
@@ -803,7 +803,7 @@ worker-run_alone _ = record {
   alone-measure = λ now. potential now.args.start.first.now.reduction now.search now.engine;
 }
 
-abbrev pub worker-begin {𝓁} : ⦃lines : lines-Lines-read-Hidden {𝓁}⦄ → (generics : _) → worker-begin-given {𝓁, _} generics
+abbrev pub worker-begin {𝓁} : ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → (generics : _) → worker-begin-given {𝓁, _} generics
 worker-begin _ = record {
   notes = λ now. now.kernel.problem ≡ record {
       variables = now.args.start.variables;
@@ -813,7 +813,7 @@ worker-begin _ = record {
     };
 }
 
-abbrev pub worker-trade {𝓁} : ⦃lines : lines-Lines-read-Hidden {𝓁}⦄ → (generics : _) → worker-trade-given {𝓁, _} generics
+abbrev pub worker-trade {𝓁} : ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → (generics : _) → worker-trade-given {𝓁, _} generics
 worker-trade _ = record {
   learned = λ _. ⊤;
   fixed = λ _. ⊤;

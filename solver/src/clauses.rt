@@ -15,7 +15,7 @@ enum State {
 }
 
 /// Removes clauses that are always true, and shortens those with false or repeated literals.
-pub fn clean(kernel: &mut Kernel<'_>, variables: u32) -> Option<()>
+pub fn clean(kernel: &mut Kernel, variables: u32) -> Option<()>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     // By literal: the last clause that had it, counted from 1.
@@ -47,7 +47,7 @@ pub fn clean(kernel: &mut Kernel<'_>, variables: u32) -> Option<()>
     Some(())
 }
 
-fn inspect(kernel: &Kernel<'_>, clause: &[u32], owners: &mut Vec<u32>, owner: u32) -> Option<State> {
+fn inspect(kernel: &Kernel, clause: &[u32], owners: &mut Vec<u32>, owner: u32) -> Option<State> {
     let mut state = State::Fine;
     for &literal in clause {
         let negation = negated(literal);
@@ -62,7 +62,7 @@ fn inspect(kernel: &Kernel<'_>, clause: &[u32], owners: &mut Vec<u32>, owner: u3
     Some(state)
 }
 
-fn remove(kernel: &mut Kernel<'_>, clause: u32, reason: &[u32]) -> Option<()>
+fn remove(kernel: &mut Kernel, clause: u32, reason: &[u32]) -> Option<()>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     if kernel.remove(clause, reason) { Some(()) } else { None }
@@ -70,7 +70,7 @@ fn remove(kernel: &mut Kernel<'_>, clause: u32, reason: &[u32]) -> Option<()>
 
 /// Removes the worst three quarters of the learned clauses that weren't used lately: those with the most glue, then
 /// the longest, then the oldest.
-pub fn reduce(kernel: &mut Kernel<'_>) -> Option<()>
+pub fn reduce(kernel: &mut Kernel) -> Option<()>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     let mut ranks = Vec::new();
@@ -104,7 +104,7 @@ fn place_in(rank: u64) -> u32 {
 }
 
 /// Fixes a literal because of a clause whose other literals are fixed to false, and assigns it.
-pub fn fix(kernel: &mut Kernel<'_>, trail: &mut Trail, literal: u32, clause: u32) -> Option<()>
+pub fn fix(kernel: &mut Kernel, trail: &mut Trail, literal: u32, clause: u32) -> Option<()>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     if !kernel.fix(clause, literal) {

@@ -83,7 +83,7 @@ impl Analyzer {
     #[inline(never)]
     pub fn learn(
         &mut self,
-        kernel: &mut Kernel<'_>,
+        kernel: &mut Kernel,
         trail: &Trail,
         order: &mut Order,
         conflict: u32,
@@ -119,7 +119,7 @@ impl Analyzer {
     }
 
     /// Derives a clause with one false literal of the current level, and gives its negation.
-    fn resolve(&mut self, kernel: &mut Kernel<'_>, trail: &Trail, conflict: u32) -> u32
+    fn resolve(&mut self, kernel: &mut Kernel, trail: &Trail, conflict: u32) -> u32
         requires { specs.Fits kernel.old trail.now }
         requires ready { specs.IsReady self.old trail.now.values }
         requires above { 1 ≤ length trail.now.starts }
@@ -158,7 +158,7 @@ impl Analyzer {
 
     /// Notes that a conflict used this clause.
     #[inline]
-    fn note_use(&mut self, kernel: &mut Kernel<'_>, trail: &Trail, clause: u32)
+    fn note_use(&mut self, kernel: &mut Kernel, trail: &Trail, clause: u32)
         requires { mark ≤ word kernel.old.memory clause }
         requires below { kernel_below (length trail.now.values) (literals_at kernel.old.memory clause) ≡ true }
         ensures { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
@@ -180,7 +180,7 @@ impl Analyzer {
     }
 
     /// Leaves out the literals that `find_gone` found, from the last assigned to the first, so that none comes back.
-    fn shorten(&mut self, kernel: &mut Kernel<'_>, trail: &Trail, last: u32)
+    fn shorten(&mut self, kernel: &mut Kernel, trail: &Trail, last: u32)
         requires { specs.Fits kernel.old trail.now }
         requires above { 1 ≤ length trail.now.starts }
         requires derives { specs.Derives kernel.old.is_open trail.now last × (kernel.old.is_deriving ≡ true) }
@@ -210,7 +210,7 @@ impl Analyzer {
     /// `None` never happens, but the caller has to allow for it.
     pub fn derive_from_decisions(
         &mut self,
-        kernel: &mut Kernel<'_>,
+        kernel: &mut Kernel,
         trail: &Trail,
         clause: u32,
         literal: u32,
@@ -231,7 +231,7 @@ impl Analyzer {
     /// Does the work of `derive_from_decisions`, but leaves marks.
     fn try_derive(
         &mut self,
-        kernel: &mut Kernel<'_>,
+        kernel: &mut Kernel,
         trail: &Trail,
         clause: u32,
         literal: u32,
@@ -316,7 +316,7 @@ impl Analyzer {
     /// Otherwise it leaves out those that the others imply (as in MiniSat, by Sörensson and Biere).
     ///
     /// The places of those literals go to `gone`. These are only hints, as `shorten` checks what matters.
-    fn find_gone(&mut self, kernel: &Kernel<'_>, trail: &Trail) -> Option<()>
+    fn find_gone(&mut self, kernel: &Kernel, trail: &Trail) -> Option<()>
         ensures { length self.new.is_seen ≡ length self.old.is_seen }
     {
         self.gone.clear();
@@ -369,7 +369,7 @@ impl Analyzer {
 
     /// Looks for the literal that replaces those of one level. If there is one, notes the places of the
     /// literals to resolve away.
-    fn shrink_block(&mut self, kernel: &Kernel<'_>, trail: &Trail, start: usize, end: usize) -> Option<bool>
+    fn shrink_block(&mut self, kernel: &Kernel, trail: &Trail, start: usize, end: usize) -> Option<bool>
         requires { start < end }
         ensures { length self.new.is_seen ≡ length self.old.is_seen }
     {
@@ -418,7 +418,7 @@ impl Analyzer {
 
     /// Goes on with the literals that imply this variable. Says whether marked ones imply those of lower levels.
     #[inline]
-    fn shrink_along(&mut self, kernel: &Kernel<'_>, trail: &Trail, variable: u32, level: u32) -> Option<bool>
+    fn shrink_along(&mut self, kernel: &Kernel, trail: &Trail, variable: u32, level: u32) -> Option<bool>
         ensures { length self.new.is_seen ≡ length self.old.is_seen }
     {
         let origin = trail.origin(variable)?;
@@ -434,7 +434,7 @@ impl Analyzer {
     }
 
     #[inline]
-    fn shrink_with(&mut self, kernel: &Kernel<'_>, trail: &Trail, literal: u32, level: u32) -> Option<bool>
+    fn shrink_with(&mut self, kernel: &Kernel, trail: &Trail, literal: u32, level: u32) -> Option<bool>
         ensures { length self.new.is_seen ≡ length self.old.is_seen }
     {
         if at(&self.is_shrunk, variable_of(literal))? {
@@ -462,7 +462,7 @@ impl Analyzer {
 
     /// Whether marked variables imply this one. If so, adds its place and those of the variables between,
     /// which are marked too. Otherwise it remembers this, so that nothing is looked at twice (Van Gelder).
-    fn collect_implied(&mut self, kernel: &Kernel<'_>, trail: &Trail, variable: u32) -> Option<bool>
+    fn collect_implied(&mut self, kernel: &Kernel, trail: &Trail, variable: u32) -> Option<bool>
         ensures { length self.new.is_seen ≡ length self.old.is_seen }
     {
         if !self.may_be_implied(trail, variable)? {
@@ -500,7 +500,7 @@ impl Analyzer {
     #[inline]
     fn find_unmarked(
         &self,
-        kernel: &Kernel<'_>,
+        kernel: &Kernel,
         trail: &Trail,
         origin: Origin,
         variable: u32,
@@ -594,7 +594,7 @@ impl Analyzer {
 }
 
 /// Puts this literal at place 0, and one of the highest level among the others at place 1. Gives that level.
-fn arrange(kernel: &mut Kernel<'_>, trail: &Trail, number: u32, first: u32) -> usize
+fn arrange(kernel: &mut Kernel, trail: &Trail, number: u32, first: u32) -> usize
     requires { mark ≤ word kernel.old.memory number }
     requires sized { length trail.now.values ≡ length kernel.old.is_fixed }
     ensures {

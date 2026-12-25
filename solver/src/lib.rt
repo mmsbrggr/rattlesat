@@ -72,7 +72,7 @@ pub(crate) const STEPS: u64 = 1000;
 
 /// Always ends with an answer: a model, or that there is none. It only gives up when the memory for clauses is full,
 /// which is 8 GB, and then it hands it out with the clause that didn't fit.
-pub fn solve(variables: u32, clauses: &[Vec<u32>], plan: Plan) -> Answer
+pub fn solve(variables: u32, clauses: &Vec<Vec<u32>>, plan: Plan) -> Answer
     requires { variables ≤ 2 ^ 30 }
     requires in_range { InRange variables clauses.now }
     ensures {

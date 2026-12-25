@@ -17,6 +17,7 @@ pub mod symmetry;
 
 pub use back::Removed;
 use back::{rebuild, untrue_clause};
+use core::cell::Seen;
 use core::marker::Model;
 use count::{are_all, count_all, count_in, count_out};
 use eliminate::{add_resolvents, save, take_away};
@@ -53,8 +54,8 @@ const NOWHERE: u32 = 0xffff_ffff;
 /// Contracts see it as a `State`, and most of them only promise that it still works on the same formula. The others also
 /// say when they succeed.
 #[derive(Drop)]
-pub struct Kernel<'a> {
-    original: &'a [Vec<u32>],
+pub struct Kernel {
+    original: Seen<Vec<Vec<u32>>>,
     /// How many variables that formula has, and how many of its first clauses a model has to satisfy.
     variables: u32,
     required: usize,
@@ -82,9 +83,9 @@ pub struct Kernel<'a> {
     ghost limited: { length memory ≤ specs.mark },
     ghost within: { specs.Everywhere (specs.below (length is_fixed)) memory },
     ghost bounded: { 2 * shared ≤ length is_fixed },
-    ghost sound: { specs.Keeps shared original.now memory is_fixed },
-    ghost ranged: { Ranged variables original.now (length is_fixed) },
-    ghost returns: { Returns (take required original.now) memory is_fixed removed },
+    ghost sound: { specs.Keeps shared original.1 memory is_fixed },
+    ghost ranged: { Ranged variables original.1 (length is_fixed) },
+    ghost returns: { Returns (take required original.1) memory is_fixed removed },
     ghost numbered: { length counts ≡ length is_fixed },
     ghost counted: { is_counted ≡ true → Counted counts memory },
     ghost listed: { specs.Listed is_open members },
@@ -110,14 +111,14 @@ pub struct Entry {
     pub next: u32,
 }
 
-impl<'a> Model for Kernel<'a> {
+impl Model for Kernel {
     ghost Value = { specs.State };
     ghost Kernel = {
         λ original variables required shared memory removed counts is_counted is_fixed is_open members is_deriving lines.
           record {
             problem = record {
               variables = variables;
-              clauses = original.now;
+              clauses = original.1;
               required = required;
               told_from = before_of lines;
             };
@@ -154,10 +155,10 @@ pub struct Poured {
     pub removed: Removed,
 }
 
-impl<'a> Kernel<'a> {
+impl Kernel {
     /// Starts with a copy of the clauses, in the same order. A model only has to satisfy the first `required` ones,
     /// and the others start as spare.
-    pub fn new(variables: u32, original: &'a [Vec<u32>], required: usize) -> Result<Kernel<'a>, Full>
+    pub fn new(variables: u32, original: &Vec<Vec<u32>>, required: usize) -> Result<Kernel, Full>
         requires { variables ≤ 2 ^ 30 }
         requires below { AllBelow (2 * variables) original.now }
         ensures {
@@ -183,7 +184,7 @@ impl<'a> Kernel<'a> {
             left = left.saturating_sub(1);
         }
         Ok(Kernel {
-            original,
+            original: Seen::of(original),
             variables,
             required,
             shared: variables,

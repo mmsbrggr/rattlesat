@@ -57,7 +57,7 @@ pub struct Closure {
 }
 
 /// Derives which outputs are equal, and says how many it merged. No literal may be fixed.
-pub fn close(kernel: &mut Kernel<'_>, occurrences: &Occurrences, marks: &mut Vec<bool>, variables: u32) -> Option<u64>
+pub fn close(kernel: &mut Kernel, occurrences: &Occurrences, marks: &mut Vec<bool>, variables: u32) -> Option<u64>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     let literals = variables.checked_mul(2)?;
@@ -107,7 +107,7 @@ impl Closure {
     /// Finds the gates among the original clauses.
     fn collect(
         &mut self,
-        kernel: &Kernel<'_>,
+        kernel: &Kernel,
         occurrences: &Occurrences,
         marks: &mut Vec<bool>,
         variables: u32,
@@ -147,7 +147,7 @@ impl Closure {
         Some(())
     }
 
-    fn add_and(&mut self, kernel: &Kernel<'_>, output: u32, long: &Side, short: &Side) -> Option<()> {
+    fn add_and(&mut self, kernel: &Kernel, output: u32, long: &Side, short: &Side) -> Option<()> {
         let inputs = small(self.inputs.len())?;
         let clauses = small(self.clauses.len())?;
         let place = long.place_at(0)?;
@@ -184,7 +184,7 @@ impl Closure {
     }
 
     /// The literal that stands for all that are known to equal this one. Its link then leads there directly.
-    fn leader_of(&mut self, kernel: &mut Kernel<'_>, literal: u32) -> Option<u32>
+    fn leader_of(&mut self, kernel: &mut Kernel, literal: u32) -> Option<u32>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let mut steps_left = u64::MAX;
@@ -202,7 +202,7 @@ impl Closure {
     }
 
     /// Puts a gate into the table, or notes that its output equals that of a gate which is there.
-    fn enter(&mut self, kernel: &mut Kernel<'_>, number: u32) -> Option<()>
+    fn enter(&mut self, kernel: &mut Kernel, number: u32) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let mut gate = at(&self.gates, number as usize)?;
@@ -371,7 +371,7 @@ impl Closure {
     }
 
     /// Derives that two gates with the same key have equal outputs.
-    fn equate(&mut self, kernel: &mut Kernel<'_>, one: Gate, other: Gate) -> Option<()>
+    fn equate(&mut self, kernel: &mut Kernel, one: Gate, other: Gate) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         // The links of the other gate's inputs may not lead to the leader directly yet.
@@ -408,7 +408,7 @@ impl Closure {
     }
 
     /// Derives that the output of the first gate implies that of the second.
-    fn imply_and(&self, kernel: &mut Kernel<'_>, one: Gate, other: Gate) -> Option<u32>
+    fn imply_and(&self, kernel: &mut Kernel, one: Gate, other: Gate) -> Option<u32>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         if !kernel.start(self.clause_of(other, 0)?) {
@@ -440,7 +440,7 @@ impl Closure {
     }
 
     /// The gate's four clauses with the leaders in place of the inputs.
-    fn rewrite(&self, kernel: &mut Kernel<'_>, gate: Gate) -> Option<[u32; 4]>
+    fn rewrite(&self, kernel: &mut Kernel, gate: Gate) -> Option<[u32; 4]>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let mut places = [NONE; 4];
@@ -468,7 +468,7 @@ impl Closure {
 
     /// Makes one leader the leader of the other one's literals too, and enters the gates that this changes
     /// again. `false` if the two are each other's negation.
-    fn merge(&mut self, kernel: &mut Kernel<'_>, equation: Equation) -> Option<bool>
+    fn merge(&mut self, kernel: &mut Kernel, equation: Equation) -> Option<bool>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let Equation { one, other, there, back } = equation;
@@ -514,7 +514,7 @@ impl Closure {
     /// Links an old leader to the new one. The clause says that `from` implies `middle`.
     fn connect(
         &mut self,
-        kernel: &mut Kernel<'_>,
+        kernel: &mut Kernel,
         old: u32,
         from: u32,
         middle: u32,
@@ -540,14 +540,14 @@ impl Closure {
 }
 
 /// Resolves on a literal of the clause, if the derived clause has its negation.
-fn resolve(kernel: &mut Kernel<'_>, clause: u32, literal: u32) -> Option<()>
+fn resolve(kernel: &mut Kernel, clause: u32, literal: u32) -> Option<()>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     if kernel.is_open(negated(literal)) && !kernel.resolve(clause, literal) { None } else { Some(()) }
 }
 
 /// From two clauses that say that a literal implies `middle`, and `middle` another one.
-fn join(kernel: &mut Kernel<'_>, one: u32, middle: u32, other: u32) -> Option<u32>
+fn join(kernel: &mut Kernel, one: u32, middle: u32, other: u32) -> Option<u32>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     if !kernel.start(one) {
@@ -560,7 +560,7 @@ fn join(kernel: &mut Kernel<'_>, one: u32, middle: u32, other: u32) -> Option<u3
 /// Derives that the first output implies the second, once if the test is true and once if it is false. Gives
 /// up if a clause isn't as expected.
 fn imply_choice(
-    kernel: &mut Kernel<'_>,
+    kernel: &mut Kernel,
     one: &[u32; 4],
     output: u32,
     other: &[u32; 4],
@@ -603,7 +603,7 @@ fn imply_choice(
 }
 
 /// Whether the clause has just these two literals.
-fn says(kernel: &Kernel<'_>, clause: u32, one: u32, other: u32) -> Option<bool> {
+fn says(kernel: &Kernel, clause: u32, one: u32, other: u32) -> Option<bool> {
     let clause = kernel.clause(clause)?;
     if clause.len() != 2 {
         return Some(false);
@@ -613,7 +613,7 @@ fn says(kernel: &Kernel<'_>, clause: u32, one: u32, other: u32) -> Option<bool> 
 }
 
 /// The clause that has both literals.
-fn pick(kernel: &Kernel<'_>, clauses: &[u32; 4], one: u32, other: u32) -> Option<Option<u32>> {
+fn pick(kernel: &Kernel, clauses: &[u32; 4], one: u32, other: u32) -> Option<Option<u32>> {
     for &place in clauses {
         let mut found = 0u32;
         for &literal in kernel.clause(place)? {

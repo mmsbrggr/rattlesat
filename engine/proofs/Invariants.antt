@@ -8,8 +8,8 @@ from Rattle.engine.crate.given use
     analyze-impl-Analyzer-see-given, analyze-impl-Analyzer-shorten-given, analyze-impl-Analyzer-shrink_along-given,
     analyze-impl-Analyzer-shrink_block-given,
     analyze-impl-Analyzer-try_derive-given, analyze-impl-Analyzer-unmark-given, heap-impl-Heap-rescale-given,
-    heap-impl-Heap-rise-given, heap-impl-Heap-sink-given, highest_level-given, impl-Engine-a-accept-given,
-    impl-Engine-a-count_kept-given, impl-Engine-a-finish-given, order-impl-Order-bump-given,
+    heap-impl-Heap-rise-given, heap-impl-Heap-sink-given, highest_level-given, impl-Engine-accept-given,
+    impl-Engine-count_kept-given, impl-Engine-finish-given, order-impl-Order-bump-given,
     order-impl-Order-next-given, phases-impl-Phases-fill-given, phases-impl-Phases-fit-given,
     phases-impl-Phases-flip-given, phases-impl-Phases-take_best-given, phases-impl-Record-clear-given,
     propagate-attach_all-given, propagate-impl-Watches-drop_watch-given, propagate-impl-Watches-reset-given,
@@ -310,22 +310,22 @@ highest_level = record {
         × ((origin now.trail.now.origins literal).level ≡ now.highest)));
 }
 
-abbrev pub impl-Engine-a-count_kept {𝓁} : impl-Engine-a-count_kept-given {𝓁, _}
-impl-Engine-a-count_kept = record {
+abbrev pub impl-Engine-count_kept {𝓁} : impl-Engine-count_kept-given {𝓁, _}
+impl-Engine-count_kept = record {
   keep = λ _. ⊤;
   keep-measure = λ now. length now.fields_of-self.trail.starts - now.level;
 }
 
-abbrev pub impl-Engine-a-finish {𝓁} : impl-Engine-a-finish-given {𝓁, _}
-impl-Engine-a-finish = record {
+abbrev pub impl-Engine-finish {𝓁} : impl-Engine-finish-given {𝓁, _}
+impl-Engine-finish = record {
   loop-literal = λ now.
     Passed now.literal-iterator-initial now.literal-iterator
       (λ literal. value now.fields_of-self.trail.values literal ≡ 2)
     × Among now.literal-iterator now.literal-iterator-initial;
 }
 
-abbrev pub impl-Engine-a-accept {𝓁} : impl-Engine-a-accept-given {𝓁, _}
-impl-Engine-a-accept = record { loop-literal = λ _. ⊤; }
+abbrev pub impl-Engine-accept {𝓁} : impl-Engine-accept-given {𝓁, _}
+impl-Engine-accept = record { loop-literal = λ _. ⊤; }
 
 abbrev pub phases-impl-Phases-fit {𝓁} : phases-impl-Phases-fit-given {𝓁, _}
 phases-impl-Phases-fit = record {

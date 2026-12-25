@@ -23,7 +23,7 @@ pub struct Graph {
 
 impl Graph {
     /// `None` also if there are too many clauses.
-    pub fn new(kernel: &Kernel<'_>, variables: u32) -> Option<Graph> {
+    pub fn new(kernel: &Kernel, variables: u32) -> Option<Graph> {
         let literals = variables.checked_mul(2)?;
         // The negation counts as one neighbour.
         let mut counts: Vec<u32> = vec![1; literals as usize];

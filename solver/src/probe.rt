@@ -7,7 +7,7 @@ use kernel::negated;
 
 /// Tries some simple assignments: all variables false or true, from the first to the last or back, as long as
 /// no other value follows (lucky phases, from CaDiCaL). If one has no conflict, it stays, and this says so.
-pub fn try_simple(engine: &mut Engine<'_>, variables: u32) -> bool
+pub fn try_simple(engine: &mut Engine, variables: u32) -> bool
     ensures { engine.new.problem ≡ engine.old.problem }
 {
     let mut attempt = 0u32;
@@ -57,7 +57,7 @@ impl Prober {
     /// Assigns literals whose clauses of two literals imply others, but that no such clause implies. If there
     /// is a conflict, the negation holds (failed literals, by Freeman). Stops when the work reaches the limit.
     /// `None` if something doesn't work.
-    pub fn probe(&mut self, engine: &mut Engine<'_>, variables: u32, limit: u64) -> Option<Outcome>
+    pub fn probe(&mut self, engine: &mut Engine, variables: u32, limit: u64) -> Option<Outcome>
         ensures { engine.new.problem ≡ engine.old.problem }
     {
         let mut left = variables;
@@ -91,7 +91,7 @@ impl Prober {
     }
 
     /// Assigns the literal, unless it has a value. If there is a conflict, the negation holds. Goes back in the end.
-    pub fn assume(&mut self, engine: &mut Engine<'_>, literal: u32) -> Outcome
+    pub fn assume(&mut self, engine: &mut Engine, literal: u32) -> Outcome
         ensures { engine.new.problem ≡ engine.old.problem }
     {
         if engine.trail().value(literal) != Some(UNSET) || !engine.decide(literal) {

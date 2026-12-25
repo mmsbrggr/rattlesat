@@ -6,10 +6,10 @@ from Rattle.kernel.crate.given use
     back-rebuild-given, back-untrue_clause-given,
     eliminate-add_resolvents-given, eliminate-collect-given, eliminate-resolve-given, eliminate-save-given,
     eliminate-take_away-given, parity-add_short-given, parity-add_up-given, parity-all_marked-given, parity-merge-given,
-    add_definition-given, are_below-given, find-given, impl-Kernel-a-compact-given, impl-Kernel-a-learn-given,
+    add_definition-given, are_below-given, find-given, impl-Kernel-compact-given, impl-Kernel-learn-given,
     are_needed-given, lines-is_always_true-given, lines-is_long-given, lines-push_line-given, lines-push_number-given,
     reason-clash-given, reason-close_all-given, reason-follows-given, reason-left_of-given,
-    impl-Kernel-a-new-given, impl-Kernel-a-pour-given, is_refuted-given, open_all-given, symmetry-add_groups-given, symmetry-choose-given,
+    impl-Kernel-new-given, impl-Kernel-pour-given, is_refuted-given, open_all-given, symmetry-add_groups-given, symmetry-choose-given,
     symmetry-are_checked-given, symmetry-check_pairs-given, symmetry-collect_uses-given,
     symmetry-count_staying-given, symmetry-count_symmetries-given, symmetry-identity-given,
     symmetry-is_within_image-given, symmetry-keeps_marks-given, symmetry-mark_all-given, symmetry-reach-given,
@@ -42,8 +42,8 @@ from RattleGenerated.Prelude use
 from RattleOwnership.References use MutValue, RefValue
 from native.List use get_elem?, get_or
 
-abbrev pub impl-Kernel-a-new {𝓁} : impl-Kernel-a-new-given {𝓁, _}
-impl-Kernel-a-new = record {
+abbrev pub impl-Kernel-new {𝓁} : impl-Kernel-new-given {𝓁, _}
+impl-Kernel-new = record {
   loop-clause = λ now.
     Copies now.original.now now.memory now.clause-iterator
     × ((clause : List ℕ) → copies now.memory clause + count clause now.clause-iterator ≡ count clause now.original.now)
@@ -52,16 +52,16 @@ impl-Kernel-a-new = record {
     × Started now.literals now.original.now now.args.required now.memory now.left now.clause-iterator;
 }
 
-abbrev pub impl-Kernel-a-compact {𝓁} : impl-Kernel-a-compact-given {𝓁, _}
-impl-Kernel-a-compact = record {
+abbrev pub impl-Kernel-compact {𝓁} : impl-Kernel-compact-given {𝓁, _}
+impl-Kernel-compact = record {
   compact = λ now.
     Carries now.fields_of-self.memory now.memory × Compacted now.fields_of-self.memory now.memory now.at
     × Copied now.fields_of-self.memory now.memory now.at;
   compact-measure = λ now. length now.fields_of-self.memory - now.at;
 }
 
-abbrev pub impl-Kernel-a-learn {𝓁} : impl-Kernel-a-learn-given {𝓁, _}
-impl-Kernel-a-learn = record {
+abbrev pub impl-Kernel-learn {𝓁} : impl-Kernel-learn-given {𝓁, _}
+impl-Kernel-learn = record {
   collect = λ now. let it = now.fields_of-self in
     Listed it.is_open it.members
     × (length it.is_open ≡ length it.is_fixed)
@@ -311,8 +311,8 @@ parity-merge = record {
   merge-measure = λ now. length now.one.literals + length now.other.literals - now.i - now.j;
 }
 
-abbrev pub impl-Kernel-a-pour {𝓁} : impl-Kernel-a-pour-given {𝓁, _}
-impl-Kernel-a-pour = record {
+abbrev pub impl-Kernel-pour {𝓁} : impl-Kernel-pour-given {𝓁, _}
+impl-Kernel-pour = record {
   needed = λ now. let it = now.fields_of-self in
     (now.at ≤ length it.memory) × Poured it.memory it.is_fixed now.clauses × PouredBelow it.memory now.at now.clauses
     × AllBelow (length it.is_fixed) now.clauses;

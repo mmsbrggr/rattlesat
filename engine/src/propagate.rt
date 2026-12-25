@@ -49,7 +49,7 @@ impl Watches {
     }
 
     /// Watches the first two literals of a clause that has at least two.
-    pub fn attach(&mut self, kernel: &Kernel<'_>, place: u32)
+    pub fn attach(&mut self, kernel: &Kernel, place: u32)
         requires { mark ≤ word kernel.now.memory place }
         requires long { 2 ≤ length (literals_at kernel.now.memory place) }
         requires watched { specs.Watched kernel.now.memory (length kernel.now.is_fixed) self.old.lists }
@@ -121,7 +121,7 @@ pub enum Outcome {
 }
 
 #[inline(never)]
-pub fn propagate(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches) -> Outcome
+pub fn propagate(kernel: &mut Kernel, trail: &mut Trail, watches: &mut Watches) -> Outcome
     requires { specs.Fits kernel.old trail.old }
     requires watched { specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists }
     ensures { specs.Fits kernel.new trail.new }
@@ -138,7 +138,7 @@ pub fn propagate(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watch
 }
 
 /// Visits the clauses that watch this literal, which has become false.
-fn visit(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches, literal: u32) -> Outcome
+fn visit(kernel: &mut Kernel, trail: &mut Trail, watches: &mut Watches, literal: u32) -> Outcome
     requires { specs.Fits kernel.old trail.old }
     requires watched { specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists }
     requires falsified { specs.value trail.old.values literal ≡ 2 }
@@ -222,7 +222,7 @@ fn visit(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches, lite
 
 /// Assigns a free literal because of a clause whose other literals are false. The last argument is as in `Origin`.
 #[inline]
-pub fn imply(kernel: &mut Kernel<'_>, trail: &mut Trail, literal: u32, clause: u32, other: u32)
+pub fn imply(kernel: &mut Kernel, trail: &mut Trail, literal: u32, clause: u32, other: u32)
     requires { specs.Fits kernel.old trail.old }
     requires free { specs.Free trail.old.values literal }
     requires implied { specs.Implies kernel.old.memory trail.old clause literal (length trail.old.literals) }
@@ -242,7 +242,7 @@ pub fn imply(kernel: &mut Kernel<'_>, trail: &mut Trail, literal: u32, clause: u
 }
 
 /// Watches a clause. If it has only one literal, this assigns it.
-pub fn enter(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches, place: u32) -> Outcome
+pub fn enter(kernel: &mut Kernel, trail: &mut Trail, watches: &mut Watches, place: u32) -> Outcome
     requires { specs.Fits kernel.old trail.old }
     requires watched { specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists }
     ensures { specs.Fits kernel.new trail.new }
@@ -273,7 +273,7 @@ pub fn enter(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches, 
 }
 
 /// Watches all clauses, and assigns the literals of those with only one.
-pub fn attach_all(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watches) -> Outcome
+pub fn attach_all(kernel: &mut Kernel, trail: &mut Trail, watches: &mut Watches) -> Outcome
     requires { specs.Fits kernel.old trail.old }
     requires watched { specs.Watched kernel.old.memory (length kernel.old.is_fixed) watches.old.lists }
     ensures { specs.Fits kernel.new trail.new }
@@ -301,7 +301,7 @@ pub fn attach_all(kernel: &mut Kernel<'_>, trail: &mut Trail, watches: &mut Watc
     Outcome::Settled
 }
 
-fn is_long(kernel: &Kernel<'_>, place: u32) -> bool {
+fn is_long(kernel: &Kernel, place: u32) -> bool {
     match kernel.clause(place) {
         Some(clause) => clause.len() > 2,
         None => false,

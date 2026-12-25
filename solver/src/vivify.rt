@@ -44,7 +44,7 @@ impl Vivifier {
     }
 
     /// Tries clauses of one kind until the work reaches the limit. If something doesn't work, it stops.
-    pub fn run(&mut self, engine: &mut Engine<'_>, kind: Kind, limit: u64) -> Outcome
+    pub fn run(&mut self, engine: &mut Engine, kind: Kind, limit: u64) -> Outcome
         ensures { engine.new.problem ≡ engine.old.problem }
     {
         if !self.plan(engine, kind).unwrap_or(false) {
@@ -66,7 +66,7 @@ impl Vivifier {
     }
 
     /// Collects the clauses that weren't tried yet. If there are none, all may be tried again next time.
-    fn plan(&mut self, engine: &mut Engine<'_>, kind: Kind) -> Option<bool>
+    fn plan(&mut self, engine: &mut Engine, kind: Kind) -> Option<bool>
         ensures { engine.new.problem ≡ engine.old.problem }
     {
         let mut i = 0;
@@ -132,7 +132,7 @@ impl Vivifier {
         Some((at(&self.counts, literal as usize)? as u64) << 32 | literal as u64)
     }
 
-    fn shorten(&mut self, engine: &mut Engine<'_>, place: u32) -> Option<Outcome>
+    fn shorten(&mut self, engine: &mut Engine, place: u32) -> Option<Outcome>
         ensures { engine.new.problem ≡ engine.old.problem }
         ensures same { self.new.schedule ≡ self.old.schedule }
     {
@@ -188,14 +188,14 @@ impl Vivifier {
 }
 
 /// Notes whether the clause was tried.
-fn set_vivified(engine: &mut Engine<'_>, clause: u32, is_vivified: bool) -> Option<()>
+fn set_vivified(engine: &mut Engine, clause: u32, is_vivified: bool) -> Option<()>
     ensures { engine.new.problem ≡ engine.old.problem }
 {
     let note = vivified(engine.kernel(), clause, is_vivified)?;
     if engine.set_note(clause, note) { Some(()) } else { None }
 }
 
-fn is_kind(kernel: &Kernel<'_>, clause: u32, kind: Kind) -> Option<bool> {
+fn is_kind(kernel: &Kernel, clause: u32, kind: Kind) -> Option<bool> {
     let is_original = is_original(kernel, clause)?;
     Some(match kind {
         Kind::Original => is_original,

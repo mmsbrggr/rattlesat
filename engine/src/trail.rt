@@ -67,7 +67,7 @@ impl Trail {
 
     /// The fixed literals of the kernel, those that are here in the same order. The same variables are eliminated.
     /// It fails if a literal and its negation are both fixed.
-    pub fn renew(&self, kernel: &Kernel<'_>) -> Result<Trail, Refutation>
+    pub fn renew(&self, kernel: &Kernel) -> Result<Trail, Refutation>
         ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.now.problem it.lines }
         ensures {
             (it : _) → result ≡ Ok it

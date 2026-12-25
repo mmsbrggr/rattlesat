@@ -61,7 +61,7 @@ pub struct Solved {
 }
 
 /// Adds what follows from the parity constraints and is short.
-pub fn solve_parities(kernel: &mut Kernel<'_>, variables: u32) -> Option<Solved>
+pub fn solve_parities(kernel: &mut Kernel, variables: u32) -> Option<Solved>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     let mut system = find(kernel, variables)?;
@@ -100,7 +100,7 @@ fn least(len: usize) -> u8 {
 }
 
 /// Finds all constraints.
-fn find(kernel: &Kernel<'_>, variables: u32) -> Option<System> {
+fn find(kernel: &Kernel, variables: u32) -> Option<System> {
     let mut counters: Vec<u8> = vec![0; COUNTERS];
     let mut work = 0u64;
     let mut place = 0;
@@ -289,7 +289,7 @@ fn heap_key(count: u32, variable: u32) -> u64 {
 
 impl System {
     /// Adds the constraints that these clauses say, which may have the same variables.
-    fn add_group(&mut self, kernel: &Kernel<'_>, pairs: &[(u64, u32)], group: &[u32]) -> Option<()> {
+    fn add_group(&mut self, kernel: &Kernel, pairs: &[(u64, u32)], group: &[u32]) -> Option<()> {
         let Some(first) = at(group, 0) else {
             return Some(());
         };

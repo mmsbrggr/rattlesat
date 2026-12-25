@@ -90,7 +90,7 @@ struct Finder {
 
 /// Breaks the symmetries of the original clauses. No clause may be learned yet, or have a fixed literal. `None`
 /// if the formula is too big for this, but the kernel is as before.
-pub fn break_symmetries(kernel: &mut Kernel<'_>, variables: u32) -> Option<Broken>
+pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     let graph = Graph::new(kernel, variables)?;

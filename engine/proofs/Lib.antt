@@ -40,26 +40,26 @@ from Rattle.engine.crate.needs use
     analyze-impl-Analyzer-try_derive-see-requires-clause-unnamed-1-goal,
     analyze-impl-Analyzer-unmark-in_bounds-value-goal, analyze-impl-Analyzer-unmark-unmark-preserved-goal,
     checked-put-returns-goal, highest_level-level_of-level-requires-goal, highest_level-loop-literal-preserved-goal,
-    impl-Engine-a-accept-enter-requires-clause-unnamed-1-goal,
-    impl-Engine-a-accept-enter-requires-clause-watched-goal, impl-Engine-a-accept-invariant_of-self-else-accept-goal,
-    impl-Engine-a-accept-invariant_of-self-goal, impl-Engine-a-decide-invariant_of-self-goal,
-    impl-Engine-a-finish-invariant_of-self-goal, impl-Engine-a-finish-loop-literal-init-goal,
-    impl-Engine-a-finish-loop-literal-preserved-goal, impl-Engine-a-finish-model-2-requires-clause-fixed-goal,
-    impl-Engine-a-finish-returns-clause-missed-goal, impl-Engine-a-refuted_by-highest_level-requires-goal,
-    impl-Engine-a-learn-attach-requires-clause-watched-goal, impl-Engine-a-learn-highest_level-level-requires-goal,
-    impl-Engine-a-learn-imply-requires-clause-free-goal, impl-Engine-a-learn-imply-requires-clause-implied-goal,
-    impl-Engine-a-learn-imply-requires-clause-unnamed-1-goal, impl-Engine-a-learn-invariant_of-self-2-goal,
-    impl-Engine-a-learn-invariant_of-self-goal, impl-Engine-a-learn-learn-requires-clause-above-goal,
-    impl-Engine-a-learn-learn-requires-clause-conflicts-goal,
-    impl-Engine-a-learn-learn-requires-clause-unnamed-1-goal,
-    impl-Engine-a-learn-unreachable!abort-allowed-goal, impl-Engine-a-new-invariant_of-result-goal,
-    impl-Engine-a-replace-enter-requires-clause-unnamed-1-goal,
-    impl-Engine-a-replace-enter-requires-clause-watched-goal, impl-Engine-a-replace-invariant_of-self-goal,
-    impl-Engine-a-replace-invariant_of-self-in_err-len-goal, impl-Engine-a-replace-invariant_of-self-in_err-new-goal,
-    impl-Engine-a-replace-invariant_of-self-in_err-old-goal,
-    impl-Engine-a-replace-invariant_of-self-then-len-le2-goal,
-    impl-Engine-a-replace-invariant_of-self-then-not-remove-goal, impl-Engine-a-set_note-invariant_of-self-goal,
-    impl-Engine-a-undo-invariant_of-self-goal, notes-spend_round-returns-clause-remains-goal,
+    impl-Engine-accept-enter-requires-clause-unnamed-1-goal,
+    impl-Engine-accept-enter-requires-clause-watched-goal, impl-Engine-accept-invariant_of-self-else-accept-goal,
+    impl-Engine-accept-invariant_of-self-goal, impl-Engine-decide-invariant_of-self-goal,
+    impl-Engine-finish-invariant_of-self-goal, impl-Engine-finish-loop-literal-init-goal,
+    impl-Engine-finish-loop-literal-preserved-goal, impl-Engine-finish-model-2-requires-clause-fixed-goal,
+    impl-Engine-finish-returns-clause-missed-goal, impl-Engine-refuted_by-highest_level-requires-goal,
+    impl-Engine-learn-attach-requires-clause-watched-goal, impl-Engine-learn-highest_level-level-requires-goal,
+    impl-Engine-learn-imply-requires-clause-free-goal, impl-Engine-learn-imply-requires-clause-implied-goal,
+    impl-Engine-learn-imply-requires-clause-unnamed-1-goal, impl-Engine-learn-invariant_of-self-2-goal,
+    impl-Engine-learn-invariant_of-self-goal, impl-Engine-learn-learn-requires-clause-above-goal,
+    impl-Engine-learn-learn-requires-clause-conflicts-goal,
+    impl-Engine-learn-learn-requires-clause-unnamed-1-goal,
+    impl-Engine-learn-unreachable!abort-allowed-goal, impl-Engine-new-invariant_of-result-goal,
+    impl-Engine-replace-enter-requires-clause-unnamed-1-goal,
+    impl-Engine-replace-enter-requires-clause-watched-goal, impl-Engine-replace-invariant_of-self-goal,
+    impl-Engine-replace-invariant_of-self-in_err-len-goal, impl-Engine-replace-invariant_of-self-in_err-new-goal,
+    impl-Engine-replace-invariant_of-self-in_err-old-goal,
+    impl-Engine-replace-invariant_of-self-then-len-le2-goal,
+    impl-Engine-replace-invariant_of-self-then-not-remove-goal, impl-Engine-set_note-invariant_of-self-goal,
+    impl-Engine-undo-invariant_of-self-goal, notes-spend_round-returns-clause-remains-goal,
     notes-spend_round-returns-in_err-old-clause-remains-goal,
     notes-spend_round-returns-then-glue-le2-clause-remains-goal,
     notes-touch-returns-in_err-note_before-clause-remains-goal, propagate-enter-imply-requires-clause-free-goal,
@@ -1931,8 +1931,8 @@ highest_level-loop-literal-preserved known =
         passed (λ it low. omega only (low, grows)) enough,
       among_rest literal left clause among, reached)
 
-pub impl-Engine-a-new-invariant_of-result {𝓁} : impl-Engine-a-new-invariant_of-result-goal {𝓁}
-impl-Engine-a-new-invariant_of-result known =
+pub impl-Engine-new-invariant_of-result {𝓁} : impl-Engine-new-invariant_of-result-goal {𝓁}
+impl-Engine-new-invariant_of-result known =
     let kernel = known.args.kernel in
     let trail = known.in_ok-trail.field-0 in
     let fixes = known.renew-trail.ensures.unnamed-2 trail known.in_ok-trail.is in
@@ -1946,15 +1946,15 @@ impl-Engine-a-new-invariant_of-result known =
       ready = (omega only (room.0, known.variables.is, known.literals.ensures.value, even, fits.0), room.1);
     }
 
-pub impl-Engine-a-refuted_by-highest_level-requires {𝓁} : impl-Engine-a-refuted_by-highest_level-requires-goal {𝓁}
-impl-Engine-a-refuted_by-highest_level-requires known =
+pub impl-Engine-refuted_by-highest_level-requires {𝓁} : impl-Engine-refuted_by-highest_level-requires-goal {𝓁}
+impl-Engine-refuted_by-highest_level-requires known =
     let is_false = rw known.fields_of-self.is at known.requires in
     rw known.literals_of.ensures.value
       (clause_fits known.fields_of-self.kernel known.fields_of-self.trail known.args.conflict
         known.facts.ensures.value known.invariant_of-self.fits is_false.0)
 
-pub impl-Engine-a-set_note-invariant_of-self {𝓁} : impl-Engine-a-set_note-invariant_of-self-goal {𝓁}
-impl-Engine-a-set_note-invariant_of-self known =
+pub impl-Engine-set_note-invariant_of-self {𝓁} : impl-Engine-set_note-invariant_of-self-goal {𝓁}
+impl-Engine-set_note-invariant_of-self known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-set_note.new in
     let is = known.invariant_of-self in
@@ -1965,8 +1965,8 @@ impl-Engine-a-set_note-invariant_of-self known =
       ready = is.ready;
     }
 
-pub impl-Engine-a-decide-invariant_of-self {𝓁} : impl-Engine-a-decide-invariant_of-self-goal {𝓁}
-impl-Engine-a-decide-invariant_of-self known =
+pub impl-Engine-decide-invariant_of-self {𝓁} : impl-Engine-decide-invariant_of-self-goal {𝓁}
+impl-Engine-decide-invariant_of-self known =
     let before = known.fields_of-self.trail in
     let after = known.borrow-decide.new in
     let is = known.invariant_of-self in
@@ -1981,8 +1981,8 @@ impl-Engine-a-decide-invariant_of-self known =
         (assigned_length before after known.args.literal _ _ decided.value) is.ready;
     }
 
-pub impl-Engine-a-undo-invariant_of-self {𝓁} : impl-Engine-a-undo-invariant_of-self-goal {𝓁}
-impl-Engine-a-undo-invariant_of-self known =
+pub impl-Engine-undo-invariant_of-self {𝓁} : impl-Engine-undo-invariant_of-self-goal {𝓁}
+impl-Engine-undo-invariant_of-self known =
     let before = known.fields_of-self.trail in
     let after = known.borrow-undo-3.new in
     let is = known.invariant_of-self in
@@ -1997,16 +1997,16 @@ impl-Engine-a-undo-invariant_of-self known =
 
 -- ---- Steps: finish
 
-pub impl-Engine-a-finish-model-2-requires-clause-fixed {𝓁} : impl-Engine-a-finish-model-2-requires-clause-fixed-goal {𝓁}
-impl-Engine-a-finish-model-2-requires-clause-fixed known =
+pub impl-Engine-finish-model-2-requires-clause-fixed {𝓁} : impl-Engine-finish-model-2-requires-clause-fixed-goal {𝓁}
+impl-Engine-finish-model-2-requires-clause-fixed known =
     trail_fixes known.fields_of-self.kernel.is_fixed known.model.result known.fields_of-self.trail
       known.invariant_of-self.fits.1 known.model.ensures.agrees
 
-pub impl-Engine-a-finish-loop-literal-init {𝓁} : impl-Engine-a-finish-loop-literal-init-goal {𝓁}
-impl-Engine-a-finish-loop-literal-init known = ((λ _ has. inl has), (λ _ has. has))
+pub impl-Engine-finish-loop-literal-init {𝓁} : impl-Engine-finish-loop-literal-init-goal {𝓁}
+impl-Engine-finish-loop-literal-init known = ((λ _ has. inl has), (λ _ has. has))
 
-pub impl-Engine-a-finish-loop-literal-preserved {𝓁} : impl-Engine-a-finish-loop-literal-preserved-goal {𝓁}
-impl-Engine-a-finish-loop-literal-preserved known =
+pub impl-Engine-finish-loop-literal-preserved {𝓁} : impl-Engine-finish-loop-literal-preserved-goal {𝓁}
+impl-Engine-finish-loop-literal-preserved known =
     let literal = known.in-Some.field-0.now in
     let clause = known.literals_of.result.now in
     let values = known.fields_of-self.trail.values in
@@ -2035,8 +2035,8 @@ impl-Engine-a-finish-loop-literal-preserved known =
     (passed_one known.into_iter.result left literal Done Done passed (λ _ was. was) is_false,
       among_rest literal left known.into_iter.result among)
 
-pub impl-Engine-a-finish-invariant_of-self {𝓁} : impl-Engine-a-finish-invariant_of-self-goal {𝓁}
-impl-Engine-a-finish-invariant_of-self known =
+pub impl-Engine-finish-invariant_of-self {𝓁} : impl-Engine-finish-invariant_of-self-goal {𝓁}
+impl-Engine-finish-invariant_of-self known =
     let before = known.fields_of-self.trail in
     let after = known.borrow-decide.new in
     let literal = known.in-Some.field-0.now in
@@ -2052,8 +2052,8 @@ impl-Engine-a-finish-invariant_of-self known =
         (assigned_length before after literal _ _ decided.value) is.ready;
     }
 
-pub impl-Engine-a-finish-returns-clause-missed {𝓁} : impl-Engine-a-finish-returns-clause-missed-goal {𝓁}
-impl-Engine-a-finish-returns-clause-missed known it returned =
+pub impl-Engine-finish-returns-clause-missed {𝓁} : impl-Engine-finish-returns-clause-missed-goal {𝓁}
+impl-Engine-finish-returns-clause-missed known it returned =
     let clause = known.literals_of.result.now in
     let at = known.in-Err.field-0 in
     let values = known.fields_of-self.trail.values in
@@ -2072,15 +2072,15 @@ impl-Engine-a-finish-returns-clause-missed known it returned =
 
 -- ---- Steps: learn
 
-pub impl-Engine-a-learn-highest_level-level-requires {𝓁} : impl-Engine-a-learn-highest_level-level-requires-goal {𝓁}
-impl-Engine-a-learn-highest_level-level-requires known =
+pub impl-Engine-learn-highest_level-level-requires {𝓁} : impl-Engine-learn-highest_level-level-requires-goal {𝓁}
+impl-Engine-learn-highest_level-level-requires known =
     let is_false = rw known.fields_of-self.is at known.requires in
     rw known.literals_of.ensures.value
       (clause_fits known.fields_of-self.kernel known.fields_of-self.trail known.args.conflict
         known.facts.ensures.value known.invariant_of-self.fits is_false.0)
 
-pub impl-Engine-a-learn-unreachable!abort-allowed {𝓁} : impl-Engine-a-learn-unreachable!abort-allowed-goal {𝓁}
-impl-Engine-a-learn-unreachable!abort-allowed known _ =
+pub impl-Engine-learn-unreachable!abort-allowed {𝓁} : impl-Engine-learn-unreachable!abort-allowed-goal {𝓁}
+impl-Engine-learn-unreachable!abort-allowed known _ =
     let is_false = rw known.fields_of-self.is at known.requires in
     let trail = known.fields_of-self.trail in
     let low = rw (known.literals_of.ensures.value, known.if-level-eq0.is) at known.highest_level-level.ensures.value in
@@ -2088,17 +2088,17 @@ impl-Engine-a-learn-unreachable!abort-allowed known _ =
       (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant) known.invariant_of-self.fits is_false low in
     absurd (known.refutes-refutation.ensures.complete is_false.0 refuted known.in-None.is)
 
-pub impl-Engine-a-learn-learn-requires-clause-unnamed-1 {𝓁}
-    : impl-Engine-a-learn-learn-requires-clause-unnamed-1-goal {𝓁}
-impl-Engine-a-learn-learn-requires-clause-unnamed-1 known =
+pub impl-Engine-learn-learn-requires-clause-unnamed-1 {𝓁}
+    : impl-Engine-learn-learn-requires-clause-unnamed-1-goal {𝓁}
+impl-Engine-learn-learn-requires-clause-unnamed-1 known =
     undone_fits known.fields_of-self.kernel known.fields_of-self.trail known.borrow-undo-3.new
       known.highest_level-level.result
       (is_trail {𝓁} known.ranges-fields_of-self.self-trail-invariant)
       (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
       known.undo.ensures.value known.invariant_of-self.fits
 
-pub impl-Engine-a-learn-learn-requires-clause-above {𝓁} : impl-Engine-a-learn-learn-requires-clause-above-goal {𝓁}
-impl-Engine-a-learn-learn-requires-clause-above known =
+pub impl-Engine-learn-learn-requires-clause-above {𝓁} : impl-Engine-learn-learn-requires-clause-above-goal {𝓁}
+impl-Engine-learn-learn-requires-clause-above known =
     let is_false = rw known.fields_of-self.is at known.requires in
     let before = known.fields_of-self.trail in
     let after = known.borrow-undo-3.new in
@@ -2108,9 +2108,9 @@ impl-Engine-a-learn-learn-requires-clause-above known =
       (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
       known.undo.ensures.value known.if-level-eq0.is highest.value highest.least is_false).0
 
-pub impl-Engine-a-learn-learn-requires-clause-conflicts {𝓁}
-    : impl-Engine-a-learn-learn-requires-clause-conflicts-goal {𝓁}
-impl-Engine-a-learn-learn-requires-clause-conflicts known =
+pub impl-Engine-learn-learn-requires-clause-conflicts {𝓁}
+    : impl-Engine-learn-learn-requires-clause-conflicts-goal {𝓁}
+impl-Engine-learn-learn-requires-clause-conflicts known =
     let is_false = rw known.fields_of-self.is at known.requires in
     let before = known.fields_of-self.trail in
     let after = known.borrow-undo-3.new in
@@ -2121,8 +2121,8 @@ impl-Engine-a-learn-learn-requires-clause-conflicts known =
       known.undo.ensures.value known.if-level-eq0.is highest.value highest.least is_false).1
 
 -- There was no room.
-pub impl-Engine-a-learn-invariant_of-self {𝓁} : impl-Engine-a-learn-invariant_of-self-goal {𝓁}
-impl-Engine-a-learn-invariant_of-self known =
+pub impl-Engine-learn-invariant_of-self {𝓁} : impl-Engine-learn-invariant_of-self-goal {𝓁}
+impl-Engine-learn-invariant_of-self known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-learn.new in
     let trail = known.borrow-undo-3.new in
@@ -2137,15 +2137,15 @@ impl-Engine-a-learn-invariant_of-self known =
       ready = known.learn.ensures.ready;
     }
 
-pub impl-Engine-a-learn-attach-requires-clause-watched {𝓁}
-    : impl-Engine-a-learn-attach-requires-clause-watched-goal {𝓁}
-impl-Engine-a-learn-attach-requires-clause-watched known =
+pub impl-Engine-learn-attach-requires-clause-watched {𝓁}
+    : impl-Engine-learn-attach-requires-clause-watched-goal {𝓁}
+impl-Engine-learn-attach-requires-clause-watched known =
     extends_watched known.fields_of-self.kernel known.borrow-learn.new known.fields_of-self.watches.lists
       (known.learn.ensures.remains, known.learn.ensures.same.1) known.invariant_of-self.watched
 
-pub impl-Engine-a-learn-imply-requires-clause-unnamed-1 {𝓁}
-    : impl-Engine-a-learn-imply-requires-clause-unnamed-1-goal {𝓁}
-impl-Engine-a-learn-imply-requires-clause-unnamed-1 known =
+pub impl-Engine-learn-imply-requires-clause-unnamed-1 {𝓁}
+    : impl-Engine-learn-imply-requires-clause-unnamed-1-goal {𝓁}
+impl-Engine-learn-imply-requires-clause-unnamed-1 known =
     let first = known.fields_of-self.trail in
     let second = known.borrow-undo-3.new in
     let third = known.borrow-undo-6.new in
@@ -2159,8 +2159,8 @@ impl-Engine-a-learn-imply-requires-clause-unnamed-1 known =
       (is_trail {𝓁} known.ranges-returned-self-trail-2.self-trail-invariant) known.undo-2.ensures.value
       (extends_fits before after second (known.learn.ensures.remains, known.learn.ensures.same.1) fits)
 
-pub impl-Engine-a-learn-imply-requires-clause-free {𝓁} : impl-Engine-a-learn-imply-requires-clause-free-goal {𝓁}
-impl-Engine-a-learn-imply-requires-clause-free known =
+pub impl-Engine-learn-imply-requires-clause-free {𝓁} : impl-Engine-learn-imply-requires-clause-free-goal {𝓁}
+impl-Engine-learn-imply-requires-clause-free known =
     let before = known.borrow-undo-3.new in
     let after = known.borrow-undo-6.new in
     let lesson = known.in-Ok.field-0 in
@@ -2169,9 +2169,9 @@ impl-Engine-a-learn-imply-requires-clause-free known =
       (is_trail {𝓁} known.ranges-returned-self-trail-2.self-trail-invariant)
       known.undo-2.ensures.value (known.learn.ensures.learned lesson known.in-Ok.is).0
 
-pub impl-Engine-a-learn-imply-requires-clause-implied {𝓁}
-    : impl-Engine-a-learn-imply-requires-clause-implied-goal {𝓁}
-impl-Engine-a-learn-imply-requires-clause-implied known =
+pub impl-Engine-learn-imply-requires-clause-implied {𝓁}
+    : impl-Engine-learn-imply-requires-clause-implied-goal {𝓁}
+impl-Engine-learn-imply-requires-clause-implied known =
     let before = known.borrow-undo-3.new in
     let after = known.borrow-undo-6.new in
     let lesson = known.in-Ok.field-0 in
@@ -2180,8 +2180,8 @@ impl-Engine-a-learn-imply-requires-clause-implied known =
       (is_trail {𝓁} known.ranges-returned-self-trail-2.self-trail-invariant)
       known.undo-2.ensures.value (known.learn.ensures.learned lesson known.in-Ok.is).0
 
-pub impl-Engine-a-learn-invariant_of-self-2 {𝓁} : impl-Engine-a-learn-invariant_of-self-2-goal {𝓁}
-impl-Engine-a-learn-invariant_of-self-2 known =
+pub impl-Engine-learn-invariant_of-self-2 {𝓁} : impl-Engine-learn-invariant_of-self-2-goal {𝓁}
+impl-Engine-learn-invariant_of-self-2 known =
     let first = known.borrow-undo-3.new in
     let second = known.borrow-undo-6.new in
     let third = known.borrow-imply-2.new in
@@ -2207,8 +2207,8 @@ impl-Engine-a-learn-invariant_of-self-2 known =
 
 -- ---- Steps: accept and replace
 
-pub impl-Engine-a-accept-invariant_of-self {𝓁} : impl-Engine-a-accept-invariant_of-self-goal {𝓁}
-impl-Engine-a-accept-invariant_of-self known =
+pub impl-Engine-accept-invariant_of-self {𝓁} : impl-Engine-accept-invariant_of-self-goal {𝓁}
+impl-Engine-accept-invariant_of-self known =
     let before = known.fields_of-self.kernel in
     let after = before in
     let is = known.invariant_of-self in
@@ -2223,8 +2223,8 @@ impl-Engine-a-accept-invariant_of-self known =
         known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
     }
 
-pub impl-Engine-a-accept-invariant_of-self-else-accept {𝓁} : impl-Engine-a-accept-invariant_of-self-else-accept-goal {𝓁}
-impl-Engine-a-accept-invariant_of-self-else-accept known =
+pub impl-Engine-accept-invariant_of-self-else-accept {𝓁} : impl-Engine-accept-invariant_of-self-else-accept-goal {𝓁}
+impl-Engine-accept-invariant_of-self-else-accept known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-accept.new in
     let is = known.invariant_of-self in
@@ -2241,9 +2241,9 @@ impl-Engine-a-accept-invariant_of-self-else-accept known =
         known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
     }
 
-pub impl-Engine-a-accept-enter-requires-clause-unnamed-1 {𝓁}
-    : impl-Engine-a-accept-enter-requires-clause-unnamed-1-goal {𝓁}
-impl-Engine-a-accept-enter-requires-clause-unnamed-1 known =
+pub impl-Engine-accept-enter-requires-clause-unnamed-1 {𝓁}
+    : impl-Engine-accept-enter-requires-clause-unnamed-1-goal {𝓁}
+impl-Engine-accept-enter-requires-clause-unnamed-1 known =
     let old = known.fields_of-self.kernel in
     let accepted = known.borrow-accept.new in
     let at = known.in-Some-accept.field-0 in
@@ -2282,9 +2282,9 @@ impl-Engine-a-accept-enter-requires-clause-unnamed-1 known =
         (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
         known.undo.ensures.value extends known.invariant_of-self.fits
 
-pub impl-Engine-a-accept-enter-requires-clause-watched {𝓁}
-    : impl-Engine-a-accept-enter-requires-clause-watched-goal {𝓁}
-impl-Engine-a-accept-enter-requires-clause-watched known =
+pub impl-Engine-accept-enter-requires-clause-watched {𝓁}
+    : impl-Engine-accept-enter-requires-clause-watched-goal {𝓁}
+impl-Engine-accept-enter-requires-clause-watched known =
     let old = known.fields_of-self.kernel in
     let accepted = known.borrow-accept.new in
     let at = known.in-Some-accept.field-0 in
@@ -2321,8 +2321,8 @@ impl-Engine-a-accept-enter-requires-clause-watched known =
     extends_watched old known.after-if-is_longer.self-kernel known.fields_of-self.watches.lists extends
       known.invariant_of-self.watched
 
-pub impl-Engine-a-replace-invariant_of-self {𝓁} : impl-Engine-a-replace-invariant_of-self-goal {𝓁}
-impl-Engine-a-replace-invariant_of-self known =
+pub impl-Engine-replace-invariant_of-self {𝓁} : impl-Engine-replace-invariant_of-self-goal {𝓁}
+impl-Engine-replace-invariant_of-self known =
     let before = known.fields_of-self.kernel in
     let after = before in
     let is = known.invariant_of-self in
@@ -2337,8 +2337,8 @@ impl-Engine-a-replace-invariant_of-self known =
         known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
     }
 
-pub impl-Engine-a-replace-invariant_of-self-in_err-new {𝓁} : impl-Engine-a-replace-invariant_of-self-in_err-new-goal {𝓁}
-impl-Engine-a-replace-invariant_of-self-in_err-new known =
+pub impl-Engine-replace-invariant_of-self-in_err-new {𝓁} : impl-Engine-replace-invariant_of-self-in_err-new-goal {𝓁}
+impl-Engine-replace-invariant_of-self-in_err-new known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-learn.new in
     let is = known.invariant_of-self in
@@ -2355,8 +2355,8 @@ impl-Engine-a-replace-invariant_of-self-in_err-new known =
         known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
     }
 
-pub impl-Engine-a-replace-invariant_of-self-in_err-len {𝓁} : impl-Engine-a-replace-invariant_of-self-in_err-len-goal {𝓁}
-impl-Engine-a-replace-invariant_of-self-in_err-len known =
+pub impl-Engine-replace-invariant_of-self-in_err-len {𝓁} : impl-Engine-replace-invariant_of-self-in_err-len-goal {𝓁}
+impl-Engine-replace-invariant_of-self-in_err-len known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-learn.new in
     let is = known.invariant_of-self in
@@ -2373,8 +2373,8 @@ impl-Engine-a-replace-invariant_of-self-in_err-len known =
         known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
     }
 
-pub impl-Engine-a-replace-invariant_of-self-in_err-old {𝓁} : impl-Engine-a-replace-invariant_of-self-in_err-old-goal {𝓁}
-impl-Engine-a-replace-invariant_of-self-in_err-old known =
+pub impl-Engine-replace-invariant_of-self-in_err-old {𝓁} : impl-Engine-replace-invariant_of-self-in_err-old-goal {𝓁}
+impl-Engine-replace-invariant_of-self-in_err-old known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-set_note.new in
     let is = known.invariant_of-self in
@@ -2394,9 +2394,9 @@ impl-Engine-a-replace-invariant_of-self-in_err-old known =
         known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
     }
 
-pub impl-Engine-a-replace-invariant_of-self-then-len-le2 {𝓁}
-    : impl-Engine-a-replace-invariant_of-self-then-len-le2-goal {𝓁}
-impl-Engine-a-replace-invariant_of-self-then-len-le2 known =
+pub impl-Engine-replace-invariant_of-self-then-len-le2 {𝓁}
+    : impl-Engine-replace-invariant_of-self-then-len-le2-goal {𝓁}
+impl-Engine-replace-invariant_of-self-then-len-le2 known =
     let before = known.fields_of-self.kernel in
     let after = known.borrow-set_note.new in
     let is = known.invariant_of-self in
@@ -2416,9 +2416,9 @@ impl-Engine-a-replace-invariant_of-self-then-len-le2 known =
         known.borrow-undo-3.new.values known.undo.ensures.value.1 is.ready;
     }
 
-pub impl-Engine-a-replace-invariant_of-self-then-not-remove {𝓁}
-    : impl-Engine-a-replace-invariant_of-self-then-not-remove-goal {𝓁}
-impl-Engine-a-replace-invariant_of-self-then-not-remove known =
+pub impl-Engine-replace-invariant_of-self-then-not-remove {𝓁}
+    : impl-Engine-replace-invariant_of-self-then-not-remove-goal {𝓁}
+impl-Engine-replace-invariant_of-self-then-not-remove known =
     let old = known.fields_of-self.kernel in
     let noted = known.borrow-set_note.new in
     let after = known.borrow-remove.new in
@@ -2446,9 +2446,9 @@ impl-Engine-a-replace-invariant_of-self-then-not-remove known =
         known.undo.ensures.value.1 known.invariant_of-self.ready;
     }
 
-pub impl-Engine-a-replace-enter-requires-clause-unnamed-1 {𝓁}
-    : impl-Engine-a-replace-enter-requires-clause-unnamed-1-goal {𝓁}
-impl-Engine-a-replace-enter-requires-clause-unnamed-1 known =
+pub impl-Engine-replace-enter-requires-clause-unnamed-1 {𝓁}
+    : impl-Engine-replace-enter-requires-clause-unnamed-1-goal {𝓁}
+impl-Engine-replace-enter-requires-clause-unnamed-1 known =
     let old = known.fields_of-self.kernel in
     let noted = known.borrow-set_note.new in
     let after = known.borrow-remove.new in
@@ -2466,9 +2466,9 @@ impl-Engine-a-replace-enter-requires-clause-unnamed-1 known =
           (is_trail {𝓁} known.ranges-returned-self-trail.self-trail-invariant)
           known.undo.ensures.value extends known.invariant_of-self.fits)
 
-pub impl-Engine-a-replace-enter-requires-clause-watched {𝓁}
-    : impl-Engine-a-replace-enter-requires-clause-watched-goal {𝓁}
-impl-Engine-a-replace-enter-requires-clause-watched known =
+pub impl-Engine-replace-enter-requires-clause-watched {𝓁}
+    : impl-Engine-replace-enter-requires-clause-watched-goal {𝓁}
+impl-Engine-replace-enter-requires-clause-watched known =
     let old = known.fields_of-self.kernel in
     let noted = known.borrow-set_note.new in
     let after = known.borrow-remove.new in

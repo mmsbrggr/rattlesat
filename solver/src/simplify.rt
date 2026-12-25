@@ -94,7 +94,7 @@ impl Simplifier {
     /// may have assigned literals afterwards.
     pub fn run(
         &mut self,
-        kernel: &mut Kernel<'_>,
+        kernel: &mut Kernel,
         trail: &mut Trail,
         variables: u32,
         conflicts: u64,
@@ -147,7 +147,7 @@ impl Simplifier {
         self.end(kernel, trail, variables, work)
     }
 
-    fn end(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail, variables: u32, work: u64) -> Option<Simplified>
+    fn end(&mut self, kernel: &mut Kernel, trail: &mut Trail, variables: u32, work: u64) -> Option<Simplified>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         self.occurrences.settle(kernel, trail)?;
@@ -163,7 +163,7 @@ impl Simplifier {
     }
 
     /// Replaces equal literals as long as there are some.
-    fn substitute(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail, variables: u32) -> Option<Outcome>
+    fn substitute(&mut self, kernel: &mut Kernel, trail: &mut Trail, variables: u32) -> Option<Outcome>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let mut rounds = ROUNDS;
@@ -185,7 +185,7 @@ impl Simplifier {
     }
 
     /// Tries all variables that lost a clause, those with the fewest clauses first, until none is left.
-    fn eliminate(&mut self, kernel: &mut Kernel<'_>, trail: &mut Trail, variables: u32, limit: u64) -> Option<()>
+    fn eliminate(&mut self, kernel: &mut Kernel, trail: &mut Trail, variables: u32, limit: u64) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         kernel.count();
@@ -240,7 +240,7 @@ impl Simplifier {
 }
 
 /// Removes the learned clauses that have an eliminated variable.
-fn remove_eliminated(kernel: &mut Kernel<'_>, trail: &Trail) -> Option<()>
+fn remove_eliminated(kernel: &mut Kernel, trail: &Trail) -> Option<()>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     let mut place = 0;

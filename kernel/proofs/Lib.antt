@@ -21,49 +21,49 @@ pub mod Users
 from Prim.Native.Nat use suc
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.kernel.crate.needs use
-    impl-Kernel-a-facts-returns-goal, impl-Kernel-a-literals_of-returns-goal,
-    impl-Kernel-a-new-returns-then-is_none-clause-full-goal,
+    impl-Kernel-facts-returns-goal, impl-Kernel-literals_of-returns-goal,
+    impl-Kernel-new-returns-then-is_none-clause-full-goal,
     watch_other-returns-clause-kept-goal,
     parity-add_short-returns-then-is_none-clause-extended-goal,
     parity-add_short-returns-clause-extended-goal,
     symmetry-add_groups-returns-then-is_none-clause-extended-goal,
     symmetry-add_groups-returns-clause-extended-goal,
-    impl-Kernel-a-pour-returns-clause-refutes-goal,
-    impl-Kernel-a-pour-returns-clause-returns-goal, impl-Kernel-a-pour-returns-clause-below-goal,
-    impl-Kernel-a-add_parities-invariant_of-self-2-goal,
-    impl-Kernel-a-eliminate-invariant_of-self-then-not-add_resolvents-goal,
-    impl-Kernel-a-eliminate-save-requires-clause-marked-goal,
-    impl-Kernel-a-eliminate-invariant_of-self-2-goal,
-    impl-Kernel-a-pour-needed-init-goal, impl-Kernel-a-pour-needed-preserved-goal, impl-Kernel-a-pour-needed-preserved-2-goal, impl-Kernel-a-pour-fixed-init-goal, impl-Kernel-a-pour-loop-place-init-goal, impl-Kernel-a-new-loop-clause-preserved-goal,
-    impl-Kernel-a-compact-compact-init-goal, impl-Kernel-a-compact-compact-preserved-goal, impl-Kernel-a-compact-compact-preserved-2-goal, impl-Kernel-a-compact-invariant_of-self-goal, impl-Kernel-a-learn-invariant_of-self-2-goal,
+    impl-Kernel-pour-returns-clause-refutes-goal,
+    impl-Kernel-pour-returns-clause-returns-goal, impl-Kernel-pour-returns-clause-below-goal,
+    impl-Kernel-add_parities-invariant_of-self-2-goal,
+    impl-Kernel-eliminate-invariant_of-self-then-not-add_resolvents-goal,
+    impl-Kernel-eliminate-save-requires-clause-marked-goal,
+    impl-Kernel-eliminate-invariant_of-self-2-goal,
+    impl-Kernel-pour-needed-init-goal, impl-Kernel-pour-needed-preserved-goal, impl-Kernel-pour-needed-preserved-2-goal, impl-Kernel-pour-fixed-init-goal, impl-Kernel-pour-loop-place-init-goal, impl-Kernel-new-loop-clause-preserved-goal,
+    impl-Kernel-compact-compact-init-goal, impl-Kernel-compact-compact-preserved-goal, impl-Kernel-compact-compact-preserved-2-goal, impl-Kernel-compact-invariant_of-self-goal, impl-Kernel-learn-invariant_of-self-2-goal,
     count-are_all-loop-place-preserved-goal, count-are_all-returns-goal, count-count_all-count-preserved-2-goal,
     count-count_in-loop-literal-preserved-goal, count-count_out-loop-literal-preserved-goal,
     count-has-loop-it-preserved-goal, count-has-returns-clause-no-goal,
     count-has-returns-then-it-number-clause-yes-goal,
     back-untrue_clause-clauses-preserved-2-goal, back-rebuild-repair-init-goal, back-rebuild-repair-preserved-goal,
     back-rebuild-returns-goal, back-untrue_clause-returns-then-not-satisfies_clause-clause-untrue-goal,
-    impl-Kernel-a-model-returns-in-Some-clause-untrue-goal, impl-Kernel-a-model-returns-clause-unnamed-2-goal,
+    impl-Kernel-model-returns-in-Some-clause-untrue-goal, impl-Kernel-model-returns-clause-unnamed-2-goal,
     eliminate-add_resolvents-loop-one-preserved-goal, eliminate-add_resolvents-loop-other-preserved-goal,
     eliminate-add_resolvents-loop-other-preserved-2-goal, eliminate-collect-loop-literal-preserved-goal,
     eliminate-collect-loop-literal-preserved-2-goal, eliminate-collect-loop-literal-preserved-3-goal,
     eliminate-collect-returns-then-deref-goal, eliminate-resolve-loop-literal-preserved-goal,
     eliminate-save-loop-place-preserved-goal, eliminate-take_away-loop-place-preserved-goal,
-    impl-Kernel-a-accept-invariant_of-self-2-goal, impl-Kernel-a-pour-fixed-preserved-goal,
-    impl-Kernel-a-pour-loop-place-preserved-2-goal,  impl-Kernel-a-share-returns-goal,
-    impl-Kernel-a-is_shared-returns-goal,
+    impl-Kernel-accept-invariant_of-self-2-goal, impl-Kernel-pour-fixed-preserved-goal,
+    impl-Kernel-pour-loop-place-preserved-2-goal,  impl-Kernel-share-returns-goal,
+    impl-Kernel-is_shared-returns-goal,
     parity-add_short-loop-clause-preserved-goal, parity-add_short-loop-row-preserved-goal,
     parity-add_short-returns-then-is_none-goal, parity-spell-returns-goal,
     parity-add_up-loop-source-preserved-goal, parity-add_up-loop-sum-preserved-goal,
     parity-merge-merge-preserved-goal, parity-merge-returns-goal, parity-says-returns-clause-said-goal,
     parity-says-returns-clause-same-goal, parity-says-returns-then-len-eq0-clause-said-goal,
     add-returns-goal, add_definition-loop-literal-preserved-goal, clause_at-returns-clause-lies-goal,
-    clause_at-returns-clause-small-goal,  impl-Kernel-a-define-invariant_of-self-2-goal,
-    impl-Kernel-a-fix-invariant_of-self-goal, impl-Kernel-a-learn-collect-preserved-goal,
-    impl-Kernel-a-new-loop-clause-init-goal, impl-Kernel-a-refutes-refutation-requires-goal, impl-Kernel-a-clashes-refutation-requires-goal, impl-Kernel-a-refutation-returns-goal,
-    impl-Kernel-a-remove-invariant_of-self-2-goal, impl-Kernel-a-remove-tell_removed-requires-clause-below-goal, impl-Kernel-a-resolve-invariant_of-self-2-goal,
-    impl-Kernel-a-set_note-invariant_of-self-goal, impl-Kernel-a-start-invariant_of-self-2-goal,
-    impl-Kernel-a-swap-invariant_of-self-goal, impl-Kernel-a-watch-invariant_of-self-goal,
-    impl-Kernel-a-break_symmetries-invariant_of-self-2-goal, open_all-loop-literal-preserved-2-goal,
+    clause_at-returns-clause-small-goal,  impl-Kernel-define-invariant_of-self-2-goal,
+    impl-Kernel-fix-invariant_of-self-goal, impl-Kernel-learn-collect-preserved-goal,
+    impl-Kernel-new-loop-clause-init-goal, impl-Kernel-refutes-refutation-requires-goal, impl-Kernel-clashes-refutation-requires-goal, impl-Kernel-refutation-returns-goal,
+    impl-Kernel-remove-invariant_of-self-2-goal, impl-Kernel-remove-tell_removed-requires-clause-below-goal, impl-Kernel-resolve-invariant_of-self-2-goal,
+    impl-Kernel-set_note-invariant_of-self-goal, impl-Kernel-start-invariant_of-self-2-goal,
+    impl-Kernel-swap-invariant_of-self-goal, impl-Kernel-watch-invariant_of-self-goal,
+    impl-Kernel-break_symmetries-invariant_of-self-2-goal, open_all-loop-literal-preserved-2-goal,
     symmetry-add_groups-loop-group-preserved-goal, symmetry-add_groups-loop-literal-preserved-goal,
     symmetry-add_groups-returns-then-is_none-goal, symmetry-are_checked-loop-change-preserved-goal,
     symmetry-check_pairs-loop-pair-preserved-goal, symmetry-choose-loop-round-init-goal,
@@ -132,18 +132,18 @@ from Rattle.kernel.crate.needs use
     lines-push_number-digits-init-goal, lines-push_number-digits-preserved-goal, lines-push_number-returns-goal,
     lines-is_always_true-loop-literal-init-goal, lines-is_always_true-in_bounds-value-2-goal,
     lines-is_always_true-loop-literal-preserved-goal, lines-is_always_true-returns-goal,
-    impl-Kernel-a-accept-returns-clause-accepted-goal, impl-Kernel-a-learn-returns-clause-learned-goal,
-    impl-Kernel-a-learn-returns-else-add-clause-full-goal, impl-Kernel-a-remove-returns-clause-remains-goal,
-    impl-Kernel-a-remove-returns-then-deref-lt2147483648-clause-remains-goal,
-    impl-Kernel-a-remove-returns-then-not-is_fine-clause-remains-goal,
-    impl-Kernel-a-resolve-returns-clause-resolves-goal, impl-Kernel-a-set_note-returns-clause-remains-goal,
-    impl-Kernel-a-set_note-returns-then-deref-lt524288-clause-remains-goal,
-    impl-Kernel-a-set_note-returns-then-note-ge32768-clause-remains-goal,
-    impl-Kernel-a-start-returns-clause-starts-goal, impl-Kernel-a-swap-returns-clause-remains-goal,
-    impl-Kernel-a-swap-returns-then-deref-lt2147483648-clause-remains-goal,
-    impl-Kernel-a-swap-returns-then-other-len-clause-remains-goal, impl-Kernel-a-watch-returns-clause-remains-goal,
-    impl-Kernel-a-watch-returns-clause-watched-goal,
-    impl-Kernel-a-watch-returns-then-deref-lt2147483648-clause-remains-goal, is_refuted-loop-literal-preserved-goal,
+    impl-Kernel-accept-returns-clause-accepted-goal, impl-Kernel-learn-returns-clause-learned-goal,
+    impl-Kernel-learn-returns-else-add-clause-full-goal, impl-Kernel-remove-returns-clause-remains-goal,
+    impl-Kernel-remove-returns-then-deref-lt2147483648-clause-remains-goal,
+    impl-Kernel-remove-returns-then-not-is_fine-clause-remains-goal,
+    impl-Kernel-resolve-returns-clause-resolves-goal, impl-Kernel-set_note-returns-clause-remains-goal,
+    impl-Kernel-set_note-returns-then-deref-lt524288-clause-remains-goal,
+    impl-Kernel-set_note-returns-then-note-ge32768-clause-remains-goal,
+    impl-Kernel-start-returns-clause-starts-goal, impl-Kernel-swap-returns-clause-remains-goal,
+    impl-Kernel-swap-returns-then-deref-lt2147483648-clause-remains-goal,
+    impl-Kernel-swap-returns-then-other-len-clause-remains-goal, impl-Kernel-watch-returns-clause-remains-goal,
+    impl-Kernel-watch-returns-clause-watched-goal,
+    impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains-goal, is_refuted-loop-literal-preserved-goal,
     is_refuted-returns-else-negation-len-clause-complete-goal, open_all-loop-literal-preserved-goal,
     open_all-returns-then-literal-len-clause-all-goal, watch_other-returns-then-place-first-clause-watched-goal
 from Rattle.kernel.crate.proofs.Memory use below_or
@@ -211,8 +211,8 @@ add-returns known =
 
 -- ---- The methods of `Kernel`
 
-pub impl-Kernel-a-new-loop-clause-init {𝓁} : impl-Kernel-a-new-loop-clause-init-goal {𝓁}
-impl-Kernel-a-new-loop-clause-init known =
+pub impl-Kernel-new-loop-clause-init {𝓁} : impl-Kernel-new-loop-clause-init-goal {𝓁}
+impl-Kernel-new-loop-clause-init known =
     let empty : known.new-memory.result ≡ [] = known.new-memory.ensures.value in
     let all : known.into_iter.result ≡ known.args.original.now = grind_qf in
     rw (empty, all)
@@ -221,8 +221,8 @@ impl-Kernel-a-new-loop-clause-init known =
           (subst (λ limit. AllBelow limit known.args.original.now) (sym known.literals.is) known.requires.below))
 
 
-pub impl-Kernel-a-new-loop-clause-preserved {𝓁} : impl-Kernel-a-new-loop-clause-preserved-goal {𝓁}
-impl-Kernel-a-new-loop-clause-preserved known =
+pub impl-Kernel-new-loop-clause-preserved {𝓁} : impl-Kernel-new-loop-clause-preserved-goal {𝓁}
+impl-Kernel-new-loop-clause-preserved known =
     let original = known.args.original.now in
     let limit = known.literals.result in
     let clause = known.in-Some.field-0.now in
@@ -252,8 +252,8 @@ impl-Kernel-a-new-loop-clause-preserved known =
         (started_one limit original known.args.required before left note clause rest copies.0
           (rw is at shaped_after) is_needed started))
 
-pub impl-Kernel-a-new-returns-then-is_none-clause-full {𝓁} : impl-Kernel-a-new-returns-then-is_none-clause-full-goal {𝓁}
-impl-Kernel-a-new-returns-then-is_none-clause-full known it is_err =
+pub impl-Kernel-new-returns-then-is_none-clause-full {𝓁} : impl-Kernel-new-returns-then-is_none-clause-full-goal {𝓁}
+impl-Kernel-new-returns-then-is_none-clause-full known it is_err =
     let clause = known.in-Some.field-0.now in
     let before = known.loop-clause.memory in
     let after = known.borrow-add.new in
@@ -277,14 +277,14 @@ impl-Kernel-a-new-returns-then-is_none-clause-full known it is_err =
     let given : known.borrow-extend_from_copies.new ≡ it.clause = grind only is_err in
     rw (sym memory, sym given, same, copied) full
 
-pub impl-Kernel-a-facts-returns {𝓁} : impl-Kernel-a-facts-returns-goal {𝓁}
-impl-Kernel-a-facts-returns known =
+pub impl-Kernel-facts-returns {𝓁} : impl-Kernel-facts-returns-goal {𝓁}
+impl-Kernel-facts-returns known =
     let invariant = known.invariant_of-self in
     rw known.fields_of-self.is
       (invariant.shaped, invariant.within, invariant.sized, invariant.limited, invariant.ranged.1, invariant.ranged.0)
 
-pub impl-Kernel-a-literals_of-returns {𝓁} : impl-Kernel-a-literals_of-returns-goal {𝓁}
-impl-Kernel-a-literals_of-returns known =
+pub impl-Kernel-literals_of-returns {𝓁} : impl-Kernel-literals_of-returns-goal {𝓁}
+impl-Kernel-literals_of-returns known =
     let memory = known.fields_of-self.memory in
     let at = known.args.at in
     let value = known.element-value.value in
@@ -298,8 +298,8 @@ impl-Kernel-a-literals_of-returns known =
       (part ∙ borrowed memory at known.start.result (known.start.result + (value - 2147483648)) value found large
         known.start.is (omega only known.start.is))
 
-pub impl-Kernel-a-set_note-invariant_of-self {𝓁} : impl-Kernel-a-set_note-invariant_of-self-goal {𝓁}
-impl-Kernel-a-set_note-invariant_of-self known =
+pub impl-Kernel-set_note-invariant_of-self {𝓁} : impl-Kernel-set_note-invariant_of-self-goal {𝓁}
+impl-Kernel-set_note-invariant_of-self known =
     let it = known.fields_of-self in
     let after = known.borrow-deref_mut.new in
     let at = known.index.result in
@@ -316,7 +316,7 @@ impl-Kernel-a-set_note-invariant_of-self known =
       λ value found. word_is it.memory (at + 1) found in
     record {
       ranged = known.invariant_of-self.ranged;
-      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+      returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed it.is_fixed it.removed
         (omega only) (alike_fits it.memory after at it.is_fixed alike λ needed.
           elim known.if-note-lt8.branch [
             | inl way ↦ omega only (second, way.if-note-lt8.is)
@@ -342,15 +342,15 @@ impl-Kernel-a-set_note-invariant_of-self known =
       bounded = known.invariant_of-self.bounded;
       sized = known.invariant_of-self.sized;
       within = same.3 (length it.is_fixed) known.invariant_of-self.within;
-      sound = keeps_same it.shared it.original.now it.memory after it.is_fixed same.1 known.invariant_of-self.sound;
+      sound = keeps_same it.shared it.original.1 it.memory after it.is_fixed same.1 known.invariant_of-self.sound;
       listed = known.invariant_of-self.listed;
       derived = λ derives. derived_alike it.memory after at it.is_fixed it.is_open alike
         (known.invariant_of-self.derived derives);
       told = told_alike it.lines it.memory after at it.is_fixed alike known.invariant_of-self.told;
     }
 
-pub impl-Kernel-a-swap-invariant_of-self {𝓁} : impl-Kernel-a-swap-invariant_of-self-goal {𝓁}
-impl-Kernel-a-swap-invariant_of-self known =
+pub impl-Kernel-swap-invariant_of-self {𝓁} : impl-Kernel-swap-invariant_of-self-goal {𝓁}
+impl-Kernel-swap-invariant_of-self known =
     let it = known.fields_of-self in
     let after = known.borrow-deref_mut.new in
     let at = known.index.result in
@@ -376,7 +376,7 @@ impl-Kernel-a-swap-invariant_of-self known =
     let alike = same.4 in
     record {
       ranged = known.invariant_of-self.ranged;
-      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+      returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed it.is_fixed it.removed
         (omega only) (alike_fits it.memory after at it.is_fixed alike (λ needed. omega only (second_is, needed)))
         known.invariant_of-self.returns;
       numbered = known.invariant_of-self.numbered;
@@ -388,7 +388,7 @@ impl-Kernel-a-swap-invariant_of-self known =
       bounded = known.invariant_of-self.bounded;
       sized = known.invariant_of-self.sized;
       within = same.3 (length it.is_fixed) known.invariant_of-self.within;
-      sound = keeps_same it.shared it.original.now it.memory after it.is_fixed same.1 known.invariant_of-self.sound;
+      sound = keeps_same it.shared it.original.1 it.memory after it.is_fixed same.1 known.invariant_of-self.sound;
       listed = known.invariant_of-self.listed;
       derived = λ derives. derived_alike it.memory after at it.is_fixed it.is_open alike
         (known.invariant_of-self.derived derives);
@@ -396,8 +396,8 @@ impl-Kernel-a-swap-invariant_of-self known =
     }
 
 
-pub impl-Kernel-a-watch-invariant_of-self {𝓁} : impl-Kernel-a-watch-invariant_of-self-goal {𝓁}
-impl-Kernel-a-watch-invariant_of-self known =
+pub impl-Kernel-watch-invariant_of-self {𝓁} : impl-Kernel-watch-invariant_of-self-goal {𝓁}
+impl-Kernel-watch-invariant_of-self known =
     let it = known.fields_of-self in
     let after = known.borrow-deref_mut.new in
     let at = known.index.result in
@@ -435,7 +435,7 @@ impl-Kernel-a-watch-invariant_of-self known =
       grind only (second_is, second_was, known.watch_other.ensures.kept was_small) in
     record {
       ranged = known.invariant_of-self.ranged;
-      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+      returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed it.is_fixed it.removed
         (omega only) (alike_fits it.memory after at it.is_fixed alike (λ needed. omega only (kept, needed)))
         known.invariant_of-self.returns;
       numbered = known.invariant_of-self.numbered;
@@ -447,7 +447,7 @@ impl-Kernel-a-watch-invariant_of-self known =
       bounded = known.invariant_of-self.bounded;
       sized = known.invariant_of-self.sized;
       within = same.3 (length it.is_fixed) known.invariant_of-self.within;
-      sound = keeps_same it.shared it.original.now it.memory after it.is_fixed same.1 known.invariant_of-self.sound;
+      sound = keeps_same it.shared it.original.1 it.memory after it.is_fixed same.1 known.invariant_of-self.sound;
       listed = known.invariant_of-self.listed;
       derived = λ derives. derived_alike it.memory after at it.is_fixed it.is_open alike
         (known.invariant_of-self.derived derives);
@@ -462,9 +462,9 @@ nothing_there : {A : Type 0} {it : Option A} {result : Bool}
 nothing_there {it = None} _ _ = refl
 nothing_there {it = Some _} is not_there = absurd (grind only (is, not_there))
 
-pub impl-Kernel-a-remove-tell_removed-requires-clause-below {𝓁} :
-    impl-Kernel-a-remove-tell_removed-requires-clause-below-goal {𝓁}
-impl-Kernel-a-remove-tell_removed-requires-clause-below known =
+pub impl-Kernel-remove-tell_removed-requires-clause-below {𝓁} :
+    impl-Kernel-remove-tell_removed-requires-clause-below-goal {𝓁}
+impl-Kernel-remove-tell_removed-requires-clause-below known =
     let it = known.fields_of-self in
     let at = known.index.result in
     let step = known.if-deref-lt524288 in
@@ -484,8 +484,8 @@ impl-Kernel-a-remove-tell_removed-requires-clause-below known =
     rw (size, clause_is)
       (passes_at (below (length it.is_fixed)) it.memory at (literals_at it.memory at) (marked, refl) invariant.within)
 
-pub impl-Kernel-a-remove-invariant_of-self-2 {𝓁} : impl-Kernel-a-remove-invariant_of-self-2-goal {𝓁}
-impl-Kernel-a-remove-invariant_of-self-2 known =
+pub impl-Kernel-remove-invariant_of-self-2 {𝓁} : impl-Kernel-remove-invariant_of-self-2-goal {𝓁}
+impl-Kernel-remove-invariant_of-self-2 known =
     let it = known.fields_of-self in
     let after = known.borrow-deref_mut.new in
     let at = known.index.result in
@@ -513,7 +513,7 @@ impl-Kernel-a-remove-invariant_of-self-2 known =
     ] in
     record {
       ranged = invariant.ranged;
-      returns = rw new (returns_kept (take it.required it.original.now) it.memory (set it.memory at value) it.is_fixed
+      returns = rw new (returns_kept (take it.required it.original.1) it.memory (set it.memory at value) it.is_fixed
         it.is_fixed it.removed (omega only)
         (removed_fits it.memory at value it.is_fixed invariant.shaped shaped marked small follows) invariant.returns);
       numbered = elim step.branch [
@@ -555,7 +555,7 @@ impl-Kernel-a-remove-invariant_of-self-2 known =
         | inr way ↦ ap length way.self-is_open-is ∙ size_same ∙ invariant.sized
       ];
       within = rw new (still (below (length it.is_fixed)) invariant.within);
-      sound = rw new (keeps_same it.shared it.original.now it.memory (set it.memory at value) it.is_fixed
+      sound = rw new (keeps_same it.shared it.original.1 it.memory (set it.memory at value) it.is_fixed
         (λ assignment. still (satisfies_clause assignment))
         invariant.sound);
       listed = elim known.if-is_some.branch [
@@ -579,9 +579,9 @@ impl-Kernel-a-remove-invariant_of-self-2 known =
       ];
     }
 
-pub impl-Kernel-a-eliminate-invariant_of-self-then-not-add_resolvents {𝓁} :
-    impl-Kernel-a-eliminate-invariant_of-self-then-not-add_resolvents-goal {𝓁}
-impl-Kernel-a-eliminate-invariant_of-self-then-not-add_resolvents known =
+pub impl-Kernel-eliminate-invariant_of-self-then-not-add_resolvents {𝓁} :
+    impl-Kernel-eliminate-invariant_of-self-then-not-add_resolvents-goal {𝓁}
+impl-Kernel-eliminate-invariant_of-self-then-not-add_resolvents known =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
     let adds = known.add_resolvents.ensures in
@@ -589,7 +589,7 @@ impl-Kernel-a-eliminate-invariant_of-self-then-not-add_resolvents known =
     let implied = rw known.deref-2.ensures.value at adds.implied in
     record {
       ranged = invariant.ranged;
-      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+      returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed it.is_fixed it.removed
         (omega only) (extended_fits it.memory after it.is_fixed invariant.shaped adds.shaped adds.extended)
         invariant.returns;
       numbered = adds.numbered ∙ invariant.numbered;
@@ -606,14 +606,14 @@ impl-Kernel-a-eliminate-invariant_of-self-then-not-add_resolvents known =
       ];
       within = adds.within (length it.is_fixed) invariant.within;
       bounded = invariant.bounded;
-      sound = keeps_more it.shared it.original.now it.memory after it.is_fixed implied invariant.sound;
+      sound = keeps_more it.shared it.original.1 it.memory after it.is_fixed implied invariant.sound;
       listed = λ literal marked. absurd (grind only (adds.closed literal, marked));
       derived = λ never. absurd (grind only never);
       told = untold it.lines after it.is_fixed (nothing_there known.is_some.ensures.value known.if-is_some.is);
     }
 
-pub impl-Kernel-a-eliminate-save-requires-clause-marked {𝓁} : impl-Kernel-a-eliminate-save-requires-clause-marked-goal {𝓁}
-impl-Kernel-a-eliminate-save-requires-clause-marked known at within =
+pub impl-Kernel-eliminate-save-requires-clause-marked {𝓁} : impl-Kernel-eliminate-save-requires-clause-marked-goal {𝓁}
+impl-Kernel-eliminate-save-requires-clause-marked known at within =
     let it = known.fields_of-self in
     let adds = known.add_resolvents.ensures in
     let all_with : AreAll it.memory known.args.literal known.args.with.now =
@@ -622,8 +622,8 @@ impl-Kernel-a-eliminate-save-requires-clause-marked known at within =
     rw known.deref-3.ensures.value
       (still_there it.memory known.borrow-add_resolvents.new at known.invariant_of-self.shaped adds.shaped adds.extended needed).0.0
 
-pub impl-Kernel-a-eliminate-invariant_of-self-2 {𝓁} : impl-Kernel-a-eliminate-invariant_of-self-2-goal {𝓁}
-impl-Kernel-a-eliminate-invariant_of-self-2 known =
+pub impl-Kernel-eliminate-invariant_of-self-2 {𝓁} : impl-Kernel-eliminate-invariant_of-self-2-goal {𝓁}
+impl-Kernel-eliminate-invariant_of-self-2 known =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
     let adds = known.add_resolvents.ensures in
@@ -663,7 +663,7 @@ impl-Kernel-a-eliminate-invariant_of-self-2 known =
       rw (known.deref-else-deref.ensures.value, is_negation) at known.element-value-2.is in
     record {
       ranged = invariant.ranged;
-      returns = eliminated (take it.required it.original.now) it.memory middle thinner after it.is_fixed it.removed literal
+      returns = eliminated (take it.required it.original.1) it.memory middle thinner after it.is_fixed it.removed literal
         with against gate has_gate invariant.shaped adds.shaped adds.extended (get_elem?-get_or it.is_fixed literal false first ∙ known.if-deref.is)
         (get_elem?-get_or it.is_fixed (negated literal) false other ∙ known.if-deref-else-deref.is)
         (omega only (known.if-literal-count.is, count_is)) (omega only (known.if-negation-count.is, count_is, is_negation))
@@ -695,21 +695,21 @@ impl-Kernel-a-eliminate-invariant_of-self-2 known =
       within = thins_again.1 (below (length it.is_fixed))
         (thins.1 (below (length it.is_fixed)) (adds.within (length it.is_fixed) invariant.within));
       bounded = invariant.bounded;
-      sound = keeps_same it.shared it.original.now middle after it.is_fixed
+      sound = keeps_same it.shared it.original.1 middle after it.is_fixed
         (λ assignment holds. thins_again.1 (satisfies_clause assignment) (thins.1 (satisfies_clause assignment) holds))
-        (keeps_more it.shared it.original.now it.memory middle it.is_fixed implied invariant.sound);
+        (keeps_more it.shared it.original.1 it.memory middle it.is_fixed implied invariant.sound);
       listed = λ it marked. absurd (grind only (adds.closed it, marked));
       derived = λ never. absurd (grind only never);
       told = untold it.lines after it.is_fixed (nothing_there known.is_some.ensures.value known.if-is_some.is);
     }
 
-pub impl-Kernel-a-compact-compact-init {𝓁} : impl-Kernel-a-compact-compact-init-goal {𝓁}
-impl-Kernel-a-compact-compact-init known =
+pub impl-Kernel-compact-compact-init {𝓁} : impl-Kernel-compact-compact-init-goal {𝓁}
+impl-Kernel-compact-compact-init known =
     rw known.with_capacity-memory.ensures.value
       (carries_first known.fields_of-self.memory, compacted_first known.fields_of-self.memory, λ _. refl)
 
-pub impl-Kernel-a-compact-compact-preserved {𝓁} : impl-Kernel-a-compact-compact-preserved-goal {𝓁}
-impl-Kernel-a-compact-compact-preserved known =
+pub impl-Kernel-compact-compact-preserved {𝓁} : impl-Kernel-compact-compact-preserved-goal {𝓁}
+impl-Kernel-compact-compact-preserved known =
     let memory = known.fields_of-self.memory in
     let at = known.compact.at in
     let (carries, compacted, copied) = known.compact.invariant in
@@ -720,8 +720,8 @@ impl-Kernel-a-compact-compact-preserved known =
         (omega only (is, known.if-word-lt2147483648.is)) compacted,
         copied_skip memory known.compact.memory at (omega only (is, known.if-word-lt2147483648.is)) copied)
 
-pub impl-Kernel-a-compact-compact-preserved-2 {𝓁} : impl-Kernel-a-compact-compact-preserved-2-goal {𝓁}
-impl-Kernel-a-compact-compact-preserved-2 known =
+pub impl-Kernel-compact-compact-preserved-2 {𝓁} : impl-Kernel-compact-compact-preserved-2-goal {𝓁}
+impl-Kernel-compact-compact-preserved-2 known =
     let memory = known.fields_of-self.memory in
     let before = known.compact.memory in
     let after = known.borrow-extend_from_copies.new in
@@ -757,8 +757,8 @@ impl-Kernel-a-compact-compact-preserved-2 known =
         (ap (λ it. it / 65536) (sym second)) compacted),
       rw (is_end, new_block) (copied_one memory before at note shaped carries.0 (rw new_block at shaped_after) marked copied))
 
-pub impl-Kernel-a-compact-invariant_of-self {𝓁} : impl-Kernel-a-compact-invariant_of-self-goal {𝓁}
-impl-Kernel-a-compact-invariant_of-self known =
+pub impl-Kernel-compact-invariant_of-self {𝓁} : impl-Kernel-compact-invariant_of-self-goal {𝓁}
+impl-Kernel-compact-invariant_of-self known =
     let it = known.fields_of-self in
     let after = known.compact.memory in
     let invariant = known.invariant_of-self in
@@ -767,7 +767,7 @@ impl-Kernel-a-compact-invariant_of-self known =
       omega only (within, known.compact-test.is, known.len-2.ensures.value) in
     record {
       ranged = invariant.ranged;
-      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+      returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed it.is_fixed it.removed
         (omega only)
         (λ assignment (all, fixed).
           (all_below assignment it.memory known.compact.at (omega only whole) (holds assignment all), fixed))
@@ -780,7 +780,7 @@ impl-Kernel-a-compact-invariant_of-self known =
       sized = invariant.sized;
       within = carries (below (length it.is_fixed)) invariant.within;
       bounded = invariant.bounded;
-      sound = keeps_same it.shared it.original.now it.memory after it.is_fixed
+      sound = keeps_same it.shared it.original.1 it.memory after it.is_fixed
         (λ assignment. carries (satisfies_clause assignment)) invariant.sound;
       listed = invariant.listed;
       derived = λ never. absurd (grind only never);
@@ -788,8 +788,8 @@ impl-Kernel-a-compact-invariant_of-self known =
         (λ clause _. omega only (copied clause, ap (total (is_copy it.memory clause)) whole)) invariant.told;
     }
 
-pub impl-Kernel-a-fix-invariant_of-self {𝓁} : impl-Kernel-a-fix-invariant_of-self-goal {𝓁}
-impl-Kernel-a-fix-invariant_of-self known =
+pub impl-Kernel-fix-invariant_of-self {𝓁} : impl-Kernel-fix-invariant_of-self-goal {𝓁}
+impl-Kernel-fix-invariant_of-self known =
     let it = known.fields_of-self in
     let clause = known.in-Some.field-0 in
     let literal = known.args.literal in
@@ -803,7 +803,7 @@ impl-Kernel-a-fix-invariant_of-self known =
       ap length new ∙ length-set it.is_fixed literal true in
     record {
       ranged = rw size known.invariant_of-self.ranged;
-      returns = rw new (returns_kept (take it.required it.original.now) it.memory it.memory it.is_fixed
+      returns = rw new (returns_kept (take it.required it.original.1) it.memory it.memory it.is_fixed
         (set it.is_fixed literal true) it.removed (omega only (length-set it.is_fixed literal true))
         (fixed_fits it.memory it.is_fixed literal within) known.invariant_of-self.returns);
       numbered = known.invariant_of-self.numbered ∙ sym size;
@@ -813,7 +813,7 @@ impl-Kernel-a-fix-invariant_of-self known =
       bounded = rw size known.invariant_of-self.bounded;
       sized = rw size known.invariant_of-self.sized;
       within = rw size known.invariant_of-self.within;
-      sound = rw new (keeps_fixed it.shared it.original.now it.memory it.is_fixed known.args.at clause.now literal lies refuted
+      sound = rw new (keeps_fixed it.shared it.original.1 it.memory it.is_fixed known.args.at clause.now literal lies refuted
         known.invariant_of-self.sound);
       listed = known.invariant_of-self.listed;
       derived = λ derives. rw new (derived_on it.memory it.memory it.is_fixed (set it.is_fixed literal true) it.is_open
@@ -832,8 +832,8 @@ impl-Kernel-a-fix-invariant_of-self known =
       ];
     }
 
-pub impl-Kernel-a-refutes-refutation-requires {𝓁} : impl-Kernel-a-refutes-refutation-requires-goal {𝓁}
-impl-Kernel-a-refutes-refutation-requires known =
+pub impl-Kernel-refutes-refutation-requires {𝓁} : impl-Kernel-refutes-refutation-requires-goal {𝓁}
+impl-Kernel-refutes-refutation-requires known =
     let it = known.fields_of-self in
     let clause = known.in_ok-clause.field-0 in
     let lies : ClauseAt it.memory known.args.at clause.now =
@@ -842,8 +842,8 @@ impl-Kernel-a-refutes-refutation-requires known =
       rw known.deref-2.ensures.value at (known.is_refuted.ensures.value known.if-not-is_refuted.is) in
     rw known.fields_of-self.is (derives_none it.memory it.is_fixed known.args.at lies.0 (rw lies.1 at refuted))
 
-pub impl-Kernel-a-clashes-refutation-requires {𝓁} : impl-Kernel-a-clashes-refutation-requires-goal {𝓁}
-impl-Kernel-a-clashes-refutation-requires known =
+pub impl-Kernel-clashes-refutation-requires {𝓁} : impl-Kernel-clashes-refutation-requires-goal {𝓁}
+impl-Kernel-clashes-refutation-requires known =
     let it = known.args.self.now in
     let one : get_or it.is_fixed known.args.literal false ≡ true =
       sym known.is_fixed.ensures.value ∙ known.if-not-is_fixed.is in
@@ -852,22 +852,22 @@ impl-Kernel-a-clashes-refutation-requires known =
         (sym known.is_fixed-else-not-is_fixed.ensures.value ∙ known.if-not-is_fixed-else-not-is_fixed.is) in
     derives_clash it.memory it.is_fixed known.args.literal one other
 
-pub impl-Kernel-a-refutation-returns {𝓁} : impl-Kernel-a-refutation-returns-goal {𝓁}
-impl-Kernel-a-refutation-returns known =
+pub impl-Kernel-refutation-returns {𝓁} : impl-Kernel-refutation-returns-goal {𝓁}
+impl-Kernel-refutation-returns known =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
     let derives : Derives it.memory it.is_fixed [] = rw known.fields_of-self.is at known.requires in
     let last = told_last it.lines it.memory it.is_fixed derives invariant.told in
     rw known.fields_of-self.is
-      (none_derived it.shared it.original.now it.memory it.is_fixed derives invariant.sound,
+      (none_derived it.shared it.original.1 it.memory it.is_fixed derives invariant.sound,
         elim known.match-lines.branch [
           | inl way ↦ subst (AreLast (before_of it.lines))
               (ap ending way.in-Some.is ∙ ap Some (sym way.ended.ensures.value) ∙ sym way.lines-is) last
           | inr way ↦ subst (AreLast (before_of it.lines)) (ap ending way.in-None.is ∙ sym way.lines-is) last
         ])
 
-pub impl-Kernel-a-start-invariant_of-self-2 {𝓁} : impl-Kernel-a-start-invariant_of-self-2-goal {𝓁}
-impl-Kernel-a-start-invariant_of-self-2 known =
+pub impl-Kernel-start-invariant_of-self-2 {𝓁} : impl-Kernel-start-invariant_of-self-2-goal {𝓁}
+impl-Kernel-start-invariant_of-self-2 known =
     let it = known.fields_of-self in
     let clause = known.in-Some.field-0 in
     let after = known.borrow-open_all.new in
@@ -892,8 +892,8 @@ impl-Kernel-a-start-invariant_of-self-2 known =
       told = known.invariant_of-self.told;
     }
 
-pub impl-Kernel-a-resolve-invariant_of-self-2 {𝓁} : impl-Kernel-a-resolve-invariant_of-self-2-goal {𝓁}
-impl-Kernel-a-resolve-invariant_of-self-2 known =
+pub impl-Kernel-resolve-invariant_of-self-2 {𝓁} : impl-Kernel-resolve-invariant_of-self-2-goal {𝓁}
+impl-Kernel-resolve-invariant_of-self-2 known =
     let it = known.fields_of-self in
     let clause = known.in-Some.field-0 in
     let literal = known.args.literal in
@@ -932,8 +932,8 @@ impl-Kernel-a-resolve-invariant_of-self-2 known =
     }
 
 
-pub impl-Kernel-a-define-invariant_of-self-2 {𝓁} : impl-Kernel-a-define-invariant_of-self-2-goal {𝓁}
-impl-Kernel-a-define-invariant_of-self-2 known =
+pub impl-Kernel-define-invariant_of-self-2 {𝓁} : impl-Kernel-define-invariant_of-self-2-goal {𝓁}
+impl-Kernel-define-invariant_of-self-2 known =
     let it = known.fields_of-self in
     let literals = known.args.literals.now in
     let after = known.borrow-add_definition.new in
@@ -958,7 +958,7 @@ impl-Kernel-a-define-invariant_of-self-2 known =
     let (even_count, few, more, small_original) = invariant.ranged in
     record {
       ranged = (omega only (size, even_count), grind_qf, omega only (size, more), small_original);
-      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed marks it.removed
+      returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed marks it.removed
         (omega only size)
         (rw marks_are λ assignment fits. new_variable_fits it.memory it.is_fixed assignment
           (extended_fits it.memory after (it.is_fixed ++ [ false, false ]) invariant.shaped shaped_after
@@ -974,7 +974,7 @@ impl-Kernel-a-define-invariant_of-self-2 known =
         ∙ ap (λ size. size + 2) invariant.sized ∙ sym size;
       within = rw size (within_defined it.memory (length it.is_fixed) literals after invariant.shaped small
         invariant.within defined);
-      sound = rw marks_are (keeps_defined it.shared it.original.now it.memory after it.is_fixed literals invariant.shaped even
+      sound = rw marks_are (keeps_defined it.shared it.original.1 it.memory after it.is_fixed literals invariant.shaped even
         small invariant.within defined invariant.bounded invariant.sound);
       listed = rw opens_are (listed_old it.is_open it.members invariant.listed);
       derived = λ never. absurd (grind only never);
@@ -995,8 +995,8 @@ add_definition-loop-literal-preserved known =
       extended_by known.args.memory.old known.loop-literal.memory known.borrow-add.new [ known.negated-negative.result, literal ]
         0 known.add.result extended known.add.ensures.appended)
 
-pub impl-Kernel-a-learn-collect-preserved {𝓁} : impl-Kernel-a-learn-collect-preserved-goal {𝓁}
-impl-Kernel-a-learn-collect-preserved known =
+pub impl-Kernel-learn-collect-preserved {𝓁} : impl-Kernel-learn-collect-preserved-goal {𝓁}
+impl-Kernel-learn-collect-preserved known =
     let it = known.fields_of-self in
     let members = known.collect.self-members in
     let before = known.collect.self-is_open in
@@ -1035,8 +1035,8 @@ impl-Kernel-a-learn-collect-preserved known =
           rw (way.self-is_open-is, way.clause-is) once)
     ]
 
-pub impl-Kernel-a-learn-invariant_of-self-2 {𝓁} : impl-Kernel-a-learn-invariant_of-self-2-goal {𝓁}
-impl-Kernel-a-learn-invariant_of-self-2 known =
+pub impl-Kernel-learn-invariant_of-self-2 {𝓁} : impl-Kernel-learn-invariant_of-self-2-goal {𝓁}
+impl-Kernel-learn-invariant_of-self-2 known =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
     let clause = known.collect.clause in
@@ -1055,7 +1055,7 @@ impl-Kernel-a-learn-invariant_of-self-2 known =
         (rw known.fields_of-self.is at collected) (invariant.derived known.if-not-is_deriving.is) in
     record {
       ranged = invariant.ranged;
-      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+      returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed it.is_fixed it.removed
         (omega only)
         (extended_fits it.memory after it.is_fixed invariant.shaped shaped_after
           (block known.args.note clause, is, λ _. omega only few))
@@ -1088,7 +1088,7 @@ impl-Kernel-a-learn-invariant_of-self-2 known =
       ];
       within = (adds invariant.shaped).1 (below (length it.is_fixed)) invariant.within small;
       bounded = invariant.bounded;
-      sound = keeps_derived it.shared it.original.now it.memory clause after it.is_fixed invariant.shaped derives adds
+      sound = keeps_derived it.shared it.original.1 it.memory clause after it.is_fixed invariant.shaped derives adds
         invariant.sound;
       listed = elim known.if-is_some.branch [
         | inl way ↦ rw (way.self-is_open-is, way.self-members-is) way.tell_learned.ensures.listed
@@ -1152,8 +1152,8 @@ open_all-loop-literal-preserved-2 known =
 
 -- ---- What kernels exchange
 
-pub impl-Kernel-a-share-returns {𝓁} : impl-Kernel-a-share-returns-goal {𝓁}
-impl-Kernel-a-share-returns known clause returned =
+pub impl-Kernel-share-returns {𝓁} : impl-Kernel-share-returns-goal {𝓁}
+impl-Kernel-share-returns known clause returned =
     let it = known.fields_of-self in
     let own = known.in_ok-clause.field-0.now in
     let lies : ClauseAt it.memory known.args.at own =
@@ -1163,12 +1163,12 @@ impl-Kernel-a-share-returns known clause returned =
       sym known.are_below.ensures.value ∙ known.if-not-are_below.is in
     let same : clause.now ≡ own = grind only returned in
     rw (same, known.fields_of-self.is)
-      (entails_clause it.shared it.original.now it.memory it.is_fixed known.args.at own lies small
+      (entails_clause it.shared it.original.1 it.memory it.is_fixed known.args.at own lies small
         known.invariant_of-self.sound)
 
 
-pub impl-Kernel-a-accept-invariant_of-self-2 {𝓁} : impl-Kernel-a-accept-invariant_of-self-2-goal {𝓁}
-impl-Kernel-a-accept-invariant_of-self-2 known =
+pub impl-Kernel-accept-invariant_of-self-2 {𝓁} : impl-Kernel-accept-invariant_of-self-2-goal {𝓁}
+impl-Kernel-accept-invariant_of-self-2 known =
     let it = known.fields_of-self in
     let clause = known.args.clause.now in
     let after = known.borrow-add.new in
@@ -1180,7 +1180,7 @@ impl-Kernel-a-accept-invariant_of-self-2 known =
     let extended = extended_one it.memory after known.args.note clause known.add.result known.add.ensures.appended in
     record {
       ranged = invariant.ranged;
-      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+      returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed it.is_fixed it.removed
         (omega only)
         (extended_fits it.memory after it.is_fixed invariant.shaped shaped_after extended)
         invariant.returns;
@@ -1197,21 +1197,21 @@ impl-Kernel-a-accept-invariant_of-self-2 known =
       within = (adds invariant.shaped).1 (below (length it.is_fixed)) invariant.within
         (below_more (2 * it.shared) (length it.is_fixed) clause invariant.bounded small);
       bounded = invariant.bounded;
-      sound = keeps_accepted it.shared it.original.now it.memory clause after it.is_fixed invariant.shaped
+      sound = keeps_accepted it.shared it.original.1 it.memory clause after it.is_fixed invariant.shaped
         (rw known.fields_of-self.is at known.requires) small adds invariant.sound;
       listed = invariant.listed;
       derived = λ never. absurd (grind only never);
       told = untold it.lines after it.is_fixed (nothing_there known.is_some.ensures.value known.if-is_some.is);
     }
 
-pub impl-Kernel-a-pour-needed-init {𝓁} : impl-Kernel-a-pour-needed-init-goal {𝓁}
-impl-Kernel-a-pour-needed-init known =
+pub impl-Kernel-pour-needed-init {𝓁} : impl-Kernel-pour-needed-init-goal {𝓁}
+impl-Kernel-pour-needed-init known =
     rw known.new-clauses.ensures.value
       (omega, (λ _ _. refl), (λ _ _ _ within. absurd (omega only within)),
         none_below (length known.fields_of-self.is_fixed))
 
-pub impl-Kernel-a-pour-needed-preserved {𝓁} : impl-Kernel-a-pour-needed-preserved-goal {𝓁}
-impl-Kernel-a-pour-needed-preserved known =
+pub impl-Kernel-pour-needed-preserved {𝓁} : impl-Kernel-pour-needed-preserved-goal {𝓁}
+impl-Kernel-pour-needed-preserved known =
     let memory = known.fields_of-self.memory in
     let at = known.needed.at in
     let (_, poured, back, small) = known.needed.invariant in
@@ -1220,8 +1220,8 @@ impl-Kernel-a-pour-needed-preserved known =
       (omega only (known.needed-test.is, known.len.ensures.value), poured,
         poured_skip memory at known.needed.clauses (omega only (is, known.if-word-lt2147483648.is)) back, small)
 
-pub impl-Kernel-a-pour-needed-preserved-2 {𝓁} : impl-Kernel-a-pour-needed-preserved-2-goal {𝓁}
-impl-Kernel-a-pour-needed-preserved-2 known =
+pub impl-Kernel-pour-needed-preserved-2 {𝓁} : impl-Kernel-pour-needed-preserved-2-goal {𝓁}
+impl-Kernel-pour-needed-preserved-2 known =
     let it = known.fields_of-self in
     let memory = it.memory in
     let at = known.needed.at in
@@ -1256,16 +1256,16 @@ impl-Kernel-a-pour-needed-preserved-2 known =
     ] in
     rw is_end (omega only (ends, is), all.0, all.1, all.2)
 
-pub impl-Kernel-a-pour-fixed-init {𝓁} : impl-Kernel-a-pour-fixed-init-goal {𝓁}
-impl-Kernel-a-pour-fixed-init known =
+pub impl-Kernel-pour-fixed-init {𝓁} : impl-Kernel-pour-fixed-init-goal {𝓁}
+impl-Kernel-pour-fixed-init known =
     let (within, poured, back, small) = known.needed.invariant in
     (poured, (λ assignment holds.
       (all_below assignment known.fields_of-self.memory known.needed.at
           (omega only (known.needed-test.is, known.len.ensures.value)) (back assignment holds),
         λ _ never. absurd (omega only never))), small)
 
-pub impl-Kernel-a-pour-fixed-preserved {𝓁} : impl-Kernel-a-pour-fixed-preserved-goal {𝓁}
-impl-Kernel-a-pour-fixed-preserved known =
+pub impl-Kernel-pour-fixed-preserved {𝓁} : impl-Kernel-pour-fixed-preserved-goal {𝓁}
+impl-Kernel-pour-fixed-preserved known =
     let it = known.fields_of-self in
     let literal = known.fixed.literal in
     let (poured, back, small) = known.fixed.invariant in
@@ -1286,8 +1286,8 @@ impl-Kernel-a-pour-fixed-preserved known =
         (poured, fixed_skip it.memory it.is_fixed literal known.fixed.clauses (is ∙ way.if-deref.is) back, small)
     ])
 
-pub impl-Kernel-a-pour-loop-place-init {𝓁} : impl-Kernel-a-pour-loop-place-init-goal {𝓁}
-impl-Kernel-a-pour-loop-place-init known =
+pub impl-Kernel-pour-loop-place-init {𝓁} : impl-Kernel-pour-loop-place-init-goal {𝓁}
+impl-Kernel-pour-loop-place-init known =
     let it = known.fields_of-self in
     let (poured, back, small) = known.fixed.invariant in
     let few = known.invariant_of-self.ranged.1 in
@@ -1298,8 +1298,8 @@ impl-Kernel-a-pour-loop-place-init known =
     rw known.len-required.ensures.value
       (poured, all_poured it.memory it.is_fixed known.fixed.literal known.fixed.clauses past back, small)
 
-pub impl-Kernel-a-pour-loop-place-preserved-2 {𝓁} : impl-Kernel-a-pour-loop-place-preserved-2-goal {𝓁}
-impl-Kernel-a-pour-loop-place-preserved-2 known =
+pub impl-Kernel-pour-loop-place-preserved-2 {𝓁} : impl-Kernel-pour-loop-place-preserved-2-goal {𝓁}
+impl-Kernel-pour-loop-place-preserved-2 known =
     let it = known.fields_of-self in
     let own = known.in-Some-clause_at.field-0.now in
     let place = known.in-Some.field-0.now in
@@ -1316,26 +1316,26 @@ impl-Kernel-a-pour-loop-place-preserved-2 known =
         below_poured (length it.is_fixed) known.loop-place.clauses own small
           (passes_at (below (length it.is_fixed)) it.memory place own lies known.invariant_of-self.within))
 
-pub impl-Kernel-a-pour-returns-clause-refutes {𝓁} : impl-Kernel-a-pour-returns-clause-refutes-goal {𝓁}
-impl-Kernel-a-pour-returns-clause-refutes known none =
+pub impl-Kernel-pour-returns-clause-refutes {𝓁} : impl-Kernel-pour-returns-clause-refutes-goal {𝓁}
+impl-Kernel-pour-returns-clause-refutes known none =
     let it = known.fields_of-self in
     rw known.fields_of-self.is
-      (none_poured it.shared it.original.now it.memory it.is_fixed known.loop-place.clauses known.invariant_of-self.sound
+      (none_poured it.shared it.original.1 it.memory it.is_fixed known.loop-place.clauses known.invariant_of-self.sound
         known.loop-place.invariant.0 none)
 
-pub impl-Kernel-a-pour-returns-clause-returns {𝓁} : impl-Kernel-a-pour-returns-clause-returns-goal {𝓁}
-impl-Kernel-a-pour-returns-clause-returns known =
+pub impl-Kernel-pour-returns-clause-returns {𝓁} : impl-Kernel-pour-returns-clause-returns-goal {𝓁}
+impl-Kernel-pour-returns-clause-returns known =
     let it = known.fields_of-self in
     let (even, _, more, small) = known.invariant_of-self.ranged in
     let size : length it.is_fixed ≡ 2 * known.count.result =
       omega only (even, known.count.is, known.len-3.ensures.value) in
     rw known.fields_of-self.is
-      (brought it.original.now it.variables it.required known.count.result it.memory it.is_fixed it.removed
+      (brought it.original.1 it.variables it.required known.count.result it.memory it.is_fixed it.removed
         known.loop-place.clauses known.len-required.result small more size known.invariant_of-self.returns
         known.loop-place.invariant.1.1)
 
-pub impl-Kernel-a-pour-returns-clause-below {𝓁} : impl-Kernel-a-pour-returns-clause-below-goal {𝓁}
-impl-Kernel-a-pour-returns-clause-below known =
+pub impl-Kernel-pour-returns-clause-below {𝓁} : impl-Kernel-pour-returns-clause-below-goal {𝓁}
+impl-Kernel-pour-returns-clause-below known =
     let it = known.fields_of-self in
     let size : length it.is_fixed ≡ 2 * known.count.result =
       omega only (known.invariant_of-self.ranged.0, known.count.is, known.len-3.ensures.value) in
@@ -1343,8 +1343,8 @@ impl-Kernel-a-pour-returns-clause-below known =
 
 -- ---- Constraints modulo 2
 
-pub impl-Kernel-a-add_parities-invariant_of-self-2 {𝓁} : impl-Kernel-a-add_parities-invariant_of-self-2-goal {𝓁}
-impl-Kernel-a-add_parities-invariant_of-self-2 known =
+pub impl-Kernel-add_parities-invariant_of-self-2 {𝓁} : impl-Kernel-add_parities-invariant_of-self-2-goal {𝓁}
+impl-Kernel-add_parities-invariant_of-self-2 known =
     let it = known.fields_of-self in
     let after = known.borrow-add_short.new in
     let rows = known.in-Some.field-0 in
@@ -1356,7 +1356,7 @@ impl-Kernel-a-add_parities-invariant_of-self-2 known =
     let (shaped_after, all) = spelled invariant.shaped in
     record {
       ranged = invariant.ranged;
-      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+      returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed it.is_fixed it.removed
         (omega only)
         (extended_fits it.memory after it.is_fixed invariant.shaped shaped_after known.add_short.ensures.extended)
         invariant.returns;
@@ -1367,7 +1367,7 @@ impl-Kernel-a-add_parities-invariant_of-self-2 known =
       bounded = invariant.bounded;
       sized = invariant.sized;
       within = all (below (length it.is_fixed)) invariant.within λ _ _ _ _ small. small;
-      sound = keeps_same it.shared it.original.now it.memory after it.is_fixed
+      sound = keeps_same it.shared it.original.1 it.memory after it.is_fixed
         (λ assignment holds. all (satisfies_clause assignment) holds
           λ row _ within follows _. follows assignment (hold assignment holds row within))
         invariant.sound;
@@ -1382,8 +1382,8 @@ watch_other-returns-clause-kept known _ =
 
 -- ---- Symmetries
 
-pub impl-Kernel-a-break_symmetries-invariant_of-self-2 {𝓁} : impl-Kernel-a-break_symmetries-invariant_of-self-2-goal {𝓁}
-impl-Kernel-a-break_symmetries-invariant_of-self-2 known =
+pub impl-Kernel-break_symmetries-invariant_of-self-2 {𝓁} : impl-Kernel-break_symmetries-invariant_of-self-2-goal {𝓁}
+impl-Kernel-break_symmetries-invariant_of-self-2 known =
     let it = known.fields_of-self in
     let after = known.borrow-add_groups.new in
     let groups = known.choose-groups.result in
@@ -1396,7 +1396,7 @@ impl-Kernel-a-break_symmetries-invariant_of-self-2 known =
     let shaped_after = (ordering invariant.shaped).0 in
     record {
       ranged = invariant.ranged;
-      returns = returns_kept (take it.required it.original.now) it.memory after it.is_fixed it.is_fixed it.removed
+      returns = returns_kept (take it.required it.original.1) it.memory after it.is_fixed it.is_fixed it.removed
         (omega only)
         (extended_fits it.memory after it.is_fixed invariant.shaped shaped_after known.add_groups.ensures.extended)
         invariant.returns;
@@ -1407,7 +1407,7 @@ impl-Kernel-a-break_symmetries-invariant_of-self-2 known =
       bounded = omega;
       sized = invariant.sized;
       within = (ordering invariant.shaped).1 (below (length it.is_fixed)) invariant.within λ _ _ _ _ _ small. small;
-      sound = keeps_ordering it.shared it.original.now it.memory after it.is_fixed (length it.is_fixed) groups invariant.shaped
+      sound = keeps_ordering it.shared it.original.1 it.memory after it.is_fixed (length it.is_fixed) groups invariant.shaped
         choosable ordering invariant.sound;
       listed = invariant.listed;
       derived = λ never. absurd (grind only never);
@@ -2385,8 +2385,8 @@ back-untrue_clause-clauses-preserved-2 known =
       ] in
     rw end (fits_one values memory at known.requires.0 marked holds known.clauses.invariant)
 
-pub impl-Kernel-a-model-returns-in-Some-clause-untrue {𝓁} : impl-Kernel-a-model-returns-in-Some-clause-untrue-goal {𝓁}
-impl-Kernel-a-model-returns-in-Some-clause-untrue known it is_err =
+pub impl-Kernel-model-returns-in-Some-clause-untrue {𝓁} : impl-Kernel-model-returns-in-Some-clause-untrue-goal {𝓁}
+impl-Kernel-model-returns-in-Some-clause-untrue known it is_err =
     let kernel = known.fields_of-self in
     let at = known.in-Some.field-0 in
     let same : at ≡ it = grind only is_err in
@@ -2395,8 +2395,8 @@ impl-Kernel-a-model-returns-in-Some-clause-untrue known it is_err =
     rw (known.fields_of-self.is, ← same)
       (marked, all_false (given_by known.args.values) (literals_at kernel.memory at) fails)
 
-pub impl-Kernel-a-model-returns-clause-unnamed-2 {𝓁} : impl-Kernel-a-model-returns-clause-unnamed-2-goal {𝓁}
-impl-Kernel-a-model-returns-clause-unnamed-2 known it is_ok =
+pub impl-Kernel-model-returns-clause-unnamed-2 {𝓁} : impl-Kernel-model-returns-clause-unnamed-2-goal {𝓁}
+impl-Kernel-model-returns-clause-unnamed-2 known it is_ok =
     let kernel = known.fields_of-self in
     let invariant = known.invariant_of-self in
     let before = known.args.values in
@@ -2410,7 +2410,7 @@ impl-Kernel-a-model-returns-clause-unnamed-2 known it is_ok =
       rw known.deref-3.ensures.value at known.rebuild.ensures.value in
     let same : after ≡ it = grind only is_ok in
     rw (known.fields_of-self.is, ← same)
-      (returned kernel.original.now kernel.variables kernel.required kernel.memory kernel.is_fixed kernel.removed
+      (returned kernel.original.1 kernel.variables kernel.required kernel.memory kernel.is_fixed kernel.removed
         invariant.ranged.3 invariant.ranged.2 invariant.returns before after size fits rebuilds)
 
 -- ---- Eliminating a variable
@@ -2705,18 +2705,18 @@ eliminate-add_resolvents-loop-one-preserved known =
 
 -- ---- For those who use the kernel
 
-pub impl-Kernel-a-set_note-returns-then-note-ge32768-clause-remains {𝓁} :
-    impl-Kernel-a-set_note-returns-then-note-ge32768-clause-remains-goal {𝓁}
-impl-Kernel-a-set_note-returns-then-note-ge32768-clause-remains known =
+pub impl-Kernel-set_note-returns-then-note-ge32768-clause-remains {𝓁} :
+    impl-Kernel-set_note-returns-then-note-ge32768-clause-remains-goal {𝓁}
+impl-Kernel-set_note-returns-then-note-ge32768-clause-remains known =
     rw known.end-self (remains_same known.args.self.old.memory)
 
-pub impl-Kernel-a-set_note-returns-then-deref-lt524288-clause-remains {𝓁} :
-    impl-Kernel-a-set_note-returns-then-deref-lt524288-clause-remains-goal {𝓁}
-impl-Kernel-a-set_note-returns-then-deref-lt524288-clause-remains known =
+pub impl-Kernel-set_note-returns-then-deref-lt524288-clause-remains {𝓁} :
+    impl-Kernel-set_note-returns-then-deref-lt524288-clause-remains-goal {𝓁}
+impl-Kernel-set_note-returns-then-deref-lt524288-clause-remains known =
     rw known.end-self (remains_same known.args.self.old.memory)
 
-pub impl-Kernel-a-set_note-returns-clause-remains {𝓁} : impl-Kernel-a-set_note-returns-clause-remains-goal {𝓁}
-impl-Kernel-a-set_note-returns-clause-remains known =
+pub impl-Kernel-set_note-returns-clause-remains {𝓁} : impl-Kernel-set_note-returns-clause-remains-goal {𝓁}
+impl-Kernel-set_note-returns-clause-remains known =
     let it = known.fields_of-self in
     let after = known.borrow-deref_mut.new in
     let at = known.index.result in
@@ -2727,18 +2727,18 @@ impl-Kernel-a-set_note-returns-clause-remains known =
     let same : Same it.memory at after = rw new (noted it.memory at note known.invariant_of-self.shaped marked small) in
     rw (known.end-self, it.is) (remains_alike it.memory after at same.4)
 
-pub impl-Kernel-a-swap-returns-then-deref-lt2147483648-clause-remains {𝓁} :
-    impl-Kernel-a-swap-returns-then-deref-lt2147483648-clause-remains-goal {𝓁}
-impl-Kernel-a-swap-returns-then-deref-lt2147483648-clause-remains known =
+pub impl-Kernel-swap-returns-then-deref-lt2147483648-clause-remains {𝓁} :
+    impl-Kernel-swap-returns-then-deref-lt2147483648-clause-remains-goal {𝓁}
+impl-Kernel-swap-returns-then-deref-lt2147483648-clause-remains known =
     rw known.end-self (remains_same known.args.self.old.memory)
 
-pub impl-Kernel-a-swap-returns-then-other-len-clause-remains {𝓁} :
-    impl-Kernel-a-swap-returns-then-other-len-clause-remains-goal {𝓁}
-impl-Kernel-a-swap-returns-then-other-len-clause-remains known =
+pub impl-Kernel-swap-returns-then-other-len-clause-remains {𝓁} :
+    impl-Kernel-swap-returns-then-other-len-clause-remains-goal {𝓁}
+impl-Kernel-swap-returns-then-other-len-clause-remains known =
     rw known.end-self (remains_same known.args.self.old.memory)
 
-pub impl-Kernel-a-swap-returns-clause-remains {𝓁} : impl-Kernel-a-swap-returns-clause-remains-goal {𝓁}
-impl-Kernel-a-swap-returns-clause-remains known =
+pub impl-Kernel-swap-returns-clause-remains {𝓁} : impl-Kernel-swap-returns-clause-remains-goal {𝓁}
+impl-Kernel-swap-returns-clause-remains known =
     let it = known.fields_of-self in
     let at = known.index.result in
     let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
@@ -2761,13 +2761,13 @@ impl-Kernel-a-swap-returns-clause-remains known =
     rw (known.end-self, it.is, new)
       (remains_alike it.memory ((take start (take end it.memory) ++ clause.new) ++ drop end it.memory) at same.4)
 
-pub impl-Kernel-a-watch-returns-then-deref-lt2147483648-clause-remains {𝓁} :
-    impl-Kernel-a-watch-returns-then-deref-lt2147483648-clause-remains-goal {𝓁}
-impl-Kernel-a-watch-returns-then-deref-lt2147483648-clause-remains known =
+pub impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains {𝓁} :
+    impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains-goal {𝓁}
+impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains known =
     rw known.end-self (remains_same known.args.self.old.memory)
 
-pub impl-Kernel-a-watch-returns-clause-remains {𝓁} : impl-Kernel-a-watch-returns-clause-remains-goal {𝓁}
-impl-Kernel-a-watch-returns-clause-remains known =
+pub impl-Kernel-watch-returns-clause-remains {𝓁} : impl-Kernel-watch-returns-clause-remains-goal {𝓁}
+impl-Kernel-watch-returns-clause-remains known =
     let it = known.fields_of-self in
     let after = known.borrow-deref_mut.new in
     let at = known.index.result in
@@ -2800,8 +2800,8 @@ impl-Kernel-a-watch-returns-clause-remains known =
         (known.watch_other.ensures.small was_small) (rw rest at known.watch_other.ensures.swaps)) in
     rw (known.end-self, it.is) (remains_alike it.memory after at same.4)
 
-pub impl-Kernel-a-watch-returns-clause-watched {𝓁} : impl-Kernel-a-watch-returns-clause-watched-goal {𝓁}
-impl-Kernel-a-watch-returns-clause-watched known found returned =
+pub impl-Kernel-watch-returns-clause-watched {𝓁} : impl-Kernel-watch-returns-clause-watched-goal {𝓁}
+impl-Kernel-watch-returns-clause-watched known found returned =
     let it = known.fields_of-self in
     let at = known.index.result in
     let start = at + 1 in
@@ -2817,18 +2817,18 @@ impl-Kernel-a-watch-returns-clause-watched known found returned =
       known.split_at_mut-second.ensures.rest ∙ ap (drop 1) whole ∙ after_second it.memory at start end refl is_end in
     rw (it.is, ← known.index.is) (marked, rw clause at (known.watch_other.ensures.watched found returned))
 
-pub impl-Kernel-a-remove-returns-then-deref-lt2147483648-clause-remains {𝓁} :
-    impl-Kernel-a-remove-returns-then-deref-lt2147483648-clause-remains-goal {𝓁}
-impl-Kernel-a-remove-returns-then-deref-lt2147483648-clause-remains known =
+pub impl-Kernel-remove-returns-then-deref-lt2147483648-clause-remains {𝓁} :
+    impl-Kernel-remove-returns-then-deref-lt2147483648-clause-remains-goal {𝓁}
+impl-Kernel-remove-returns-then-deref-lt2147483648-clause-remains known =
     rw known.end-self (remains_all known.args.at known.args.self.old.memory)
 
-pub impl-Kernel-a-remove-returns-then-not-is_fine-clause-remains {𝓁} :
-    impl-Kernel-a-remove-returns-then-not-is_fine-clause-remains-goal {𝓁}
-impl-Kernel-a-remove-returns-then-not-is_fine-clause-remains known =
+pub impl-Kernel-remove-returns-then-not-is_fine-clause-remains {𝓁} :
+    impl-Kernel-remove-returns-then-not-is_fine-clause-remains-goal {𝓁}
+impl-Kernel-remove-returns-then-not-is_fine-clause-remains known =
     rw (known.end-self, known.fields_of-self.is) (remains_all known.args.at known.fields_of-self.memory)
 
-pub impl-Kernel-a-remove-returns-clause-remains {𝓁} : impl-Kernel-a-remove-returns-clause-remains-goal {𝓁}
-impl-Kernel-a-remove-returns-clause-remains known =
+pub impl-Kernel-remove-returns-clause-remains {𝓁} : impl-Kernel-remove-returns-clause-remains-goal {𝓁}
+impl-Kernel-remove-returns-clause-remains known =
     let it = known.fields_of-self in
     let at = known.index.result in
     let value = known.element-value-3.value - 2147483648 in
@@ -2839,9 +2839,9 @@ impl-Kernel-a-remove-returns-clause-remains known =
     rw (known.end-self, it.is, new, ← known.index.is)
       (remains_others it.memory at value shaped (removed it.memory at value shaped marked small).0 marked)
 
-pub impl-Kernel-a-start-returns-clause-starts {𝓁} : impl-Kernel-a-start-returns-clause-starts-goal {𝓁}
+pub impl-Kernel-start-returns-clause-starts {𝓁} : impl-Kernel-start-returns-clause-starts-goal {𝓁}
 unfolding Everywhere
-impl-Kernel-a-start-returns-clause-starts known =
+impl-Kernel-start-returns-clause-starts known =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
     let clause = known.in-Some.field-0 in
@@ -2858,9 +2858,9 @@ impl-Kernel-a-start-returns-clause-starts known =
         (rw known.deref-2.ensures.value at opens.no_more) (rw known.deref-2.ensures.value at (opens.opened derives)) in
     rw (known.end-self, it.is) λ _. (derives, derives, rw is at starts)
 
-pub impl-Kernel-a-resolve-returns-clause-resolves {𝓁} : impl-Kernel-a-resolve-returns-clause-resolves-goal {𝓁}
+pub impl-Kernel-resolve-returns-clause-resolves {𝓁} : impl-Kernel-resolve-returns-clause-resolves-goal {𝓁}
 unfolding Everywhere
-impl-Kernel-a-resolve-returns-clause-resolves known =
+impl-Kernel-resolve-returns-clause-resolves known =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
     let clause = known.in-Some.field-0 in
@@ -2882,8 +2882,8 @@ impl-Kernel-a-resolve-returns-clause-resolves known =
         (rw known.deref-2.ensures.value at (opens.opened derives)) in
     rw (known.end-self, it.is) λ _ _ _. (derives, derives, rw is at resolves)
 
-pub impl-Kernel-a-learn-returns-else-add-clause-full {𝓁} : impl-Kernel-a-learn-returns-else-add-clause-full-goal {𝓁}
-impl-Kernel-a-learn-returns-else-add-clause-full known clause returned =
+pub impl-Kernel-learn-returns-else-add-clause-full {𝓁} : impl-Kernel-learn-returns-else-add-clause-full-goal {𝓁}
+impl-Kernel-learn-returns-else-add-clause-full known clause returned =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
     let own = known.collect.clause in
@@ -2897,8 +2897,8 @@ impl-Kernel-a-learn-returns-else-add-clause-full known clause returned =
       rw known.deref-2.ensures.value at
         (adds.full known.in-None-add.is noted (rw known.deref-2.ensures.value small_word)))
 
-pub impl-Kernel-a-learn-returns-clause-learned {𝓁} : impl-Kernel-a-learn-returns-clause-learned-goal {𝓁}
-impl-Kernel-a-learn-returns-clause-learned known place returned =
+pub impl-Kernel-learn-returns-clause-learned {𝓁} : impl-Kernel-learn-returns-clause-learned-goal {𝓁}
+impl-Kernel-learn-returns-clause-learned known place returned =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
     let clause = known.collect.clause in
@@ -2916,8 +2916,8 @@ impl-Kernel-a-learn-returns-clause-learned known place returned =
       has_new it.memory after clause known.args.note invariant.shaped (adds invariant.shaped).0 is few in
     (clause, marks, rw (known.end-self, it.is, ← same, at_end) new)
 
-pub impl-Kernel-a-accept-returns-clause-accepted {𝓁} : impl-Kernel-a-accept-returns-clause-accepted-goal {𝓁}
-impl-Kernel-a-accept-returns-clause-accepted known place returned =
+pub impl-Kernel-accept-returns-clause-accepted {𝓁} : impl-Kernel-accept-returns-clause-accepted-goal {𝓁}
+impl-Kernel-accept-returns-clause-accepted known place returned =
     let it = known.fields_of-self in
     let shaped = known.invariant_of-self.shaped in
     let clause = known.args.clause.now in

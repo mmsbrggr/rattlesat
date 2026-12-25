@@ -56,7 +56,7 @@ struct Start<'a> {
     first: &'a Search,
     parts: &'a Parts,
     variables: u32,
-    clauses: &'a [Vec<u32>],
+    clauses: &'a Vec<Vec<u32>>,
     required: usize,
     notes: &'a [u32],
 }
@@ -128,13 +128,13 @@ fn run_alone<K: Common>(start: Start<'_>) -> Found
 }
 
 #[derive(Drop)]
-enum Begun<'a> {
-    Ready(Search, Engine<'a>),
+enum Begun {
+    Ready(Search, Engine),
     Ended(Found),
 }
 
 /// Gets the search of a worker ready.
-fn begin<'a, K: Common>(start: Start<'a>, worker: u32) -> Begun<'a>
+fn begin<K: Common>(start: Start<'_>, worker: u32) -> Begun
     requires { specs.CanStart K-Common.clauses start }
     ensures {
         elim result [
@@ -207,7 +207,7 @@ fn run<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Opti
 /// Tells the others what is new, and adds what they told. If one of those clauses is false, it gives that one.
 fn trade<K: Common>(
     search: &mut Search,
-    engine: &mut Engine<'_>,
+    engine: &mut Engine,
     exchange: &Exchange<K>,
     worker: u32,
     told: &mut Told,

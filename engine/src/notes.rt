@@ -22,13 +22,13 @@ pub fn new_note(glue: u32) -> u32 {
 }
 
 /// Whether the clause is worth shortening, and wasn't tried yet.
-pub fn can_vivify(kernel: &Kernel<'_>, clause: u32) -> Option<bool> {
+pub fn can_vivify(kernel: &Kernel, clause: u32) -> Option<bool> {
     let note = kernel.note(clause)?;
     Some(note & VIVIFIED == 0 && note >> 3 <= GOOD_GLUE)
 }
 
 /// The clause's note after we tried to shorten it, or as if we didn't.
-pub fn vivified(kernel: &Kernel<'_>, clause: u32, is_vivified: bool) -> Option<u32> {
+pub fn vivified(kernel: &Kernel, clause: u32, is_vivified: bool) -> Option<u32> {
     let note = kernel.note(clause)? & !VIVIFIED;
     Some(if is_vivified { note | VIVIFIED } else { note })
 }
@@ -50,18 +50,18 @@ fn note(glue: u32, rounds: u32) -> u32 {
 
 /// Whether the formula needs the clause. The others follow from those.
 #[inline]
-pub fn is_original(kernel: &Kernel<'_>, clause: u32) -> Option<bool> {
+pub fn is_original(kernel: &Kernel, clause: u32) -> Option<bool> {
     Some(glue_of(kernel, clause)? == 0)
 }
 
 #[inline]
-pub fn glue_of(kernel: &Kernel<'_>, clause: u32) -> Option<u32> {
+pub fn glue_of(kernel: &Kernel, clause: u32) -> Option<u32> {
     Some(kernel.note(clause)? >> 3)
 }
 
 /// A conflict used the clause, which now has this glue. Only less glue than before counts.
 #[inline]
-pub fn touch(kernel: &mut Kernel<'_>, clause: u32, glue: u32) -> Option<()>
+pub fn touch(kernel: &mut Kernel, clause: u32, glue: u32) -> Option<()>
     ensures { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
     ensures remains {
         Remains kernel.old.memory kernel.new.memory × (length kernel.new.memory ≡ length kernel.old.memory)
@@ -78,7 +78,7 @@ pub fn touch(kernel: &mut Kernel<'_>, clause: u32, glue: u32) -> Option<()>
 }
 
 /// Whether the clause may be removed in this round, and its glue.
-pub fn spend_round(kernel: &mut Kernel<'_>, clause: u32) -> Option<Option<u32>>
+pub fn spend_round(kernel: &mut Kernel, clause: u32) -> Option<Option<u32>>
     ensures { (kernel.new.problem ≡ kernel.old.problem) × (kernel.new.is_fixed ≡ kernel.old.is_fixed) }
     ensures remains {
         Remains kernel.old.memory kernel.new.memory × (length kernel.new.memory ≡ length kernel.old.memory)

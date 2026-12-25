@@ -47,8 +47,8 @@ pub struct Parts {
 }
 
 #[derive(Drop)]
-pub struct Engine<'a> {
-    kernel: Kernel<'a>,
+pub struct Engine {
+    kernel: Kernel,
     trail: Trail,
     watches: Watches,
     analyzer: Analyzer,
@@ -59,7 +59,7 @@ pub struct Engine<'a> {
     ghost ready: { specs.IsReady analyzer trail.values },
 }
 
-impl<'a> Model for Engine<'a> {
+impl Model for Engine {
     ghost Value = { specs.State };
     ghost Engine = {
         λ kernel trail _ _ _ _.
@@ -126,9 +126,9 @@ impl Parts {
     }
 }
 
-impl<'a> Engine<'a> {
+impl Engine {
     /// Knows the fixed literals, but watches no clause yet. It fails if the formula has no model.
-    pub fn new(kernel: Kernel<'a>, parts: Parts) -> Result<Engine<'a>, Refutation>
+    pub fn new(kernel: Kernel, parts: Parts) -> Result<Engine, Refutation>
         ensures { (it : _) → result ≡ Ok it → (it.problem ≡ kernel.problem) × (it.memory ≡ kernel.memory) }
         ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
     {
@@ -144,7 +144,7 @@ impl<'a> Engine<'a> {
     }
 
     /// Watches all clauses, and propagates. It fails if the formula has no model.
-    pub fn begin(kernel: Kernel<'a>, parts: Parts) -> Result<Engine<'a>, Refutation>
+    pub fn begin(kernel: Kernel, parts: Parts) -> Result<Engine, Refutation>
         ensures {
             (it : _) → result ≡ Ok it
               → (it.problem ≡ kernel.problem) × (length it.memory ≡ length kernel.memory)
@@ -177,7 +177,7 @@ impl<'a> Engine<'a> {
     }
 
     /// Goes back, and hands out all.
-    pub fn open(mut self) -> (Kernel<'a>, Parts)
+    pub fn open(mut self) -> (Kernel, Parts)
         ensures { (result.0.problem ≡ self.problem) × (result.0.memory ≡ self.memory) }
     {
         self.undo(0);
@@ -216,7 +216,7 @@ impl<'a> Engine<'a> {
     }
 
     #[inline]
-    pub fn kernel(&self) -> &Kernel<'a>
+    pub fn kernel(&self) -> &Kernel
         ensures { (result.now.problem ≡ self.now.problem) × (result.now.memory ≡ self.now.memory) }
     {
         &self.kernel
