@@ -194,7 +194,7 @@ impl Eliminator {
         } else if let Some((choice, _, _)) = self.finder.find_choice(kernel, positive)? {
             test = choice;
         }
-        if !self.find_pairs(kernel, occurrences, marks, positive)? {
+        if !self.has_few_resolvents(kernel, occurrences, marks, positive)? {
             return Some(false);
         }
         // The gate's clauses with two literals come first, so that they decide the others.
@@ -227,8 +227,8 @@ impl Eliminator {
         Some(true)
     }
 
-    /// Counts the pairs whose resolvents aren't always true. Says whether there are few enough.
-    fn find_pairs(
+    /// Whether the resolvents that aren't always true are few and short enough.
+    fn has_few_resolvents(
         &self,
         kernel: &Kernel,
         occurrences: &mut Occurrences,

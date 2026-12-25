@@ -28,7 +28,7 @@ from Rattle.solver.crate.given use
     eliminate-collect_triples-given,
     eliminate-find_and-given,
     eliminate-impl-Eliminator-eliminate-given,
-    eliminate-impl-Eliminator-find_pairs-given,
+    eliminate-impl-Eliminator-has_few_resolvents-given,
     eliminate-impl-Finder-find_choice-given,
     eliminate-impl-Side-add_gate-given,
     eliminate-impl-Side-choose_place-given,
@@ -428,8 +428,8 @@ eliminate-find_and = record {
   loop-literal = λ _. ⊤;
 }
 
-abbrev pub eliminate-impl-Eliminator-find_pairs {𝓁} : eliminate-impl-Eliminator-find_pairs-given {𝓁, _}
-eliminate-impl-Eliminator-find_pairs = record {
+abbrev pub eliminate-impl-Eliminator-has_few_resolvents {𝓁} : eliminate-impl-Eliminator-has_few_resolvents-given {𝓁, _}
+eliminate-impl-Eliminator-has_few_resolvents = record {
   one = λ _. ⊤;
   one-measure = λ now. 2 ^ 64 - now.i;
   other = λ _. ⊤;
