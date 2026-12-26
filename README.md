@@ -21,8 +21,6 @@ This relies on Rattle's proof checker and on its models of the processor and of 
 
 The [latest release](https://github.com/mmsbrggr/rattlesat/releases/latest) has an executable for Linux on x86-64. It needs a processor with AVX2 and nothing else.
 
-This page describes the current source code. The released version 0.1.0 only reads from standard input, takes the number of threads as its argument, as in `rattlesat 6 < example.cnf`, and can't write proofs.
-
 ### Building from source
 
 Building also checks all proofs. You need GCC, [rustup](https://rustup.rs), and [Bazelisk](https://github.com/bazelbuild/bazelisk) installed as `bazel`.
