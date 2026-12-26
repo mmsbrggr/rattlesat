@@ -8,6 +8,7 @@ These are the techniques that RattleSAT uses, the files that implement them, and
 |---|---|---|
 | Clause learning, first unique implication point | [`analyze.rt`](../engine/src/analyze.rt) | [Marques-Silva and Sakallah 1999](https://doi.org/10.1109/12.769433) (GRASP) |
 | Two watched literals | [`propagate.rt`](../engine/src/propagate.rt) | [Moskewicz et al. 2001](https://doi.org/10.1109/DAC.2001.935565) (Chaff) |
+| Resuming the search for a new watch | [`watch.rt`](../kernel/src/watch.rt) | [Gent 2013](https://doi.org/10.1613/jair.4016) |
 | Blocking literals | [`propagate.rt`](../engine/src/propagate.rt) | [MiniSat](https://github.com/niklasso/minisat) |
 | Reasons with two literals kept in the trail | [`trail.rt`](../engine/src/trail.rt) | [Kissat](https://github.com/arminbiere/kissat) |
 | Variable scores (VSIDS) | [`heap.rt`](../engine/src/heap.rt) | [Moskewicz et al. 2001](https://doi.org/10.1109/DAC.2001.935565), [Eén and Sörensson 2003](https://doi.org/10.1007/978-3-540-24605-3_37) (MiniSat) |

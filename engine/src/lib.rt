@@ -54,8 +54,13 @@ pub struct Engine {
     analyzer: Analyzer,
     order: Order,
     phases: Phases,
+    /// A literal is fixed in the kernel exactly if it is true at level 0. Each one above is a decision, or has a clause
+    /// that implies it. So a conflict always teaches something.
     ghost fits: { specs.Fits kernel trail },
+    /// There is a list for each literal, and an entry for a clause of two literals has the other one. So propagation
+    /// doesn't have to read such a clause.
     ghost watched: { specs.Watched kernel.memory (length kernel.is_fixed) watches.lists },
+    /// The analyzer has room for each variable, and no marks are left from the last conflict.
     ghost ready: { specs.IsReady analyzer trail.values },
 }
 

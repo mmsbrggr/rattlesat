@@ -115,7 +115,8 @@ impl Simplifier {
             if let Outcome::Conflict(clause) = self.substitute(kernel, trail)? {
                 return Some(Simplified { outcome: Outcome::Conflict(clause), work: 0 });
             }
-            // The substitution writes many clauses anew, and the lists don't exist yet, so this is the time to close gaps.
+            // The substitution writes many clauses anew, and the lists don't exist yet, so this is the time to close
+            // gaps.
             kernel.compact();
             self.occurrences.collect(kernel)?;
             self.occurrences.settle(kernel, trail)?;
@@ -179,8 +180,8 @@ impl Simplifier {
         Some(Outcome::Settled)
     }
 
-    /// Tries all variables that lost a clause, those with the fewest clauses first, until none is left. To eliminate one
-    /// that we added would only undo that, as soon as more clauses are allowed.
+    /// Tries all variables that lost a clause, those with the fewest clauses first, until none is left. To eliminate
+    /// one that we added would only undo that, as soon as more clauses are allowed.
     fn eliminate(&mut self, kernel: &mut Kernel, trail: &mut Trail, limit: u64) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {

@@ -14,8 +14,8 @@ pub fn hash_of(literal: u32) -> u64 {
     mixed((literal as u64).wrapping_add(1).wrapping_mul(0x9e37_79b9_7f4a_7c15))
 }
 
-/// Mixes the bits as the generator SplitMix does. The results are added up, so a last step that is linear would be of no
-/// use: then different pairs of literals with the same sum sometimes have the same hash.
+/// Mixes the bits as the generator SplitMix does. The results are added up, so a last step that is linear would be of
+/// no use: then different pairs of literals with the same sum sometimes have the same hash.
 #[inline]
 pub fn mixed(value: u64) -> u64 {
     let mut hash = (value ^ value >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);

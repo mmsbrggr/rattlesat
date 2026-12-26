@@ -331,9 +331,9 @@ impl Analyzer {
         count
     }
 
-    /// Looks for literals that the derived clause doesn't need, one level at a time. If the literals of a level all follow from one
-    /// literal of that level and from the others, that one replaces them (shrinking, by Fleury and Biere).
-    /// Otherwise it leaves out those that the others imply (as in MiniSat, by Sörensson and Biere).
+    /// Looks for literals that the derived clause doesn't need, one level at a time. If the literals of a level all
+    /// follow from one literal of that level and from the others, that one replaces them (shrinking, by Fleury and
+    /// Biere). Otherwise it leaves out those that the others imply (as in MiniSat, by Sörensson and Biere).
     ///
     /// The places of those literals go to `gone`. These are only hints, as `shorten` checks what matters.
     fn find_gone(&mut self, kernel: &Kernel, trail: &Trail) -> Option<()>

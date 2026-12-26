@@ -1,6 +1,6 @@
 //! Turns the words of the original clauses into a kernel's memory. Both have one clause after the other, but in a
-//! kernel, each has two words in front of it instead of one behind it. The formula can be the largest thing that we have,
-//! so there is no second copy: the clauses move back in place, the last one first.
+//! kernel, each has two words in front of it instead of one behind it. The formula can be the largest thing that we
+//! have, so there is no second copy: the clauses move back in place, the last one first.
 
 use crate::memory::{HEAD, MARK, SPARE_NOTE};
 use formula::clauses::END;

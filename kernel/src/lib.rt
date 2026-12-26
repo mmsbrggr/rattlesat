@@ -53,17 +53,18 @@ pub const NOTES: u32 = 0x8000;
 /// formula. The others are spare, and may go at any time.
 pub const NEEDED: u32 = 8;
 
-/// Contracts see it as a `State`, and most of them only promise that it still works on the same formula. The others also
-/// say when they succeed.
+/// Contracts see it as a `State`, and most of them only promise that it still works on the same formula. The others
+/// also say when they succeed.
 #[derive(Drop)]
 pub struct Kernel {
+    /// The formula that the answers are about. Only the contracts refer to it.
     original: Seen<Clauses>,
     /// How many variables that formula has, and how many of its first clauses a model has to satisfy.
     variables: u32,
     required: usize,
     /// So many of the first variables have the same values in the original formula's models and in ours.
     shared: u32,
-    /// The clauses, one after the other. A removed one loses its mark.
+    /// The clauses, one after the other: see `memory`. A removed one loses its mark.
     memory: Vec<u32>,
     /// The needed clauses that were removed although the others don't imply them: see `back`. Each comes after a
     /// literal that may be made true if the clause is false, and before the number of all these literals.
@@ -78,17 +79,34 @@ pub struct Kernel {
     is_deriving: bool,
     /// What a proof file says of the steps since it was last asked for, if one is wanted.
     lines: Option<Lines>,
+    /// Each clause ends within the memory, and no other one starts inside it. So the caller may name any place, and we
+    /// see whether it is one of a clause.
     ghost shaped: { specs.Shaped memory },
+    /// There is a mark for each literal, so a clause with known literals can always be opened.
     ghost sized: { length opened ≡ length is_fixed },
+    /// The memory isn't larger than that, so each place fits into 32 bits.
     ghost limited: { length memory ≤ specs.mark },
+    /// The clauses only have known literals, so each of them has its place in all lists by literal.
     ghost within: { specs.Everywhere (specs.below (length is_fixed)) memory },
+    /// The shared variables are known ones, so a clause that has no others can be taken over from another kernel.
     ghost bounded: { 2 * shared ≤ length is_fixed },
+    /// If the original formula has a model, so do our clauses, and one of theirs has the same values for the shared
+    /// variables. So if our clauses contradict each other, the formula has no model.
     ghost sound: { specs.Keeps shared original.1 memory is_fixed },
+    /// There are two literals for each variable, not more than 2^31 in all, and the first ones are those of the
+    /// original formula. So its variables keep their numbers when others are added.
     ghost ranged: { Ranged variables original.1 (length is_fixed) },
+    /// A model of the needed clauses becomes one of the original formula if it is repaired with the removed ones, the
+    /// last one first. So nothing that the formula says was lost.
     ghost returns: { Returns (take required original.1) memory is_fixed removed },
+    /// There is a count for each literal.
     ghost numbered: { length counts ≡ length is_fixed },
+    /// The counts are right, as long as `is_counted` says so. Eliminating a variable replaces all its clauses, and by
+    /// the counts we see whether the caller has named all of them.
     ghost counted: { is_counted ≡ true → Counted counts memory },
+    /// While we derive a clause, the open literals are one that follows. So it may be added after any step.
     ghost derived: { is_deriving ≡ true → Derived memory is_fixed opened },
+    /// If lines are wanted, whoever has read them has all our clauses, so a checker accepts what we derive next.
     ghost told: { AreTold lines memory is_fixed },
 }
 
@@ -251,8 +269,8 @@ impl Kernel {
         if self.memory.len() < MARK as usize { self.memory.len() as u32 } else { MARK }
     }
 
-    /// The place of the first clause from `next` on, which then moves past that clause. So a loop that starts with 0 goes
-    /// through all clauses in order, also through those that it adds, and it may remove the clause that it is at.
+    /// The place of the first clause from `next` on, which then moves past that clause. So a loop that starts with 0
+    /// goes through all clauses in order, also through those that it adds, and it may remove the clause that it is at.
     pub fn next_clause(&self, next: &mut u32) -> Option<u32>
         ensures { (it : _) → result ≡ Some it → specs.mark ≤ specs.word self.now.memory it }
         ensures goes_on { (it : _) → result ≡ Some it → next.old ≤ it × it < next.new × next.new < 2 ^ 31 }
@@ -491,8 +509,8 @@ impl Kernel {
         Some(())
     }
 
-    /// Closes the gaps that removed clauses left. This moves the later clauses forward, and takes no other memory, as in
-    /// Kissat.
+    /// Closes the gaps that removed clauses left. This moves the later clauses forward, and takes no other memory, as
+    /// in Kissat.
     pub fn compact(&mut self)
         ensures { self.new.problem ≡ self.old.problem }
     {

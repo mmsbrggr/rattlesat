@@ -1,6 +1,6 @@
-//! Tells literals apart before there is a graph, since a formula without symmetries doesn't need one. All start with the
-//! same colour. In each pass, a clause gets one from its literals, and a literal gets its next one from its clauses and
-//! its negation (colour refinement, by Weisfeiler and Leman).
+//! Tells literals apart before there is a graph, since a formula without symmetries doesn't need one. All start with
+//! the same colour. In each pass, a clause gets one from its literals, and a literal gets its next one from its clauses
+//! and its negation (colour refinement, by Weisfeiler and Leman).
 //!
 //! The colours don't depend on the numbers of the variables or on the order of the clauses, so literals that a symmetry
 //! joins have the same one, and two others with the same one only cost time.
@@ -16,8 +16,8 @@ const FIRST_PASSES: u32 = 3;
 /// The colour of literals whose variable is in no clause.
 const UNUSED: u64 = 0;
 
-/// Whether there may be symmetries. If this says no, all colours differ. It gives up when a pass doesn't tell half of the
-/// remaining literals apart. No clause may come twice.
+/// Whether there may be symmetries. If this says no, all colours differ. It gives up when a pass doesn't tell half of
+/// the remaining literals apart. No clause may come twice.
 pub fn may_have_symmetries(kernel: &Kernel, work: &mut u64) -> Option<bool> {
     let literals = kernel.literals();
     let mut colours: Vec<u64> = vec![1; literals];

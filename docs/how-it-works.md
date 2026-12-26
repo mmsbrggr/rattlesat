@@ -12,6 +12,22 @@ RattleSAT is a CDCL solver. It guesses values for variables, follows what they i
 
 Each folder has the code in `src/`, the specification in `specs/` and the proofs in `proofs/`. `formula` and `kernel` also have `lemmas/`, which the proofs of other folders use.
 
+## Reading the code
+
+Four files give the outline, from the outside to the inside:
+
+1. [`solver/src/lib.rt`](../solver/src/lib.rt) has `solve`. Its contract says what each answer means, and its code how one thread starts and the others join.
+2. [`solver/src/search.rt`](../solver/src/search.rt) has the main loop in `advance`: propagate, decide, learn from a conflict, and tidy up between two rounds.
+3. [`engine/src/lib.rt`](../engine/src/lib.rt) has the type `Engine` with these steps. It joins the kernel with the trail and the watches.
+4. [`kernel/src/lib.rt`](../kernel/src/lib.rt) has the type `Kernel`. Read the comments on its invariants first. Every method keeps them, and the answers rest on them.
+
+Some habits come up everywhere:
+
+- In a heuristic, `None` means that it gives up, because it reached a limit or found something that doesn't make sense. The search goes on without it, since each step so far was one of the kernel's. In an `Option<Option<...>>`, the outer `None` says that, and the inner one is an answer. The kernel gives `None` for a step that it refuses, and a `?` hands that on.
+- A label such as `'columns` names the invariant of a loop. The invariant and the number that decreases are in the folder's `proofs/Invariants.antt`, under the name of the function. For a `for` loop without a label, the name is `loop-` and the variable. In a heuristic, most invariants say nothing (`⊤`), since nothing has to be proved about it. `proofs/Lib.antt` proves what remains to be shown. Both files follow the order of the source files.
+- `steps_left` starts at `u64::MAX` and makes sure that a loop ends when the real reason would need a longer proof. No run comes near that number.
+- `facts()` does nothing when the program runs. A type's invariants are only known where its fields are read, and this call makes them known to the caller's proof.
+
 ## The kernel
 
 Only the kernel can declare a formula unsatisfiable. It owns the clauses and offers a small set of operations on them, such as resolving two clauses or removing one that follows from another. Each operation is proved sound, and the rest of the solver can change clauses only through them. A mistake in a heuristic can therefore make the solver slower, but it can't lead to a wrong answer. Proof assistants of the HOL family are built the same way.

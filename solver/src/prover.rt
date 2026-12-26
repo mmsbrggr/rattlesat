@@ -1,4 +1,5 @@
-//! Solves a formula step by step, and hands out a proof with each step: the lines of a proof file, for whoever writes them.
+//! Solves a formula step by step, and hands out a proof with each step: the lines of a proof file, for whoever writes
+//! them.
 
 use crate::Answer;
 use crate::search::{Progress, STEPS, Search};

@@ -40,6 +40,7 @@ pub struct LiteralSet {
     marks: Vec<bool>,
     /// The marked literals, and maybe more.
     members: Vec<u32>,
+    /// Each marked literal is a member, so clearing the members' marks leaves none.
     ghost listed: { specs.Listed marks members },
 }
 

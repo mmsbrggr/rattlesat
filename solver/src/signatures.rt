@@ -1,5 +1,5 @@
-//! Tells literals apart by the clauses that they are in. A signature adds up the hashes of these clauses, and the search
-//! for symmetries guesses that a literal goes to the one with the same signature.
+//! Tells literals apart by the clauses that they are in. A signature adds up the hashes of these clauses, and the
+//! search for symmetries guesses that a literal goes to the one with the same signature.
 
 use crate::graph::Graph;
 use crate::hashes::{hash_of, mixed};

@@ -176,8 +176,8 @@ fn least(len: usize) -> u8 {
     }
 }
 
-/// Finds all constraints. `None` also if that is too much work. In a huge formula, most clauses share a counter with others,
-/// and the candidates alone would take a lot of memory.
+/// Finds all constraints. `None` also if that is too much work. In a huge formula, most clauses share a counter with
+/// others, and the candidates alone would take a lot of memory.
 fn find(kernel: &Kernel) -> Option<System> {
     let mut counters: Vec<u8> = vec![0; COUNTERS];
     let mut work = 0u64;
