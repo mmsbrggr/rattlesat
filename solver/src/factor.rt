@@ -395,6 +395,31 @@ impl Factorer {
     ) -> Option<bool>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
+        let Some(definition) = self.define(kernel, trail, occurrences, marks, literal)? else {
+            return Some(false);
+        };
+        let replaced = self.derive(kernel, trail, occurrences, literal, &definition)?;
+        // The formula doesn't need it, since the variable may as well be false.
+        kernel.remove(definition.converse, &[])?;
+        for its in [negated(definition.positive), definition.positive] {
+            self.schedule.add(its, occurrences.count_of(its)?)?;
+        }
+        self.remove(kernel, occurrences, replaced)?;
+        Some(true)
+    }
+
+    /// Adds a variable that is true exactly if this literal and all the chosen ones are. `None` inside if there is no
+    /// room.
+    fn define(
+        &mut self,
+        kernel: &mut Kernel,
+        trail: &mut Trail,
+        occurrences: &mut Occurrences,
+        marks: &mut Vec<bool>,
+        literal: u32,
+    ) -> Option<Option<Definition>>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
         let mut literals = Vec::new();
         literals.push(literal);
         for &(start, _) in &self.chosen {
@@ -402,7 +427,7 @@ impl Factorer {
         }
         let mut next = kernel.end();
         let Some(positive) = kernel.define(&literals) else {
-            return Some(false);
+            return Some(None);
         };
         self.added = self.added.wrapping_add(1);
         self.reach.push(0);
@@ -410,61 +435,73 @@ impl Factorer {
         trail.grow();
         marks.push(false);
         marks.push(false);
-        // The places of the clauses that say that the variable implies each literal.
         let mut implied = Vec::new();
-        let mut i = 0;
-        'definition: while i < literals.len() {
+        'implied: while implied.len() < literals.len() {
             let place = kernel.next_clause(&mut next)?;
             occurrences.add(kernel, place)?;
             implied.push(place);
-            i += 1;
         }
-        // The last clause says that all the literals together imply the variable.
-        let last = kernel.next_clause(&mut next)?;
-        // The clauses to remove: the number, and the places of the two that imply it.
-        let mut gone = Vec::new();
-        let mut touched = Vec::new();
+        let converse = kernel.next_clause(&mut next)?;
+        Some(Some(Definition { positive, implied, converse }))
+    }
+
+    /// Derives a clause with the new variable for each used column. Gives the clauses that they replace.
+    fn derive(
+        &self,
+        kernel: &mut Kernel,
+        trail: &mut Trail,
+        occurrences: &mut Occurrences,
+        literal: u32,
+        definition: &Definition,
+    ) -> Option<Vec<Replaced>>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let mut replaced = Vec::new();
         let mut column = 0;
         'columns: while column < self.base.len() {
             if at(&self.is_used, column)? {
-                kernel.start(last)?;
+                kernel.start(definition.converse)?;
+                let mut numbers = Vec::new();
                 let number = at(&self.base, column)?;
                 kernel.resolve(occurrences.place_of(number)?, literal)?;
-                let first = gone.len();
-                gone.push((number, NONE, at(&implied, 0)?));
-                let mut i = 0;
-                'chosen: while let Some((start, end)) = at(&self.chosen, i) {
-                    i = i.wrapping_add(1);
+                numbers.push(number);
+                for &(start, end) in &self.chosen {
                     let found = self.find_match(start, end, column)?;
                     kernel.resolve(occurrences.place_of(found.number)?, found.literal)?;
-                    gone.push((found.number, NONE, at(&implied, i)?));
+                    numbers.push(found.number);
                 }
                 let new = occurrences.learn(kernel, trail)?;
-                let mut i = first;
-                'reasons: while i < gone.len() {
-                    gone[i].1 = new;
-                    i += 1;
+                let mut i = 0;
+                'numbers: while let Some(number) = at(&numbers, i) {
+                    replaced.push(Replaced { number, reason: [new, at(&definition.implied, i)?] });
+                    i = i.wrapping_add(1);
                 }
             }
             column += 1;
         }
-        // The formula doesn't need it, since the variable may as well be false.
-        kernel.remove(last, &[])?;
-        // All whose clauses change are worth another try.
-        'remove: while let Some((number, new, link)) = gone.pop() {
-            if let Some(its_place) = occurrences.place_of(number) {
-                for &other in kernel.clause(its_place)? {
-                    touched.push(other);
-                }
-                occurrences.remove(kernel, number, &[new, link])?;
+        Some(replaced)
+    }
+
+    /// Removes the clauses. All literals that lose one are worth another try.
+    fn remove(
+        &mut self,
+        kernel: &mut Kernel,
+        occurrences: &mut Occurrences,
+        mut replaced: Vec<Replaced>,
+    ) -> Option<()>
+        ensures { kernel.new.problem ≡ kernel.old.problem }
+    {
+        let mut touched = Vec::new();
+        'replaced: while let Some(clause) = replaced.pop() {
+            if let Some(place) = occurrences.place_of(clause.number) {
+                touched.extend_from_copies(kernel.clause(place)?);
+                occurrences.remove(kernel, clause.number, &clause.reason)?;
             }
         }
-        touched.push(positive);
-        touched.push(negated(positive));
-        'touched: while let Some(other) = touched.pop() {
-            self.schedule.add(other, occurrences.count_of(other)?)?;
+        'touched: while let Some(literal) = touched.pop() {
+            self.schedule.add(literal, occurrences.count_of(literal)?)?;
         }
-        Some(true)
+        Some(())
     }
 
     fn find_match(&self, start: usize, end: usize, column: usize) -> Option<Match> {
@@ -478,6 +515,25 @@ impl Factorer {
         }
         None
     }
+}
+
+/// A new variable.
+#[derive(Drop)]
+struct Definition {
+    /// Its positive literal.
+    positive: u32,
+    /// The places of the clauses that say that it implies each of its literals.
+    implied: Vec<u32>,
+    /// The place of the one that says that all of them together imply it.
+    converse: u32,
+}
+
+/// A clause that one with the new variable replaces.
+#[derive(Clone, Copy)]
+struct Replaced {
+    number: u32,
+    /// The places of the two clauses that imply it.
+    reason: [u32; 2],
 }
 
 /// The literals to try, by the number of their clauses.

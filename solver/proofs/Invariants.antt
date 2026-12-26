@@ -18,11 +18,11 @@ from Rattle.solver.crate.given use
     congruence-impl-Closure-leader_of-given, congruence-impl-Closure-merge-given, congruence-impl-Closure-rewrite-given,
     congruence-imply_choice-given, doubles-find_suspects-given, doubles-remove_doubles-given,
     eliminate-impl-Eliminator-eliminate-given, eliminate-impl-Eliminator-has_few_resolvents-given,
-    exchange-may_be_kept-given, factor-impl-Factorer-best-given, factor-impl-Factorer-find-given,
-    factor-impl-Factorer-find_match-given, factor-impl-Factorer-forget_paths-given,
-    factor-impl-Factorer-keep_columns-given, factor-impl-Factorer-replace-given, factor-impl-Factorer-run-given,
-    factor-impl-Schedule-add-given, factor-impl-Schedule-pop-given, gates-choose_pair-given,
-    gates-collect_triples-given, gates-find_and-given, gates-impl-Finder-find_choice-given,
+    exchange-may_be_kept-given, factor-impl-Factorer-best-given, factor-impl-Factorer-define-given,
+    factor-impl-Factorer-derive-given, factor-impl-Factorer-find-given, factor-impl-Factorer-find_match-given,
+    factor-impl-Factorer-forget_paths-given, factor-impl-Factorer-keep_columns-given, factor-impl-Factorer-remove-given,
+    factor-impl-Factorer-run-given, factor-impl-Schedule-add-given, factor-impl-Schedule-pop-given,
+    gates-choose_pair-given, gates-collect_triples-given, gates-find_and-given, gates-impl-Finder-find_choice-given,
     gates-impl-Side-add_gate-given, gates-impl-Side-choose_place-given, gates-mark_inputs-given,
     graph-impl-Graph-a-new-given, graph-impl-Graph-a-put_places-given, graph-impl-Index-look_up-given,
     graph-impl-Lists-new-given, hashes-hash_of_clause-given, leaders-impl-Leaders-next_best-given,
@@ -280,21 +280,27 @@ factor-impl-Factorer-keep_columns = record {
   matches-measure = λ now. 2 ^ 64 - now.next;
 }
 
-abbrev pub factor-impl-Factorer-replace {𝓁} : factor-impl-Factorer-replace-given {𝓁, _}
-factor-impl-Factorer-replace = record {
-  chosen = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  columns = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  definition = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+abbrev pub factor-impl-Factorer-define {𝓁} : factor-impl-Factorer-define-given {𝓁, _}
+factor-impl-Factorer-define = record {
+  implied = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  implied-measure = λ now. length now.literals - length now.implied;
   loop-start = λ _. ⊤;
-  loop-other = λ _. ⊤;
-  reasons = λ _. ⊤;
-  reasons-measure = λ now. 2 ^ 64 - now.i;
-  touched = λ _. ⊤;
-  remove-2 = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  chosen-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub factor-impl-Factorer-derive {𝓁} : factor-impl-Factorer-derive-given {𝓁, _}
+factor-impl-Factorer-derive = record {
+  columns = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   columns-measure = λ now. 2 ^ 64 - now.column;
-  definition-measure = λ now. 2 ^ 64 - now.i;
-  remove-2-measure = λ now. length now.gone;
+  loop-start = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  numbers = λ _. ⊤;
+  numbers-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub factor-impl-Factorer-remove {𝓁} : factor-impl-Factorer-remove-given {𝓁, _}
+factor-impl-Factorer-remove = record {
+  replaced = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  replaced-measure = λ now. length now.replaced;
+  touched = λ _. ⊤;
   touched-measure = λ now. length now.touched;
 }
 
