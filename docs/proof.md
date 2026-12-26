@@ -60,9 +60,11 @@ Nothing is proved about speed. Some loops in the heuristics have a counter that 
 
 Every proof is checked by the kernel of AnTT, the proof checker that comes with Rattle. This is the same approach as in Lean or Rocq, but AnTT is much younger. According to its documentation, the kernel was written by AI agents and no person has read it line by line. It has accepted false proofs in the past, and those bugs were fixed. AnTT has a second kernel, but RattleSAT hasn't been checked with it yet.
 
-Rattle's front end translates the source code into the form that the proofs are about. It has known bugs, and some of them could make it compile something other than what the source says.
+Rattle's front end translates the source code into the form that the proofs are about. It has known bugs, and some of them could make it compile something other than what the source says. The proofs would then be about that other program, so it would still have to meet the contract of `main`, which describes everything that the program prints and writes. What has to be trusted is that the front end reads the contract correctly.
 
 The last step connects the proofs to a real computer. Rattle has models of x86-64 and of the Linux system calls, and these models are tested against the real thing but not proved.
+
+You also have to trust the definitions that the proofs build on, such as the meaning of Rattle's intermediate language and the contracts of its standard library. The same goes for the tools that make the executable: the part of `rattle` that calls the proof checker and writes the file, the way in which `rattle` itself was built, and Bazel.
 
 Rattle's [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) describes all of this in detail.
 
