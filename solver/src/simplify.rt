@@ -1,4 +1,5 @@
-//! Simplifies the formula between turns of the search, always at level 0.
+//! Simplifies the formula between two rounds of the search, always at level 0. It says what comes after what, and how
+//! much work that may take.
 
 use crate::clauses::clean;
 use crate::congruence::close;
