@@ -178,7 +178,8 @@ fn least(len: usize) -> u8 {
     }
 }
 
-/// Finds all constraints.
+/// Finds all constraints. `None` also if that is too much work. In a huge formula, most clauses share a counter with others,
+/// and the candidates alone would take a lot of memory.
 fn find(kernel: &Kernel, variables: u32) -> Option<System> {
     let mut counters: Vec<u8> = vec![0; COUNTERS];
     let mut work = 0u64;
@@ -198,14 +199,19 @@ fn find(kernel: &Kernel, variables: u32) -> Option<System> {
     let mut pairs = Vec::new();
     let mut next = 0;
     'collect: while let Some(place) = kernel.next_clause(&mut next) {
+        if work >= MOST_WORK {
+            return None;
+        }
         if is_original(kernel, place)? {
             let clause = kernel.clause(place)?;
             if clause.len() == 2 {
+                work = work.wrapping_add(1);
                 pairs.push((key(clause[0], clause[1]), place));
             }
             if clause.len() >= 2 && clause.len() <= LONGEST {
                 let hash = hash_variables(clause);
                 if at(&counters, hash as usize % COUNTERS)? >= least(clause.len()) {
+                    work = work.wrapping_add(4);
                     candidates.push((hash, place));
                 }
             }
@@ -213,7 +219,6 @@ fn find(kernel: &Kernel, variables: u32) -> Option<System> {
     }
     candidates.sort_unstable();
     pairs.sort_unstable();
-    work = work.wrapping_add((candidates.len() as u64).wrapping_mul(4)).wrapping_add(pairs.len() as u64);
     let mut system = System {
         sources: Vec::new(),
         sums: Vec::new(),
