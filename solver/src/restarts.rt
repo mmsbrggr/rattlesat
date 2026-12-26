@@ -107,8 +107,8 @@ impl Restarts {
         self.turns = self.turns.wrapping_add(1);
         self.is_calm = !self.is_calm;
         // Both modes get the same time, and each pair of turns more than the last.
-        let round = (self.turns / 2).wrapping_add(1);
-        self.end = work.wrapping_add(self.unit.wrapping_mul(round).wrapping_mul(round));
+        let pair = (self.turns / 2).wrapping_add(1);
+        self.end = work.wrapping_add(self.unit.wrapping_mul(pair).wrapping_mul(pair));
         self.since_restart = 0;
         self.step = 1;
         self.length = 1;

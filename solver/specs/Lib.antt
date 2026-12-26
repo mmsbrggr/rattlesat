@@ -7,7 +7,7 @@ from Rattle.formula.specs.Proof use IsProof, begin
 from Rattle.kernel.specs use IsFull, Problem, Snapshot, mark
 from Rattle.kernel.specs.Back use AllBelow
 from Rattle.kernel.specs.Proof use IsRefuted, Knows, Leads
-from Rattle.kernel.types use symmetry-Round as Round, symmetry-Symmetry as Symmetry
+from Rattle.kernel.types use symmetry-Leader as Leader, symmetry-Symmetry as Symmetry
 use Rattle.solver.types as types
 from Rattle.solver.types use
     Answer, Done, Full, Lines, Paused, Satisfiable,
@@ -136,5 +136,5 @@ row_entries = sum_of (λ row. length row.variables)
 abbrev pub symmetry_entries : (symmetries : List Symmetry) → ℕ
 symmetry_entries = sum_of (λ symmetry. length symmetry.moves + length symmetry.pairs)
 
-abbrev pub step_entries : (rounds : List Round) → ℕ
-step_entries = sum_of (λ round. length round.steps)
+abbrev pub step_entries : (leaders : List Leader) → ℕ
+step_entries = sum_of (λ leader. length leader.steps)

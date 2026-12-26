@@ -47,9 +47,10 @@ pub struct Step {
     pub place: u32,
 }
 
+/// A literal, and how symmetries lead from it to others.
 #[derive(Drop)]
-pub struct Round {
-    pub leader: u32,
+pub struct Leader {
+    pub literal: u32,
     pub steps: Vec<Step>,
 }
 
@@ -60,23 +61,23 @@ pub struct Group {
     pub others: Vec<u32>,
 }
 
-/// Goes through the rounds as long as they make sense. Each uses the first symmetries, up to one that doesn't
-/// keep what the rounds before have said.
-pub fn choose(memory: &[u32], is_fixed: &[bool], symmetries: &[Symmetry], rounds: &[Round]) -> Vec<Group>
+/// Goes through the leaders as long as they make sense. Each uses the first symmetries, up to one that doesn't
+/// keep what the leaders before have said.
+pub fn choose(memory: &[u32], is_fixed: &[bool], symmetries: &[Symmetry], leaders: &[Leader]) -> Vec<Group>
     requires { specs.Shaped memory.now }
     ensures { specs.Choosable memory.now is_fixed.now result }
 {
     let mut groups = Vec::new();
     let mut valid = count_symmetries(memory, is_fixed, symmetries);
-    for round in rounds {
-        let Some(others) = reach(&symmetries[..valid], round.leader, &round.steps) else {
+    for leader in leaders {
+        let Some(others) = reach(&symmetries[..valid], leader.literal, &leader.steps) else {
             break;
         };
         let Some(marks) = mark_all(&others, is_fixed.len()) else {
             break;
         };
-        valid = count_staying(&symmetries[..valid], round.leader, &marks);
-        groups.push(Group { leader: round.leader, others });
+        valid = count_staying(&symmetries[..valid], leader.literal, &marks);
+        groups.push(Group { leader: leader.literal, others });
     }
     groups
 }

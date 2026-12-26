@@ -21,7 +21,7 @@ const SHARE: u64 = 10;
 const INTERVAL: u64 = 4000;
 const LARGEST_BOUND: usize = 16;
 /// How often it looks again for equal literals.
-const ROUNDS: u32 = 3;
+const MOST_PASSES: u32 = 3;
 
 #[derive(Clone, Copy)]
 pub struct Simplified {
@@ -112,7 +112,7 @@ impl Simplifier {
         self.turns = self.turns.wrapping_add(1);
         self.next = conflicts.wrapping_add(self.turns.wrapping_mul(INTERVAL));
         self.occurrences.work = 0;
-        let mut rounds = ROUNDS;
+        let mut passes_left = MOST_PASSES;
         'equal: loop {
             if let Outcome::Conflict(clause) = self.substitute(kernel, trail, variables)? {
                 return Some(Simplified { outcome: Outcome::Conflict(clause), work: 0 });
@@ -121,10 +121,10 @@ impl Simplifier {
             kernel.compact();
             self.occurrences.collect(kernel, variables)?;
             self.occurrences.settle(kernel, trail)?;
-            if rounds == 0 || self.occurrences.conflict.is_some() {
+            if passes_left == 0 || self.occurrences.conflict.is_some() {
                 break;
             }
-            rounds -= 1;
+            passes_left -= 1;
             let merged = close(kernel, &self.occurrences, &mut self.marks, variables)?;
             if merged == 0 {
                 break;
@@ -164,9 +164,9 @@ impl Simplifier {
     fn substitute(&mut self, kernel: &mut Kernel, trail: &mut Trail, variables: u32) -> Option<Outcome>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
-        let mut rounds = ROUNDS;
-        'substitute: while rounds > 0 {
-            rounds -= 1;
+        let mut passes_left = MOST_PASSES;
+        'substitute: while passes_left > 0 {
+            passes_left -= 1;
             // Leaves out what is fixed.
             clean(kernel, trail, variables)?;
             let mut substituter = Substituter::new();
@@ -190,7 +190,7 @@ impl Simplifier {
         kernel.count();
         let mut ranks = Vec::new();
         let mut steps_left = u64::MAX;
-        'rounds: loop {
+        'passes: loop {
             steps_left = steps_left.checked_sub(1)?;
             ranks.clear();
             for variable in 0..variables {

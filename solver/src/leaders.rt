@@ -1,4 +1,4 @@
-//! Picks the leaders of the rounds that break symmetries. "The leader, or not the other" is worth the most when
+//! Picks the leaders to break symmetries with. "The leader, or not the other" is worth the most when
 //! it gives units, as in orbitopal fixing (Anders, Codel and Heule):
 //! - The clause "not the leader, or not the other" then gives "not the other".
 //! - A clause that has only the leader and others then gives the leader, and with it what that implies.
@@ -26,7 +26,7 @@ const LEAST_CLIQUE: usize = 3;
 
 #[derive(Drop)]
 pub struct Leaders {
-    /// By literal, for the units that the rounds give.
+    /// By literal, for the units that the leaders give.
     values: Vec<u8>,
     assigned: Vec<u32>,
     done: usize,

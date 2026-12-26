@@ -170,7 +170,7 @@ moved_model images memory is_fixed assignment keeps_fixed keeps_clauses (model, 
       λ literal marked.
         image_true images assignment literal ∙ fixed (image images literal) (keeps_fixed literal marked))
 
--- ---- The rounds
+-- ---- One leader after the other
 
 -- What the symmetries that still count keep.
 abbrev pub Preserved : (symmetries : List Symmetry) (memory : List ℕ) (is_fixed : List Bool) (groups : List Group)

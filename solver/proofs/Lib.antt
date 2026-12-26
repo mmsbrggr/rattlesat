@@ -15,7 +15,7 @@ from Rattle.formula.specs.Lemmas.Lists use at_push, sum_append, sum_last, sum_se
 from Rattle.kernel.specs use AllEntailed, Entails, Problem, Snapshot, below
 from Rattle.kernel.specs.Back use AllBelow, Brings
 from Rattle.kernel.specs.Proof use IsRefuted
-from Rattle.kernel.types use Refutation, symmetry-Round as Round
+from Rattle.kernel.types use Refutation, symmetry-Leader as Leader
 from Rattle.solver.crate.needs use
     exchange-impl-Batch-K-push-invariant_of-self-goal, parity-impl-Rows-add-invariant_of-self-goal,
     parity-impl-Rows-add_use-invariant_of-self-goal, parity-impl-Rows-forget_uses-forget-preserved-goal,
@@ -29,7 +29,7 @@ from Rattle.solver.crate.needs use
     solve-returns-else-new-goal, solve-returns-goal, solve-returns-in-Satisfiable-goal,
     symmetries-impl-Symmetries-add-invariant_of-self-2-goal, symmetries-impl-Symmetries-add-loop-change-preserved-goal,
     symmetries-impl-Symmetries-new-loop-movers-preserved-goal,
-    symmetries-impl-Symmetries-push_round-invariant_of-self-goal, uses-impl-Uses-hand_on-invariant_of-self-goal,
+    symmetries-impl-Symmetries-push_leader-invariant_of-self-goal, uses-impl-Uses-hand_on-invariant_of-self-goal,
     uses-impl-Uses-new-loop-lists-preserved-goal, uses-impl-Uses-new-loop-literal-preserved-goal,
     uses-impl-Uses-pop-invariant_of-self-goal, uses-impl-Uses-pop-returns-clause-shorter-goal,
     worker-begin-returns-goal, worker-run-learn-requires-goal, worker-run-returns-goal,
@@ -434,12 +434,12 @@ symmetries-impl-Symmetries-add-invariant_of-self-2 known =
     let one_more = ap symmetry_entries known.push-2.ensures.value ∙ sum_append _ list known.args.symmetry in
     record { bounded = omega only (one_more, known.loop-change.invariant); }
 
-pub symmetries-impl-Symmetries-push_round-invariant_of-self {𝓁} :
-    symmetries-impl-Symmetries-push_round-invariant_of-self-goal {𝓁}
-symmetries-impl-Symmetries-push_round-invariant_of-self known =
+pub symmetries-impl-Symmetries-push_leader-invariant_of-self {𝓁} :
+    symmetries-impl-Symmetries-push_leader-invariant_of-self-goal {𝓁}
+symmetries-impl-Symmetries-push_leader-invariant_of-self known =
     let self = known.args.self.old in
     grind_qf
-      (sum_append (λ (it : Round). length it.steps) self.rounds known.args.round,
+      (sum_append (λ (it : Leader). length it.steps) self.leaders known.args.leader,
         sum_append length self.orbits known.args.orbit)
 
 -- ---- uses.rt

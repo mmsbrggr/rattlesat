@@ -401,7 +401,7 @@ reason-left_of = record {
 
 abbrev pub symmetry-choose {𝓁} : symmetry-choose-given {𝓁, _}
 symmetry-choose = record {
-  loop-round = λ now.
+  loop-leader = λ now.
     (now.valid ≤ length now.symmetries.now)
     × Preserved (take now.valid now.symmetries.now) now.memory.now now.is_fixed.now now.groups
     × Choosable now.memory.now now.is_fixed.now now.groups;

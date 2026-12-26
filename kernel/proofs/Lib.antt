@@ -110,7 +110,7 @@ from Rattle.kernel.crate.needs use
     symmetry-add_groups-loop-literal-preserved-goal, symmetry-add_groups-returns-clause-extended-goal,
     symmetry-add_groups-returns-then-is_none-clause-extended-goal, symmetry-add_groups-returns-then-is_none-goal,
     symmetry-are_checked-loop-change-preserved-goal, symmetry-check_pairs-loop-pair-preserved-goal,
-    symmetry-choose-loop-round-init-goal, symmetry-choose-loop-round-preserved-goal,
+    symmetry-choose-loop-leader-init-goal, symmetry-choose-loop-leader-preserved-goal,
     symmetry-collect_uses-loop-at-preserved-goal, symmetry-collect_uses-loop-literal-preserved-goal,
     symmetry-count_staying-loop-count-preserved-goal, symmetry-count_symmetries-loop-count-preserved-goal,
     symmetry-identity-fill-preserved-goal, symmetry-is_within_image-loop-literal-preserved-goal,
@@ -3075,8 +3075,8 @@ reason-left_of-loop-literal-preserved known =
 
 -- ---- symmetry.rt
 
-pub symmetry-choose-loop-round-init {𝓁} : symmetry-choose-loop-round-init-goal {𝓁}
-symmetry-choose-loop-round-init known =
+pub symmetry-choose-loop-leader-init {𝓁} : symmetry-choose-loop-leader-init-goal {𝓁}
+symmetry-choose-loop-leader-init known =
     let count = known.count_symmetries-valid in
     let memory = known.args.memory.now in
     let is_fixed = known.args.is_fixed.now in
@@ -3085,18 +3085,18 @@ symmetry-choose-loop-round-init known =
         preserved_first (take count.result known.args.symmetries.now) memory is_fixed count.ensures.valid,
         choosable_first memory is_fixed)
 
-pub symmetry-choose-loop-round-preserved {𝓁} : symmetry-choose-loop-round-preserved-goal {𝓁}
-symmetry-choose-loop-round-preserved known =
+pub symmetry-choose-loop-leader-preserved {𝓁} : symmetry-choose-loop-leader-preserved-goal {𝓁}
+symmetry-choose-loop-leader-preserved known =
     let memory = known.args.memory.now in
     let is_fixed = known.args.is_fixed.now in
     let symmetries = known.args.symmetries.now in
-    let valid = known.loop-round.valid in
-    let groups = known.loop-round.groups in
-    let leader = known.in-Some.field-0.now.leader in
+    let valid = known.loop-leader.valid in
+    let groups = known.loop-leader.groups in
+    let leader = known.in-Some.field-0.now.literal in
     let others = known.in-Some-reach.field-0 in
     let marks = known.in-Some-mark_all.field-0 in
     let stays = known.count_staying-valid.result in
-    let (within, preserved, choosable) = known.loop-round.invariant in
+    let (within, preserved, choosable) = known.loop-leader.invariant in
     let reached : AllReachable (take valid symmetries) leader others =
       rw known.index.ensures.value at (known.reach-others.ensures.value others known.in-Some-reach.is) in
     let listed : Listed marks others =

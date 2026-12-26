@@ -1,5 +1,5 @@
-//! Finds symmetries of the formula, and has the kernel break them. For the rounds, it needs symmetries that
-//! keep all earlier leaders. So it goes down first, and gives each leader a cell of its own. On the way back up,
+//! Finds symmetries of the formula, and has the kernel break them. For each leader, it needs symmetries that
+//! keep all earlier ones. So it goes down first, and gives each leader a cell of its own. On the way back up,
 //! it looks for symmetries that keep the earlier leaders and take this one to another vertex of its cell. For
 //! that, it splits two partitions alike until they differ in single vertices only, which gives a symmetry
 //! (saucy, by Darga, Sakallah and Markov). Mostly, a guess gives it earlier: a literal in the same cell of both
@@ -15,7 +15,7 @@ use crate::signatures::{Signer, different, moves_between};
 use crate::symmetries::Symmetries;
 use engine::checked::{NONE, at, put};
 use engine::notes::is_original;
-use kernel::symmetry::{Move, Pair, Round, Symmetry};
+use kernel::symmetry::{Leader, Move, Pair, Symmetry};
 use kernel::{Kernel, negated};
 
 /// How much work this may take: at least this much, more for each neighbour in the graph, and at most this much.
@@ -28,7 +28,7 @@ const SMALL: u64 = 1_000_000;
 const MOST_FAILURES: u32 = 8;
 const MOST_CHOICES: u32 = 200;
 /// How often a guess looks at the clauses of the literals.
-const MOST_ROUNDS: u32 = 4;
+const MOST_PASSES: u32 = 4;
 
 #[derive(Drop)]
 pub struct Broken {
@@ -118,7 +118,7 @@ pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
     let graph = Graph::new(kernel, literals)?;
     let is_small = graph.size() <= SMALL;
     let found = find(graph)?;
-    kernel.break_symmetries(&found.symmetries, &found.rounds);
+    kernel.break_symmetries(&found.symmetries, &found.leaders);
     let mut doubtful = Vec::new();
     for orbit in &found.orbits {
         let mut is_leader = true;
@@ -151,7 +151,7 @@ fn measure(kernel: &Kernel) -> Option<(usize, u64)> {
 #[derive(Drop)]
 struct Found {
     symmetries: Vec<Symmetry>,
-    rounds: Vec<Round>,
+    leaders: Vec<Leader>,
     orbits: Vec<Vec<u32>>,
     work: u64,
 }
@@ -179,7 +179,7 @@ fn find(graph: Graph<'_>) -> Option<Found> {
     // Without a leader, the second partition and the tables for guesses aren't needed.
     if levels.len() == 0 {
         let work = refiner.work.wrapping_add(leaders.work);
-        return Some(Found { symmetries: Vec::new(), rounds: Vec::new(), orbits: Vec::new(), work });
+        return Some(Found { symmetries: Vec::new(), leaders: Vec::new(), orbits: Vec::new(), work });
     }
     let mut parents = Vec::new();
     let mut images = Vec::new();
@@ -220,9 +220,9 @@ fn find(graph: Graph<'_>) -> Option<Found> {
     }
     let work = finder.work();
     let Finder { symmetries, graph, .. } = finder;
-    let (mut symmetries, rounds, orbits) = symmetries.into_parts();
+    let (mut symmetries, leaders, orbits) = symmetries.into_parts();
     graph.put_places(&mut symmetries)?;
-    Some(Found { symmetries, rounds, orbits, work })
+    Some(Found { symmetries, leaders, orbits, work })
 }
 
 /// Gives one leader after the other a cell of its own.
@@ -321,7 +321,7 @@ impl<'a> Finder<'a> {
         }
         self.first.record(level.trace);
         let done = self.tick()?;
-        self.symmetries.add_round(leader, &mut self.stamps, done)
+        self.symmetries.add_leader(leader, &mut self.stamps, done)
     }
 
     /// Splits the partitions alike, with the target in place of the leader, until they give a symmetry. Says
@@ -470,9 +470,9 @@ impl<'a> Finder<'a> {
         self.left_signer.start(&self.left, &moved)?;
         self.right_signer.start(&self.right, &moved)?;
         let mut most = 0;
-        let mut rounds_left = MOST_ROUNDS;
-        'rounds: loop {
-            rounds_left = rounds_left.checked_sub(1)?;
+        let mut passes_left = MOST_PASSES;
+        'passes: loop {
+            passes_left = passes_left.checked_sub(1)?;
             let clock = self.tick()?;
             let from = self.left_signer.sign(&self.graph, &moved, done, &mut self.stamps, clock, &mut self.refiner.work)?;
             let clock = self.tick()?;
@@ -487,7 +487,7 @@ impl<'a> Finder<'a> {
             if self.add_symmetry(moves)?.is_none() {
                 return Some(true);
             }
-            if count == moved.len() || rounds_left == 0 {
+            if count == moved.len() || passes_left == 0 {
                 return Some(false);
             }
             most = count;

@@ -35,7 +35,7 @@ use loading::move_back;
 use memory::{HEAD, MARK, SPARE, SPARE_NOTE, add, are_needed, clause_at};
 use parity::{Source, Sum, add_short, add_up};
 use reason::{defines, follows};
-use symmetry::{Round, Symmetry, add_groups, choose};
+use symmetry::{Leader, Symmetry, add_groups, choose};
 pub use watch::Watched;
 use watch::watch_other;
 
@@ -648,8 +648,8 @@ impl Kernel {
     }
 
     /// Adds clauses that some model satisfies if there is one at all, but maybe not each: see `symmetry`. The
-    /// symmetries that stay for the most rounds have to come first.
-    pub fn break_symmetries(&mut self, symmetries: &[Symmetry], rounds: &[Round])
+    /// symmetries that stay for the most leaders have to come first.
+    pub fn break_symmetries(&mut self, symmetries: &[Symmetry], leaders: &[Leader])
         ensures { self.new.problem ≡ self.old.problem }
     {
         self.is_deriving = false;
@@ -658,7 +658,7 @@ impl Kernel {
             return;
         }
         self.shared = 0;
-        let groups = choose(&self.memory, &self.is_fixed, symmetries, rounds);
+        let groups = choose(&self.memory, &self.is_fixed, symmetries, leaders);
         add_groups(&mut self.memory, &groups, self.is_fixed.len());
     }
 
