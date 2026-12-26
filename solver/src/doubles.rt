@@ -1,0 +1,90 @@
+//! Removes clauses that come twice, with the literals in any order. A clause's hash is the sum of its literals' hashes.
+//!
+//! A table of all hashes would be large. So the first pass only sets one bit for each clause, and notes which bits were
+//! set before. Few other clauses have such a bit, and those are sorted by their hashes.
+
+use engine::checked::{at, put};
+use engine::notes::is_original;
+use crate::hashes::hash_of_clause;
+use kernel::Kernel;
+
+/// Bits by hash.
+#[derive(Drop)]
+struct Bits {
+    words: Vec<u64>,
+}
+
+impl Bits {
+    /// Has at least eight for each clause.
+    fn new(clauses: usize) -> Option<Bits> {
+        Some(Bits { words: Vec::zeroed((clauses / 8).checked_add(1)?.checked_next_power_of_two()?) })
+    }
+
+    /// The word of the bit for this hash, and the bit there.
+    #[inline]
+    fn place(&self, hash: u64) -> (usize, u64) {
+        ((hash >> 6) as usize & self.words.len().wrapping_sub(1), 1 << (hash & 63))
+    }
+
+    #[inline]
+    fn has(&self, hash: u64) -> Option<bool> {
+        let (word, bit) = self.place(hash);
+        Some(at(&self.words, word)? & bit != 0)
+    }
+
+    #[inline]
+    fn set(&mut self, hash: u64) -> Option<()> {
+        let (word, bit) = self.place(hash);
+        let bits = at(&self.words, word)?;
+        put(&mut self.words, word, bits | bit)
+    }
+}
+
+/// Removes each original clause with the same literals as an earlier one, and has to know how many clauses there are.
+/// `None` if two different ones have the same hash.
+pub fn remove_doubles(kernel: &mut Kernel, clauses: usize) -> Option<()>
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+{
+    let mut first: Option<(u64, u32)> = None;
+    for &(hash, place) in &find_suspects(kernel, clauses)? {
+        if let Some((other, reason)) = first {
+            if other == hash {
+                if !kernel.remove(place, &[reason]) {
+                    return None;
+                }
+                continue;
+            }
+        }
+        first = Some((hash, place));
+    }
+    Some(())
+}
+
+/// The clauses whose bit another one has too: their hashes and places, in that order.
+fn find_suspects(kernel: &Kernel, clauses: usize) -> Option<Vec<(u64, u32)>> {
+    let mut seen = Bits::new(clauses)?;
+    let mut shared = Bits::new(clauses)?;
+    let mut next = 0;
+    'mark: while let Some(place) = kernel.next_clause(&mut next) {
+        if is_original(kernel, place)? {
+            let hash = hash_of_clause(kernel.clause(place)?);
+            if seen.has(hash)? {
+                shared.set(hash)?;
+            }
+            seen.set(hash)?;
+        }
+    }
+    drop(seen);
+    let mut suspects = Vec::new();
+    let mut next = 0;
+    'collect: while let Some(place) = kernel.next_clause(&mut next) {
+        if is_original(kernel, place)? {
+            let hash = hash_of_clause(kernel.clause(place)?);
+            if shared.has(hash)? {
+                suspects.push((hash, place));
+            }
+        }
+    }
+    suspects.sort_unstable();
+    Some(suspects)
+}

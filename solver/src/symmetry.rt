@@ -6,7 +6,11 @@
 //! partitions stays, and the clauses of the others tell which one goes where.
 
 use engine::checked::{NONE, at, put};
-use crate::graph::{Graph, hash_of};
+use engine::notes::is_original;
+use crate::colours::may_have_symmetries;
+use crate::doubles::remove_doubles;
+use crate::graph::Graph;
+use crate::hashes::{hash_of, mixed};
 use crate::leaders::Leaders;
 use crate::partition::{Partition, Refiner, Trace};
 use crate::symmetries::Symmetries;
@@ -98,18 +102,21 @@ struct Finder<'a> {
 pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
-    let graph = Graph::new(kernel, variables, MOST_WORK)?;
-    let read = graph.clauses_read();
-    let is_small = graph.size() <= SMALL;
-    let doubles = graph.doubles.clone();
-    let found = find(graph);
-    for &double in &doubles {
-        // This fails if they only have the same hash.
-        if !kernel.remove(double.clause, &[double.other]) {
-            return None;
-        }
+    let (clauses, neighbours) = measure(kernel)?;
+    // The graph would take a lot of memory, only to give up then.
+    if neighbours >= MOST_WORK {
+        return None;
     }
-    let found = found?;
+    remove_doubles(kernel, clauses)?;
+    let literals = variables.checked_mul(2)?;
+    // Three passes so far.
+    let mut work = (clauses as u64).wrapping_mul(3);
+    if !may_have_symmetries(kernel, literals as usize, &mut work)? {
+        return Some(Broken { symmetries: 0, clauses: 0, doubtful: Vec::new(), is_small: true, work });
+    }
+    let graph = Graph::new(kernel, literals)?;
+    let is_small = graph.size() <= SMALL;
+    let found = find(graph)?;
     kernel.break_symmetries(&found.symmetries, &found.rounds);
     let mut doubtful = Vec::new();
     for orbit in &found.orbits {
@@ -121,7 +128,22 @@ pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
     }
     let symmetries = found.symmetries.len() as u64;
     let clauses = doubtful.len().wrapping_sub(found.orbits.len()) as u64;
-    Some(Broken { symmetries, clauses, doubtful, is_small, work: found.work.wrapping_add(read) })
+    Some(Broken { symmetries, clauses, doubtful, is_small, work: found.work.wrapping_add(work) })
+}
+
+/// How many original clauses there are, and how many neighbours they and their literals would have in the graph.
+fn measure(kernel: &Kernel) -> Option<(usize, u64)> {
+    let mut clauses: usize = 0;
+    let mut neighbours: u64 = 0;
+    let mut next = 0;
+    'measure: while let Some(place) = kernel.next_clause(&mut next) {
+        if is_original(kernel, place)? {
+            let len = kernel.clause(place)?.len() as u64;
+            clauses = clauses.checked_add(1)?;
+            neighbours = neighbours.wrapping_add(if len == 2 { 2 } else { len.wrapping_mul(2).wrapping_add(2) });
+        }
+    }
+    Some((clauses, neighbours))
 }
 
 /// All that is left when the search for symmetries is done.
@@ -703,9 +725,4 @@ fn moves_between(from: &[(u64, u32)], to: &[(u64, u32)]) -> Option<Vec<Move>> {
         i = i.wrapping_add(1);
     }
     Some(moves)
-}
-
-#[inline]
-fn mixed(sum: u64) -> u64 {
-    (sum ^ sum >> 31).wrapping_mul(0x94d0_49bb_1331_11eb)
 }

@@ -46,13 +46,16 @@ from Rattle.solver.crate.given use
     factor-impl-Factorer-run-given,
     factor-impl-Schedule-add-given,
     factor-impl-Schedule-pop-given,
-    graph-enter-given,
-    graph-find_doubles-given,
+    colours-count_shared-given,
+    colours-may_have_symmetries-given,
+    colours-refine-given,
+    doubles-find_suspects-given,
+    doubles-remove_doubles-given,
     graph-impl-Graph-a-new-given,
     graph-impl-Graph-a-put_places-given,
     graph-impl-Index-look_up-given,
     graph-impl-Lists-new-given,
-    graph-impl-Lists-take_doubles-given,
+    hashes-hash_of_clause-given,
     leaders-impl-Leaders-next_best-given,
     leaders-impl-Leaders-next_in_clique-given,
     leaders-impl-Leaders-propagate-given,
@@ -110,6 +113,7 @@ from Rattle.solver.crate.given use
     symmetry-impl-Finder-a-pair_up-given,
     symmetry-impl-Finder-a-pair_up_short-given,
     symmetry-impl-Finder-a-root-given,
+    symmetry-measure-given,
     symmetry-moves_between-given,
     uses-impl-Uses-new-given,
     vivify-impl-Vivifier-plan-given,
@@ -562,23 +566,15 @@ graph-impl-Lists-new = record {
   sum-measure = λ now. length now.counts - now.i;
 }
 
-abbrev pub graph-impl-Lists-take_doubles {𝓁} : graph-impl-Lists-take_doubles-given {𝓁, _}
-graph-impl-Lists-take_doubles = record {
-  loop-literal = λ _. ⊤;
-  entries = λ _. ⊤;
-  entries-measure = λ now. now.end - now.next;
-}
-
 abbrev pub graph-impl-Graph-a-new {𝓁} : graph-impl-Graph-a-new-given {𝓁, _}
 graph-impl-Graph-a-new = record {
-  collect = λ _. ⊤;
-  collect-measure = λ now. 2 ^ 64 - now.next;
+  count = λ _. ⊤;
+  count-measure = λ now. 2 ^ 64 - now.next;
   loop-literal = λ _. ⊤;
-  partners = λ _. ⊤;
-  partners-measure = λ now. 2 ^ 64 - now.next;
-  loop-place = λ _. ⊤;
-  loop-literal-2 = λ _. ⊤;
-  loop-literal-2-measure = λ now. length now.literal-iterator;
+  fill = λ _. ⊤;
+  fill-measure = λ now. 2 ^ 64 - now.next;
+  loop-literal-in-Some = λ _. ⊤;
+  loop-literal-in-Some-measure = λ now. length now.literal-iterator;
 }
 
 abbrev pub graph-impl-Graph-a-put_places {𝓁} : graph-impl-Graph-a-put_places-given {𝓁, _}
@@ -592,17 +588,52 @@ graph-impl-Graph-a-put_places = record {
   places-measure = λ now. length now.pairs - now.k;
 }
 
-abbrev pub graph-enter {𝓁} : graph-enter-given {𝓁, _}
-graph-enter = record {
-  loop-place = λ _. ⊤;
-  loop-literal = λ _. ⊤;
-  loop-literal-2 = λ _. ⊤;
+abbrev pub doubles-remove_doubles {𝓁} : doubles-remove_doubles-given {𝓁, _}
+doubles-remove_doubles = record {
+  loop-hash = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
 }
 
-abbrev pub graph-find_doubles {𝓁} : graph-find_doubles-given {𝓁, _}
-graph-find_doubles = record {
-  pairs = λ _. ⊤;
-  pairs-measure = λ now. 2 ^ 64 - now.next;
+abbrev pub doubles-find_suspects {𝓁} : doubles-find_suspects-given {𝓁, _}
+doubles-find_suspects = record {
+  mark = λ _. ⊤;
+  mark-measure = λ now. 2 ^ 64 - now.next;
+  collect = λ _. ⊤;
+  collect-measure = λ now. 2 ^ 64 - now.next;
+}
+
+abbrev pub hashes-hash_of_clause {𝓁} : hashes-hash_of_clause-given {𝓁, _}
+hashes-hash_of_clause = record {
+  loop-literal = λ _. ⊤;
+}
+
+abbrev pub colours-may_have_symmetries {𝓁} : colours-may_have_symmetries-given {𝓁, _}
+colours-may_have_symmetries = record {
+  refine = λ _. ⊤;
+  refine-measure = λ now. now.shared;
+  loop-colours = λ _. ⊤;
+}
+
+abbrev pub colours-refine {𝓁} : colours-refine-given {𝓁, _}
+colours-refine = record {
+  clauses = λ _. ⊤;
+  clauses-measure = λ now. 2 ^ 64 - now.next;
+  loop-literal = λ _. ⊤;
+  loop-literal-in-Some = λ _. ⊤;
+  loop-literal-in-Some-measure = λ now. length now.literal-iterator;
+  literals = λ _. ⊤;
+  literals-measure = λ now. length now.colours - now.literal;
+}
+
+abbrev pub colours-count_shared {𝓁} : colours-count_shared-given {𝓁, _}
+colours-count_shared = record {
+  loop-colour = λ _. ⊤;
+  loop-colour-2 = λ _. ⊤;
+}
+
+abbrev pub symmetry-measure {𝓁} : symmetry-measure-given {𝓁, _}
+symmetry-measure = record {
+  measure = λ _. ⊤;
+  measure-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub leaders-impl-Leaders-next_best {𝓁} : leaders-impl-Leaders-next_best-given {𝓁, _}
@@ -715,7 +746,6 @@ substitute-impl-Substituter-find_circles = record {
 
 abbrev pub symmetry-break_symmetries {𝓁} : symmetry-break_symmetries-given {𝓁, _}
 symmetry-break_symmetries = record {
-  loop-double = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   loop-orbit = λ _. ⊤;
   loop-literal = λ _. ⊤;
 }

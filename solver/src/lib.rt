@@ -5,11 +5,14 @@
 
 mod clauses;
 mod cliques;
+mod colours;
 mod congruence;
+mod doubles;
 mod eliminate;
 pub mod exchange;
 mod factor;
 mod graph;
+mod hashes;
 mod leaders;
 mod matches;
 mod occurrences;

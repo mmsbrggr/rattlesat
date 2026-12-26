@@ -7,15 +7,9 @@
 
 use engine::checked::{NONE, add_one, at, put, small};
 use engine::notes::is_original;
+use crate::hashes::hash_of_clause;
 use kernel::symmetry::Symmetry;
 use kernel::{Kernel, negated};
-
-/// Two clauses with the same literals.
-#[derive(Clone, Copy)]
-pub struct Double {
-    pub clause: u32,
-    pub other: u32,
-}
 
 /// Which hashes the longer clauses have. The hash of a clause is the sum of those of its literals.
 #[derive(Drop)]
@@ -32,16 +26,15 @@ impl Index {
         Some(Index { table: vec![NONE; size], hashes: Vec::new() })
     }
 
-    /// Gives a clause with this hash the next number, unless there is one already. Then this gives the number of that.
-    fn add(&mut self, hash: u64) -> Option<Option<u32>> {
+    /// Gives a clause with this hash the next number. `None` also if there is one already.
+    fn add(&mut self, hash: u64) -> Option<()> {
         let place = self.look_up(hash)?;
-        let known = at(&self.table, place)?;
-        if known != NONE {
-            return Some(Some(known));
+        if at(&self.table, place)? != NONE {
+            return None;
         }
         put(&mut self.table, place, small(self.hashes.len())?)?;
         self.hashes.push(hash);
-        Some(None)
+        Some(())
     }
 
     /// Where a clause with this hash is in the table, or would be.
@@ -93,33 +86,6 @@ impl Lists {
         let end = at(&self.starts, (literal as usize).wrapping_add(1))? as usize;
         if start <= end && end <= self.entries.len() { Some(&self.entries[start..end]) } else { None }
     }
-
-    /// Leaves out what is in the same list twice, and gives it, with the literal whose list it is.
-    fn take_doubles(&mut self, literals: u32) -> Option<Vec<(u32, u32)>> {
-        let mut doubles = Vec::new();
-        // By entry: the last list that had it.
-        let mut last = vec![NONE; literals as usize];
-        let mut kept: u32 = 0;
-        let mut next = at(&self.starts, 0)?;
-        for literal in 0..literals {
-            let end = at(&self.starts, (literal as usize).checked_add(1)?)?;
-            put(&mut self.starts, literal as usize, kept)?;
-            'entries: while next < end {
-                let entry = at(&self.entries, next as usize)?;
-                next += 1;
-                if at(&last, entry as usize)? == literal {
-                    doubles.push((literal, entry));
-                    continue;
-                }
-                put(&mut last, entry as usize, literal)?;
-                put(&mut self.entries, kept as usize, entry)?;
-                kept = kept.checked_add(1)?;
-            }
-        }
-        put(&mut self.starts, literals as usize, kept)?;
-        self.entries.truncate(kept as usize);
-        Some(doubles)
-    }
 }
 
 /// Clauses have numbers here: a longer one that of its vertex, and one of two literals a number from `vertices` on for
@@ -136,72 +102,50 @@ pub struct Graph<'a> {
     /// By longer clause: its place in the kernel, in the order of their vertices.
     places: Vec<u32>,
     index: Index,
-    /// Clauses that came twice. Those aren't in the graph. First the longer ones, and the others from `short_doubles`
-    /// on, in the order of their places.
-    pub doubles: Vec<Double>,
-    short_doubles: usize,
 }
 
 impl<'a> Graph<'a> {
-    /// `None` also if there are too many clauses, or if it takes more than `most` steps to look at each neighbour once.
-    pub fn new(kernel: &'a Kernel, variables: u32, most: u64) -> Option<Graph<'a>> {
-        let literals = variables.checked_mul(2)?;
+    /// No clause may come twice. `None` also if there are too many.
+    pub fn new(kernel: &'a Kernel, literals: u32) -> Option<Graph<'a>> {
         let room = (literals as usize).checked_add(2)?;
-        let mut counts: Vec<u32> = Vec::zeroed(room);
-        let mut longer = Vec::new();
-        let mut size = 0u64;
+        let mut short: Vec<u32> = Vec::zeroed(room);
+        let mut long: Vec<u32> = Vec::zeroed(room);
+        let mut longer: usize = 0;
         let mut next = 0;
-        'collect: while let Some(place) = kernel.next_clause(&mut next) {
+        'count: while let Some(place) = kernel.next_clause(&mut next) {
             if is_original(kernel, place)? {
                 let clause = kernel.clause(place)?;
-                if clause.len() == 2 {
-                    size = size.wrapping_add(2);
-                    for &literal in clause {
-                        add_one(&mut counts, (literal as usize).checked_add(2)?)?;
-                    }
-                } else {
-                    size = size.wrapping_add((clause.len() as u64).wrapping_mul(2).wrapping_add(2));
-                    longer.push(place);
+                let is_short = clause.len() == 2;
+                longer = longer.checked_add(if is_short { 0 } else { 1 })?;
+                for &literal in clause {
+                    add_one(if is_short { &mut short } else { &mut long }, (literal as usize).checked_add(2)?)?;
                 }
             }
         }
-        // The graph would take a lot of memory, only to give up then.
-        if size >= most {
-            return None;
-        }
-        let mut partners = Lists::new(counts)?;
-        let mut next = 0;
-        'partners: while let Some(place) = kernel.next_clause(&mut next) {
-            if let Some([one, other]) = pair_at(kernel, place)? {
-                partners.add(one, other)?;
-                partners.add(other, one)?;
-            }
-        }
-        let twice = partners.take_doubles(literals)?;
-        let mut index = Index::new(longer.len())?;
-        let mut places = Vec::new();
-        let mut doubles = Vec::new();
-        let mut counts: Vec<u32> = Vec::zeroed(room);
-        enter(kernel, &longer, &mut index, &mut places, &mut doubles, &mut counts)?;
-        drop(longer);
-        let short_doubles = doubles.len();
-        find_doubles(kernel, twice, &mut doubles)?;
-        let mut clauses = Lists::new(counts)?;
+        let mut partners = Lists::new(short)?;
+        let mut clauses = Lists::new(long)?;
+        let mut places = Vec::with_capacity(longer);
+        let mut index = Index::new(longer)?;
         let mut vertex = literals;
-        for &place in &places {
-            for &literal in kernel.clause(place)? {
+        let mut next = 0;
+        'fill: while let Some(place) = kernel.next_clause(&mut next) {
+            if !is_original(kernel, place)? {
+                continue;
+            }
+            let clause = kernel.clause(place)?;
+            if let [one, other] = clause {
+                partners.add(*one, *other)?;
+                partners.add(*other, *one)?;
+                continue;
+            }
+            index.add(hash_of_clause(clause))?;
+            places.push(place);
+            for &literal in clause {
                 clauses.add(literal, vertex)?;
             }
             vertex = vertex.checked_add(1)?;
         }
-        Some(Graph { kernel, literals, vertices: vertex, partners, clauses, places, index, doubles, short_doubles })
-    }
-
-    /// How many clauses there were.
-    pub fn clauses_read(&self) -> u64 {
-        (self.places.len() as u64)
-            .wrapping_add(self.partners.entries.len() as u64 / 2)
-            .wrapping_add(self.doubles.len() as u64)
+        Some(Graph { kernel, literals, vertices: vertex, partners, clauses, places, index })
     }
 
     /// A longer clause for which the hashes of the literals add up to this one.
@@ -252,25 +196,18 @@ impl<'a> Graph<'a> {
 
     /// Puts the clauses' places in the kernel where the symmetries have their numbers.
     pub fn put_places(self, symmetries: &mut Vec<Symmetry>) -> Option<()> {
-        let Graph { kernel, literals, vertices, partners, places, doubles, short_doubles, .. } = self;
+        let Graph { kernel, literals, vertices, partners, places, .. } = self;
         let Lists { starts: mut next_places, entries } = partners;
         // The entries come in the same order as in `new`, now with the places. So they have the same numbers.
         let mut short: Vec<u32> = entries;
-        let mut next_double = short_doubles;
         let mut next = 0;
         'pairs: while let Some(place) = kernel.next_clause(&mut next) {
-            let Some(pair) = pair_at(kernel, place)? else {
-                continue;
-            };
-            if let Some(double) = at(&doubles, next_double) {
-                if double.clause == place {
-                    next_double = next_double.wrapping_add(1);
-                    continue;
+            let clause = kernel.clause(place)?;
+            if clause.len() == 2 && is_original(kernel, place)? {
+                for &literal in clause {
+                    let entry = add_one(&mut next_places, literal as usize)?;
+                    put(&mut short, entry as usize, place)?;
                 }
-            }
-            for &literal in &pair {
-                let entry = add_one(&mut next_places, literal as usize)?;
-                put(&mut short, entry as usize, place)?;
             }
         }
         let place_of = |number: u32| -> Option<u32> {
@@ -303,70 +240,4 @@ fn pair_at(kernel: &Kernel, place: u32) -> Option<Option<[u32; 2]>> {
         }
     }
     Some(None)
-}
-
-/// Gives these longer clauses numbers, and counts how many of them have each literal, two places further back.
-fn enter(
-    kernel: &Kernel,
-    clauses: &[u32],
-    index: &mut Index,
-    places: &mut Vec<u32>,
-    doubles: &mut Vec<Double>,
-    counts: &mut Vec<u32>,
-) -> Option<()> {
-    for &place in clauses {
-        let clause = kernel.clause(place)?;
-        let mut hash: u64 = 0;
-        for &literal in clause {
-            hash = hash.wrapping_add(hash_of(literal));
-        }
-        if let Some(number) = index.add(hash)? {
-            doubles.push(Double { clause: place, other: at(places, number as usize)? });
-            continue;
-        }
-        places.push(place);
-        for &literal in clause {
-            add_one(counts, (literal as usize).checked_add(2)?)?;
-        }
-    }
-    Some(())
-}
-
-/// Finds the clauses with these two literals each, and says which come after another one.
-fn find_doubles(kernel: &Kernel, mut twice: Vec<(u32, u32)>, doubles: &mut Vec<Double>) -> Option<()> {
-    if twice.is_empty() {
-        return Some(());
-    }
-    twice.sort_unstable();
-    // By number in that list: the first such clause.
-    let mut firsts = vec![NONE; twice.len()];
-    let mut next = 0;
-    'pairs: while let Some(place) = kernel.next_clause(&mut next) {
-        let Some([one, other]) = pair_at(kernel, place)? else {
-            continue;
-        };
-        // The one with the literals the other way round is there too.
-        let i = twice.partition_point(|&it| it < (one, other));
-        if at(&twice, i) != Some((one, other)) {
-            continue;
-        }
-        let i = if one < other { i } else { twice.partition_point(|&it| it < (other, one)) };
-        let first = at(&firsts, i)?;
-        if first == NONE {
-            put(&mut firsts, i, place)?;
-        } else {
-            doubles.push(Double { clause: place, other: first });
-        }
-    }
-    Some(())
-}
-
-/// Mixes the bits as the generator SplitMix does. Clauses add these up, so a last step that is linear would be of no
-/// use: then different pairs of literals with the same sum sometimes have the same hash.
-#[inline]
-pub fn hash_of(literal: u32) -> u64 {
-    let mut hash = (literal as u64).wrapping_add(1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    hash = (hash ^ hash >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    hash = (hash ^ hash >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
-    hash ^ hash >> 31
 }

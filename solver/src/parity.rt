@@ -5,7 +5,7 @@
 //! Finding constraints among clauses is as in CryptoMiniSat (Soos, Nohl and Castelluccia). Of a constraint's
 //! clauses, some may have been replaced by shorter ones that imply them.
 
-use crate::graph::hash_of;
+use crate::hashes::hash_of;
 use engine::checked::{NONE, add_one, at, put, small};
 use engine::notes::is_original;
 use kernel::Kernel;
