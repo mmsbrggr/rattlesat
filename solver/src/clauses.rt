@@ -23,26 +23,25 @@ pub fn clean(kernel: &mut Kernel, variables: u32) -> Option<()>
     let mut owner = 0u32;
     // Shortened clauses go to the end, and need no second look.
     let end = kernel.end();
-    let mut place = 0;
-    'clean: while place < end {
-        let entry = kernel.entry(place)?;
-        if entry.is_clause {
-            owner = owner.checked_add(1)?;
-            match inspect(kernel, kernel.clause(place)?, &mut owners, owner)? {
-                State::Fine => {}
-                State::Useless => remove(kernel, place, &[])?,
-                State::TooLong => {
-                    // The kernel leaves out such literals.
-                    let note = kernel.note(place)?;
-                    if !kernel.start(place) {
-                        return None;
-                    }
-                    let shorter = kernel.learn(note).ok()?;
-                    remove(kernel, place, &[shorter])?;
+    let mut next = 0;
+    'clean: while let Some(place) = kernel.next_clause(&mut next) {
+        if place >= end {
+            break;
+        }
+        owner = owner.checked_add(1)?;
+        match inspect(kernel, kernel.clause(place)?, &mut owners, owner)? {
+            State::Fine => {}
+            State::Useless => remove(kernel, place, &[])?,
+            State::TooLong => {
+                // The kernel leaves out such literals.
+                let note = kernel.note(place)?;
+                if !kernel.start(place) {
+                    return None;
                 }
+                let shorter = kernel.learn(note).ok()?;
+                remove(kernel, place, &[shorter])?;
             }
         }
-        place = entry.next;
     }
     Some(())
 }
@@ -74,14 +73,11 @@ pub fn reduce(kernel: &mut Kernel) -> Option<()>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     let mut ranks = Vec::new();
-    let mut place = 0;
-    'rank: while let Some(entry) = kernel.entry(place) {
-        if entry.is_clause {
-            if let Some(glue) = spend_round(kernel, place)? {
-                ranks.push(rank(glue, kernel.clause(place)?.len(), place));
-            }
+    let mut next = 0;
+    'rank: while let Some(place) = kernel.next_clause(&mut next) {
+        if let Some(glue) = spend_round(kernel, place)? {
+            ranks.push(rank(glue, kernel.clause(place)?.len(), place));
         }
-        place = entry.next;
     }
     ranks.sort_unstable();
     let mut i = ranks.len() / 4;

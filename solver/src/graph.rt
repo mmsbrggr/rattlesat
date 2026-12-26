@@ -83,14 +83,13 @@ impl Graph {
         let mut longer = Vec::new();
         let mut pairs = Vec::new();
         let mut size = 0u64;
-        let mut place = 0;
-        'collect: while let Some(entry) = kernel.entry(place) {
-            if entry.is_clause && is_original(kernel, place)? {
+        let mut next = 0;
+        'collect: while let Some(place) = kernel.next_clause(&mut next) {
+            if is_original(kernel, place)? {
                 let len = kernel.clause(place)?.len() as u64;
                 size = size.wrapping_add(if len == 2 { 2 } else { len.wrapping_mul(2).wrapping_add(2) });
                 if len == 2 { pairs.push(place) } else { longer.push(place) }
             }
-            place = entry.next;
         }
         // The graph would take several times the memory of the clauses, only to give up then.
         if size >= most {

@@ -7,12 +7,12 @@ from Rattle.kernel.crate.given use
     back-rebuild-given, back-untrue_clause-given, eliminate-add_resolvents-given, eliminate-collect-given,
     eliminate-resolve-given, eliminate-save-given, eliminate-take_away-given, parity-add_short-given,
     parity-add_up-given, parity-all_marked-given, parity-merge-given, add_definition-given, are_below-given, find-given,
-    impl-Kernel-compact-given, impl-Kernel-learn-given, are_needed-given, lines-are_distinct-given,
-    lines-is_always_true-given, lines-is_long-given, lines-push_line-given, lines-push_number-given,
-    lines-tell_first-given, reason-clash-given, reason-close_all-given, reason-follows-given, reason-left_of-given,
-    impl-Kernel-new-given, impl-Kernel-pour-given, is_refuted-given, open_all-given, symmetry-add_groups-given,
-    symmetry-choose-given, symmetry-are_checked-given, symmetry-check_pairs-given, symmetry-collect_uses-given,
-    symmetry-count_staying-given, symmetry-count_symmetries-given, symmetry-identity-given,
+    impl-Kernel-compact-given, impl-Kernel-learn-given, impl-Kernel-next_clause-given, are_needed-given,
+    lines-are_distinct-given, lines-is_always_true-given, lines-is_long-given, lines-push_line-given,
+    lines-push_number-given, lines-tell_first-given, reason-clash-given, reason-close_all-given, reason-follows-given,
+    reason-left_of-given, impl-Kernel-new-given, impl-Kernel-pour-given, is_refuted-given, open_all-given,
+    symmetry-add_groups-given, symmetry-choose-given, symmetry-are_checked-given, symmetry-check_pairs-given,
+    symmetry-collect_uses-given, symmetry-count_staying-given, symmetry-count_symmetries-given, symmetry-identity-given,
     symmetry-is_within_image-given, symmetry-keeps_marks-given, symmetry-mark_all-given, symmetry-reach-given,
     symmetry-reset_images-given, symmetry-set_images-given, symmetry-stays-given
 from Rattle.kernel.crate.proofs.Count use Adds, Has, Names, Tallied
@@ -53,6 +53,12 @@ impl-Kernel-new = record {
     × Everywhere (below now.literals) now.memory
     × Started now.literals now.original.now now.args.required now.memory now.left now.rest;
   copy-measure = λ now. length now.rest;
+}
+
+abbrev pub impl-Kernel-next_clause {𝓁} : impl-Kernel-next_clause-given {𝓁, _}
+impl-Kernel-next_clause = record {
+  gap = λ now. now.next.old ≤ now.at;
+  gap-measure = λ now. length now.self.memory - now.at;
 }
 
 abbrev pub impl-Kernel-compact {𝓁} : impl-Kernel-compact-given {𝓁, _}

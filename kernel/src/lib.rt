@@ -106,13 +106,6 @@ pub enum Watched {
     Forced(u32),
 }
 
-/// What lies at a place in the memory, and the next place.
-#[derive(Clone, Copy)]
-pub struct Entry {
-    pub is_clause: bool,
-    pub next: u32,
-}
-
 impl Model for Kernel {
     ghost Value = { specs.State };
     ghost Kernel = {
@@ -262,20 +255,25 @@ impl Kernel {
         if self.memory.len() < MARK as usize { self.memory.len() as u32 } else { MARK }
     }
 
-    /// What lies at this place, and where to look for the next clause. The first place is 0.
-    pub fn entry(&self, at: u32) -> Option<Entry>
-        ensures { (it : _) → result ≡ Some it → at < it.next × it.next < 2 ^ 31 }
+    /// The place of the first clause from `next` on, which then moves past that clause. So a loop that starts with 0 goes
+    /// through all clauses in order, also through those that it adds, and it may remove the clause that it is at.
+    pub fn next_clause(&self, next: &mut u32) -> Option<u32>
+        ensures { (it : _) → result ≡ Some it → specs.mark ≤ specs.word self.now.memory it }
+        ensures goes_on { (it : _) → result ≡ Some it → next.old ≤ it × it < next.new × next.new < 2 ^ 31 }
     {
-        let index = at as usize;
-        if index >= self.memory.len() {
+        let mut at = *next as usize;
+        'gap: while at < self.memory.len() && self.memory[at] < MARK {
+            at += 1;
+        }
+        if at >= self.memory.len() {
             return None;
         }
-        let word = self.memory[index];
-        let next = if word < MARK { index + 1 } else { index + HEAD + (word - MARK) as usize };
-        if next >= MARK as usize {
+        let end = at + HEAD + (self.memory[at] - MARK) as usize;
+        if end >= MARK as usize {
             return None;
         }
-        Some(Entry { is_clause: word >= MARK, next: next as u32 })
+        *next = end as u32;
+        Some(at as u32)
     }
 
     /// The literals of a clause. Each is below 2^31.

@@ -159,13 +159,12 @@ fn begin<K: Common>(start: Start<'_>, worker: u32) -> Begun
         Ok(kernel) => kernel,
         Err(full) => return Begun::Ended(Found::OutOfRoom(full)),
     };
-    let mut place = 0;
+    let mut next = 0;
     'notes: for &note in start.notes {
-        kernel.set_note(place, note);
-        let Some(entry) = kernel.entry(place) else {
+        let Some(place) = kernel.next_clause(&mut next) else {
             break;
         };
-        place = entry.next;
+        kernel.set_note(place, note);
     }
     match Engine::begin(kernel, start.parts.for_worker(mode_of(worker), worker / 3 % 2 == 1)) {
         Ok(engine) => Begun::Ready(start.first.for_worker(worker), engine),

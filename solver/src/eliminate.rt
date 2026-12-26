@@ -208,7 +208,7 @@ impl Eliminator {
         }
         let with = forget(kernel, occurrences, &self.finder.positive.clauses)?;
         let against = forget(kernel, occurrences, &self.finder.negative.clauses)?;
-        let mut place = kernel.end();
+        let mut next = kernel.end();
         // The kernel keeps those of the first literal.
         let is_done = if with.len() <= against.len() {
             kernel.eliminate(positive, &with, &against, &gate, test)
@@ -218,9 +218,8 @@ impl Eliminator {
         if !is_done {
             return None;
         }
-        'resolvents: while let Some(entry) = kernel.entry(place) {
+        'resolvents: while let Some(place) = kernel.next_clause(&mut next) {
             occurrences.enter(kernel, trail, place)?;
-            place = entry.next;
         }
         trail.eliminate(variable);
         self.eliminated = self.eliminated.wrapping_add(1);

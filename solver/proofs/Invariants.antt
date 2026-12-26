@@ -122,14 +122,14 @@ from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌<◌
 abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
 clauses-clean = record {
   clean = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  clean-measure = λ now. 2 ^ 64 - now.place;
+  clean-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub clauses-reduce {𝓁} : clauses-reduce-given {𝓁, _}
 clauses-reduce = record {
   rank = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   remove = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  rank-measure = λ now. 2 ^ 64 - now.place;
+  rank-measure = λ now. 2 ^ 64 - now.next;
   remove-measure = λ now. 2 ^ 64 - now.i;
 }
 
@@ -151,7 +151,7 @@ search-impl-Search-advance = record {
 abbrev pub eliminate-impl-Eliminator-eliminate {𝓁} : eliminate-impl-Eliminator-eliminate-given {𝓁, _}
 eliminate-impl-Eliminator-eliminate = record {
   resolvents = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  resolvents-measure = λ now. 2 ^ 64 - now.place;
+  resolvents-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub eliminate-impl-Side-add_gate {𝓁} : eliminate-impl-Side-add_gate-given {𝓁, _}
@@ -202,7 +202,7 @@ abbrev pub simplify-remove_eliminated {𝓁} : simplify-remove_eliminated-given 
 simplify-remove_eliminated = record {
   sweep = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   loop-literal = λ _. ⊤;
-  sweep-measure = λ now. 2 ^ 64 - now.place;
+  sweep-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub subsume-subsume {𝓁} : subsume-subsume-given {𝓁, _}
@@ -234,7 +234,7 @@ substitute-impl-Substituter-replace = record {
   clauses = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   loop-literal = λ _. ⊤;
   literals = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  clauses-measure = λ now. 2 ^ 64 - now.place;
+  clauses-measure = λ now. 2 ^ 64 - now.next;
   literals-measure = λ now. 2 ^ 64 - now.i;
 }
 
@@ -260,9 +260,9 @@ vivify-impl-Vivifier-plan = record {
   loop-literal = λ _. ⊤;
   collect = λ _. ⊤;
   again = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
-  again-measure = λ now. 2 ^ 64 - now.place;
-  collect-measure = λ now. 2 ^ 64 - now.place;
-  count-measure = λ now. 2 ^ 64 - now.place;
+  again-measure = λ now. 2 ^ 64 - now.next;
+  collect-measure = λ now. 2 ^ 64 - now.next;
+  count-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub vivify-impl-Vivifier-shorten {𝓁} : vivify-impl-Vivifier-shorten-given {𝓁, _}
@@ -546,7 +546,7 @@ cliques-impl-Finder-a-grow = record {
 abbrev pub graph-impl-Graph-new {𝓁} : graph-impl-Graph-new-given {𝓁, _}
 graph-impl-Graph-new = record {
   collect = λ _. ⊤;
-  collect-measure = λ now. 2 ^ 64 - now.place;
+  collect-measure = λ now. 2 ^ 64 - now.next;
   loop-literal = λ _. ⊤;
   loop-literal-2 = λ _. ⊤;
   loop-literal-3 = λ _. ⊤;
@@ -587,7 +587,7 @@ leaders-impl-Leaders-undo = record {
 abbrev pub occurrences-impl-Occurrences-collect {𝓁} : occurrences-impl-Occurrences-collect-given {𝓁, _}
 occurrences-impl-Occurrences-collect = record {
   collect = λ _. ⊤;
-  collect-measure = λ now. 2 ^ 64 - now.place;
+  collect-measure = λ now. 2 ^ 64 - now.next;
   loop-self = λ _. ⊤;
 }
 
@@ -637,9 +637,9 @@ partition-impl-Refiner-start = record {
 abbrev pub substitute-impl-Graph-new {𝓁} : substitute-impl-Graph-new-given {𝓁, _}
 substitute-impl-Graph-new = record {
   count = λ _. ⊤;
-  count-measure = λ now. 2 ^ 64 - now.place;
+  count-measure = λ now. 2 ^ 64 - now.next;
   fill = λ _. ⊤;
-  fill-measure = λ now. 2 ^ 64 - now.place;
+  fill-measure = λ now. 2 ^ 64 - now.next;
   sum = λ _. ⊤;
   sum-measure = λ now. 2 ^ 64 - now.i;
   loop-literal = λ _. ⊤;
@@ -772,9 +772,9 @@ symmetry-impl-Finder-root = record {
 abbrev pub parity-find {𝓁} : parity-find-given {𝓁, _}
 parity-find = record {
   collect = λ _. ⊤;
-  collect-measure = λ now. 2 ^ 64 - now.place;
+  collect-measure = λ now. 2 ^ 64 - now.next;
   count = λ _. ⊤;
-  count-measure = λ now. 2 ^ 64 - now.place;
+  count-measure = λ now. 2 ^ 64 - now.next;
   loop-hash = λ _. ⊤;
 }
 
@@ -855,7 +855,7 @@ solve = record {
 abbrev pub search-spare_places {𝓁} : search-spare_places-given {𝓁, _}
 search-spare_places = record {
   places = λ _. ⊤;
-  places-measure = λ now. 2 ^ 64 - now.place;
+  places-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub worker-search_together {𝓁} : worker-search_together-given {𝓁}

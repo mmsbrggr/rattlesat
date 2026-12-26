@@ -513,12 +513,11 @@ pub fn mode_of(worker: u32) -> Option<bool> {
 /// The places of the learned clauses.
 pub fn spare_places(kernel: &Kernel) -> Vec<u32> {
     let mut places = Vec::new();
-    let mut place = 0;
-    'places: while let Some(entry) = kernel.entry(place) {
-        if entry.is_clause && is_original(kernel, place) == Some(false) {
+    let mut next = 0;
+    'places: while let Some(place) = kernel.next_clause(&mut next) {
+        if is_original(kernel, place) == Some(false) {
             places.push(place);
         }
-        place = entry.next;
     }
     places
 }
