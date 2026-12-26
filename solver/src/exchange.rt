@@ -2,7 +2,7 @@
 //! there. A place is written once and then stays as it is, so nobody ever waits for a lock.
 
 use core::sync::SetOnce;
-use formula::clauses::{Clauses, Iter};
+use formula::clauses::{Clauses, END, Iter};
 use std::marker::{Brand, PhantomData};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -79,7 +79,7 @@ fn may_be_kept(clause: &[u32]) -> bool
     ensures { result ≡ true → are_smaller clause.now ≡ true }
 {
     for &literal in clause {
-        if literal == 0xffff_ffff {
+        if literal == END {
             return false;
         }
     }

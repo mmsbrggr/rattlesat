@@ -11,6 +11,9 @@ ghost { from Rattle.engine.types use Full, Learned, Refuted };
 ghost { from Rattle.kernel.specs use IsFull };
 ghost { from Rattle.kernel.specs.Proof use IsRefuted };
 
+/// How many conflicts and decisions there are between two looks at what else is to do: whether the search should go on
+/// with several threads, whether another thread is done, or whether there are lines of a proof to write.
+pub const STEPS: u64 = 1000;
 /// The first round ends after this many conflicts, and each later one takes so many more.
 const FIRST_REDUCTION: u64 = 2000;
 const REDUCTION_STEP: u64 = 300;

@@ -199,7 +199,7 @@ fn find(graph: Graph<'_>) -> Option<Found> {
         is_open: Vec::zeroed(graph.literals as usize),
         symmetries: Symmetries::new(graph.literals / 2),
         parents,
-        failed: vec![u32::MAX; graph.literals as usize],
+        failed: vec![NONE; graph.literals as usize],
         stamps: Vec::zeroed(graph.vertices as usize),
         clock: 0,
         marks: Vec::zeroed(graph.literals as usize),

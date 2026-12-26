@@ -39,7 +39,7 @@ use clauses::learned_places;
 use engine::{Engine, Parts};
 use formula::clauses::Clauses;
 use kernel::{Full, Kernel};
-use search::{Progress, Search};
+use search::{Progress, STEPS, Search};
 use worker::search_together;
 
 ghost { from Rattle.formula.specs use InRange, Unsatisfiable as HasNoModel, given_by, satisfies };
@@ -69,9 +69,6 @@ impl Plan {
         Plan { threads, alone: if threads > 1 { ALONE } else { u64::MAX } }
     }
 }
-
-/// How many conflicts and decisions there are between two looks at the work.
-pub(crate) const STEPS: u64 = 1000;
 
 /// Always ends with an answer: a model, or that there is none. It only gives up when the memory for clauses is full,
 /// which is 8 GB, and then it hands it out with the clause that didn't fit, or with an empty one if the formula alone

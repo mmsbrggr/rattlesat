@@ -3,7 +3,7 @@
 
 use crate::Answer;
 use crate::exchange::{Batch, Common, Exchange};
-use crate::search::{Progress, Search};
+use crate::search::{Progress, STEPS, Search};
 use engine::checked::{at, put};
 use engine::notes::foreign_note;
 use engine::{Engine, Lesson, Outcome, Parts};
@@ -16,8 +16,6 @@ ghost { from Rattle.engine.specs use IsFalse };
 ghost { from Rattle.kernel.specs.Back use AllBelow };
 ghost { from Rattle.solver.types use Ended, Ready };
 
-/// How many conflicts and decisions there are before a worker looks whether another one is done.
-const STEPS: u64 = 1000;
 /// The least work between two trades. Later it is this share of all work so far, so that the places suffice.
 const INTERVAL: u64 = 6_000_000;
 const SHARE: u64 = 4096;

@@ -1,7 +1,7 @@
 //! Solves a formula step by step, and hands out a proof with each step: the lines of a proof file, for whoever writes them.
 
-use crate::search::{Progress, Search};
-use crate::{Answer, STEPS};
+use crate::Answer;
+use crate::search::{Progress, STEPS, Search};
 use core::marker::Model;
 use engine::{Engine, Parts};
 use formula::clauses::Clauses;
