@@ -6,7 +6,6 @@ from Rattle.formula.specs use is_true, satisfies, satisfies_clause
 from Rattle.formula.specs.Lemmas.Lists use below_or, marks_more
 from Rattle.kernel.crate.proofs.Count use
     occurrences_swapped, tally_alike, tally_appended, tally_removed, total_quiet, uses_needed, uses_spare, uses_unmarked
-
 from Rattle.kernel.crate.proofs.Memory use Alike, below_more, literals_length, literals_same, same_satisfied, word_set
 from Rattle.kernel.crate.proofs.Needed use block_literals, block_needed, marked_within, same_literals, still_needed
 from Rattle.kernel.crate.proofs.Rebuild use FitsBefore, fits_gap, fits_one

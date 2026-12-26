@@ -4,23 +4,22 @@ from Prim.Native.Nat use suc, zero
 from Rattle.formula.specs.Lemmas.Clauses use
     Within, all_is_within, has_cases, has_first, has_more, is_within_all, same, within_more
 from Rattle.formula.specs.Lemmas.Lists use below_or, marked_before
+from Rattle.formula.specs.Lemmas.Literals use negated_other, negated_twice
+from Rattle.formula.specs.Lemmas.Truth use and_both, both, either, never_both, or_left, or_right, true_or_false
 from Rattle.formula.specs.Proof use
     Allowed, Checker, Refutes, Step, adds, after as after_steps, conflicts as conflicts_there, deletes, has,
     has_repeats, implies as implies_there, is_alike, is_always_true, is_among, is_long, is_within, line, lines, without
 from Rattle.kernel.crate.proofs.Count use total_alike, total_less, total_quiet, total_with
-from Rattle.kernel.crate.proofs.Propagation use contains_has, derived_on, has_contains
-
-from Rattle.kernel.specs.Lemmas.Proof use after_then, allowed_then, lines_then
 from Rattle.kernel.crate.proofs.Memory use Alike, literals_same, removed, word_set
-from Rattle.kernel.crate.proofs.Users use same_moved
 from Rattle.kernel.crate.proofs.Needed use block_first, block_literals, marked_within, same_literals, same_word
+from Rattle.kernel.crate.proofs.Propagation use contains_has, derived_on, has_contains
+from Rattle.kernel.crate.proofs.Users use same_moved
 from Rattle.kernel.specs use Rearranged, Shaped, Snapshot, below, end_of, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use AllBelow, Appended, block, total
+from Rattle.kernel.specs.Lemmas.Proof use after_then, allowed_then, lines_then
 from Rattle.kernel.specs.Proof use
     AreLast, AreTold, AreToldTo, Derived, Derives, Ends, Knows, Leads, LeadsTo, Lines, before_of, clashes, conflicts,
     copies, count, fixed as fixed_line, holds, implies, is_copy, learned, more_lines, removed as removed_line
-from Rattle.formula.specs.Lemmas.Literals use negated_other, negated_twice
-from Rattle.formula.specs.Lemmas.Truth use and_both, both, either, never_both, or_left, or_right, true_or_false
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, not, refl, true, ℕ, ◌&&◌, ◌++◌, ◌+◌,
     ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌

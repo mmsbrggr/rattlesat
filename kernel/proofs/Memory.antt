@@ -13,8 +13,8 @@ from RattleGenerated.Prelude use
     ◌≤◌, ◌⊎◌
 from native.List use
     drop, drop-drop, drop-take, ext_get_or, get_elem?, get_elem?-eq-get_or, get_or-append, get_or-append_right,
-    get_or-drop, get_or-eq_default, get_or-set-ne, get_or-set_same, get_or-take, length-append, length-drop,
-    length-set, length-take, length-take_of_le, set
+    get_or-drop, get_or-eq_default, get_or-set-ne, get_or-set_same, get_or-take, length-append, length-drop, length-set,
+    length-take, length-take_of_le, set
 from std.List use Permᴰ
 from std.Path use ap, subst, sym, ◌∙◌
 

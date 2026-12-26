@@ -2,7 +2,7 @@
 
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next, take_next
 from Rattle.formula.specs.Clauses use are_smaller, clauses_from, clauses_in, end
-from RattleGenerated.Prelude use List, Some, [], drop, length, take, true, ℕ, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌≢◌
+from RattleGenerated.Prelude use List, Some, [], drop, length, take, true, ℕ, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌
 from native.List use get_elem?
 from std.List use append-nil, append_assoc
 from std.Path use ap, sym, ◌∙◌

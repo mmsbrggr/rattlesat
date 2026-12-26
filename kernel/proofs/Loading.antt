@@ -1,13 +1,14 @@
 -- How the words of the original clauses become the memory. None of it cites a goal.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Traits.Clone use Appends, AreClones, Relation
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_front, at_take, drop_next, has_some, take_next
+from Rattle.core.specs.Traits.Clone use Appends, AreClones, Relation
+from Rattle.formula.specs use satisfies
 from Rattle.formula.specs.Clauses use clauses_from, clauses_in, end
 from Rattle.formula.specs.Lemmas.Lists use below_or
-from Rattle.formula.specs use satisfies
 from Rattle.kernel.crate.proofs.Checker use copies_appended
-from Rattle.kernel.crate.proofs.Memory use Copies, added, below_is, below_more, copies_first, copies_one, everywhere_first
+from Rattle.kernel.crate.proofs.Memory use
+    Copies, added, below_is, below_more, copies_first, copies_one, everywhere_first
 from Rattle.kernel.crate.proofs.Returns use AllNeeded, Started, started_first, started_one
 from Rattle.kernel.specs use Added, Everywhere, Satisfied, Shaped, below, mark
 from Rattle.kernel.specs.Back use AllBelow, block
@@ -18,8 +19,8 @@ from RattleGenerated.Prelude use
     Bool, List, Some, [], cond, drop, eqb, false, inl, inr, length, ltb, min, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
     ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
 from native.List use
-    drop-length, drop-take, get_elem?, get_or, length-append, length-drop, length-replicate, length-take_of_le, replicate,
-    set, take-append_of_le, take-length, take-take, take_of_length-le
+    drop-length, drop-take, get_elem?, get_or, length-append, length-drop, length-replicate, length-take_of_le,
+    replicate, set, take-append_of_le, take-length, take-take, take_of_length-le
 from std.List use append-nil, append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 

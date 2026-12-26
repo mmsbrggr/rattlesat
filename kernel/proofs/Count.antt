@@ -5,7 +5,8 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, same_or_not, swap_mo
 from Rattle.formula.specs.Lemmas.Lists use below_or
 from Rattle.kernel.crate.proofs.Logic use Passed
 from Rattle.kernel.crate.proofs.Memory use literals_same, removed, word_is, word_set
-from Rattle.kernel.crate.proofs.Needed use block_first, block_literals, block_second, marked_within, same_literals, same_word
+from Rattle.kernel.crate.proofs.Needed use
+    block_first, block_literals, block_second, marked_within, same_literals, same_word
 from Rattle.kernel.specs use Contains, Rearranged, Shaped, end_of, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use IsNeeded, block, occurrences, spare, tally, total, uses
 from RattleGenerated.Prelude use

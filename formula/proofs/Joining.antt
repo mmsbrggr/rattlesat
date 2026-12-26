@@ -2,8 +2,7 @@
 
 from Rattle.formula.specs.Dimacs use starting_with
 from Rattle.formula.specs.Reading use joined
-from RattleGenerated.Prelude use
-    List, None, Option, Some, [], refl, ℕ, ◌++◌, ◌∷◌, ◌≡◌
+from RattleGenerated.Prelude use List, None, Option, Some, [], refl, ℕ, ◌++◌, ◌∷◌, ◌≡◌
 from std.List use append_assoc
 from std.Path use ap
 

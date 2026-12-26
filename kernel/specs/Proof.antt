@@ -1,9 +1,9 @@
 -- The lines of a proof file that a kernel writes. None of this needs to be believed: see `Proof` in `formula`.
 
+from Rattle.formula.specs use Unsatisfiable
 from Rattle.formula.specs.Proof use
     Allowed, Checker, Refutes, Step, adds, after, deletes, is_alike, is_always_true, is_among, is_long, is_within, line,
     lines
-from Rattle.formula.specs use Unsatisfiable
 from Rattle.kernel.specs use Problem, Snapshot, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use AllBelow, total
 from RattleGenerated.Prelude use

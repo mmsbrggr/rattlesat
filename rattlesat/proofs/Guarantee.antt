@@ -2,32 +2,32 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Guarantee ⦃this_target : ThisTarget⦄ where
 
+from Prim.Native.Nat use Ordering, suc, zero
+from Prim.Native.String use String, compare
 from Rattle.core.specs.Sequences.Search use starts_with
 from Rattle.formula.specs.Dimacs use Formula, parse
 from Rattle.formula.specs.Lemmas.Lists use some_same
 from Rattle.formula.specs.Lemmas.Truth use both
 from Rattle.formula.specs.Proof use IsProof
+from Rattle.rattlesat.contracts use main-guarantee
 from Rattle.rattlesat.crate.proofs.Events use are_reads, in_parts
 from Rattle.rattlesat.crate.proofs.Runs use not_asked
-from Rattle.rattlesat.contracts use main-guarantee
 from Rattle.rattlesat.specs use
-    Answering, Answers, Ends, GivesUp, HasLoaded, HasOpened, OnlyProves, Opens, Refusing, Running, cannot_read,
-    cannot_write, makes_no_sense, no_formula, bytes_to, for_input, for_proof, one_file, no_file, opening, or_standard
+    Answering, Answers, Ends, GivesUp, HasLoaded, HasOpened, OnlyProves, Opens, Refusing, Running, bytes_to,
+    cannot_read, cannot_write, for_input, for_proof, makes_no_sense, no_file, no_formula, one_file, opening, or_standard
 from Rattle.rattlesat.specs.Arguments use help, is_dash, text_asked_by
 from Rattle.rattlesat.types use arguments-Asked as Asked, arguments-VERSION as version
 from Rattle.std.specs.Lemmas.Claims use AlwaysOfCalls, EndsOfCalls
 from Rattle.std.specs.System.Io use Exchange, bytes_in, bytes_out, input_of, is_transfer, joined, output_of
-from Prim.Native.Nat use Ordering, suc, zero
-from Prim.Native.String use String, compare
+from RattleDenotation.Platform use SystemRequest
 from RattleGenerated.Logic.Special use Both
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, eqb, false, refl, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌
-from RattleDenotation.Platform use SystemRequest
 from RattleGuarantees.Calls use is_named
 from RattleGuarantees.Guarantee use Claim
+from RattleLanguage.Options use all
 from RattleLinuxInputs.Inputs use Inputs
 from RattleStatements.Io.Models use strings_are
-from RattleLanguage.Options use all
 from std.List use append-nil, map
 from std.Option use none
 from std.Path use ap, subst, sym, ◌∙◌

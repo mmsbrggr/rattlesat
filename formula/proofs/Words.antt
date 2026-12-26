@@ -1,7 +1,7 @@
 -- Lemmas about words and numbers.
 
-from Rattle.core.specs.Numbers.Decimal use value_after
 from Rattle.core.specs.Lemmas.Numbers.Decimal use value_grows
+from Rattle.core.specs.Numbers.Decimal use value_after
 from Rattle.formula.specs.Lemmas.Truth use both
 from Rattle.formula.specs.Text use are_digits, is_same, natural
 from RattleGenerated.Prelude use List, Some, [], eqb, length, refl, true, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌

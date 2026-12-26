@@ -14,8 +14,8 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front
 from Rattle.core.specs.Numbers.Decimal use value_after
 from Rattle.formula.crate.needs use
     clauses-impl-Clauses-copy-overflow_add-words-goal, clauses-impl-Clauses-push-invariant_of-self-goal,
-    clauses-impl-Clauses-push-overflow_add-count-goal,
-    clauses-impl-Clauses-push-returns-goal, clauses-impl-Iter-a-next-returns-then-words-eq4294967295-clause-some-goal,
+    clauses-impl-Clauses-push-overflow_add-count-goal, clauses-impl-Clauses-push-returns-goal,
+    clauses-impl-Iter-a-next-returns-then-words-eq4294967295-clause-some-goal,
     clauses-impl-Iter-a-next-scan-preserved-goal, dimacs-impl-Reader-end_item-invariant_of-self-goal,
     dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong-goal,
     dimacs-impl-Reader-extend_word-returns-then-deref-ne48-goal, dimacs-impl-Reader-finish-returns-goal,

@@ -1,14 +1,14 @@
 -- What it takes to turn a model of the clauses in the memory into one of the original formula. None of this needs to
 -- be believed either.
 
+from Prim.Native.Nat use suc, zero
 from Rattle.formula.specs use given_by, is_true, satisfies, satisfies_clause
 from Rattle.formula.specs.Proof use has_repeats
-from Prim.Native.Nat use suc, zero
 from Rattle.kernel.specs use Contains, Everywhere, Problem, Shaped, below, literals_at, mark, negated, word
 from Rattle.kernel.types use More, Nothing, One, back-Removed as Removed, reason-Left as Left
 from RattleGenerated.Prelude use
-    Bool, List, None, Option, Some, [], cond, eqb, false, leb, length, ltb, true, ℕ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌,
-    ◌≤◌, ◌⊎◌
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, length, ltb, true, ℕ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌/◌,
+    ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use get_or, take
 
 -- ---- Needed clauses

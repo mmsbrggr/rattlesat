@@ -7,6 +7,7 @@ pub mod Steps
 pub mod Trail
 pub mod Watch
 
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, with_last
 from Rattle.engine.crate.needs use
     accept-returns-in-Ok-clause-extends-goal, accept-returns-in_err-place-clause-extends-goal,
@@ -118,8 +119,6 @@ from native.List use
     take-take
 from std.List use append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
-
-pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
 -- ---- Trail
 
