@@ -26,8 +26,6 @@ const ROUNDS: u32 = 3;
 pub struct Simplified {
     pub outcome: Outcome,
     pub work: u64,
-    /// How many variables there are now.
-    pub variables: u32,
 }
 
 #[derive(Drop)]
@@ -82,9 +80,8 @@ impl Simplifier {
         self.eliminator.eliminated
     }
 
-    /// Replaces equal literals, compares clauses, eliminates variables and adds some. The clauses
-    /// may have assigned literals afterwards. Afterwards its lists take no memory, also if it
-    /// gives up.
+    /// Replaces equal literals, compares clauses, eliminates variables and adds some. The clauses may have assigned
+    /// literals afterwards. Then its lists take no memory, also if it gives up.
     pub fn run(
         &mut self,
         kernel: &mut Kernel,
@@ -117,7 +114,7 @@ impl Simplifier {
         let mut rounds = ROUNDS;
         'equal: loop {
             if let Outcome::Conflict(clause) = self.substitute(kernel, trail, variables)? {
-                return Some(Simplified { outcome: Outcome::Conflict(clause), work: 0, variables });
+                return Some(Simplified { outcome: Outcome::Conflict(clause), work: 0 });
             }
             // The substitution writes many clauses anew, and the lists don't exist yet, so this is the time to close gaps.
             kernel.compact();
@@ -138,7 +135,7 @@ impl Simplifier {
         let least = self.eliminator.bound;
         let factoring_limit = self.occurrences.work.wrapping_add(limit / 2);
         let mut factorer = Factorer::new(variables);
-        let variables = factorer.run(
+        factorer.run(
             kernel,
             trail,
             &mut self.occurrences,
@@ -159,7 +156,7 @@ impl Simplifier {
             Some(clause) => Outcome::Conflict(clause),
             None => Outcome::Settled,
         };
-        Some(Simplified { outcome, work: took, variables })
+        Some(Simplified { outcome, work: took })
     }
 
     /// Replaces equal literals as long as there are some.

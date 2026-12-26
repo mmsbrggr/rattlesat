@@ -48,7 +48,7 @@ impl Factorer {
     }
 
     /// Goes through all literals, those with the most clauses first, until nothing more helps or the work
-    /// reaches the limit. A new variable has to save more than `least` clauses. Gives the number of variables.
+    /// reaches the limit. A new variable has to save more than `least` clauses.
     pub fn run(
         &mut self,
         kernel: &mut Kernel,
@@ -58,10 +58,9 @@ impl Factorer {
         variables: u32,
         least: usize,
         limit: u64,
-    ) -> Option<u32>
+    ) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
-        let mut count = variables;
         let mut literal = variables.checked_mul(2)?;
         'schedule: while literal > 0 {
             literal -= 1;
@@ -79,13 +78,12 @@ impl Factorer {
                 continue;
             }
             if self.find(kernel, occurrences, marks, literal, least, limit)? {
-                if self.replace(kernel, trail, occurrences, marks, literal)?.is_none() {
+                if !self.replace(kernel, trail, occurrences, marks, literal)? {
                     break;
                 }
-                count = count.checked_add(1)?;
             }
         }
-        Some(count)
+        Some(())
     }
 
     /// Chooses literals and columns for this literal. Says whether they save enough clauses.
@@ -385,8 +383,8 @@ impl Factorer {
         Some(())
     }
 
-    /// Defines a variable for the chosen literals, and replaces their clauses in the used columns. Gives its
-    /// positive literal, or `None` inside if there is no room.
+    /// Defines a variable for the chosen literals, and replaces their clauses in the used columns. `false` if there is
+    /// no room.
     fn replace(
         &mut self,
         kernel: &mut Kernel,
@@ -394,7 +392,7 @@ impl Factorer {
         occurrences: &mut Occurrences,
         marks: &mut Vec<bool>,
         literal: u32,
-    ) -> Option<Option<u32>>
+    ) -> Option<bool>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let mut literals = Vec::new();
@@ -404,7 +402,7 @@ impl Factorer {
         }
         let mut next = kernel.end();
         let Some(positive) = kernel.define(&literals) else {
-            return Some(None);
+            return Some(false);
         };
         self.added = self.added.wrapping_add(1);
         self.reach.push(0);
@@ -474,7 +472,7 @@ impl Factorer {
         'touched: while let Some(other) = touched.pop() {
             self.schedule.add(other, occurrences.count_of(other)?)?;
         }
-        Some(Some(positive))
+        Some(true)
     }
 
     fn find_match(&self, start: usize, end: usize, column: usize) -> Option<Match> {
