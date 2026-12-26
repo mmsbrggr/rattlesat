@@ -5,9 +5,9 @@
 //! There may be a hundred million clauses of two, so all it has of them is each literal's list of the others. Where
 //! they are in the kernel is only found out at the end, for the symmetries. It reads the longer ones in the kernel.
 
+use crate::hashes::hash_of_clause;
 use engine::checked::{NONE, add_one, at, put, small};
 use engine::notes::is_original;
-use crate::hashes::hash_of_clause;
 use kernel::symmetry::Symmetry;
 use kernel::{Kernel, negated};
 

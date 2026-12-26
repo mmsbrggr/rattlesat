@@ -1,11 +1,11 @@
 //! Replaces literals that are equal (equivalent literal substitution). Clauses with two literals say that one
 //! implies another. Literals that imply each other in a circle are equal, so one can stand for all.
 
+use crate::clauses::fix;
+use crate::occurrences::Occurrences;
+use engine::Outcome;
 use engine::checked::{NONE, at, put, small};
 use engine::notes::{TEMPORARY, is_original};
-use crate::occurrences::Occurrences;
-use crate::clauses::fix;
-use engine::Outcome;
 use engine::trail::{FALSE, Trail, UNSET};
 use kernel::{Kernel, negated};
 

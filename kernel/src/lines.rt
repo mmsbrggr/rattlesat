@@ -1,9 +1,9 @@
 //! Writes the lines of a proof file, in the binary DRAT format: see `Proof` in the specs of `formula`.
 
-use crate::{clause_at, negated};
 use crate::reason::close_all;
+use crate::{clause_at, negated};
+use core::cell::Seen;
 use core::marker::Model;
-use std::cell::Seen;
 
 ghost { from Rattle.formula.specs.Proof use adds, code, has_repeats, is_always_true, is_long, line, literals };
 ghost { from Rattle.kernel.specs.Back use Closed };

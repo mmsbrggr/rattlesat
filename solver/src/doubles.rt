@@ -3,9 +3,9 @@
 //! A table of all hashes would be large. So the first pass only sets one bit for each clause, and notes which bits were
 //! set before. Few other clauses have such a bit, and those are sorted by their hashes.
 
+use crate::hashes::hash_of_clause;
 use engine::checked::{at, put};
 use engine::notes::is_original;
-use crate::hashes::hash_of_clause;
 use kernel::Kernel;
 
 /// Bits by hash.

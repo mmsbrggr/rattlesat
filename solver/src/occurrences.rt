@@ -1,8 +1,8 @@
 //! The original clauses by literal. They exist only while the formula is simplified, always at level 0.
 
+use crate::clauses::fix;
 use engine::checked::{NONE, add_one, at, put, small};
 use engine::notes::is_original;
-use crate::clauses::fix;
 use engine::trail::{FALSE, Trail, UNSET};
 use kernel::{Kernel, negated};
 

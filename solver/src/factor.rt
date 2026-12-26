@@ -3,9 +3,9 @@
 //! are true or all the rests are. A new variable that is true exactly if all the literals are says the same
 //! with one clause for each literal and one for each rest.
 
-use engine::checked::{NONE, at, put, small};
 use crate::matches::{Match, Matches};
 use crate::occurrences::Occurrences;
+use engine::checked::{NONE, at, put, small};
 use engine::trail::Trail;
 use kernel::{Kernel, negated};
 

@@ -18,10 +18,9 @@ mod propagate;
 mod queue;
 pub mod trail;
 
-use core::marker::Model;
-
 use analyze::Analyzer;
 use checked::{NONE, small};
+use core::marker::Model;
 use kernel::{Full, Kernel, Refutation};
 use notes::{TEMPORARY, glue_of, new_note};
 use order::Order;

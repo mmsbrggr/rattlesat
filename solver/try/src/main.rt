@@ -4,9 +4,9 @@
 //! A third argument gives a number of threads. Then the first search does as much work alone as the fourth says,
 //! and nothing else stops it or prints counts.
 
+use engine::{Engine, Parts};
 use formula::dimacs::{Formula, Reader};
 use kernel::Kernel;
-use engine::{Engine, Parts};
 use solver::search::{Progress, Search};
 use solver::{Answer, Plan};
 use std::env;

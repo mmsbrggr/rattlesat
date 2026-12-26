@@ -5,8 +5,6 @@
 //! (saucy, by Darga, Sakallah and Markov). Mostly, a guess gives it earlier: a literal in the same cell of both
 //! partitions stays, and the clauses of the others tell which one goes where.
 
-use engine::checked::{NONE, at, put};
-use engine::notes::is_original;
 use crate::colours::may_have_symmetries;
 use crate::doubles::remove_doubles;
 use crate::graph::Graph;
@@ -15,6 +13,8 @@ use crate::leaders::Leaders;
 use crate::partition::{Partition, Refiner, Trace};
 use crate::signatures::{Signer, different, moves_between};
 use crate::symmetries::Symmetries;
+use engine::checked::{NONE, at, put};
+use engine::notes::is_original;
 use kernel::symmetry::{Move, Pair, Round, Symmetry};
 use kernel::{Kernel, negated};
 

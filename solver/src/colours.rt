@@ -5,9 +5,9 @@
 //! The colours don't depend on the numbers of the variables or on the order of the clauses, so literals that a symmetry
 //! joins have the same one, and two others with the same one only cost time.
 
+use crate::hashes::mixed;
 use engine::checked::{at, put};
 use engine::notes::is_original;
-use crate::hashes::mixed;
 use kernel::Kernel;
 
 /// How many rounds there are before the first look at how many literals still share their colour.

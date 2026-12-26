@@ -7,8 +7,8 @@
 //! One block with an entry for each input, linked into lists, is as fast. But nothing would rule out that an entry is
 //! in two lists or that a list leads back into itself.
 
-use core::cell::Seen;
 use crate::table::Gate;
+use core::cell::Seen;
 
 #[derive(Drop)]
 pub struct Uses {

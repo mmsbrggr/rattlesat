@@ -1,15 +1,15 @@
 //! Simplifies the formula between turns of the search, always at level 0.
 
-use engine::checked::at;
 use crate::clauses::clean;
 use crate::congruence::close;
 use crate::eliminate::Eliminator;
 use crate::factor::Factorer;
-use engine::notes::is_original;
 use crate::occurrences::Occurrences;
-use engine::Outcome;
 use crate::substitute::Substituter;
 use crate::subsume::subsume;
+use engine::Outcome;
+use engine::checked::at;
+use engine::notes::is_original;
 use engine::trail::Trail;
 use kernel::Kernel;
 
