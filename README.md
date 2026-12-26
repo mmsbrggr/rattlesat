@@ -1,13 +1,6 @@
 # RattleSAT
 
-[![Licence: MIT](https://img.shields.io/badge/Licence-MIT-blue.svg)](LICENSE)
-
-RattleSAT is a [SAT solver](https://en.wikipedia.org/wiki/SAT_solver) whose answers are proved correct. It is written in [Rattle](https://github.com/anthropics/rattle), a language similar to Rust whose compiler checks proofs about the program. The proof covers the whole executable, from reading the input to printing the answer.
-
-It is a CDCL solver in the tradition of [MiniSat](https://github.com/niklasso/minisat), [CaDiCaL](https://github.com/arminbiere/cadical) and [Kissat](https://github.com/arminbiere/kissat). It simplifies the formula before and during the search, breaks symmetries, solves parity constraints by Gaussian elimination, and can use several threads.
-
-> [!NOTE]
-> Rattle and RattleSAT both date from December 2026. Treat them as experimental.
+RattleSAT is a [SAT solver](https://en.wikipedia.org/wiki/SAT_solver) that is proved correct, from reading the input to printing the answer, down to the bytes of its executable. It is written in [Rattle](https://github.com/anthropics/rattle), a language similar to Rust that checks such proofs and came out in December 2026. The code and the proofs were written with [Claude Code](https://claude.com/claude-code). In [a comparison](#how-fast-it-is), it keeps up with leading solvers such as Kissat.
 
 ## What is proved
 
@@ -15,81 +8,61 @@ It is a CDCL solver in the tradition of [MiniSat](https://github.com/niklasso/mi
 - If it prints `s UNSATISFIABLE`, no assignment satisfies the formula.
 - The solver always terminates with one of these two answers, unless the clauses outgrow the 8 GB of memory that it has for them. Then the program prints `s UNKNOWN`.
 
-This relies on Rattle's proof checker and on its models of the processor and of Linux, and it assumes that the machine doesn't run out of memory. [docs/proof.md](docs/proof.md) shows the theorem and lists everything that you have to trust.
+This holds for every input and any number of threads, as long as the machine doesn't run out of memory.
 
-## Installation
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/proof-dark.svg">
+  <img src="docs/pictures/proof-light.svg" width="640" alt="A chain from the specification to the program to the executable to your computer. The first two steps are proved. The last one is trusted and tested: the real machine behaves like Rattle's model of it. Also trusted are Rattle's proof checker, the way it reads the source code and the specification, and the build tools.">
+</picture>
 
-The [latest release](https://github.com/mmsbrggr/rattlesat/releases/latest) has an executable for Linux on x86-64. It needs a processor with AVX2 and nothing else.
+The [specification](docs/proof.md#checking-the-statement-yourself) has about 650 lines. It is all you have to read to know what was proved, because the build fails if a proof is missing or wrong.
 
-### Building from source
+You do have to trust Rattle, which is a research preview. Its proof checker has accepted false proofs before. [docs/proof.md](docs/proof.md) explains which bugs are known and what they mean for RattleSAT. Until Rattle has matured, treat both as experimental.
 
-Building also checks all proofs. You need GCC, [rustup](https://rustup.rs), and [Bazelisk](https://github.com/bazelbuild/bazelisk) installed as `bazel`.
+To test the proofs, 137 bugs were planted in the source, one at a time. The proofs failed for 136 of them, although for some only because a name no longer matched. The one that got through changes something that the specification doesn't ask for.
 
-Rattle has no binary releases yet, so you have to build its compiler first. According to its documentation, this takes four to six hours on 12 cores and needs 32 GB of memory. The two repositories must be next to each other:
+## How fast it is
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/speed-dark.svg">
+  <img src="docs/pictures/speed-light.svg" width="640" alt="One dot for each of 100 formulas, by the time that each solver takes. Within 300 seconds, RattleSAT solves 51, Kissat 48, CaDiCaL 44 and IsaSAT 19.">
+</picture>
+
+Each dot is one of 100 formulas from the SAT Competition 2025, on which RattleSAT was never tuned. Kissat and CaDiCaL are leading solvers without a proof, and IsaSAT is verified too. RattleSAT gains most from formulas with symmetries or parity constraints, while Kissat is better at long searches. The [comparison](bench/comparison.md) has the details, and says which differences could be chance.
+
+## Why I built it
+
+I come from formal verification, where coming up with the proofs has always been the hard part. AI is changing that. In mathematics, it already writes proofs that Lean then checks, and the guarantee comes from the check.
+
+Rattle brings this idea to low-level programs. You keep the control that you have in Rust or C, and you can prove properties of your program down to the byte. It is a prototype and may still have bugs, but to me this looks like the future, so I wanted to try it.
+
+A SAT solver is a great place to do that. To be fast, it needs intricate low-level code, and yet it is easy to say exactly what a right answer is.
+
+## Try it
+
+The [latest release](https://github.com/mmsbrggr/rattlesat/releases/latest) has an executable for Linux on x86-64 that only needs a processor with AVX2.
 
 ```sh
-git clone https://github.com/anthropics/rattle
-git -C rattle checkout 3237c1496bb7566637d2bacf51c67d8c984d4e56
-(cd rattle/antt && rustup target add x86_64-unknown-linux-musl)
-(cd rattle/rattle && ./bootstrap.sh)
+curl -sSL https://github.com/mmsbrggr/rattlesat/releases/download/v0.2.0/rattlesat-0.2.0-linux-x86_64.tar.gz | tar -xz
+cd rattlesat-0.2.0-linux-x86_64
+
+./rattlesat formula.cnf              # one thread
+./rattlesat --threads=6 formula.cnf  # six threads
+./rattlesat formula.cnf proof.out    # also writes a proof if there is no solution
 ```
 
-Then build RattleSAT. This takes about 8 minutes on a laptop with six cores.
+Input, output and [proof files](docs/how-it-works.md#proof-files) have the formats of the SAT Competition. If you have no formula at hand, take one from [bench/smoke](bench/smoke).
 
-```sh
-git clone https://github.com/mmsbrggr/rattlesat
-cd rattlesat
-bazel build //rattlesat
-```
+## How it works
 
-The executable is `bazel-bin/rattlesat/rattlesat`.
+RattleSAT is a CDCL solver with the [techniques](docs/techniques.md) of today's fast solvers. Only a small part of it, the kernel, can change clauses or declare a formula unsatisfiable, and every operation of the kernel is proved sound. A mistake in a heuristic can make RattleSAT slower, but never wrong. [docs/how-it-works.md](docs/how-it-works.md) has the details.
 
-## Usage
+Usually, a solver writes a proof of its answer, and a small verified program checks it. That relies on older and better tested tools than Rattle, but every answer has to be checked again. Here, the proof is about the solver itself, as in [versat](https://doi.org/10.1007/978-3-642-27940-9_24), [IsaSAT](https://doi.org/10.1007/978-3-030-20652-9_10) and [CreuSAT](https://github.com/sarsko/CreuSAT).
 
-RattleSAT reads a formula in the [DIMACS format](https://satcompetition.github.io/2026/benchmarks.html), from a file or from standard input:
+## Check the proofs yourself
 
-```console
-$ cat example.cnf
-p cnf 3 3
-1 2 0
--1 3 0
--2 -3 0
-$ rattlesat example.cnf
-s SATISFIABLE
-v -1
-v 2
-v -3
-v 0
-```
+`bazel build //rattlesat` checks all proofs and builds the executable in about 8 minutes. Before that, you have to build Rattle's compiler once, which takes several hours. [docs/building.md](docs/building.md) has the steps.
 
-It uses one thread by default. For more, use `--threads`, as in `rattlesat --threads=6 example.cnf`.
+---
 
-With a second path, as in `rattlesat example.cnf proof.out`, RattleSAT also writes a proof if the formula is unsatisfiable. The format is binary DRAT, which checkers like [drat-trim](https://github.com/marijnheule/drat-trim) read. It then uses only one thread, and doesn't break symmetries or solve parity constraints, so some formulas take much longer. An existing file with a name like that of a formula, such as `example.cnf`, is only overwritten with the option `-f`.
-
-The exit status is 10 for satisfiable, 20 for unsatisfiable, 0 for unknown and 1 for an error.
-
-`rattlesat --help` lists the options, and `rattlesat --version` prints the version.
-
-## Performance
-
-Instances solved within 300 seconds on one thread, out of 40 from the SAT Competitions:
-
-| | All 40 | 8 with symmetries or parity constraints | 32 others |
-|---|--:|--:|--:|
-| RattleSAT 0.2.0 | 31 | 8 | 23 |
-| Kissat 4.0.5 | 29 | 3 | 26 |
-| CaDiCaL 3.1.1 | 22 | 1 | 21 |
-
-RattleSAT was tuned on these instances, so this is not an independent comparison. Version 0.1.0 solved 32 of them, one more than 0.2.0. [bench/README.md](bench/README.md) describes the method and has the full results.
-
-## Documentation
-
-- [How RattleSAT works](docs/how-it-works.md)
-- [Techniques and where they come from](docs/techniques.md)
-- [What is proved, and what you have to trust](docs/proof.md)
-- [Benchmarks and fuzzing](bench/README.md)
-- [Contributing](CONTRIBUTING.md)
-
-## Licence
-
-RattleSAT is available under the [MIT licence](LICENSE). [NOTICE.md](NOTICE.md) lists the code and ideas that come from other projects. The code and the proofs were written with [Claude Code](https://claude.com/claude-code).
+[Benchmarks and fuzzing](bench/README.md) · [Contributing](CONTRIBUTING.md) · [Credits](NOTICE.md) · [MIT licence](LICENSE)

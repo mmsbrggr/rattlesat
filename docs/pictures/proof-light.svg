@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 510" width="640" height="510" role="img" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+<title>What is proved and what is trusted, from the specification to the computer</title>
+<rect x="2" y="2" width="290" height="64" rx="8" fill="none" stroke="#1f6fcb" stroke-width="2"/>
+<text x="147.0" y="30" fill="#1f2328" font-size="20" font-weight="600" text-anchor="middle">Specification</text>
+<text x="147.0" y="52" fill="#59636e" font-size="18" font-weight="400" text-anchor="middle">650 lines that you can read</text>
+<path d="M147.0 70V124" stroke="#1f6fcb" stroke-width="4"/>
+<text x="322" y="81.0" fill="#1f6fcb" font-size="18" font-weight="700" text-anchor="start">proved</text>
+<text x="322" y="104.0" fill="#1f2328" font-size="18" font-weight="400" text-anchor="start">the program does what</text>
+<text x="322" y="126.0" fill="#1f2328" font-size="18" font-weight="400" text-anchor="start">the specification says</text>
+<rect x="2" y="128" width="290" height="64" rx="8" fill="none" stroke="#1f6fcb" stroke-width="2"/>
+<text x="147.0" y="156" fill="#1f2328" font-size="20" font-weight="600" text-anchor="middle">Program</text>
+<text x="147.0" y="178" fill="#59636e" font-size="18" font-weight="400" text-anchor="middle">as Rattle's compiler sees it</text>
+<path d="M147.0 196V250" stroke="#1f6fcb" stroke-width="4"/>
+<text x="322" y="207.0" fill="#1f6fcb" font-size="18" font-weight="700" text-anchor="start">proved</text>
+<text x="322" y="230.0" fill="#1f2328" font-size="18" font-weight="400" text-anchor="start">the bytes do what</text>
+<text x="322" y="252.0" fill="#1f2328" font-size="18" font-weight="400" text-anchor="start">the program does</text>
+<rect x="2" y="254" width="290" height="64" rx="8" fill="none" stroke="#1f6fcb" stroke-width="2"/>
+<text x="147.0" y="282" fill="#1f2328" font-size="20" font-weight="600" text-anchor="middle">Executable</text>
+<text x="147.0" y="304" fill="#59636e" font-size="18" font-weight="400" text-anchor="middle">the bytes that you download</text>
+<path d="M147.0 322V376" stroke="#59636e" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="322" y="333.0" fill="#59636e" font-size="18" font-weight="700" text-anchor="start">trusted, tested</text>
+<text x="322" y="356.0" fill="#1f2328" font-size="18" font-weight="400" text-anchor="start">the real machine behaves</text>
+<text x="322" y="378.0" fill="#1f2328" font-size="18" font-weight="400" text-anchor="start">like Rattle's model of it</text>
+<rect x="2" y="380" width="290" height="64" rx="8" fill="none" stroke="#59636e" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="147.0" y="408" fill="#1f2328" font-size="20" font-weight="600" text-anchor="middle">Your computer</text>
+<text x="147.0" y="430" fill="#59636e" font-size="18" font-weight="400" text-anchor="middle">x86-64 and Linux</text>
+<text x="2" y="478" fill="#59636e" font-size="18" font-weight="400" text-anchor="start">Also trusted: Rattle's proof checker, the way it reads the source code</text>
+<text x="2" y="501" fill="#59636e" font-size="18" font-weight="400" text-anchor="start">and the specification, and the build tools</text>
+</svg>

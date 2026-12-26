@@ -16,6 +16,8 @@ RattleSAT itself has to be built first, with `bazel build //rattlesat`. `check` 
 
 ## Results
 
+[comparison.md](comparison.md) compares RattleSAT with Kissat, CaDiCaL and IsaSAT on 100 instances that it was never tuned on. RattleSAT solves 51 of them within 300 seconds, Kissat 48, CaDiCaL 44 and IsaSAT 19.
+
 These are the results of version 0.2.0 on the 40 development instances with a limit of 300 seconds. RattleSAT was timed on 26 December 2026, and the other solvers on 23 and 24 December. PAR-2 is the mean time in seconds, where an unsolved instance counts as 600.
 
 | Solver | Solved | PAR-2 | easy (11) | medium (8) | structure (8) | old (13) |
@@ -32,7 +34,7 @@ No solver gave a wrong answer. The raw data is in `results/`, and `bench.py repo
 
 ### How to read them
 
-RattleSAT was tuned on these 40 instances. The 20 held-out instances haven't been run with it yet.
+RattleSAT was tuned on these 40 instances, so [the comparison on new ones](comparison.md) says more. The 20 held-out instances haven't been run with it yet.
 
 Its lead over Kissat comes from eight instances that are settled by symmetries or parity constraints. RattleSAT solves each of them in at most 0.1 seconds, and Kissat solves three. On the other 32, Kissat solves 26 with a PAR-2 of 158.2, and RattleSAT solves 23 with 194.1. There are 26 instances that both solve, and Kissat needs 1028 seconds for them in total and RattleSAT 811. The difference comes from one satisfiable instance, `hamiltonian`, where Kissat needs 261 seconds and RattleSAT 17. On the other 25, they need 767 and 794.
 
@@ -58,7 +60,7 @@ The two released programs were therefore also compared side by side, with both r
 | `dev` | 40 competition instances | Tuning |
 | `heldout` | 20 competition instances | Reporting only, never tuning |
 
-The 60 competition instances were drawn at random with a fixed seed from four groups. The first three groups are from SAT Competition 2026 and are defined by its official results. No family appears twice, so the held-out set shares no family with the development set.
+The 60 competition instances in `instances.csv` were drawn at random with a fixed seed from four groups. The first three groups are from SAT Competition 2026 and are defined by its official results. No family appears twice, so the held-out set shares no family with the development set.
 
 | Group | dev + heldout | Definition |
 |---|---|---|
@@ -66,6 +68,8 @@ The 60 competition instances were drawn at random with a fixed seed from four gr
 | medium | 8 + 4 | Kissat needed 100 to 1000 s |
 | structure | 8 + 4 | Kissat needed over 1000 s or failed, and a solver with special reasoning needed at most 100 s |
 | old | 13 + 7 | From the main tracks of 2018 to 2025, solved by MiniSat within a minute |
+
+The 100 instances of the [comparison](comparison.md) are in `instances-2025.csv`.
 
 ## Method
 

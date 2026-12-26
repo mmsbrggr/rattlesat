@@ -1,6 +1,6 @@
 # Contributing
 
-[README.md](README.md#building-from-source) explains how to build RattleSAT, and [docs/how-it-works.md](docs/how-it-works.md) how the code is organised. The programs are written in Rattle and the proofs in AnTT. Their guides are in Rattle's repository, which the build needs next to this one: `../rattle/rattle/docs/GUIDE.md` and `../rattle/antt/docs/primer.md`. [CLAUDE.md](CLAUDE.md) has the project's rules.
+[docs/building.md](docs/building.md) explains how to build RattleSAT, and [docs/how-it-works.md](docs/how-it-works.md) how the code is organised. The programs are written in Rattle and the proofs in AnTT. Their guides are in Rattle's repository, which the build needs next to this one: `../rattle/rattle/docs/GUIDE.md` and `../rattle/antt/docs/primer.md`. [CLAUDE.md](CLAUDE.md) has the project's rules.
 
 ## Proofs
 
