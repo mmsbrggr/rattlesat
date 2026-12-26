@@ -124,6 +124,8 @@ impl Substituter {
                 self.link(kernel, &graph, &mut links, leader)?;
             }
         }
+        // It is large, and so are the new clauses.
+        drop(graph);
         // They are reasons to remove other clauses.
         for &link in &links {
             if link != NONE && !is_original(kernel, link)? && !kernel.set_note(link, 0) {
