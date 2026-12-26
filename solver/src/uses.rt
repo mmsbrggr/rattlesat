@@ -8,7 +8,7 @@
 //! in two lists or that a list leads back into itself.
 
 use core::cell::Seen;
-use crate::congruence::Gate;
+use crate::table::Gate;
 
 #[derive(Drop)]
 pub struct Uses {

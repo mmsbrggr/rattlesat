@@ -17,16 +17,12 @@ from Rattle.solver.crate.given use
     colours-may_have_symmetries-given,
     colours-refine-given,
     congruence-close-given,
-    congruence-impl-Closure-arrange_and-given,
     congruence-impl-Closure-enter-given,
     congruence-impl-Closure-equate-given,
     congruence-impl-Closure-imply_and-given,
-    congruence-impl-Closure-is_same-given,
     congruence-impl-Closure-leader_of-given,
-    congruence-impl-Closure-leave-given,
     congruence-impl-Closure-merge-given,
     congruence-impl-Closure-rewrite-given,
-    congruence-impl-Closure-slot_of-given,
     congruence-imply_choice-given,
     doubles-find_suspects-given,
     doubles-remove_doubles-given,
@@ -115,6 +111,12 @@ from Rattle.solver.crate.given use
     symmetry-impl-Finder-a-root-given,
     symmetry-measure-given,
     symmetry-moves_between-given,
+    table-arrange_and-given,
+    table-impl-Table-enter-given,
+    table-impl-Table-find_same-given,
+    table-impl-Table-is_same-given,
+    table-impl-Table-leave-given,
+    table-impl-Table-slot_of-given,
     uses-impl-Uses-new-given,
     vivify-impl-Vivifier-plan-given,
     vivify-impl-Vivifier-run-given,
@@ -306,12 +308,10 @@ simplify-impl-Simplifier-substitute = record {
 abbrev pub congruence-close {𝓁} : congruence-close-given {𝓁, _}
 congruence-close = record {
   loop-literal = λ _. ⊤;
-  size = λ now. 1 ≤ now.slots;
   enter = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   merge = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   enter-measure = λ now. 2 ^ 64 - now.number;
   merge-measure = λ now. now.steps_left;
-  size-measure = λ now. 2 ^ 31 - now.slots;
 }
 
 abbrev pub congruence-impl-Closure-leader_of {𝓁} : congruence-impl-Closure-leader_of-given {𝓁, _}
@@ -323,11 +323,7 @@ congruence-impl-Closure-leader_of = record {
 abbrev pub congruence-impl-Closure-enter {𝓁} : congruence-impl-Closure-enter-given {𝓁, _}
 congruence-impl-Closure-enter = record {
   leaders = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  store = λ _. ⊤;
-  chain = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  chain-measure = λ now. now.steps_left;
   leaders-measure = λ now. 2 ^ 64 - now.i;
-  store-measure = λ now. 2 ^ 64 - now.i;
 }
 
 abbrev pub congruence-impl-Closure-equate {𝓁} : congruence-impl-Closure-equate-given {𝓁, _}
@@ -402,26 +398,38 @@ search-impl-Search-try_doubtful = record {
   doubtful = λ now. (now.engine.problem ≡ now.args.engine.problem) × SamePace now.args.self.old now.self.old;
 }
 
-abbrev pub congruence-impl-Closure-arrange_and {𝓁} : congruence-impl-Closure-arrange_and-given {𝓁, _}
-congruence-impl-Closure-arrange_and = record {
+abbrev pub table-impl-Table-enter {𝓁} : table-impl-Table-enter-given {𝓁, _}
+table-impl-Table-enter = record {
+  store = λ _. ⊤;
+  store-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub table-impl-Table-find_same {𝓁} : table-impl-Table-find_same-given {𝓁, _}
+table-impl-Table-find_same = record {
+  chain = λ _. ⊤;
+  chain-measure = λ now. now.steps_left;
+}
+
+abbrev pub table-arrange_and {𝓁} : table-arrange_and-given {𝓁, _}
+table-arrange_and = record {
   unique = λ _. ⊤;
   unique-measure = λ now. 2 ^ 64 - now.i;
 }
 
-abbrev pub congruence-impl-Closure-is_same {𝓁} : congruence-impl-Closure-is_same-given {𝓁, _}
-congruence-impl-Closure-is_same = record {
+abbrev pub table-impl-Table-is_same {𝓁} : table-impl-Table-is_same-given {𝓁, _}
+table-impl-Table-is_same = record {
   compare = λ _. ⊤;
   compare-measure = λ now. 2 ^ 64 - now.i;
 }
 
-abbrev pub congruence-impl-Closure-leave {𝓁} : congruence-impl-Closure-leave-given {𝓁, _}
-congruence-impl-Closure-leave = record {
+abbrev pub table-impl-Table-leave {𝓁} : table-impl-Table-leave-given {𝓁, _}
+table-impl-Table-leave = record {
   find = λ _. ⊤;
   find-measure = λ now. now.steps_left;
 }
 
-abbrev pub congruence-impl-Closure-slot_of {𝓁} : congruence-impl-Closure-slot_of-given {𝓁, _}
-congruence-impl-Closure-slot_of = record {
+abbrev pub table-impl-Table-slot_of {𝓁} : table-impl-Table-slot_of-given {𝓁, _}
+table-impl-Table-slot_of = record {
   hash = λ _. ⊤;
   hash-measure = λ now. 2 ^ 64 - now.i;
 }

@@ -1,0 +1,287 @@
+//! The gates of the congruence closure, in a hash table that finds one with the same key. The key has the leaders of
+//! the inputs, in an order that is the same for gates that compute the same.
+
+use crate::gates::{Finder, Side};
+use crate::occurrences::Occurrences;
+use engine::checked::{NONE, at, put, small};
+use kernel::{Kernel, negated};
+
+/// A variable with more clauses for one of its literals isn't taken as an output.
+const MOST_CLAUSES: u32 = 100;
+
+#[derive(Clone, Copy)]
+pub struct Gate {
+    pub output: u32,
+    pub is_and: bool,
+    /// Where its inputs start in `inputs`, and its clauses in `clauses`. An and gate has the clause with all
+    /// inputs, and then one for each input. A choice has the test, the literal for true and the one for
+    /// false, and four clauses.
+    pub inputs: u32,
+    clauses: u32,
+    pub len: u32,
+    /// The key is at the same place in `keys`, but may be shorter. It is 0 for a gate that isn't in the table.
+    key_len: u32,
+    /// Whether the key is for the negation of the output.
+    pub is_negated: bool,
+    /// The next gate in the same slot of the table.
+    next: u32,
+}
+
+#[derive(Drop)]
+pub struct Table {
+    pub gates: Vec<Gate>,
+    pub inputs: Vec<u32>,
+    keys: Vec<u32>,
+    clauses: Vec<u32>,
+    slots: Vec<u32>,
+}
+
+impl Table {
+    /// Finds the gates among the original clauses. None is in the table yet.
+    pub fn new(kernel: &Kernel, occurrences: &Occurrences, marks: &mut Vec<bool>, variables: u32) -> Option<Table> {
+        let mut table = Table {
+            gates: Vec::new(),
+            inputs: Vec::new(),
+            keys: Vec::new(),
+            clauses: Vec::new(),
+            slots: Vec::new(),
+        };
+        let mut finder = Finder::new();
+        for variable in 0..variables {
+            let positive = variable.checked_mul(2)?;
+            let negative = negated(positive);
+            let one = occurrences.count_of(positive)?;
+            let other = occurrences.count_of(negative)?;
+            if one == 0 || other == 0 || one > MOST_CLAUSES || other > MOST_CLAUSES {
+                continue;
+            }
+            finder.collect(occurrences, positive)?;
+            if finder.find_and(kernel, marks, positive)? {
+                table.add_and(kernel, positive, &finder.positive, &finder.negative)?;
+            }
+            finder.collect(occurrences, positive)?;
+            if finder.find_and(kernel, marks, negative)? {
+                table.add_and(kernel, negative, &finder.negative, &finder.positive)?;
+            }
+            finder.collect(occurrences, positive)?;
+            if let Some((test, then, otherwise)) = finder.find_choice(kernel, positive)? {
+                table.add_choice(positive, [test, then, otherwise], &finder)?;
+            }
+        }
+        table.slots = vec![NONE; table.gates.len().max(16).checked_next_power_of_two()?];
+        Some(table)
+    }
+
+    fn add_and(&mut self, kernel: &Kernel, output: u32, long: &Side, short: &Side) -> Option<()> {
+        let inputs = small(self.inputs.len())?;
+        let clauses = small(self.clauses.len())?;
+        let place = long.place_at(0)?;
+        self.clauses.push(place);
+        let mut len = 0u32;
+        for &literal in kernel.clause(place)? {
+            if literal != output {
+                self.inputs.push(negated(literal));
+                self.keys.push(negated(literal));
+                self.clauses.push(short.place_at(len as usize)?);
+                len = len.checked_add(1)?;
+            }
+        }
+        // With one input it is an equation, and the substitution finds that.
+        if len > 1 {
+            self.add(output, true, inputs, clauses, len);
+        }
+        Some(())
+    }
+
+    fn add_choice(&mut self, output: u32, literals: [u32; 3], finder: &Finder) -> Option<()> {
+        let inputs = small(self.inputs.len())?;
+        let clauses = small(self.clauses.len())?;
+        for literal in literals {
+            self.inputs.push(literal);
+            self.keys.push(literal);
+        }
+        self.clauses.push(finder.positive.place_at(0)?);
+        self.clauses.push(finder.positive.place_at(1)?);
+        self.clauses.push(finder.negative.place_at(0)?);
+        self.clauses.push(finder.negative.place_at(1)?);
+        self.add(output, false, inputs, clauses, 3);
+        Some(())
+    }
+
+    fn add(&mut self, output: u32, is_and: bool, inputs: u32, clauses: u32, len: u32) {
+        self.gates.push(Gate { output, is_and, inputs, clauses, len, key_len: 0, is_negated: false, next: NONE });
+    }
+
+    #[inline]
+    pub fn input_of(&self, gate: Gate, index: u32) -> Option<u32> {
+        at(&self.inputs, (gate.inputs as usize).wrapping_add(index as usize))
+    }
+
+    #[inline]
+    pub fn clause_of(&self, gate: Gate, index: u32) -> Option<u32> {
+        at(&self.clauses, (gate.clauses as usize).wrapping_add(index as usize))
+    }
+
+    #[inline]
+    pub fn key_of(&self, gate: Gate, index: u32) -> Option<u32> {
+        at(&self.keys, (gate.inputs as usize).wrapping_add(index as usize))
+    }
+
+    /// Whether the gate is in the table.
+    pub fn has(&self, number: u32) -> Option<bool> {
+        Some(at(&self.gates, number as usize)?.key_len > 0)
+    }
+
+    /// Puts a gate into the table, given the leaders of its inputs. If there is one with the same key, it gives the
+    /// two instead.
+    pub fn enter(&mut self, number: u32, key: &mut Vec<u32>) -> Option<Option<(Gate, Gate)>> {
+        let mut gate = at(&self.gates, number as usize)?;
+        gate.is_negated = false;
+        gate.key_len = 0;
+        let is_fine = if gate.is_and { arrange_and(key) } else { arrange_choice(key, &mut gate)? };
+        if !is_fine {
+            put(&mut self.gates, number as usize, gate)?;
+            return Some(None);
+        }
+        gate.key_len = small(key.len())?;
+        let mut i = 0;
+        'store: while let Some(literal) = at(key, i) {
+            put(&mut self.keys, (gate.inputs as usize).wrapping_add(i), literal)?;
+            i = i.wrapping_add(1);
+        }
+        let slot = self.slot_of(gate)?;
+        let first = at(&self.slots, slot)?;
+        if let Some(same) = self.find_same(gate, first)? {
+            gate.key_len = 0;
+            put(&mut self.gates, number as usize, gate)?;
+            return Some(Some((gate, same)));
+        }
+        gate.next = first;
+        put(&mut self.slots, slot, number)?;
+        put(&mut self.gates, number as usize, gate)?;
+        Some(None)
+    }
+
+    /// The gate with the same key among this one and those that come after it in its slot.
+    fn find_same(&self, gate: Gate, first: u32) -> Option<Option<Gate>> {
+        let mut number = first;
+        let mut steps_left = u64::MAX;
+        'chain: while number != NONE {
+            steps_left = steps_left.checked_sub(1)?;
+            let other = at(&self.gates, number as usize)?;
+            if self.is_same(gate, other)? {
+                return Some(Some(other));
+            }
+            number = other.next;
+        }
+        Some(None)
+    }
+
+    fn is_same(&self, one: Gate, other: Gate) -> Option<bool> {
+        if one.is_and != other.is_and || one.key_len != other.key_len {
+            return Some(false);
+        }
+        let mut i = 0u32;
+        'compare: while i < one.key_len {
+            if self.key_of(one, i)? != self.key_of(other, i)? {
+                return Some(false);
+            }
+            i += 1;
+        }
+        Some(true)
+    }
+
+    fn slot_of(&self, gate: Gate) -> Option<usize> {
+        let mut hash = if gate.is_and { 1u64 } else { 2 };
+        let mut i = 0u32;
+        'hash: while i < gate.key_len {
+            let literal = self.key_of(gate, i)?;
+            hash = (hash ^ literal as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            hash ^= hash >> 32;
+            i += 1;
+        }
+        Some(hash as usize & self.slots.len().wrapping_sub(1))
+    }
+
+    /// Takes a gate out of the table, if it is there.
+    pub fn leave(&mut self, number: u32) -> Option<()> {
+        let gate = at(&self.gates, number as usize)?;
+        if gate.key_len == 0 {
+            return Some(());
+        }
+        let slot = self.slot_of(gate)?;
+        let mut current = at(&self.slots, slot)?;
+        if current == number {
+            put(&mut self.slots, slot, gate.next)?;
+        } else {
+            let mut steps_left = u64::MAX;
+            'find: loop {
+                steps_left = steps_left.checked_sub(1)?;
+                let before = at(&self.gates, current as usize)?;
+                if before.next == number {
+                    put(&mut self.gates, current as usize, Gate { next: gate.next, ..before })?;
+                    break;
+                }
+                current = before.next;
+            }
+        }
+        put(&mut self.gates, number as usize, Gate { key_len: 0, next: NONE, ..gate })
+    }
+}
+
+/// Sorts the inputs and leaves out repeated ones. `false` if it is no gate any more.
+fn arrange_and(key: &mut Vec<u32>) -> bool {
+    key.sort_unstable();
+    let mut kept = 0usize;
+    let mut last = NONE;
+    let mut i = 0;
+    'unique: while i < key.len() {
+        let literal = key[i];
+        i += 1;
+        if literal == last {
+            continue;
+        }
+        if literal == negated(last) {
+            return false;
+        }
+        last = literal;
+        if put(key, kept, literal).is_none() {
+            return false;
+        }
+        kept = kept.wrapping_add(1);
+    }
+    key.truncate(kept);
+    kept > 1
+}
+
+/// Makes the test and the first choice positive. An exclusive or can test either of its two inputs, so it takes the
+/// smaller one.
+fn arrange_choice(key: &mut Vec<u32>, gate: &mut Gate) -> Option<bool> {
+    let mut test = at(key, 0)?;
+    let mut then = at(key, 1)?;
+    let mut otherwise = at(key, 2)?;
+    if test / 2 == then / 2 || test / 2 == otherwise / 2 || then == otherwise {
+        return Some(false);
+    }
+    if then == negated(otherwise) && then / 2 < test / 2 {
+        let first = then;
+        then = test;
+        otherwise = negated(test);
+        test = first;
+    }
+    if test % 2 == 1 {
+        test = negated(test);
+        let first = then;
+        then = otherwise;
+        otherwise = first;
+    }
+    if then % 2 == 1 {
+        then = negated(then);
+        otherwise = negated(otherwise);
+        gate.is_negated = true;
+    }
+    put(key, 0, test)?;
+    put(key, 1, then)?;
+    put(key, 2, otherwise)?;
+    Some(true)
+}
