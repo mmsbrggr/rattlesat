@@ -17,7 +17,7 @@
     "minisat": {"command": "{src}/minisat/build/release/bin/minisat {cnf} {out}.model", "stop": "INT", "model": "{out}.model"},
     "cadical": {"command": "{src}/cadical/build/cadical {cnf}", "stop": "TERM", "model": "{out}"},
     "cadical-lrat": {"command": "{src}/cadical/build/cadical --lrat --no-binary {cnf} {out}.lrat", "stop": "TERM", "model": "{out}",
-      "check": "{src}/cake_lpr/cake_lpr {cnf} {out}.lrat"},
+      "check": "{src}/cake_lpr/cake_lpr --CML_HEAP_SIZE=6144 {cnf} {out}.lrat"},
     "kissat": {"command": "{src}/kissat/build/kissat {cnf}", "stop": "TERM", "model": "{out}"},
     "isasat": {"command": "{src}/isasat/Weidenbach_Book/IsaSAT/code/src/isasat {cnf}", "stop": "TERM", "model": "{out}"},
     "cadical-core": {"command": "{src}/cadical/build/cadical --plain --lucky=0 --walk=0 {cnf}", "stop": "TERM", "model": "{out}"},

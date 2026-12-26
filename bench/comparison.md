@@ -12,7 +12,7 @@ RattleSAT wasn't tuned on any of these instances. Its techniques were chosen wit
 
 | Solver | Version | What is verified |
 |---|---|---|
-| RattleSAT | the commit is noted here before the first run | The whole program |
+| RattleSAT | 0.2.0, built from commit f954f4c | The whole program |
 | IsaSAT | SAT Competition 2026 | The solver, but not its parser and output |
 | CaDiCaL with cake_lpr | 3.1.1 | The checker, which reads the formula and CaDiCaL's proof |
 | CaDiCaL | 3.1.1 | Nothing |
@@ -22,9 +22,9 @@ Each one runs with its default options and one thread. CaDiCaL with cake_lpr is 
 
 ## Runs
 
-Each run gets 300 seconds of CPU time and 6 GiB of memory. Four runs share the machine, each pinned to a physical core. They slow each other down, but this affects all solvers alike. Runs during which programs other than these four used more than half a CPU thread are repeated once at the end.
+Each run gets 300 seconds of CPU time and 6 GiB of memory. Four runs share the machine, each pinned to a physical core. They slow each other down, but this affects all solvers alike. The three instances of more than 1 GB run two at a time, so that the memory suffices. A run of at least 5 seconds during which programs other than these four used more than half a CPU thread is repeated once at the end. The kernel's own threads, which write the proofs to the disk, don't count as other programs.
 
-A model is checked against the formula. An answer that contradicts the known result or another solver's checked answer counts as wrong. A proof that cake_lpr doesn't accept within 3000 seconds counts as unsolved.
+A model is checked against the formula. An answer that contradicts the known result or another solver's checked answer counts as wrong. cake_lpr gets a heap of 6 GiB instead of its usual 4, so that it has as much memory as the solvers. A proof that it doesn't accept within 3000 seconds counts as unsolved.
 
 ## What is reported
 
