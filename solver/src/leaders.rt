@@ -100,7 +100,7 @@ impl Leaders {
         'clique: while let Some(clause) = at(&self.clique, turn) {
             turn = turn.wrapping_add(1);
             self.turn = turn;
-            for &literal in graph.neighbours(clause)? {
+            for &literal in graph.literals_of(clause)? {
                 if at(&self.values, literal as usize)? == UNSET && self.is_implied(graph, partition, literal)? {
                     return Some(Some(literal));
                 }
@@ -220,7 +220,7 @@ impl Leaders {
         }
         'clauses: for &clause in self.clauses(graph, literal)? {
             let mut is_inside = true;
-            'literals: for &other in graph.neighbours(clause)? {
+            'literals: for &other in graph.literals_of(clause)? {
                 let value = at(&self.values, other as usize)?;
                 if value == TRUE || value == UNSET && partition.cell_of(other)? != cell {
                     is_inside = false;
@@ -323,7 +323,7 @@ impl Leaders {
             'clauses: for &clause in self.clauses(graph, negated(literal))? {
                 let mut left = None;
                 let mut is_settled = false;
-                'literals: for &other in graph.neighbours(clause)? {
+                'literals: for &other in graph.literals_of(clause)? {
                     self.work = self.work.wrapping_add(1);
                     let value = at(&self.values, other as usize)?;
                     if value == TRUE || value == UNSET && left.is_some() {

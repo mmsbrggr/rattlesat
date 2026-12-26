@@ -59,8 +59,8 @@ struct Level {
 }
 
 #[derive(Drop)]
-struct Finder {
-    graph: Graph,
+struct Finder<'a> {
+    graph: Graph<'a>,
     /// The partition with the leader in a cell of its own, and the one with the other vertex there.
     left: Partition,
     right: Partition,
@@ -84,8 +84,8 @@ struct Finder {
     /// The same by literal, for single clauses.
     marks: Vec<u32>,
     mark: u32,
-    /// By literal, if it has the mark: where the clause of two is that has it and another literal.
-    origins: Vec<u32>,
+    /// By literal, if it has the mark: the number of the clause of two that has it and another literal.
+    numbers: Vec<u32>,
     /// By literal: its image in the symmetry that is made now, and otherwise itself.
     images: Vec<u32>,
     /// For guesses, one for each partition.
@@ -101,13 +101,15 @@ pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
     let graph = Graph::new(kernel, variables, MOST_WORK)?;
     let read = graph.clauses_read();
     let is_small = graph.size() <= SMALL;
-    for &double in &graph.doubles {
+    let doubles = graph.doubles.clone();
+    let found = find(graph);
+    for &double in &doubles {
         // This fails if they only have the same hash.
         if !kernel.remove(double.clause, &[double.other]) {
             return None;
         }
     }
-    let found = find(graph)?;
+    let found = found?;
     kernel.break_symmetries(&found.symmetries, &found.rounds);
     let mut doubtful = Vec::new();
     for orbit in &found.orbits {
@@ -131,7 +133,7 @@ struct Found {
     work: u64,
 }
 
-fn find(graph: Graph) -> Option<Found> {
+fn find(graph: Graph<'_>) -> Option<Found> {
     let mut left = Partition::new(&graph)?;
     let mut leaders = Leaders::new(&graph);
     let mut trace = Trace::new();
@@ -179,7 +181,7 @@ fn find(graph: Graph) -> Option<Found> {
         clock: 0,
         marks: Vec::zeroed(graph.literals as usize),
         mark: 0,
-        origins: Vec::zeroed(graph.literals as usize),
+        numbers: Vec::zeroed(graph.literals as usize),
         images,
         left_signer: Signer::new(&graph),
         right_signer: Signer::new(&graph),
@@ -194,8 +196,9 @@ fn find(graph: Graph) -> Option<Found> {
         finder.search(level)?;
     }
     let work = finder.work();
-    let Finder { symmetries, .. } = finder;
-    let (symmetries, rounds, orbits) = symmetries.into_parts();
+    let Finder { symmetries, graph, .. } = finder;
+    let (mut symmetries, rounds, orbits) = symmetries.into_parts();
+    graph.put_places(&mut symmetries)?;
     Some(Found { symmetries, rounds, orbits, work })
 }
 
@@ -239,7 +242,7 @@ fn descend(
     Some(levels)
 }
 
-impl Finder {
+impl<'a> Finder<'a> {
     fn work(&self) -> u64 {
         self.refiner.work.wrapping_add(self.leaders.work)
     }
@@ -500,7 +503,8 @@ impl Finder {
         Some(None)
     }
 
-    /// Finds the images of all clauses that have a moved literal. If one has none, this gives it as `add_symmetry`.
+    /// Finds the images of all clauses that have a moved literal, by their numbers in the graph. If one has none, this
+    /// gives it as `add_symmetry`.
     fn pair_up(&mut self, moves: &[Move], pairs: &mut Vec<Pair>) -> Option<Option<u32>> {
         let done = self.tick()?;
         for &change in moves {
@@ -519,7 +523,7 @@ impl Finder {
                     let Some(partner) = self.image_of(clause)? else {
                         return Some(Some(clause));
                     };
-                    pairs.push(Pair { clause: self.graph.place_of(clause)?, partner: self.graph.place_of(partner)? });
+                    pairs.push(Pair { clause, partner });
                 }
             }
         }
@@ -530,19 +534,20 @@ impl Finder {
     fn pair_up_short(&mut self, literal: u32, pairs: &mut Vec<Pair>) -> Option<Option<u32>> {
         self.mark = self.mark.checked_add(1)?;
         let image = at(&self.images, literal as usize)?;
-        let (partners, origins) = self.graph.pairs(image)?;
-        let mut i = 0;
-        'mark: while let Some(partner) = at(partners, i) {
+        let partners = self.graph.partners(image)?;
+        let mut number = self.graph.first_number(image)?;
+        self.refiner.work = self.refiner.work.wrapping_add(partners.len() as u64);
+        for &partner in partners {
             put(&mut self.marks, partner as usize, self.mark)?;
-            put(&mut self.origins, partner as usize, at(origins, i)?)?;
-            i = i.wrapping_add(1);
+            put(&mut self.numbers, partner as usize, number)?;
+            number = number.wrapping_add(1);
         }
-        let (partners, origins) = self.graph.pairs(literal)?;
-        self.refiner.work = self.refiner.work.wrapping_add(partners.len() as u64).wrapping_add(i as u64);
-        let mut i = 0;
-        'partners: while let Some(partner) = at(partners, i) {
-            let origin = at(origins, i)?;
-            i = i.wrapping_add(1);
+        let partners = self.graph.partners(literal)?;
+        let mut next = self.graph.first_number(literal)?;
+        self.refiner.work = self.refiner.work.wrapping_add(partners.len() as u64);
+        for &partner in partners {
+            let number = next;
+            next = next.wrapping_add(1);
             let other = at(&self.images, partner as usize)?;
             if at(&self.marks, other as usize)? != self.mark {
                 let is_single = self.left.length_of(self.left.cell_of(literal)?)? < 2;
@@ -550,7 +555,7 @@ impl Finder {
             }
             // If both literals move, this comes twice.
             if other == partner || literal < partner {
-                pairs.push(Pair { clause: origin, partner: at(&self.origins, other as usize)? });
+                pairs.push(Pair { clause: number, partner: at(&self.numbers, other as usize)? });
             }
         }
         Some(None)
@@ -560,7 +565,7 @@ impl Finder {
     fn image_of(&mut self, clause: u32) -> Option<Option<u32>> {
         let mut hash: u64 = 0;
         self.mark = self.mark.checked_add(1)?;
-        let literals = self.graph.neighbours(clause)?;
+        let literals = self.graph.literals_of(clause)?;
         self.refiner.work = self.refiner.work.wrapping_add(literals.len() as u64);
         for &literal in literals {
             let image = at(&self.images, literal as usize)?;
@@ -570,7 +575,7 @@ impl Finder {
         let Some(other) = self.graph.clause_with(hash)? else {
             return Some(None);
         };
-        for &literal in self.graph.neighbours(other)? {
+        for &literal in self.graph.literals_of(other)? {
             if at(&self.marks, literal as usize)? != self.mark {
                 return Some(None);
             }
@@ -641,7 +646,7 @@ impl Signer {
                 if at(stamps, clause as usize)? != has_sum {
                     put(stamps, clause as usize, has_sum)?;
                     let mut sum: u64 = 0;
-                    let literals = graph.neighbours(clause)?;
+                    let literals = graph.literals_of(clause)?;
                     *work = work.wrapping_add(literals.len() as u64);
                     for &other in literals {
                         sum = sum.wrapping_add(self.name_of(other, is_moved, stamps)?);
