@@ -249,8 +249,8 @@ fn remove_eliminated(kernel: &mut Kernel, trail: &Trail) -> Option<()>
             for &literal in kernel.clause(place)? {
                 is_gone = is_gone || trail.is_eliminated(literal)?;
             }
-            if is_gone && !kernel.remove(place, &[]) {
-                return None;
+            if is_gone {
+                kernel.remove(place, &[])?;
             }
         }
     }

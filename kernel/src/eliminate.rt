@@ -10,8 +10,8 @@ ghost { from Rattle.kernel.specs.Proof use AreTold, before_of };
 ghost { from Rattle.formula.specs.Proof use has_repeats };
 
 /// Adds the resolvents on this literal of all clauses in `with`, which have it, and all in `against`, which have its
-/// negation, but for those of two clauses that aren't in the gate if there is one. Says whether there was room. If the
-/// counts were right, they still are.
+/// negation, but for those of two clauses that aren't in the gate if there is one. If the counts were right, they still
+/// are. `None` if there is no room.
 pub fn add_resolvents(
     memory: &mut Vec<u32>,
     is_fixed: &[bool],
@@ -25,7 +25,7 @@ pub fn add_resolvents(
     literal: u32,
     gate: &[u32],
     has_gate: bool,
-) -> bool
+) -> Option<()>
     requires shaped { specs.Shaped memory.old }
     requires closed { Closed is_open.old }
     requires with { AreAll memory.old literal with.now }
@@ -41,7 +41,7 @@ pub fn add_resolvents(
         (limit : ℕ) → specs.Everywhere (specs.below limit) memory.old → specs.Everywhere (specs.below limit) memory.new
     }
     ensures resolved {
-        result ≡ true → (assignment : ℕ → Bool)
+        result ≢ None → (assignment : ℕ → Bool)
           → FitsFrom (length memory.old) assignment memory.new is_fixed.now
           → Resolved assignment memory.old (literal / 2) with.now against.now gate.now has_gate
     }
@@ -61,20 +61,15 @@ pub fn add_resolvents(
             if is_free && !has(gate, other) {
                 continue;
             }
-            let resolvent = match (clause_at(memory, one), clause_at(memory, other)) {
-                (Some(clause), Some(its)) => resolve(clause, its, literal / 2, is_fixed, is_open),
-                _ => return false,
-            };
-            if let Some(clause) = resolvent {
-                if add(memory, &clause, 0).is_none() {
-                    return false;
-                }
+            let (clause, its) = (clause_at(memory, one)?, clause_at(memory, other)?);
+            if let Some(clause) = resolve(clause, its, literal / 2, is_fixed, is_open) {
+                add(memory, &clause, 0)?;
                 *is_counted = *is_counted && count_in(&clause, counts);
                 tell_learned(lines, &clause, is_open, members);
             }
         }
     }
-    true
+    Some(())
 }
 
 /// All literals of the two clauses but those of the variable, without repetitions and those that are fixed to false.

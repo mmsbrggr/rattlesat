@@ -427,22 +427,16 @@ impl Factorer {
         let mut column = 0;
         'columns: while column < self.base.len() {
             if at(&self.is_used, column)? {
-                if !kernel.start(last) {
-                    return None;
-                }
+                kernel.start(last)?;
                 let number = at(&self.base, column)?;
-                if !kernel.resolve(occurrences.place_of(number)?, literal) {
-                    return None;
-                }
+                kernel.resolve(occurrences.place_of(number)?, literal)?;
                 let first = gone.len();
                 gone.push((number, NONE, at(&implied, 0)?));
                 let mut i = 0;
                 'chosen: while let Some((start, end)) = at(&self.chosen, i) {
                     i = i.wrapping_add(1);
                     let found = self.find_match(start, end, column)?;
-                    if !kernel.resolve(occurrences.place_of(found.number)?, found.literal) {
-                        return None;
-                    }
+                    kernel.resolve(occurrences.place_of(found.number)?, found.literal)?;
                     gone.push((found.number, NONE, at(&implied, i)?));
                 }
                 let new = occurrences.learn(kernel, trail)?;
@@ -455,9 +449,7 @@ impl Factorer {
             column += 1;
         }
         // The formula doesn't need it, since the variable may as well be false.
-        if !kernel.remove(last, &[]) {
-            return None;
-        }
+        kernel.remove(last, &[])?;
         // All whose clauses change are worth another try.
         'remove: while let Some((number, new, link)) = gone.pop() {
             if let Some(its_place) = occurrences.place_of(number) {

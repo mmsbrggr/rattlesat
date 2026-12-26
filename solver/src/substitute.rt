@@ -128,8 +128,8 @@ impl Substituter {
         drop(graph);
         // They are reasons to remove other clauses.
         for &link in &links {
-            if link != NONE && !is_original(kernel, link)? && !kernel.set_note(link, 0) {
-                return None;
+            if link != NONE && !is_original(kernel, link)? {
+                kernel.set_note(link, 0)?;
             }
         }
         let outcome = self.replace(kernel, trail, &links)?;
@@ -141,9 +141,7 @@ impl Substituter {
                 if leader != literal && trail.value(literal)? == UNSET {
                     let one = at(&links, negated(literal) as usize)?;
                     let other = at(&links, literal as usize)?;
-                    if !kernel.eliminate(literal, &[one], &[other], &[], NONE) {
-                        return None;
-                    }
+                    kernel.eliminate(literal, &[one], &[other], &[], NONE)?;
                     trail.eliminate(variable);
                     occurrences.touch(leader)?;
                     self.substituted = self.substituted.wrapping_add(1);
@@ -260,9 +258,8 @@ impl Substituter {
                 let mut clause = arrow.clause;
                 if literal != leader {
                     // The clauses say that it isn't true or the literal is, and that this isn't or the leader is.
-                    if !kernel.start(clause) || !kernel.resolve(at(links, literal as usize)?, negated(literal)) {
-                        return None;
-                    }
+                    kernel.start(clause)?;
+                    kernel.resolve(at(links, literal as usize)?, negated(literal))?;
                     clause = kernel.learn(TEMPORARY).ok()?;
                 }
                 put(links, from as usize, clause)?;
@@ -286,9 +283,7 @@ impl Substituter {
             }
             let note = kernel.note(this)?;
             if note == TEMPORARY {
-                if !kernel.remove(this, &[]) {
-                    return None;
-                }
+                kernel.remove(this, &[])?;
                 continue;
             }
             gone.clear();
@@ -306,21 +301,15 @@ impl Substituter {
             if gone.is_empty() || is_link {
                 continue;
             }
-            if !kernel.start(this) {
-                return None;
-            }
+            kernel.start(this)?;
             let mut i = 0;
             'literals: while let Some(literal) = at(&gone, i) {
                 i = i.wrapping_add(1);
-                if !kernel.resolve(at(links, literal as usize)?, negated(literal)) {
-                    return None;
-                }
+                kernel.resolve(at(links, literal as usize)?, negated(literal))?;
             }
             let new = kernel.learn(note).ok()?;
             reason.push(new);
-            if !kernel.remove(this, &reason) {
-                return None;
-            }
+            kernel.remove(this, &reason)?;
             let clause = kernel.clause(new)?;
             if clause.len() < 2 {
                 let Some(literal) = at(clause, 0) else {
@@ -370,18 +359,14 @@ impl Substituter {
             }
         }
         let mut arrow = at(&parents, negated(literal) as usize)?;
-        if !kernel.start(arrow.clause) {
-            return None;
-        }
+        kernel.start(arrow.clause)?;
         let mut steps_left = u64::MAX;
         'back: while arrow.to != literal {
             steps_left = steps_left.checked_sub(1)?;
             let middle = arrow.to;
             arrow = at(&parents, middle as usize)?;
             // The derived clause has the negation of `middle`, and this one has it.
-            if !kernel.resolve(arrow.clause, middle) {
-                return None;
-            }
+            kernel.resolve(arrow.clause, middle)?;
         }
         kernel.learn(TEMPORARY).ok()
     }

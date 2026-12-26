@@ -39,9 +39,8 @@ pub fn subsume(
             };
             let mut reason = place;
             if literal != NONE {
-                if !kernel.start(other_place) || !kernel.resolve(place, negated(literal)) {
-                    return None;
-                }
+                kernel.start(other_place)?;
+                kernel.resolve(place, negated(literal))?;
                 reason = occurrences.learn(kernel, trail)?;
             }
             occurrences.remove(kernel, other, &[reason])?;

@@ -52,7 +52,7 @@ from Rattle.kernel.crate.needs use
     impl-Kernel-compact-compact-preserved-goal, impl-Kernel-compact-copy_within-allowed-goal,
     impl-Kernel-compact-invariant_of-self-goal, impl-Kernel-define-add_definition-requires-clause-listed-goal,
     impl-Kernel-define-invariant_of-self-2-goal, impl-Kernel-eliminate-invariant_of-self-2-goal,
-    impl-Kernel-eliminate-invariant_of-self-then-not-add_resolvents-goal,
+    impl-Kernel-eliminate-invariant_of-self-in_err-add_resolvents-goal,
     impl-Kernel-eliminate-save-requires-clause-marked-goal, impl-Kernel-facts-returns-goal,
     impl-Kernel-fix-invariant_of-self-goal, impl-Kernel-learn-collect-preserved-goal,
     impl-Kernel-learn-invariant_of-self-2-goal, impl-Kernel-learn-returns-clause-learned-goal,
@@ -668,9 +668,9 @@ impl-Kernel-remove-invariant_of-self-2 known =
       ];
     }
 
-pub impl-Kernel-eliminate-invariant_of-self-then-not-add_resolvents {𝓁} :
-    impl-Kernel-eliminate-invariant_of-self-then-not-add_resolvents-goal {𝓁}
-impl-Kernel-eliminate-invariant_of-self-then-not-add_resolvents known =
+pub impl-Kernel-eliminate-invariant_of-self-in_err-add_resolvents {𝓁} :
+    impl-Kernel-eliminate-invariant_of-self-in_err-add_resolvents-goal {𝓁}
+impl-Kernel-eliminate-invariant_of-self-in_err-add_resolvents known =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
     let adds = known.add_resolvents.ensures in
@@ -725,7 +725,7 @@ impl-Kernel-eliminate-invariant_of-self-2 known =
     let thinner = known.borrow-take_away.new in
     let after = known.borrow-take_away-7.new in
     let implied = rw known.deref-2.ensures.value at adds.implied in
-    let resolved = rw known.deref-2.ensures.value at (adds.resolved known.if-not-add_resolvents.is) in
+    let resolved = rw known.deref-2.ensures.value at (adds.resolved (grind only known.in_ok-add_resolvents.is)) in
     let thins = known.take_away.ensures.thinned in
     let thins_again = known.take_away-2.ensures.thinned in
     let all_with : AreAll it.memory literal with =
@@ -921,10 +921,10 @@ impl-Kernel-compact-invariant_of-self known =
 pub impl-Kernel-fix-invariant_of-self {𝓁} : impl-Kernel-fix-invariant_of-self-goal {𝓁}
 impl-Kernel-fix-invariant_of-self known =
     let it = known.fields_of-self in
-    let clause = known.in-Some.field-0 in
+    let clause = known.in_ok-clause.field-0 in
     let literal = known.args.literal in
     let lies : ClauseAt it.memory known.args.at clause.now =
-      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in-Some.is) in
+      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in_ok-clause.is) in
     let refuted : Refuted clause.now it.is_fixed (Some literal) =
       rw known.deref-else-literal-len.ensures.value at (known.is_refuted.ensures.value known.if-not-is_refuted.is) in
     let within : literal < length it.is_fixed = grind_qf in
@@ -999,10 +999,10 @@ impl-Kernel-refutation-returns known =
 pub impl-Kernel-start-invariant_of-self-2 {𝓁} : impl-Kernel-start-invariant_of-self-2-goal {𝓁}
 impl-Kernel-start-invariant_of-self-2 known =
     let it = known.fields_of-self in
-    let clause = known.in-Some.field-0 in
+    let clause = known.in_ok-clause.field-0 in
     let after = known.borrow-open_all.new in
     let lies : ClauseAt it.memory known.args.at clause.now =
-      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in-Some.is) in
+      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in_ok-clause.is) in
     record {
       ranged = known.invariant_of-self.ranged;
       returns = known.invariant_of-self.returns;
@@ -1025,11 +1025,11 @@ impl-Kernel-start-invariant_of-self-2 known =
 pub impl-Kernel-resolve-invariant_of-self-2 {𝓁} : impl-Kernel-resolve-invariant_of-self-2-goal {𝓁}
 impl-Kernel-resolve-invariant_of-self-2 known =
     let it = known.fields_of-self in
-    let clause = known.in-Some.field-0 in
+    let clause = known.in_ok-clause.field-0 in
     let literal = known.args.literal in
     let after = known.borrow-open_all.new in
     let lies : ClauseAt it.memory known.args.at clause.now =
-      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in-Some.is) in
+      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in_ok-clause.is) in
     let within : negated literal < length it.is_open = grind_qf in
     let cleared : known.borrow-deref_mut.new ≡ set it.is_open (negated literal) false = grind_qf in
     let grows : Grows (set it.is_open (negated literal) false) after =
@@ -1590,10 +1590,10 @@ pub impl-Kernel-add_parities-invariant_of-self-2 {𝓁} : impl-Kernel-add_pariti
 impl-Kernel-add_parities-invariant_of-self-2 known =
     let it = known.fields_of-self in
     let after = known.borrow-add_short.new in
-    let rows = known.in-Some.field-0 in
+    let rows = known.in_ok-rows.field-0 in
     let invariant = known.invariant_of-self in
     let hold : AllHold it.memory rows =
-      rw known.deref.ensures.value at (known.add_up-rows.ensures.value rows known.in-Some.is) in
+      rw known.deref.ensures.value at (known.add_up-rows.ensures.value rows known.in_ok-rows.is) in
     let spelled : Spelled it.memory (length it.is_fixed) rows after =
       rw (known.all.ensures.value, known.len-2.ensures.value) at known.add_short.ensures.value in
     let (shaped_after, all) = spelled invariant.shaped in
@@ -2946,7 +2946,7 @@ pub eliminate-add_resolvents-loop-other-preserved-2 {𝓁} : eliminate-add_resol
 eliminate-add_resolvents-loop-other-preserved-2 known =
     let before = known.args.memory.old in
     let memory = known.loop-other.memory in
-    let after = known.after-match-resolvent.memory in
+    let after = known.after-match-resolve.memory in
     let is_fixed = known.args.is_fixed.now in
     let literal = known.args.literal in
     let variable = literal / 2 in
@@ -2963,42 +2963,42 @@ eliminate-add_resolvents-loop-other-preserved-2 known =
     let (growing, _, sized, numbered, still, among, settling, from, told) = rw next at known.loop-other.invariant in
     let here : Contains one with = among_with 0 one refl in
     let here_other : Contains other against = among 0 other refl in
-    let is_one : known.in-Some-2.field-0.now ≡ literals_at before one =
-      (rw known.deref.ensures.value at (known.clause_at.ensures.lies known.in-Some-2.field-0 known.in-Some-2.is)).1
+    let is_one : known.in_ok-clause_at.field-0.now ≡ literals_at before one =
+      (rw known.deref.ensures.value at (known.clause_at.ensures.lies known.in_ok-clause_at.field-0 known.in_ok-clause_at.is)).1
       ∙ old_literals before memory is_fixed one growing (known.requires.with.1 one here).0.0 in
-    let is_other : known.in-Some-3.field-0.now ≡ literals_at before other =
-      (rw known.deref-2.ensures.value at (known.clause_at-2.ensures.lies known.in-Some-3.field-0 known.in-Some-3.is)).1
+    let is_other : known.in_ok-clause_at-2.field-0.now ≡ literals_at before other =
+      (rw known.deref-2.ensures.value at (known.clause_at-2.ensures.lies known.in_ok-clause_at-2.field-0 known.in_ok-clause_at-2.is)).1
       ∙ old_literals before memory is_fixed other growing (known.requires.against.1 other here_other).0.0 in
-    let resolvent = rw (is_one, is_other) at known.resolve-resolvent.ensures.value in
+    let resolvent = rw (is_one, is_other) at known.resolve.ensures.value in
     let among_left = among_rest other left against among in
-    let sized_after = known.resolve-resolvent.ensures.sized ∙ sized in
-    elim known.after-match-resolvent.branch [
+    let sized_after = known.resolve.ensures.sized ∙ sized in
+    elim known.after-match-resolve.branch [
       | inr way ↦
-        let none = rw way.in-None-resolvent.is at resolvent in
+        let none = rw way.in-None.is at resolvent in
         rw (way.memory-is, way.counts-is, way.is_counted-is, way.is_open-is, way.lines-is)
-          (growing, known.resolve-resolvent.ensures.closed, sized_after, numbered, still, among_left,
+          (growing, known.resolve.ensures.closed, sized_after, numbered, still, among_left,
             settling_one before memory is_fixed variable with left_with against left gate known.args.has_gate one other []
               memory settling growing.1 growing.1 (sym (append-nil memory))
               (λ _. settles_none before memory is_fixed variable one other none),
             from, told)
       | inl way ↦
-        let clause = way.in-Some-resolvent.field-0 in
-        let is = way.in-Some-resolvent.is in
+        let clause = way.in-Some-resolve.field-0 in
+        let is = way.in-Some-resolve.is in
         let some = rw is at resolvent in
-        let small = rw (is_one, is_other) at (known.resolve-resolvent.ensures.within clause is) in
+        let small = rw (is_one, is_other) at (known.resolve.ensures.within clause is) in
         let adds = rw way.deref-in-Some.ensures.value at way.add.ensures.value in
         let (new, few) : (way.borrow-add.new ≡ memory ++ block 0 clause) × (length way.borrow-add.new < mark) =
           appended_is memory way.borrow-add.new clause 0 way.add.result
             (rw way.deref-in-Some.ensures.value at way.add.ensures.appended)
-            (sym way.is_none.ensures.value ∙ way.if-is_none.is) in
+            (grind only way.in_ok-add.is) in
         let grown = growing_more before memory is_fixed with against literal one other clause way.borrow-add.new growing
           known.requires.with known.requires.against here here_other some small adds new
           few in
         let (marked_one, now_one) = rw known.deref.ensures.value at
-          (known.clause_at.ensures.lies known.in-Some-2.field-0 known.in-Some-2.is) in
+          (known.clause_at.ensures.lies known.in_ok-clause_at.field-0 known.in_ok-clause_at.is) in
         let (marked_other, now_other) = rw known.deref-2.ensures.value at
-          (known.clause_at-2.ensures.lies known.in-Some-3.field-0 known.in-Some-3.is) in
-        let parents = known.resolve-resolvent.ensures.literals clause is in
+          (known.clause_at-2.ensures.lies known.in_ok-clause_at-2.field-0 known.in_ok-clause_at-2.is) in
+        let parents = known.resolve.ensures.literals clause is in
         let derives : Derives memory is_fixed clause =
           derives_resolvent memory is_fixed one other literal clause marked_one marked_other
             (rw (sym is_one ∙ now_one) at (known.requires.with.1 one here).2)
@@ -3012,13 +3012,13 @@ eliminate-add_resolvents-loop-other-preserved-2 known =
         let below_other : below limit (literals_at before other) ≡ true =
           passes_at (below limit) before other (literals_at before other)
             ((known.requires.against.1 other here_other).0.0, refl) known.requires.within in
-        let once = known.resolve-resolvent.ensures.once clause is (rw (is_one, sized) below_one)
+        let once = known.resolve.ensures.once clause is (rw (is_one, sized) below_one)
           (rw (is_other, sized) below_other) in
         let within : below (length is_fixed) clause ≡ true =
           rw known.requires.marks (small limit below_one below_other) in
         let said = rw way.deref-in-Some-2.ensures.value at way.tell_learned.ensures.value in
         rw (way.memory-is, way.counts-is, way.is_counted-is, way.is_open-is, way.lines-is)
-          (grown, way.tell_learned.ensures.closed known.resolve-resolvent.ensures.closed,
+          (grown, way.tell_learned.ensures.closed known.resolve.ensures.closed,
             way.tell_learned.ensures.sized ∙ sized_after,
             elim way.after-if-is_counted.branch [
               | inl it ↦ ap length it.counts-is ∙ it.count_in.ensures.sized ∙ numbered
@@ -3058,15 +3058,15 @@ eliminate-add_resolvents-tell_learned-requires-clause-below known =
     let (growing, _, sized, _, _, among, _, _, _) = rw next at known.loop-other.invariant in
     let needed = (known.requires.with.1 one (among_with 0 one refl)).0.0 in
     let needed_other = (known.requires.against.1 other (among 0 other refl)).0.0 in
-    let is_one : known.in-Some-2.field-0.now ≡ literals_at before one =
-      (rw known.deref.ensures.value at (known.clause_at.ensures.lies known.in-Some-2.field-0 known.in-Some-2.is)).1
+    let is_one : known.in_ok-clause_at.field-0.now ≡ literals_at before one =
+      (rw known.deref.ensures.value at (known.clause_at.ensures.lies known.in_ok-clause_at.field-0 known.in_ok-clause_at.is)).1
       ∙ old_literals before memory known.args.is_fixed.now one growing needed in
-    let is_other : known.in-Some-3.field-0.now ≡ literals_at before other =
-      (rw known.deref-2.ensures.value at (known.clause_at-2.ensures.lies known.in-Some-3.field-0 known.in-Some-3.is)).1
+    let is_other : known.in_ok-clause_at-2.field-0.now ≡ literals_at before other =
+      (rw known.deref-2.ensures.value at (known.clause_at-2.ensures.lies known.in_ok-clause_at-2.field-0 known.in_ok-clause_at-2.is)).1
       ∙ old_literals before memory known.args.is_fixed.now other growing needed_other in
     let limit = length known.args.is_open.old in
-    rw (known.deref-in-Some-2.ensures.value, known.resolve-resolvent.ensures.sized, sized)
-      (known.resolve-resolvent.ensures.within known.in-Some-resolvent.field-0 known.in-Some-resolvent.is limit
+    rw (known.deref-in-Some-2.ensures.value, known.resolve.ensures.sized, sized)
+      (known.resolve.ensures.within known.in-Some-resolve.field-0 known.in-Some-resolve.is limit
         (rw is_one (passes_at (below limit) before one (literals_at before one) (needed, refl) known.requires.within))
         (rw is_other (passes_at (below limit) before other (literals_at before other) (needed_other, refl)
           known.requires.within)))
@@ -3226,31 +3226,31 @@ unfolding Everywhere
 impl-Kernel-start-returns-clause-starts known =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
-    let clause = known.in-Some.field-0 in
+    let clause = known.in_ok-clause.field-0 in
     let opens = known.open_all-is_deriving.ensures in
     let before = known.borrow-close_all.new in
     let after = known.borrow-open_all.new in
     let (marked, is) : ClauseAt it.memory known.args.at clause.now =
-      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in-Some.is) in
+      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in_ok-clause.is) in
     let small : below (length before) clause.now ≡ true =
       rw (known.close_all.ensures.sized ∙ invariant.sized, is) (invariant.within known.args.at marked) in
     let derives = opens.all small in
     let starts : Starts clause.now it.is_fixed after =
       starts_with clause.now it.is_fixed before after known.close_all.ensures.closed
         (rw known.deref-2.ensures.value at opens.no_more) (rw known.deref-2.ensures.value at (opens.opened derives)) in
-    rw (known.end-self, it.is) λ _. (derives, derives, rw is at starts)
+    rw (known.end-self, it.is) λ _. (grind, derives, rw is at starts)
 
 pub impl-Kernel-resolve-returns-clause-resolves {𝓁} : impl-Kernel-resolve-returns-clause-resolves-goal {𝓁}
 unfolding Everywhere
 impl-Kernel-resolve-returns-clause-resolves known =
     let it = known.fields_of-self in
     let invariant = known.invariant_of-self in
-    let clause = known.in-Some.field-0 in
+    let clause = known.in_ok-clause.field-0 in
     let literal = known.args.literal in
     let opens = known.open_all-is_deriving.ensures in
     let after = known.borrow-open_all.new in
     let (marked, is) : ClauseAt it.memory known.args.at clause.now =
-      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in-Some.is) in
+      rw known.deref.ensures.value at (known.clause_at-clause.ensures.lies clause known.in_ok-clause.is) in
     let within : negated literal < length it.is_open = grind_qf in
     let cleared : known.borrow-deref_mut.new ≡ set it.is_open (negated literal) false = grind_qf in
     let size : length known.borrow-deref_mut.new ≡ length it.is_fixed =
@@ -3262,7 +3262,7 @@ impl-Kernel-resolve-returns-clause-resolves known =
       resolves_with clause.now literal it.is_fixed it.is_open after within
         (rw (known.deref-2.ensures.value, cleared) at opens.no_more) (rw cleared at opens.grows)
         (rw known.deref-2.ensures.value at (opens.opened derives)) in
-    rw (known.end-self, it.is) λ _ _ _. (derives, derives, rw is at resolves)
+    rw (known.end-self, it.is) λ _ _ _. (grind, derives, rw is at resolves)
 
 pub impl-Kernel-learn-returns-else-add-clause-full {𝓁} : impl-Kernel-learn-returns-else-add-clause-full-goal {𝓁}
 impl-Kernel-learn-returns-else-add-clause-full known clause returned =

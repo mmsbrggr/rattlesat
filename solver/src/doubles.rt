@@ -49,9 +49,7 @@ pub fn remove_doubles(kernel: &mut Kernel, clauses: usize) -> Option<()>
     for &(hash, place) in &find_suspects(kernel, clauses)? {
         if let Some((other, reason)) = first {
             if other == hash {
-                if !kernel.remove(place, &[reason]) {
-                    return None;
-                }
+                kernel.remove(place, &[reason])?;
                 continue;
             }
         }

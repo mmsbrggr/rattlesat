@@ -288,15 +288,11 @@ impl Analyzer {
         if left >= len {
             return Some(false);
         }
-        if !kernel.start(clause) {
-            return None;
-        }
+        kernel.start(clause)?;
         let mut i = 0;
         'remove: while let Some(place) = at(&self.gone, i) {
             let other = trail.literal_at(place as usize)?;
-            if !kernel.resolve(trail.find_reason(other)?, other) {
-                return None;
-            }
+            kernel.resolve(trail.find_reason(other)?, other)?;
             i = i.wrapping_add(1);
         }
         Some(true)

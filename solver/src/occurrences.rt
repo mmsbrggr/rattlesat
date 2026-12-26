@@ -155,7 +155,7 @@ impl Occurrences {
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let place = self.forget(kernel, number)?;
-        if kernel.remove(place, reason) { Some(()) } else { None }
+        kernel.remove(place, reason)
     }
 
     /// Leaves out a clause that the kernel is about to remove, and gives its place.
@@ -221,9 +221,7 @@ impl Occurrences {
             'shortened: while let Some(number) = at(self.list_of(negated(literal))?, i) {
                 if let Some(place) = self.place_of(number) {
                     // The kernel leaves out literals that are fixed to false.
-                    if !kernel.start(place) {
-                        return None;
-                    }
+                    kernel.start(place)?;
                     let shorter = self.learn(kernel, trail)?;
                     self.remove(kernel, number, &[shorter])?;
                 }

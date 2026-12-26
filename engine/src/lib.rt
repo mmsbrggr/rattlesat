@@ -252,7 +252,7 @@ impl Engine {
         self.order.is_calm = !self.order.is_calm;
     }
 
-    pub fn set_note(&mut self, clause: u32, note: u32) -> bool
+    pub fn set_note(&mut self, clause: u32, note: u32) -> Option<()>
         ensures { specs.Keeps self.old self.new × (self.new.values ≡ self.old.values) }
     {
         self.kernel.set_note(clause, note)
@@ -478,7 +478,7 @@ fn accept(kernel: &mut Kernel, clause: &[u32], note: u32, is_longer: bool) -> Op
     ensures more { length kernel.old.memory ≤ length kernel.new.memory }
 {
     let place = kernel.accept(clause, note)?;
-    if is_longer && kernel.start(place) {
+    if is_longer && kernel.start(place).is_some() {
         // The kernel leaves out false literals.
         if let Ok(shorter) = kernel.learn(note) {
             kernel.remove(place, &[]);
@@ -516,7 +516,7 @@ fn retire(kernel: &mut Kernel, trail: &Trail, watches: &mut Watches, place: u32,
         return None;
     }
     watches.detach(place, clause);
-    if kernel.remove(place, &[other]) { Some(()) } else { None }
+    kernel.remove(place, &[other])
 }
 
 /// The highest level of these literals, which are all assigned.

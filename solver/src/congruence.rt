@@ -145,9 +145,7 @@ impl Closure {
     fn imply_and(&self, kernel: &mut Kernel, one: Gate, other: Gate) -> Option<u32>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
-        if !kernel.start(self.table.clause_of(other, 0)?) {
-            return None;
-        }
+        kernel.start(self.table.clause_of(other, 0)?)?;
         let mut i = 0;
         'inputs: while i < other.len {
             let input = self.table.input_of(other, i)?;
@@ -181,9 +179,7 @@ impl Closure {
         let mut i = 0;
         'clauses: while i < 4 {
             let clause = self.table.clause_of(gate, i as u32)?;
-            if !kernel.start(clause) {
-                return None;
-            }
+            kernel.start(clause)?;
             let mut j = 0;
             'inputs: while j < 3 {
                 let input = self.table.input_of(gate, j)?;
@@ -253,9 +249,7 @@ impl Closure {
     ) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
-        if !kernel.start(clause) {
-            return None;
-        }
+        kernel.start(clause)?;
         if from != old {
             // The negation of `from` implies that of the old leader.
             resolve(kernel, at(&self.links, negated(from) as usize)?, from)?;
@@ -273,16 +267,14 @@ impl Closure {
 fn resolve(kernel: &mut Kernel, clause: u32, literal: u32) -> Option<()>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
-    if kernel.is_open(negated(literal)) && !kernel.resolve(clause, literal) { None } else { Some(()) }
+    if kernel.is_open(negated(literal)) { kernel.resolve(clause, literal) } else { Some(()) }
 }
 
 /// From two clauses that say that a literal implies `middle`, and `middle` another one.
 fn join(kernel: &mut Kernel, one: u32, middle: u32, other: u32) -> Option<u32>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
-    if !kernel.start(one) {
-        return None;
-    }
+    kernel.start(one)?;
     resolve(kernel, other, negated(middle))?;
     kernel.learn(TEMPORARY).ok()
 }
@@ -318,16 +310,12 @@ fn imply_choice(
         if middle == NONE {
             return Some(None);
         }
-        if !kernel.start(clause) {
-            return None;
-        }
+        kernel.start(clause)?;
         resolve(kernel, its_clause, middle)?;
         halves[i] = kernel.learn(TEMPORARY).ok()?;
         i += 1;
     }
-    if !kernel.start(halves[0]) {
-        return None;
-    }
+    kernel.start(halves[0])?;
     resolve(kernel, halves[1], negated(test))?;
     Some(Some(kernel.learn(TEMPORARY).ok()?))
 }

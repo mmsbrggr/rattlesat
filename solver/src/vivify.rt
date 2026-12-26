@@ -173,7 +173,7 @@ fn set_vivified(engine: &mut Engine, clause: u32, is_vivified: bool) -> Option<(
     ensures { engine.new.problem ≡ engine.old.problem }
 {
     let note = vivified(engine.kernel(), clause, is_vivified)?;
-    if engine.set_note(clause, note) { Some(()) } else { None }
+    engine.set_note(clause, note)
 }
 
 fn is_kind(kernel: &Kernel, clause: u32, kind: Kind) -> Option<bool> {

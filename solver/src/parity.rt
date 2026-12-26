@@ -150,9 +150,7 @@ pub fn solve_parities(kernel: &mut Kernel, variables: u32) -> Option<Solved>
     let solved = Solved { constraints, short: system.short.len() as u64, work: system.work };
     if system.short.len() > 0 {
         system.keep_needed()?;
-        if !kernel.add_parities(&system.sources, &system.sums) {
-            return None;
-        }
+        kernel.add_parities(&system.sources, &system.sums)?;
     }
     Some(solved)
 }

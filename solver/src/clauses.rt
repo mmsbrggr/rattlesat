@@ -54,20 +54,18 @@ pub fn clean(kernel: &mut Kernel, trail: &mut Trail, variables: u32) -> Option<u
         owner = owner.checked_add(1)?;
         match inspect(kernel, kernel.clause(place)?, &mut owners, owner)? {
             State::Fine => {}
-            State::Useless => remove(kernel, place, &[])?,
+            State::Useless => kernel.remove(place, &[])?,
             State::Unit(literal) => {
                 fix(kernel, trail, literal, place)?;
                 fixed = fixed.wrapping_add(1);
-                remove(kernel, place, &[])?;
+                kernel.remove(place, &[])?;
             }
             State::TooLong => {
                 // The kernel leaves out such literals.
                 let note = kernel.note(place)?;
-                if !kernel.start(place) {
-                    return None;
-                }
+                kernel.start(place)?;
                 let shorter = kernel.learn(note).ok()?;
-                remove(kernel, place, &[shorter])?;
+                kernel.remove(place, &[shorter])?;
             }
         }
     }
@@ -94,12 +92,6 @@ fn inspect(kernel: &Kernel, clause: &[u32], owners: &mut Vec<u32>, owner: u32) -
     Some(if frees == 1 { State::Unit(free) } else { state })
 }
 
-fn remove(kernel: &mut Kernel, clause: u32, reason: &[u32]) -> Option<()>
-    ensures { kernel.new.problem ≡ kernel.old.problem }
-{
-    if kernel.remove(clause, reason) { Some(()) } else { None }
-}
-
 /// Removes the worst three quarters of the learned clauses that weren't used lately: those with the most glue, then
 /// the longest, then the oldest.
 pub fn reduce(kernel: &mut Kernel) -> Option<()>
@@ -115,7 +107,7 @@ pub fn reduce(kernel: &mut Kernel) -> Option<()>
     ranks.sort_unstable();
     let mut i = ranks.len() / 4;
     'remove: while i < ranks.len() {
-        remove(kernel, place_in(ranks[i]), &[])?;
+        kernel.remove(place_in(ranks[i]), &[])?;
         i += 1;
     }
     Some(())
@@ -136,9 +128,7 @@ fn place_in(rank: u64) -> u32 {
 pub fn fix(kernel: &mut Kernel, trail: &mut Trail, literal: u32, clause: u32) -> Option<()>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
-    if !kernel.fix(clause, literal) {
-        return None;
-    }
+    kernel.fix(clause, literal)?;
     trail.fix(literal);
     Some(())
 }

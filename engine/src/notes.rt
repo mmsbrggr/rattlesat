@@ -77,7 +77,7 @@ pub fn touch(kernel: &mut Kernel, clause: u32, glue: u32) -> Option<()>
     let old = note_before >> 3;
     let glue = if glue < old { glue } else { old };
     let new = note(glue, if glue <= GOOD_GLUE { 2 } else { 1 }) | note_before & VIVIFIED;
-    if kernel.set_note(clause, new) { Some(()) } else { None }
+    kernel.set_note(clause, new)
 }
 
 /// Whether the clause may be removed in this round, and its glue.
@@ -96,9 +96,7 @@ pub fn spend_round(kernel: &mut Kernel, clause: u32) -> Option<Option<u32>>
         return Some(None);
     }
     if rounds > 0 {
-        if !kernel.set_note(clause, old - 1) {
-            return None;
-        }
+        kernel.set_note(clause, old - 1)?;
         return Some(None);
     }
     Some(Some(glue))
