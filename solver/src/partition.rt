@@ -4,6 +4,7 @@
 //! and compared (saucy, by Darga, Sakallah and Markov).
 
 use crate::graph::Graph;
+use core::mem;
 use engine::checked::{at, put, small};
 use kernel::negated;
 
@@ -287,30 +288,18 @@ impl Refiner {
         self.splitter.clear();
         self.splitter.extend_from_copies(partition.members(cell)?);
         let mut hash = mix(cell as u64, small(self.splitter.len())?);
-        'count: for &vertex in &self.splitter {
-            let neighbours = graph.neighbours(vertex)?;
-            self.work = self.work.wrapping_add(2).wrapping_add(neighbours.len() as u64);
-            for &other in neighbours {
-                // A clause's neighbours are literals, so this is only for a literal and its negation.
-                let share = if other == negated(vertex) { NEGATION } else { 1 };
-                let count = at(&self.counts, other as usize)?;
-                put(&mut self.counts, other as usize, count.wrapping_add(share))?;
-                if count > 0 {
-                    continue;
-                }
-                let home = partition.cell_of(other)?;
-                let hits = at(&self.hits, home as usize)?;
-                put(&mut self.hits, home as usize, hits.wrapping_add(1))?;
-                if hits == 0 {
-                    self.hit.push(home);
-                }
-                // Those that are hit gather at the end of the cell.
-                let length = partition.length_of(home)?;
-                if length > 1 {
-                    partition.move_to(other, home.wrapping_add(length).wrapping_sub(hits).wrapping_sub(1))?;
-                }
+        let splitter = mem::take(&mut self.splitter);
+        'count: for &vertex in &splitter {
+            self.work = self.work.wrapping_add(2);
+            if vertex >= graph.literals {
+                self.count(partition, graph.literals_of(vertex)?, 1)?;
+                continue;
             }
+            self.count(partition, &[negated(vertex)], NEGATION)?;
+            self.count(partition, graph.partners(vertex)?, 1)?;
+            self.count(partition, graph.clauses(vertex)?, 1)?;
         }
+        self.splitter = splitter;
         self.hit.sort_unstable();
         let mut i = 0;
         'split: while let Some(home) = at(&self.hit, i) {
@@ -319,6 +308,31 @@ impl Refiner {
         }
         self.hit.clear();
         Some(hash)
+    }
+
+    /// Counts one more neighbour for each of these vertices.
+    #[inline]
+    fn count(&mut self, partition: &mut Partition, vertices: &[u32], share: u32) -> Option<()> {
+        self.work = self.work.wrapping_add(vertices.len() as u64);
+        for &other in vertices {
+            let count = at(&self.counts, other as usize)?;
+            put(&mut self.counts, other as usize, count.wrapping_add(share))?;
+            if count > 0 {
+                continue;
+            }
+            let home = partition.cell_of(other)?;
+            let hits = at(&self.hits, home as usize)?;
+            put(&mut self.hits, home as usize, hits.wrapping_add(1))?;
+            if hits == 0 {
+                self.hit.push(home);
+            }
+            // Those that are hit gather at the end of the cell.
+            let length = partition.length_of(home)?;
+            if length > 1 {
+                partition.move_to(other, home.wrapping_add(length).wrapping_sub(hits).wrapping_sub(1))?;
+            }
+        }
+        Some(())
     }
 
     /// Splits one cell by the counts, and sets those back to 0.

@@ -40,12 +40,11 @@ impl Prover {
         requires in_range { InRange variables clauses }
         ensures { specs.IsStep variables clauses [] result }
     {
-        let mut kernel = match Kernel::new(variables, &clauses, clauses.len()) {
+        let required = clauses.len();
+        let mut kernel = match Kernel::new(variables, clauses, required) {
             Ok(kernel) => kernel,
             Err(full) => return Step::Done(Vec::new(), Answer::Full(full)),
         };
-        // The kernel has its own copy, as in `solve`.
-        drop(clauses);
         kernel.tell();
         match Engine::new(kernel, Parts::new(variables)) {
             Ok(engine) => Step::Lines(Vec::new(), Prover { engine, search: Search::new(variables) }),

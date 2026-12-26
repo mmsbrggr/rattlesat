@@ -17,7 +17,7 @@ const MOST_TRIES: u32 = 8;
 
 #[derive(Drop)]
 struct Finder<'a> {
-    graph: &'a Graph,
+    graph: &'a Graph<'a>,
     values: &'a [u8],
     /// By literal: a clause that has it, and otherwise only literals of the same cell or false ones.
     owners: Vec<u32>,
@@ -74,7 +74,7 @@ impl<'a> Finder<'a> {
         for clause in self.graph.literals..self.graph.vertices {
             if self.is_alike(partition, clause)? {
                 clauses.push(clause);
-                for &literal in self.graph.neighbours(clause)? {
+                for &literal in self.graph.literals_of(clause)? {
                     if at(self.values, literal as usize)? == UNSET {
                         put(&mut self.owners, literal as usize, clause)?;
                     }
@@ -101,7 +101,7 @@ impl<'a> Finder<'a> {
     /// Whether the clause's literals are in one cell, which has several, unless they are false.
     fn is_alike(&mut self, partition: &Partition, clause: u32) -> Option<bool> {
         let mut cell = NONE;
-        for &literal in self.graph.neighbours(clause)? {
+        for &literal in self.graph.literals_of(clause)? {
             self.work = self.work.wrapping_add(1);
             let value = at(self.values, literal as usize)?;
             if value == TRUE {
@@ -121,7 +121,7 @@ impl<'a> Finder<'a> {
     /// How many literals of the clause have no value.
     fn open(&self, clause: u32) -> Option<usize> {
         let mut count: usize = 0;
-        for &literal in self.graph.neighbours(clause)? {
+        for &literal in self.graph.literals_of(clause)? {
             if at(self.values, literal as usize)? == UNSET {
                 count = count.wrapping_add(1);
             }
@@ -131,7 +131,7 @@ impl<'a> Finder<'a> {
 
     /// What follows from the clause's first literal without a value, by clauses of two. The other ones are alike.
     fn implied(&mut self, clause: u32) -> Option<&'a [u32]> {
-        for &literal in self.graph.neighbours(clause)? {
+        for &literal in self.graph.literals_of(clause)? {
             if at(self.values, literal as usize)? == UNSET {
                 let implied = self.graph.partners(negated(literal))?;
                 self.work = self.work.wrapping_add(implied.len() as u64);

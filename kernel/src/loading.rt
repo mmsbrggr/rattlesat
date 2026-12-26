@@ -1,0 +1,42 @@
+//! Turns the words of the original clauses into a kernel's memory. Both have one clause after the other, but in a
+//! kernel, each has two words in front of it instead of one behind it. The formula can be the largest thing that we have,
+//! so there is no second copy: the clauses move back in place, the last one first.
+
+use crate::{HEAD, MARK, SPARE_NOTE};
+use formula::clauses::END;
+
+ghost { from Rattle.kernel.specs.Loading use IsLast, IsReady, before, laid_out };
+
+/// There are so many clauses, and at the end, there is already one more word for each of them. All but the first
+/// `required` are spare.
+pub fn move_back(words: &mut Vec<u32>, clauses: usize, required: usize)
+    requires { IsReady words.old clauses }
+    ensures { words.new ≡ laid_out required (before words.old clauses) }
+{
+    let mut left = clauses;
+    // The clauses before this are still to do, and those from `to` on are done.
+    let mut from = words.len() - clauses;
+    let mut to = words.len();
+    'clauses: while left > 0 {
+        left -= 1;
+        let end = from - 1;
+        from = start_of(words, end);
+        to -= end - from;
+        words.copy_within(from..end, to);
+        to -= HEAD;
+        words[to] = MARK + (end - from) as u32;
+        words[to + 1] = if left < required { 0 } else { SPARE_NOTE << 16 };
+    }
+}
+
+/// Where the clause starts whose literals end here.
+fn start_of(words: &[u32], end: usize) -> usize
+    requires { end ≤ length words.now }
+    ensures { IsLast words.now result end }
+{
+    let mut start = end;
+    'scan: while start > 0 && words[start - 1] != END {
+        start -= 1;
+    }
+    start
+}

@@ -28,7 +28,7 @@ elim result [
 ]
 ```
 
-If `solve` gives up, it returns its clause memory and the clause that didn't fit, and together they need all 2^31 words, which is 8 GB. It is also proved that `solve` terminates. Both facts hold for any number of threads and however they are scheduled.
+If `solve` gives up, it returns its clause memory and the clause that didn't fit, and together they need all 2^31 words, which is 8 GB. If the formula alone needs that much, the clause is an empty one. It is also proved that `solve` terminates. Both facts hold for any number of threads and however they are scheduled.
 
 If the only argument is `-h`, `--help` or `--version`, the program only prints the help or the version, with status 0, and doesn't open or read anything. The lines of an answer start with `s` or `v` and a space, and it is proved that these two texts have no such line.
 
@@ -52,7 +52,7 @@ Termination is proved for `solve`, not for the whole program. The operating syst
 
 The claim about files is about the calls that the program makes. It doesn't say what the file system does with the bytes, or what other programs do to the files in the meantime. The claim that a proof is right is about the definition in `Proof.antt`. That checkers like drat-trim accept the same files was only tested.
 
-The proof assumes that the machine doesn't run out of memory or stack. If it does, the program aborts without an answer. How much memory the program needs isn't proved, but some parts have proved bounds. The clause memory never has more than 2^31 words, and the lists of gates in the congruence closure never have more entries than the gates have inputs. Fixed limits hold for the rows of parity constraints, the symmetries and their orbits, the clauses that match while a variable is added, each batch of clauses that threads exchange, and a word in the header of the file. For termination with several threads, it also assumes that no thread is starved.
+The proof assumes that the machine doesn't run out of memory or stack. If it does, the program aborts without an answer. How much memory the program needs isn't proved, but some parts have proved bounds. A kernel's clause memory never has more than 2^31 words, and the lists of gates in the congruence closure never have more entries than the gates have inputs. Fixed limits hold for the rows of parity constraints, the symmetries and their orbits, the clauses that match while a variable is added, each batch of clauses that threads exchange, and a word in the header of the file. For termination with several threads, it also assumes that no thread is starved.
 
 Nothing is proved about speed. Some loops in the heuristics have a counter that stops them after 2^64 steps, which makes their termination easy to prove. If that ever happened, the solver would carry on and still give a right answer.
 

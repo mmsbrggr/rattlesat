@@ -13,7 +13,8 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front
 from Rattle.core.specs.Numbers.Decimal use value_after
 from Rattle.formula.crate.needs use
-    clauses-impl-Clauses-push-invariant_of-self-goal, clauses-impl-Clauses-push-overflow_add-count-goal,
+    clauses-impl-Clauses-copy-overflow_add-words-goal, clauses-impl-Clauses-push-invariant_of-self-goal,
+    clauses-impl-Clauses-push-overflow_add-count-goal,
     clauses-impl-Clauses-push-returns-goal, clauses-impl-Iter-a-next-returns-then-words-eq4294967295-clause-some-goal,
     clauses-impl-Iter-a-next-scan-preserved-goal, dimacs-impl-Reader-end_item-invariant_of-self-goal,
     dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong-goal,
@@ -76,6 +77,12 @@ has_first (_ ∷ _) _ _ = refl
 -- The words that `push` leaves.
 abbrev after_push : (words clause : List ℕ) → List ℕ
 after_push words clause = (words ++ clause) ++ [ end ]
+
+pub clauses-impl-Clauses-copy-overflow_add-words {𝓁} : clauses-impl-Clauses-copy-overflow_add-words-goal {𝓁}
+clauses-impl-Clauses-copy-overflow_add-words known =
+    let few = no_more_clauses [] known.fields_of-self.words in
+    grind only (few, known.invariant_of-self.counted, known.len.ensures.value,
+      known.ranges-fields_of-self.self-words-facts, known.wide_words.address_space)
 
 pub clauses-impl-Clauses-push-overflow_add-count {𝓁} : clauses-impl-Clauses-push-overflow_add-count-goal {𝓁}
 clauses-impl-Clauses-push-overflow_add-count known =

@@ -239,7 +239,7 @@ propagate-impl-Watches-new = record {
 abbrev pub propagate-impl-Watches-make_room {𝓁} : propagate-impl-Watches-make_room-given {𝓁, _}
 propagate-impl-Watches-make_room = record {
   count = λ _. ⊤;
-  count-measure = λ now. 2 ^ 32 - now.place;
+  count-measure = λ now. 2 ^ 32 - now.next;
   reserve = λ now. now.self.old.lists ≡ now.args.self.old.lists;
   reserve-measure = λ now. length now.self.lists - now.i;
 }
@@ -249,11 +249,11 @@ propagate-attach_all = record {
   pairs = λ now. Fits now.kernel.old now.trail.old
     × Watched now.kernel.old.memory (length now.kernel.old.is_fixed) now.watches.old.lists
     × GoesOn now.args.kernel.old now.kernel.old now.args.trail.old now.trail.old;
-  pairs-measure = λ now. 2 ^ 32 - now.place;
+  pairs-measure = λ now. 2 ^ 32 - now.next;
   others = λ now. Fits now.kernel.old now.trail.old
     × Watched now.kernel.old.memory (length now.kernel.old.is_fixed) now.watches.old.lists
     × GoesOn now.args.kernel.old now.kernel.old now.args.trail.old now.trail.old;
-  others-measure = λ now. 2 ^ 32 - now.place;
+  others-measure = λ now. 2 ^ 32 - now.next;
 }
 
 abbrev pub analyze-impl-Analyzer-try_derive {𝓁} : analyze-impl-Analyzer-try_derive-given {𝓁, _}

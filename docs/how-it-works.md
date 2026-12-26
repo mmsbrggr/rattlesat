@@ -44,7 +44,7 @@ Some of these steps change the set of satisfying assignments, so an assignment f
 
 ## Symmetries
 
-Some formulas stay the same when certain variables trade places, such as the pigeons in the pigeonhole problem. Before the first simplification, the solver turns the formula into a graph (`graph.rt`), searches for symmetries of that graph (`partition.rt`, `symmetry.rt`) and chooses which ones to break (`leaders.rt`). It starts with clauses that exclude each other, such as those for the vertices of a clique in a graph colouring (`cliques.rt`). For each symmetry, the kernel checks that it maps every clause to another clause, and then adds short clauses that exclude some of the symmetric assignments. If the formula was satisfiable, it stays satisfiable.
+Some formulas stay the same when certain variables trade places, such as the pigeons in the pigeonhole problem. Before the first simplification, the solver removes clauses that come twice (`doubles.rt`) and gives the literals colours, which are equal for literals that a symmetry joins (`colours.rt`). If all colours differ, there is no symmetry. Otherwise, it turns the formula into a graph (`graph.rt`), searches for symmetries of that graph (`partition.rt`, `symmetry.rt`) and chooses which ones to break (`leaders.rt`). It starts with clauses that exclude each other, such as those for the vertices of a clique in a graph colouring (`cliques.rt`). For each symmetry, the kernel checks that it maps every clause to another clause, and then adds short clauses that exclude some of the symmetric assignments. If the formula was satisfiable, it stays satisfiable.
 
 The new clauses and what follows from them can bring out further symmetries. Unless the formula is large, the solver repeats this until it finds none or reaches a limit. Each time, the kernel checks the symmetries against all clauses that it has at that point, including those it added before.
 
@@ -60,7 +60,9 @@ The threads exchange fixed literals and their best learned clauses. A kernel can
 
 ## Memory
 
-The program reads the formula in pieces, so the text is never in memory as a whole. The clauses go into one list of numbers. The kernel copies them, and the list is freed before the search starts. The proof that an assignment is right still goes back to the original formula, but only the contracts refer to it. When clauses are removed, the kernel closes the gaps in place.
+The program reads the formula in pieces, so the text is never in memory as a whole. The clauses go into one list of numbers, and the kernel takes that list over instead of copying it. In the kernel, two words come before each clause, and in the list, one word ends it. So the list gets one more word for each clause, and [`loading.rt`](../kernel/src/loading.rt) moves the clauses back in place, the last one first. The proof that an assignment is right still goes back to the original formula, but only the contracts refer to it. When clauses are removed, the kernel closes the gaps in place.
+
+Some formulas mostly consist of units and of what follows from them. So the search fixes those literals and removes the clauses that they make true before it builds the first watch lists.
 
 A simplification frees its lists when it is done. Some of them could grow much larger than the formula. The lists of parity constraints, of symmetries, and of clauses that match while a variable is added therefore belong to types with a limit, and it is proved that the limit holds. A technique that reaches its limit gives up or leaves something out, which can't change the answer. Other lists have no proved limit, such as the watches, or the steps that the search for symmetries records to compare them.
 

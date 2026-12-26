@@ -31,6 +31,7 @@ These are the techniques that RattleSAT uses, the files that implement them, and
 | Equivalent literal substitution | [`substitute.rt`](../solver/src/substitute.rt) | [Van Gelder 2005](https://doi.org/10.1007/s10472-004-9433-0) |
 | Congruence closure | [`congruence.rt`](../solver/src/congruence.rt) | [Biere et al. 2024](https://doi.org/10.4230/LIPIcs.SAT.2024.6) |
 | Bounded variable addition | [`factor.rt`](../solver/src/factor.rt) | [Manthey et al. 2012](https://doi.org/10.1007/978-3-642-39611-3_14), [Haberlandt et al. 2023](https://doi.org/10.4230/LIPIcs.SAT.2023.11) |
+| Fixing units before there are watches | [`clauses.rt`](../solver/src/clauses.rt) | [Kissat](https://github.com/arminbiere/kissat) |
 | Failed literal probing | [`probe.rt`](../solver/src/probe.rt) | [Lynce and Marques-Silva 2003](https://doi.org/10.1109/TAI.2003.1250177) |
 | Lucky phases | [`probe.rt`](../solver/src/probe.rt) | [CaDiCaL](https://github.com/arminbiere/cadical) |
 | Vivification | [`vivify.rt`](../solver/src/vivify.rt) | [Piette et al. 2008](https://doi.org/10.3233/978-1-58603-891-5-525), [Li et al. 2020](https://doi.org/10.1016/j.artint.2019.103197) |
@@ -39,6 +40,7 @@ These are the techniques that RattleSAT uses, the files that implement them, and
 
 | Technique | File | Source |
 |---|---|---|
+| Colour refinement, to see early that there are no symmetries | [`colours.rt`](../solver/src/colours.rt) | [Berkholz et al. 2016](https://doi.org/10.1007/s00224-016-9686-0) |
 | Finding symmetries | [`partition.rt`](../solver/src/partition.rt), [`symmetry.rt`](../solver/src/symmetry.rt) | [Darga et al. 2008](https://doi.org/10.1145/1391469.1391509) (saucy), [McKay and Piperno 2014](https://doi.org/10.1016/j.jsc.2013.09.003) |
 | Breaking symmetries | [`leaders.rt`](../solver/src/leaders.rt), [`symmetry.rt`](../kernel/src/symmetry.rt) in the kernel | [Devriendt et al. 2016](https://doi.org/10.1007/978-3-319-40970-2_8) (BreakID), [Anders et al. 2026](https://doi.org/10.1613/jair.1.18744) (Satsuma), [Anders et al. 2026](https://doi.org/10.1007/978-3-032-22752-2_5) (orbitopal fixing) |
 | Cliques first, breaking symmetries repeatedly | [`cliques.rt`](../solver/src/cliques.rt), [`search.rt`](../solver/src/search.rt) | [Anders et al. 2026](https://doi.org/10.4230/LIPIcs.SAT.2026.4) (Satsuma) |

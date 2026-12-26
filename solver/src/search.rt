@@ -1,6 +1,6 @@
 //! Conflict-driven clause learning (GRASP, Chaff, MiniSat).
 
-use crate::clauses::{clean, reduce};
+use crate::clauses::{clean, clean_thoroughly, reduce};
 use crate::parity::solve_parities;
 use crate::probe::{Prober, try_simple};
 use crate::restarts::Restarts;
@@ -331,7 +331,7 @@ impl Search {
         let (mut kernel, mut parts) = engine.open();
         // What fails here is left out, as the next engine relies on nothing.
         reduce(&mut kernel);
-        clean(&mut kernel, self.variables);
+        clean_thoroughly(&mut kernel, &mut parts.trail, self.variables);
         if self.counts.work == 0 && !self.is_worker && !kernel.is_told() {
             (kernel, parts) = self.break_symmetries(kernel, parts)?;
         }
@@ -374,7 +374,7 @@ impl Search {
         kernel.facts();
         self.variables = (kernel.literals() / 2) as u32;
         self.prober.fit(self.variables);
-        clean(&mut kernel, self.variables);
+        clean(&mut kernel, &mut parts.trail, self.variables);
         Ok((kernel, parts))
     }
 
@@ -403,7 +403,7 @@ impl Search {
     {
         // Units first, since they may take away what isn't symmetric.
         let (mut kernel, mut parts) = Engine::begin(kernel, parts)?.open();
-        clean(&mut kernel, self.variables);
+        clean(&mut kernel, &mut parts.trail, self.variables);
         kernel.compact();
         // The new clauses and what follows from them may bring new symmetries to light (Anders, Codel and Heule).
         let limit = parts.work().wrapping_add(REPEATING_WORK);
@@ -425,7 +425,7 @@ impl Search {
                 break;
             }
             (kernel, parts) = self.try_doubtful(Engine::begin(kernel, parts)?, &broken.doubtful)?.open();
-            clean(&mut kernel, self.variables);
+            clean(&mut kernel, &mut parts.trail, self.variables);
             kernel.compact();
         }
         // Afterwards, since the new clauses may not be symmetric.
@@ -449,7 +449,7 @@ impl Search {
         self.broken = parts.work();
         self.probed = parts.work();
         self.vivified = parts.work();
-        clean(&mut kernel, self.variables);
+        clean(&mut kernel, &mut parts.trail, self.variables);
         Ok((kernel, parts))
     }
 
@@ -513,12 +513,11 @@ pub fn mode_of(worker: u32) -> Option<bool> {
 /// The places of the learned clauses.
 pub fn spare_places(kernel: &Kernel) -> Vec<u32> {
     let mut places = Vec::new();
-    let mut place = 0;
-    'places: while let Some(entry) = kernel.entry(place) {
-        if entry.is_clause && is_original(kernel, place) == Some(false) {
+    let mut next = 0;
+    'places: while let Some(place) = kernel.next_clause(&mut next) {
+        if is_original(kernel, place) == Some(false) {
             places.push(place);
         }
-        place = entry.next;
     }
     places
 }

@@ -8,6 +8,7 @@ pub mod Propagation
 pub mod Eliminated
 pub mod Introduced
 pub mod Lines
+pub mod Loading
 pub mod Eliminate
 pub mod Gaps
 pub mod Logic
@@ -25,8 +26,7 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.formula.specs.Lemmas.Clauses use has_first, has_more
 from Rattle.formula.specs.Lemmas.Lists use below_or, get_elem?-get_or, marks_more, still_marked, sum_append, sum_set
 from Rattle.kernel.crate.needs use
-    impl-Kernel-facts-returns-goal, impl-Kernel-literals_of-returns-goal,
-    impl-Kernel-new-returns-then-is_none-clause-full-goal, watch_other-returns-clause-kept-goal,
+    impl-Kernel-facts-returns-goal, impl-Kernel-literals_of-returns-goal, watch_other-returns-clause-kept-goal,
     parity-add_short-returns-then-is_none-clause-extended-goal, parity-add_short-returns-clause-extended-goal,
     symmetry-add_groups-returns-then-is_none-clause-extended-goal, symmetry-add_groups-returns-clause-extended-goal,
     impl-Kernel-pour-returns-clause-refutes-goal, impl-Kernel-pour-returns-clause-returns-goal,
@@ -35,7 +35,11 @@ from Rattle.kernel.crate.needs use
     impl-Kernel-eliminate-save-requires-clause-marked-goal, impl-Kernel-eliminate-invariant_of-self-2-goal,
     impl-Kernel-pour-needed-init-goal, impl-Kernel-pour-push-requires-goal, impl-Kernel-pour-push-2-requires-goal,
     impl-Kernel-pour-needed-preserved-goal, impl-Kernel-pour-needed-preserved-2-goal, impl-Kernel-pour-fixed-init-goal,
-    impl-Kernel-pour-loop-place-init-goal, impl-Kernel-new-copy-preserved-goal, impl-Kernel-compact-compact-init-goal,
+    impl-Kernel-pour-loop-place-init-goal, impl-Kernel-compact-compact-init-goal,
+    impl-Kernel-new-overflow_add-words-goal, impl-Kernel-new-prove-goal,
+    impl-Kernel-new-invariant_of-result-goal, impl-Kernel-new-returns-clause-covered-goal,
+    impl-Kernel-new-returns-then-words-clause-needed-goal,
+    loading-move_back-clauses-init-goal, loading-move_back-clauses-preserved-goal,
     impl-Kernel-compact-copy_within-allowed-goal, impl-Kernel-compact-compact-preserved-goal,
     impl-Kernel-compact-compact-preserved-2-goal, impl-Kernel-compact-invariant_of-self-goal,
     impl-Kernel-learn-invariant_of-self-2-goal, count-are_all-loop-place-preserved-goal, count-are_all-returns-goal,
@@ -65,7 +69,7 @@ from Rattle.kernel.crate.needs use
     eliminate-take_away-tell_removed-requires-clause-below-goal, add-returns-goal,
     add_definition-loop-literal-preserved-goal, clause_at-returns-clause-lies-goal, clause_at-returns-clause-small-goal,
     impl-Kernel-define-invariant_of-self-2-goal, impl-Kernel-fix-invariant_of-self-goal,
-    impl-Kernel-learn-collect-preserved-goal, impl-Kernel-new-copy-init-goal,
+    impl-Kernel-learn-collect-preserved-goal,
     impl-Kernel-refutes-refutation-requires-goal, impl-Kernel-clashes-refutation-requires-goal,
     impl-Kernel-refutation-returns-goal, impl-Kernel-remove-invariant_of-self-2-goal,
     impl-Kernel-remove-tell_removed-requires-clause-below-goal, impl-Kernel-resolve-invariant_of-self-2-goal,
@@ -112,10 +116,14 @@ from Rattle.kernel.crate.proofs.Lines use
     code_last, code_next, fits, once_one, open_pushed, opens_first, opens_last, opens_one, still_once_one
 from Rattle.kernel.specs.Proof use
     AreLast, Derives, Knows, before_of, copies, is_copy, learned, more_lines, removed as removed_line
+from Rattle.kernel.crate.proofs.Loading use
+    Loaded, all_room, clause_moved, fewer_clauses, is_spelled, laid_out_room, last_clause, loaded, moving_first,
+    none_marked, note_needed, note_spare, ready
+from Rattle.kernel.specs.Loading use IsLast, before, first_note, laid_out
 from Rattle.kernel.crate.proofs.Memory use
-    Same, added, below_append, below_is, below_more, borrowed, carries_one, copies_first, copies_one, ends_within,
-    everywhere_first, literals_length, literals_small, literals_swapped, literals_watched, no_ends, noted, part_is,
-    passes_at, removed, second_is_word, second_small, second_word_small, starts_at, within_end, word_is
+    Same, added, below_append, below_is, below_more, borrowed, carries_one, ends_within, literals_length,
+    literals_small, literals_swapped, literals_watched, no_ends, noted, part_is, passes_at, removed, second_is_word,
+    second_small, second_word_small, starts_at, within_end, word_is
 from Rattle.kernel.crate.proofs.Parity use
     all_hold_more, all_hold_without, marked_back, merge_one, merge_opposite, merge_other, merge_same, says_all, says_both, says_never,
     splits_end, IsFirst, entails_one, entails_two, follow_more, follow_none, one_is, spelled_one, two_are
@@ -130,8 +138,7 @@ from Rattle.kernel.crate.proofs.Eliminated use eliminated, other_side_stays, sti
 from Rattle.kernel.crate.proofs.Returns use
     needed_counted, removed_counted, removed_uncounted, poured_one, poured_skip, poured_spare, alike_counted,
     alike_fits, spare_counted, all_below, all_poured, compacted_one, extended_fits, extended_one, fixed_fits, fixed_one,
-    fixed_skip, new_variable_fits, poured_more, removed_fits, returns_kept, started_first, started_one, below_poured,
-    none_below, PouredBelow
+    fixed_skip, new_variable_fits, poured_more, removed_fits, returns_kept, below_poured, none_below, PouredBelow
 from Rattle.kernel.crate.proofs.Rebuild use
     brought,
     Repaired, fits_one, repaired_first, repaired_not, repaired_outside, repairs_all, repairs_first, repairs_one, returned
@@ -178,7 +185,8 @@ from RattleGenerated.Prelude use
     List, None, Some, [], bit_xor, cond, drop, eqb, false, inl, inr, length, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
     ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use
-    get_elem?, get_elem?-eq-get_or, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-append, length-set, lengths, set
+    get_elem?, get_elem?-eq-get_or, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-append,
+    length-replicate, length-set, lengths, replicate, set
 from std.List use append-nil, append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 
@@ -225,70 +233,143 @@ add-returns known =
 
 -- ---- The methods of `Kernel`
 
-pub impl-Kernel-new-copy-init {𝓁} : impl-Kernel-new-copy-init-goal {𝓁}
-impl-Kernel-new-copy-init known =
-    let empty : known.borrow-make_room.new ≡ [] = known.make_room.ensures.value ∙ known.new-memory.ensures.value in
-    let all : known.iter-rest.result ≡ known.args.original.now = known.iter-rest.ensures.value in
-    rw (empty, all)
-      (copies_first known.args.original.now, λ _. omega only, omega, everywhere_first (below known.literals.result),
-        started_first known.literals.result known.args.original.now known.args.required
-          (subst (λ limit. AllBelow limit known.args.original.now) (sym known.literals.is) known.requires.below))
+pub loading-move_back-clauses-init {𝓁} : loading-move_back-clauses-init-goal {𝓁}
+loading-move_back-clauses-init known =
+    let words = known.args.words.old in
+    let count = known.args.clauses in
+    let (are, counted, few, _, _) = known.requires in
+    let all : length words ≡ known.len.result = sym known.len.ensures.value in
+    let total : length words ≡ known.len-to.result = sym known.len-to.ensures.value in
+    let from : length words - count ≡ known.from.result = ap (◌- count) all ∙ sym known.from.is in
+    moving_first known.args.required (before words count) words known.from.result known.len-to.result count
+      (sym from) total counted few are
 
+pub loading-move_back-clauses-preserved {𝓁} : loading-move_back-clauses-preserved-goal {𝓁}
+loading-move_back-clauses-preserved known =
+    let moving = known.clauses.invariant in
+    let some : 0 < known.clauses.left = known.clauses-test.is in
+    let from = known.clauses.from in
+    let start = known.start_of-from.result in
+    let last : IsLast known.clauses.words start (from - 1) =
+      grind only (known.start_of-from.ensures.value, known.deref.ensures.value, known.end.is) in
+    let (clause, next, begins) = last_clause known.args.required
+      (before known.args.words.old known.args.clauses) (length known.args.words.old) known.clauses.words from
+      known.clauses.to known.clauses.left start moving some known.requires.3 last in
+    let size = length clause in
+    let at = known.to-2.result in
+    let left : known.left.result ≡ known.clauses.left - 1 = known.left.is in
+    let is_size : known.end.result - start ≡ size = omega only (known.end.is, begins, next.1) in
+    let to_is : at + 2 + size ≡ known.clauses.to =
+      omega only (known.to-2.is, known.to.is, is_size, moving.1, begins, next.1, some) in
+    let target : known.to.result ≡ at + 2 = omega only (known.to.is, is_size, to_is) in
+    let copied : known.borrow-deref_mut.new
+        ≡ take (at + 2) known.clauses.words
+          ++ (take size (drop start known.clauses.words) ++ drop (at + 2 + size) known.clauses.words) =
+      grind_qf only (known.deref_mut.ensures.before, known.deref_mut.ensures.after, known.copy_within.ensures.value,
+        target, is_size) in
+    let note : known.if-left-required.value ≡ first_note (known.args.required - (known.clauses.left - 1)) =
+      elim known.if-left-required.branch [
+        | inl way ↦ way.value-is ∙ sym (note_needed (known.args.required - (known.clauses.left - 1))
+            (omega only (way.if-left-required.is, left)))
+        | inr way ↦ way.value-is ∙ sym (note_spare (known.args.required - (known.clauses.left - 1))
+            (omega only (way.if-left-required.is, left)))
+      ] in
+    let after : known.borrow-deref_mut-3.new
+        ≡ set (set known.borrow-deref_mut.new at (mark + size)) (at + 1)
+          (first_note (known.args.required - (known.clauses.left - 1))) =
+      grind_qf only (known.deref_mut-2.ensures.before, known.deref_mut-2.ensures.after,
+        known.deref_mut-3.ensures.before, known.deref_mut-3.ensures.after, known.end-value, known.end-value-2, note, is_size) in
+    rw left
+      (clause_moved known.args.required (before known.args.words.old known.args.clauses) (length known.args.words.old)
+        known.clauses.words from known.clauses.to known.clauses.left moving some clause start size at
+        known.borrow-deref_mut.new known.borrow-deref_mut-3.new next begins refl to_is copied after)
 
-pub impl-Kernel-new-copy-preserved {𝓁} : impl-Kernel-new-copy-preserved-goal {𝓁}
-impl-Kernel-new-copy-preserved known =
-    let original = known.args.original.now in
-    let limit = known.literals.result in
-    let clause = known.in-Some.field-0.now in
-    let rest = known.borrow-next.new in
-    let before = known.copy.memory in
-    let after = known.borrow-add.new in
-    let left = known.copy.left in
-    let note = known.if-left-gt0.value in
-    let next : known.copy.rest ≡ clause ∷ rest = known.next.ensures.some known.in-Some.field-0 known.in-Some.is in
-    let (copies, counts, _, all, started) = rw next at known.copy.invariant in
-    let small : below limit clause ≡ true = started.0 clause (0, refl) in
-    let adds : Added before clause after = known.add.ensures.value in
-    let appended : Appended before note clause known.add.result after = known.add.ensures.appended in
-    let (is, few) = appended_is before after clause note known.add.result appended
-      (sym known.is_none.ensures.value ∙ known.if-is_none.is) in
-    let shaped_after = (adds copies.0).0 in
-    let is_needed : 0 < left → note ≡ 0 = λ some. elim known.if-left-gt0.branch [
-      | inl way ↦ way.value-is
-      | inr way ↦ absurd (omega only (some, way.if-left-gt0.is))
-    ] in
-    (copies_one original before clause after rest copies adds,
-      λ it. omega only (counts it, rw (sym is) at (copies_appended before note clause it copies.0 (rw is at shaped_after))),
-      omega only few,
-      (adds copies.0).1 (below limit) all small,
-      rw (is, known.saturating_sub-left.ensures.value)
-        (started_one limit original known.args.required before left note clause rest copies.0
-          (rw is at shaped_after) is_needed started))
+pub impl-Kernel-new-overflow_add-words {𝓁} : impl-Kernel-new-overflow_add-words-goal {𝓁}
+impl-Kernel-new-overflow_add-words known =
+    let words = known.into_words-memory.result in
+    let original = known.args.original in
+    let spells = (is_spelled words original known.into_words-memory.ensures.value).1 in
+    grind only (fewer_clauses words original spells, known.len.ensures.value, known.len-clauses.ensures.value,
+      known.into_words-memory.range-facts, known.wide_words.address_space)
 
-pub impl-Kernel-new-returns-then-is_none-clause-full {𝓁} : impl-Kernel-new-returns-then-is_none-clause-full-goal {𝓁}
-impl-Kernel-new-returns-then-is_none-clause-full known it is_err =
-    let clause = known.in-Some.field-0.now in
-    let before = known.copy.memory in
-    let after = known.borrow-add.new in
-    let note = known.if-left-gt0.value in
-    let next : known.copy.rest ≡ clause ∷ known.borrow-next.new =
-      known.next.ensures.some known.in-Some.field-0 known.in-Some.is in
-    let started = (rw next at known.copy.invariant).4 in
-    let small : below mark clause ≡ true =
+pub impl-Kernel-new-returns-then-words-clause-needed {𝓁} : impl-Kernel-new-returns-then-words-clause-needed-goal {𝓁}
+impl-Kernel-new-returns-then-words-clause-needed known _ _ =
+    let words = known.into_words-memory.result in
+    let original = known.args.original in
+    let spells = (is_spelled words original known.into_words-memory.ensures.value).1 in
+    omega only (all_room words original spells, known.len.ensures.value, known.len-clauses.ensures.value,
+      known.words.is, known.if-words.is)
+
+pub impl-Kernel-new-prove {𝓁} : impl-Kernel-new-prove-goal {𝓁}
+impl-Kernel-new-prove known =
+    let words = known.into_words-memory.result in
+    let original = known.args.original in
+    let total = known.words.result in
+    let resized = known.resize.ensures.value in
+    let small : AllBelow mark original = λ clause among.
       below_more known.literals.result mark clause (omega only (known.literals.is, known.requires.unnamed-1))
-        (started.0 clause (0, refl)) in
-    let none : known.add.result ≡ None = grind_qf only (known.is_none.ensures.value, known.if-is_none.is) in
-    let few : note < 32768 = elim known.if-left-gt0.branch [
-      | inl way ↦ omega only way.value-is
-      | inr way ↦ omega only way.value-is
-    ] in
-    let full = known.add.ensures.full none few small in
-    let same : after ≡ before = rw none at known.add.ensures.appended in
-    let copied : known.borrow-extend_from_copies.new ≡ clause =
-      grind only (known.new-copy.ensures.value, known.extend_from_copies.ensures.value) in
-    let memory : after ≡ it.memory = grind only is_err in
-    let given : known.borrow-extend_from_copies.new ≡ it.clause = grind only is_err in
-    rw (sym memory, sym given, same, copied) full
+        (subst (λ limit. below limit clause ≡ true) (sym known.literals.is) (known.requires.below clause among)) in
+    ready words known.borrow-resize.new original known.len-clauses.result total
+      known.into_words-memory.ensures.value small known.len-clauses.ensures.value
+      (omega only (known.words.is, known.len.ensures.value))
+      (rw known.reserve_exact.ensures.keeps at resized) known.if-words.is
+
+pub impl-Kernel-new-invariant_of-result {𝓁} : impl-Kernel-new-invariant_of-result-goal {𝓁}
+impl-Kernel-new-invariant_of-result known =
+    let original = known.args.original in
+    let limit = known.literals.result in
+    let memory = known.borrow-move_back.new in
+    let is : memory ≡ laid_out known.args.required original =
+      known.move_back.ensures.value ∙ ap (laid_out known.args.required) known.prove.0 in
+    let small : AllBelow limit original =
+      subst (λ limit. AllBelow limit original) (sym known.literals.is) known.requires.below in
+    let (shaped, holds, _, all, takes) : Loaded limit original known.args.required memory =
+      rw is
+        (loaded limit original known.args.required (omega only (known.literals.is, known.requires.unnamed-1)) small) in
+    let size : length known.zeroed-2.result ≡ limit = known.zeroed-2.ensures.len in
+    let seen : known.of-seen.result.1 ≡ original = known.of-seen.ensures.value in
+    let even : 2 * known.args.variables ≤ length known.zeroed-2.result = omega only (size, known.literals.is) in
+    let words = known.into_words-memory.result in
+    let spells = (is_spelled words original known.into_words-memory.ensures.value).1 in
+    let none : (literal : ℕ) → get_or known.zeroed-2.result literal false ≡ true → ⊥ = λ literal.
+      rw known.zeroed-2.ensures.elements (none_marked limit literal) in
+    record {
+      shaped = shaped;
+      sized = known.zeroed-3.ensures.len ∙ sym size;
+      limited = omega only (ap length is, laid_out_room known.args.required original, all_room words original spells,
+        known.len.ensures.value, known.len-clauses.ensures.value, known.words.is, known.if-words.is);
+      within = rw size all;
+      bounded = even;
+      sound = λ assignment satisfied.
+        (assignment, (λ _ _. refl),
+          (holds assignment (rw seen at satisfied), λ literal fixed. absurd (none literal fixed)));
+      ranged = rw seen
+        (grind only (size, known.literals.is), omega only (size, known.literals.is, known.requires.unnamed-1), even,
+          known.requires.below);
+      returns = rw seen
+        ([], known.new-2.ensures.value, (λ _ (_, never). absurd (grind_qf only never)),
+          (λ _ (_, never). absurd (grind_qf only never)), λ assignment fits. takes assignment fits.0);
+      numbered = known.zeroed.ensures.len ∙ sym size;
+      counted = λ never. absurd (grind_qf only never);
+      listed = λ literal is. absurd (none_marked limit literal (rw known.zeroed-3.ensures.elements at is));
+      derived = λ never. absurd (grind_qf only never);
+      told = tt;
+    }
+
+pub impl-Kernel-new-returns-clause-covered {𝓁} : impl-Kernel-new-returns-clause-covered-goal {𝓁}
+impl-Kernel-new-returns-clause-covered known it is_ok =
+    let original = known.args.original in
+    let limit = known.literals.result in
+    let small : AllBelow limit original =
+      subst (λ limit. AllBelow limit original) (sym known.literals.is) known.requires.below in
+    let memory : it.memory ≡ laid_out known.args.required original =
+      grind only (is_ok, known.move_back.ensures.value ∙ ap (laid_out known.args.required) known.prove.0) in
+    let fixed : it.is_fixed ≡ replicate limit false = grind only (is_ok, known.zeroed-2.ensures.elements) in
+    let (_, _, counts, _, _) =
+      loaded limit original known.args.required (omega only (known.literals.is, known.requires.unnamed-1)) small in
+    rw (memory, fixed)
+      ((λ clause _. omega only (counts clause)), (λ literal is. absurd (none_marked limit literal is)),
+        rw (length-replicate limit false) small)
 
 pub impl-Kernel-facts-returns {𝓁} : impl-Kernel-facts-returns-goal {𝓁}
 impl-Kernel-facts-returns known =

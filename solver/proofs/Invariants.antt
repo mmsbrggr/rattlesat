@@ -10,6 +10,7 @@ from Rattle.formula.contracts use clauses-Clauses-read-Hidden
 from Rattle.engine.contracts use Engine-read-Hidden
 from Rattle.solver.crate.given use
     clauses-clean-given,
+    clauses-clean_thoroughly-given,
     clauses-reduce-given,
     cliques-impl-Finder-a-grow-given,
     congruence-close-given,
@@ -45,8 +46,16 @@ from Rattle.solver.crate.given use
     factor-impl-Factorer-run-given,
     factor-impl-Schedule-add-given,
     factor-impl-Schedule-pop-given,
-    graph-impl-Graph-new-given,
+    colours-count_shared-given,
+    colours-may_have_symmetries-given,
+    colours-refine-given,
+    doubles-find_suspects-given,
+    doubles-remove_doubles-given,
+    graph-impl-Graph-a-new-given,
+    graph-impl-Graph-a-put_places-given,
     graph-impl-Index-look_up-given,
+    graph-impl-Lists-new-given,
+    hashes-hash_of_clause-given,
     leaders-impl-Leaders-next_best-given,
     leaders-impl-Leaders-next_in_clique-given,
     leaders-impl-Leaders-propagate-given,
@@ -66,6 +75,7 @@ from Rattle.solver.crate.given use
     partition-impl-Partition-undo-given,
     partition-impl-Refiner-refine-given,
     partition-impl-Refiner-split-given,
+    partition-impl-Refiner-count-given,
     partition-impl-Refiner-split_by-given,
     partition-impl-Refiner-start-given,
     probe-impl-Prober-fit-given,
@@ -96,13 +106,14 @@ from Rattle.solver.crate.given use
     symmetries-impl-Symmetries-add_round-given,
     symmetries-impl-Symmetries-new-given,
     symmetry-find-given,
-    symmetry-impl-Finder-choose-given,
-    symmetry-impl-Finder-guess-given,
-    symmetry-impl-Finder-match_up-given,
-    symmetry-impl-Finder-moves-given,
-    symmetry-impl-Finder-pair_up-given,
-    symmetry-impl-Finder-pair_up_short-given,
-    symmetry-impl-Finder-root-given,
+    symmetry-impl-Finder-a-choose-given,
+    symmetry-impl-Finder-a-guess-given,
+    symmetry-impl-Finder-a-match_up-given,
+    symmetry-impl-Finder-a-moves-given,
+    symmetry-impl-Finder-a-pair_up-given,
+    symmetry-impl-Finder-a-pair_up_short-given,
+    symmetry-impl-Finder-a-root-given,
+    symmetry-measure-given,
     symmetry-moves_between-given,
     uses-impl-Uses-new-given,
     vivify-impl-Vivifier-plan-given,
@@ -122,14 +133,20 @@ from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌<◌
 abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
 clauses-clean = record {
   clean = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  clean-measure = λ now. 2 ^ 64 - now.place;
+  clean-measure = λ now. 2 ^ 64 - now.next;
+}
+
+abbrev pub clauses-clean_thoroughly {𝓁} : clauses-clean_thoroughly-given {𝓁, _}
+clauses-clean_thoroughly = record {
+  clean = λ now. (now.kernel.old.problem ≡ now.args.kernel.old.problem) × (0 < now.passes_left);
+  clean-measure = λ now. now.passes_left;
 }
 
 abbrev pub clauses-reduce {𝓁} : clauses-reduce-given {𝓁, _}
 clauses-reduce = record {
   rank = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   remove = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  rank-measure = λ now. 2 ^ 64 - now.place;
+  rank-measure = λ now. 2 ^ 64 - now.next;
   remove-measure = λ now. 2 ^ 64 - now.i;
 }
 
@@ -151,7 +168,7 @@ search-impl-Search-advance = record {
 abbrev pub eliminate-impl-Eliminator-eliminate {𝓁} : eliminate-impl-Eliminator-eliminate-given {𝓁, _}
 eliminate-impl-Eliminator-eliminate = record {
   resolvents = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  resolvents-measure = λ now. 2 ^ 64 - now.place;
+  resolvents-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub eliminate-impl-Side-add_gate {𝓁} : eliminate-impl-Side-add_gate-given {𝓁, _}
@@ -202,7 +219,7 @@ abbrev pub simplify-remove_eliminated {𝓁} : simplify-remove_eliminated-given 
 simplify-remove_eliminated = record {
   sweep = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   loop-literal = λ _. ⊤;
-  sweep-measure = λ now. 2 ^ 64 - now.place;
+  sweep-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub subsume-subsume {𝓁} : subsume-subsume-given {𝓁, _}
@@ -234,7 +251,7 @@ substitute-impl-Substituter-replace = record {
   clauses = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   loop-literal = λ _. ⊤;
   literals = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  clauses-measure = λ now. 2 ^ 64 - now.place;
+  clauses-measure = λ now. 2 ^ 64 - now.next;
   literals-measure = λ now. 2 ^ 64 - now.i;
 }
 
@@ -260,9 +277,9 @@ vivify-impl-Vivifier-plan = record {
   loop-literal = λ _. ⊤;
   collect = λ _. ⊤;
   again = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
-  again-measure = λ now. 2 ^ 64 - now.place;
-  collect-measure = λ now. 2 ^ 64 - now.place;
-  count-measure = λ now. 2 ^ 64 - now.place;
+  again-measure = λ now. 2 ^ 64 - now.next;
+  collect-measure = λ now. 2 ^ 64 - now.next;
+  count-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub vivify-impl-Vivifier-shorten {𝓁} : vivify-impl-Vivifier-shorten-given {𝓁, _}
@@ -543,15 +560,80 @@ cliques-impl-Finder-a-grow = record {
   grow-measure = λ now. now.steps_left;
 }
 
-abbrev pub graph-impl-Graph-new {𝓁} : graph-impl-Graph-new-given {𝓁, _}
-graph-impl-Graph-new = record {
-  collect = λ _. ⊤;
-  collect-measure = λ now. 2 ^ 64 - now.place;
+abbrev pub graph-impl-Lists-new {𝓁} : graph-impl-Lists-new-given {𝓁, _}
+graph-impl-Lists-new = record {
+  sum = λ _. ⊤;
+  sum-measure = λ now. length now.counts - now.i;
+}
+
+abbrev pub graph-impl-Graph-a-new {𝓁} : graph-impl-Graph-a-new-given {𝓁, _}
+graph-impl-Graph-a-new = record {
+  count = λ _. ⊤;
+  count-measure = λ now. 2 ^ 64 - now.next;
   loop-literal = λ _. ⊤;
-  loop-literal-2 = λ _. ⊤;
-  loop-literal-3 = λ _. ⊤;
-  loop-literal-then-len-eq2 = λ _. ⊤;
-  loop-place = λ _. ⊤;
+  fill = λ _. ⊤;
+  fill-measure = λ now. 2 ^ 64 - now.next;
+  loop-literal-in-Some = λ _. ⊤;
+  loop-literal-in-Some-measure = λ now. length now.literal-iterator;
+}
+
+abbrev pub graph-impl-Graph-a-put_places {𝓁} : graph-impl-Graph-a-put_places-given {𝓁, _}
+graph-impl-Graph-a-put_places = record {
+  pairs = λ _. ⊤;
+  pairs-measure = λ now. 2 ^ 64 - now.next;
+  loop-literal = λ _. ⊤;
+  symmetries = λ _. ⊤;
+  symmetries-measure = λ now. length now.symmetries - now.i;
+  places = λ _. ⊤;
+  places-measure = λ now. length now.pairs - now.k;
+}
+
+abbrev pub doubles-remove_doubles {𝓁} : doubles-remove_doubles-given {𝓁, _}
+doubles-remove_doubles = record {
+  loop-hash = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+}
+
+abbrev pub doubles-find_suspects {𝓁} : doubles-find_suspects-given {𝓁, _}
+doubles-find_suspects = record {
+  mark = λ _. ⊤;
+  mark-measure = λ now. 2 ^ 64 - now.next;
+  collect = λ _. ⊤;
+  collect-measure = λ now. 2 ^ 64 - now.next;
+}
+
+abbrev pub hashes-hash_of_clause {𝓁} : hashes-hash_of_clause-given {𝓁, _}
+hashes-hash_of_clause = record {
+  loop-literal = λ _. ⊤;
+}
+
+abbrev pub colours-may_have_symmetries {𝓁} : colours-may_have_symmetries-given {𝓁, _}
+colours-may_have_symmetries = record {
+  refine = λ _. ⊤;
+  refine-measure = λ now. now.shared;
+  loop-colours = λ _. ⊤;
+}
+
+abbrev pub colours-refine {𝓁} : colours-refine-given {𝓁, _}
+colours-refine = record {
+  clauses = λ _. ⊤;
+  clauses-measure = λ now. 2 ^ 64 - now.next;
+  loop-literal = λ _. ⊤;
+  loop-literal-in-Some = λ _. ⊤;
+  loop-literal-in-Some-measure = λ now. length now.literal-iterator;
+  literals = λ _. ⊤;
+  literals-measure = λ now. length now.colours - now.literal;
+}
+
+abbrev pub colours-count_shared {𝓁} : colours-count_shared-given {𝓁, _}
+colours-count_shared = record {
+  loop-colour = λ _. ⊤;
+  loop-colour-2 = λ _. ⊤;
+}
+
+abbrev pub symmetry-measure {𝓁} : symmetry-measure-given {𝓁, _}
+symmetry-measure = record {
+  measure = λ _. ⊤;
+  measure-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub leaders-impl-Leaders-next_best {𝓁} : leaders-impl-Leaders-next_best-given {𝓁, _}
@@ -587,7 +669,7 @@ leaders-impl-Leaders-undo = record {
 abbrev pub occurrences-impl-Occurrences-collect {𝓁} : occurrences-impl-Occurrences-collect-given {𝓁, _}
 occurrences-impl-Occurrences-collect = record {
   collect = λ _. ⊤;
-  collect-measure = λ now. 2 ^ 64 - now.place;
+  collect-measure = λ now. 2 ^ 64 - now.next;
   loop-self = λ _. ⊤;
 }
 
@@ -625,8 +707,10 @@ partition-impl-Refiner-split_by = record {
   split = λ _. ⊤;
   split-measure = λ now. 2 ^ 64 - now.i;
   count = λ _. ⊤;
-  loop-other = λ _. ⊤;
 }
+
+abbrev pub partition-impl-Refiner-count {𝓁} : partition-impl-Refiner-count-given {𝓁, _}
+partition-impl-Refiner-count = record { loop-other = λ _. ⊤; }
 
 abbrev pub partition-impl-Refiner-start {𝓁} : partition-impl-Refiner-start-given {𝓁, _}
 partition-impl-Refiner-start = record {
@@ -637,9 +721,9 @@ partition-impl-Refiner-start = record {
 abbrev pub substitute-impl-Graph-new {𝓁} : substitute-impl-Graph-new-given {𝓁, _}
 substitute-impl-Graph-new = record {
   count = λ _. ⊤;
-  count-measure = λ now. 2 ^ 64 - now.place;
+  count-measure = λ now. 2 ^ 64 - now.next;
   fill = λ _. ⊤;
-  fill-measure = λ now. 2 ^ 64 - now.place;
+  fill-measure = λ now. 2 ^ 64 - now.next;
   sum = λ _. ⊤;
   sum-measure = λ now. 2 ^ 64 - now.i;
   loop-literal = λ _. ⊤;
@@ -662,7 +746,6 @@ substitute-impl-Substituter-find_circles = record {
 
 abbrev pub symmetry-break_symmetries {𝓁} : symmetry-break_symmetries-given {𝓁, _}
 symmetry-break_symmetries = record {
-  loop-double = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   loop-orbit = λ _. ⊤;
   loop-literal = λ _. ⊤;
 }
@@ -702,14 +785,14 @@ symmetries-impl-Symmetries-add_round = record {
   loop-symmetry = λ _. ⊤;
 }
 
-abbrev pub symmetry-impl-Finder-choose {𝓁} : symmetry-impl-Finder-choose-given {𝓁, _}
-symmetry-impl-Finder-choose = record {
+abbrev pub symmetry-impl-Finder-a-choose {𝓁} : symmetry-impl-Finder-a-choose-given {𝓁, _}
+symmetry-impl-Finder-a-choose = record {
   «open» = λ _. ⊤;
   open-measure = λ now. length now.self.«open»;
 }
 
-abbrev pub symmetry-impl-Finder-guess {𝓁} : symmetry-impl-Finder-guess-given {𝓁, _}
-symmetry-impl-Finder-guess = record {
+abbrev pub symmetry-impl-Finder-a-guess {𝓁} : symmetry-impl-Finder-a-guess-given {𝓁, _}
+symmetry-impl-Finder-a-guess = record {
   rounds = λ _. ⊤;
   rounds-measure = λ now. now.rounds_left;
   splits = λ _. ⊤;
@@ -730,8 +813,8 @@ symmetry-moves_between = record {
   pair-measure = λ now. 2 ^ 64 - now.i;
 }
 
-abbrev pub symmetry-impl-Finder-match_up {𝓁} : symmetry-impl-Finder-match_up-given {𝓁, _}
-symmetry-impl-Finder-match_up = record {
+abbrev pub symmetry-impl-Finder-a-match_up {𝓁} : symmetry-impl-Finder-a-match_up-given {𝓁, _}
+symmetry-impl-Finder-a-match_up = record {
   choose = λ _. ⊤;
   choose-measure = λ now. 2 ^ 64 - now.choices;
   clear = λ _. ⊤;
@@ -740,31 +823,29 @@ symmetry-impl-Finder-match_up = record {
   splits-measure = λ now. 2 ^ 64 - now.seen;
 }
 
-abbrev pub symmetry-impl-Finder-moves {𝓁} : symmetry-impl-Finder-moves-given {𝓁, _}
-symmetry-impl-Finder-moves = record {
+abbrev pub symmetry-impl-Finder-a-moves {𝓁} : symmetry-impl-Finder-a-moves-given {𝓁, _}
+symmetry-impl-Finder-a-moves = record {
   moves = λ _. ⊤;
   moves-measure = λ now. 2 ^ 64 - now.i;
   loop-cell = λ _. ⊤;
 }
 
-abbrev pub symmetry-impl-Finder-pair_up {𝓁} : symmetry-impl-Finder-pair_up-given {𝓁, _}
-symmetry-impl-Finder-pair_up = record {
+abbrev pub symmetry-impl-Finder-a-pair_up {𝓁} : symmetry-impl-Finder-a-pair_up-given {𝓁, _}
+symmetry-impl-Finder-a-pair_up = record {
   clauses = λ _. ⊤;
   clauses-measure = λ now. 2 ^ 64 - now.i;
   loop-literal = λ _. ⊤;
   loop-change = λ _. ⊤;
 }
 
-abbrev pub symmetry-impl-Finder-pair_up_short {𝓁} : symmetry-impl-Finder-pair_up_short-given {𝓁, _}
-symmetry-impl-Finder-pair_up_short = record {
-  mark = λ _. ⊤;
-  mark-measure = λ now. 2 ^ 64 - now.i;
-  partners = λ _. ⊤;
-  partners-measure = λ now. 2 ^ 64 - now.i;
+abbrev pub symmetry-impl-Finder-a-pair_up_short {𝓁} : symmetry-impl-Finder-a-pair_up_short-given {𝓁, _}
+symmetry-impl-Finder-a-pair_up_short = record {
+  loop-partner = λ _. ⊤;
+  loop-partner-2 = λ _. ⊤;
 }
 
-abbrev pub symmetry-impl-Finder-root {𝓁} : symmetry-impl-Finder-root-given {𝓁, _}
-symmetry-impl-Finder-root = record {
+abbrev pub symmetry-impl-Finder-a-root {𝓁} : symmetry-impl-Finder-a-root-given {𝓁, _}
+symmetry-impl-Finder-a-root = record {
   root = λ _. ⊤;
   root-measure = λ now. now.steps_left;
 }
@@ -772,9 +853,9 @@ symmetry-impl-Finder-root = record {
 abbrev pub parity-find {𝓁} : parity-find-given {𝓁, _}
 parity-find = record {
   collect = λ _. ⊤;
-  collect-measure = λ now. 2 ^ 64 - now.place;
+  collect-measure = λ now. 2 ^ 64 - now.next;
   count = λ _. ⊤;
-  count-measure = λ now. 2 ^ 64 - now.place;
+  count-measure = λ now. 2 ^ 64 - now.next;
   loop-hash = λ _. ⊤;
 }
 
@@ -855,7 +936,7 @@ solve = record {
 abbrev pub search-spare_places {𝓁} : search-spare_places-given {𝓁, _}
 search-spare_places = record {
   places = λ _. ⊤;
-  places-measure = λ now. 2 ^ 64 - now.place;
+  places-measure = λ now. 2 ^ 64 - now.next;
 }
 
 abbrev pub worker-search_together {𝓁} : worker-search_together-given {𝓁}

@@ -63,36 +63,30 @@ impl Vivifier {
     fn plan(&mut self, engine: &mut Engine, kind: Kind) -> Option<bool>
         ensures { engine.new.problem ≡ engine.old.problem }
     {
-        let mut place = 0;
-        'count: while let Some(entry) = engine.kernel().entry(place) {
-            if entry.is_clause {
-                let clause = engine.kernel().clause(place)?;
-                for &literal in clause {
-                    add_one(&mut self.counts, literal as usize)?;
-                }
+        let mut next = 0;
+        'count: while let Some(place) = engine.kernel().next_clause(&mut next) {
+            for &literal in engine.kernel().clause(place)? {
+                add_one(&mut self.counts, literal as usize)?;
             }
-            place = entry.next;
         }
-        let mut place = 0;
-        'collect: while let Some(entry) = engine.kernel().entry(place) {
-            if entry.is_clause && is_kind(engine.kernel(), place, kind)? && can_vivify(engine.kernel(), place)? {
+        let mut next = 0;
+        'collect: while let Some(place) = engine.kernel().next_clause(&mut next) {
+            if is_kind(engine.kernel(), place, kind)? && can_vivify(engine.kernel(), place)? {
                 let clause = engine.kernel().clause(place)?;
                 if clause.len() > 2 {
                     self.schedule.push((self.rank(clause)?, place));
                 }
             }
-            place = entry.next;
         }
         self.schedule.sort_unstable();
         if self.schedule.len() > 0 {
             return Some(true);
         }
-        let mut place = 0;
-        'again: while let Some(entry) = engine.kernel().entry(place) {
-            if entry.is_clause && is_kind(engine.kernel(), place, kind)? {
+        let mut next = 0;
+        'again: while let Some(place) = engine.kernel().next_clause(&mut next) {
+            if is_kind(engine.kernel(), place, kind)? {
                 set_vivified(engine, place, false)?;
             }
-            place = entry.next;
         }
         Some(false)
     }

@@ -170,7 +170,7 @@ impl Simplifier {
         'substitute: while rounds > 0 {
             rounds -= 1;
             // Leaves out what is fixed.
-            clean(kernel, variables)?;
+            clean(kernel, trail, variables)?;
             let mut substituter = Substituter::new();
             let (outcome, is_changed) = substituter.run(kernel, trail, &mut self.occurrences, variables)?;
             self.substituted = self.substituted.wrapping_add(substituter.substituted);
@@ -181,7 +181,7 @@ impl Simplifier {
                 return Some(Outcome::Settled);
             }
         }
-        clean(kernel, variables)?;
+        clean(kernel, trail, variables)?;
         Some(Outcome::Settled)
     }
 
@@ -244,9 +244,9 @@ impl Simplifier {
 fn remove_eliminated(kernel: &mut Kernel, trail: &Trail) -> Option<()>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
-    let mut place = 0;
-    'sweep: while let Some(entry) = kernel.entry(place) {
-        if entry.is_clause && !is_original(kernel, place)? {
+    let mut next = 0;
+    'sweep: while let Some(place) = kernel.next_clause(&mut next) {
+        if !is_original(kernel, place)? {
             let mut is_gone = false;
             for &literal in kernel.clause(place)? {
                 is_gone = is_gone || trail.is_eliminated(literal)?;
@@ -255,7 +255,6 @@ fn remove_eliminated(kernel: &mut Kernel, trail: &Trail) -> Option<()>
                 return None;
             }
         }
-        place = entry.next;
     }
     Some(())
 }

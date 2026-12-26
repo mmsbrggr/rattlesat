@@ -402,7 +402,7 @@ impl Factorer {
         for &(start, _) in &self.chosen {
             literals.push(self.matches.get(start)?.literal);
         }
-        let mut place = kernel.end();
+        let mut next = kernel.end();
         let Some(positive) = kernel.define(&literals) else {
             return Some(None);
         };
@@ -416,19 +416,20 @@ impl Factorer {
         let mut implied = Vec::new();
         let mut i = 0;
         'definition: while i < literals.len() {
+            let place = kernel.next_clause(&mut next)?;
             occurrences.add(kernel, place)?;
             implied.push(place);
-            place = kernel.entry(place)?.next;
             i += 1;
         }
         // The last clause says that all the literals together imply the variable.
+        let last = kernel.next_clause(&mut next)?;
         // The clauses to remove: the number, and the places of the two that imply it.
         let mut gone = Vec::new();
         let mut touched = Vec::new();
         let mut column = 0;
         'columns: while column < self.base.len() {
             if at(&self.is_used, column)? {
-                if !kernel.start(place) {
+                if !kernel.start(last) {
                     return None;
                 }
                 let number = at(&self.base, column)?;
@@ -456,7 +457,7 @@ impl Factorer {
             column += 1;
         }
         // The formula doesn't need it, since the variable may as well be false.
-        if !kernel.remove(place, &[]) {
+        if !kernel.remove(last, &[]) {
             return None;
         }
         // All whose clauses change are worth another try.

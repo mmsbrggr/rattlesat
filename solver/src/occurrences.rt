@@ -50,12 +50,11 @@ impl Occurrences {
             self.lists.push(Vec::new());
             self.lists.push(Vec::new());
         }
-        let mut place = 0;
-        'collect: while let Some(entry) = kernel.entry(place) {
-            if entry.is_clause && is_original(kernel, place)? {
+        let mut next = 0;
+        'collect: while let Some(place) = kernel.next_clause(&mut next) {
+            if is_original(kernel, place)? {
                 self.add(kernel, place)?;
             }
-            place = entry.next;
         }
         Some(())
     }

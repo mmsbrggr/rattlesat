@@ -5,7 +5,6 @@
 //! and nothing else stops it or prints counts.
 
 use formula::dimacs::{Formula, Reader};
-use formula::satisfies;
 use kernel::Kernel;
 use engine::{Engine, Parts};
 use solver::search::{Progress, Search};
@@ -42,18 +41,20 @@ fn main() -> u8 {
         eprintln!("c total_ms {}", start.elapsed().as_millis() as u64);
         return report(Some(answer));
     }
-    let Ok(kernel) = Kernel::new(formula.variables, &formula.clauses, formula.clauses.len()) else {
+    let Formula { variables, clauses } = formula;
+    let required = clauses.len();
+    let Ok(kernel) = Kernel::new(variables, clauses, required) else {
         return FAILED;
     };
-    let Ok(mut engine) = Engine::new(kernel, Parts::new(formula.variables)) else {
+    let Ok(mut engine) = Engine::new(kernel, Parts::new(variables)) else {
         return FAILED;
     };
-    let mut search = Search::new(formula.variables);
+    let mut search = Search::new(variables);
     let begun = Instant::now();
     let answer = loop {
         match search.advance(engine, STEPS) {
             Progress::Model(model) => {
-                break if satisfies(&model, &formula.clauses) { Some(Answer::Satisfiable(model)) } else { None };
+                break Some(Answer::Satisfiable(model));
             }
             Progress::Refuted(_) => break Some(Answer::Unsatisfiable),
             Progress::OutOfRoom(full) => break Some(Answer::Full(full)),

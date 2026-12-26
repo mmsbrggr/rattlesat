@@ -5,11 +5,14 @@
 
 mod clauses;
 mod cliques;
+mod colours;
 mod congruence;
+mod doubles;
 mod eliminate;
 pub mod exchange;
 mod factor;
 mod graph;
+mod hashes;
 mod leaders;
 mod matches;
 mod occurrences;
@@ -42,7 +45,7 @@ pub enum Answer {
     /// The value of each variable.
     Satisfiable(Vec<bool>),
     Unsatisfiable,
-    /// The memory for clauses is full, and this one didn't fit.
+    /// The memory for clauses is full, and this one didn't fit. It is empty if the formula alone needs all the room.
     Full(Full),
 }
 
@@ -52,7 +55,7 @@ pub enum Found {
     /// The value of each variable.
     Model(Vec<bool>),
     Refuted,
-    /// The memory for clauses is full, and this one didn't fit.
+    /// The memory for clauses is full, and this one didn't fit. It is empty if the formula alone needs all the room.
     OutOfRoom(Full),
 }
 
@@ -76,7 +79,8 @@ impl Plan {
 pub(crate) const STEPS: u64 = 1000;
 
 /// Always ends with an answer: a model, or that there is none. It only gives up when the memory for clauses is full,
-/// which is 8 GB, and then it hands it out with the clause that didn't fit.
+/// which is 8 GB, and then it hands it out with the clause that didn't fit, or with an empty one if the formula alone
+/// needs all the room.
 pub fn solve(variables: u32, clauses: Clauses, plan: Plan) -> Answer
     requires { variables ≤ 2 ^ 30 }
     requires in_range { InRange variables clauses }
@@ -89,12 +93,11 @@ pub fn solve(variables: u32, clauses: Clauses, plan: Plan) -> Answer
     }
     total_if { 2 < this-call.lock_limit }
 {
-    let kernel = match Kernel::new(variables, &clauses, clauses.len()) {
+    let required = clauses.len();
+    let kernel = match Kernel::new(variables, clauses, required) {
         Ok(kernel) => kernel,
         Err(full) => return Answer::Full(full),
     };
-    // The kernel has its own copy, and only contracts speak of the formula from here on.
-    drop(clauses);
     let mut search = Search::new(variables);
     let Ok(mut engine) = Engine::new(kernel, Parts::new(variables)) else {
         return Answer::Unsatisfiable;
