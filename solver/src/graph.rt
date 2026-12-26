@@ -231,13 +231,3 @@ impl<'a> Graph<'a> {
         Some(())
     }
 }
-
-/// The literals of the original clause at this place, if there are two.
-fn pair_at(kernel: &Kernel, place: u32) -> Option<Option<[u32; 2]>> {
-    if let [one, other] = kernel.clause(place)? {
-        if is_original(kernel, place)? {
-            return Some(Some([*one, *other]));
-        }
-    }
-    Some(None)
-}
