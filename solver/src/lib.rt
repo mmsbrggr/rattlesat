@@ -53,16 +53,6 @@ pub enum Answer {
     Full(Full),
 }
 
-/// What several searches found on a simplified formula.
-#[derive(Drop)]
-pub enum Found {
-    /// The value of each variable.
-    Model(Vec<bool>),
-    Refuted,
-    /// The memory for clauses is full, and this one didn't fit. It is empty if the formula alone needs all the room.
-    OutOfRoom(Full),
-}
-
 /// How many threads to use, and how much work one of them does first. Easy formulas don't need the others, and what
 /// it simplifies is simplified for all.
 #[derive(Clone, Copy)]
@@ -108,9 +98,9 @@ pub fn solve(variables: u32, clauses: Clauses, plan: Plan) -> Answer
     };
     'alone: while search.counts.work < plan.alone {
         match search.advance(engine, STEPS) {
-            Progress::Model(values) => return Answer::Satisfiable(values),
-            Progress::Refuted(_) => return Answer::Unsatisfiable,
-            Progress::OutOfRoom(full) => return Answer::Full(full),
+            Progress::Satisfiable(values) => return Answer::Satisfiable(values),
+            Progress::Unsatisfiable(_) => return Answer::Unsatisfiable,
+            Progress::Full(full) => return Answer::Full(full),
             Progress::Paused(next) => engine = next,
         }
     }
@@ -118,11 +108,10 @@ pub fn solve(variables: u32, clauses: Clauses, plan: Plan) -> Answer
     let places = learned_places(&kernel);
     let poured = kernel.pour(&places);
     match search_together(&search, &parts, poured.variables, poured.clauses, poured.required, &poured.notes, plan.threads) {
-        Found::Model(mut values) => {
+        Answer::Satisfiable(mut values) => {
             poured.removed.rebuild(&mut values);
             Answer::Satisfiable(values)
         }
-        Found::Refuted => Answer::Unsatisfiable,
-        Found::OutOfRoom(full) => Answer::Full(full),
+        answer => answer,
     }
 }

@@ -1,7 +1,7 @@
 //! Several searches on the same formula, each on a thread of its own. They differ in style, and tell each other
 //! the best clauses that they learn (ManySAT, Plingeling). The first answer counts.
 
-use crate::Found;
+use crate::Answer;
 use crate::exchange::{Batch, Common, Exchange};
 use crate::search::{Progress, Search};
 use engine::checked::{at, put};
@@ -52,7 +52,7 @@ pub fn search_together(
     required: usize,
     notes: &[u32],
     threads: u32,
-) -> Found
+) -> Answer
     requires { variables ≤ 2 ^ 30 }
     requires below { AllBelow (2 * variables) clauses }
     requires paced { first.now.reduction ≤ 2 ^ 40 }
@@ -73,7 +73,7 @@ struct Start<'a> {
     notes: &'a [u32],
 }
 
-fn run_threads<K: Common>(start: Start<'_>, threads: u32) -> Found
+fn run_threads<K: Common>(start: Start<'_>, threads: u32) -> Answer
     requires { specs.CanStart K-Common.clauses start }
     ensures { specs.IsRight start.variables K-Common.clauses start.required result }
     total_if { 2 < this-call.lock_limit }
@@ -81,13 +81,13 @@ fn run_threads<K: Common>(start: Start<'_>, threads: u32) -> Found
     let exchange = Exchange::<K>::new(threads);
     // Only another answer stops a worker. If there was none after all, one goes on without the others.
     match run_all(start, &exchange, threads.saturating_sub(1)) {
-        Some(found) => found,
+        Some(answer) => answer,
         None => run_alone::<K>(start),
     }
 }
 
 /// Runs the worker with this number, and all with a lower one.
-fn run_all<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Option<Found>
+fn run_all<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Option<Answer>
     requires { specs.CanStart K-Common.clauses start }
     ensures { specs.IsRightIfAny start.variables K-Common.clauses start.required result }
     total_if { 2 < this-call.lock_limit }
@@ -114,19 +114,19 @@ fn run_all<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> 
 }
 
 /// Runs the first worker, and nobody stops it.
-fn run_alone<K: Common>(start: Start<'_>) -> Found
+fn run_alone<K: Common>(start: Start<'_>) -> Answer
     requires { specs.CanStart K-Common.clauses start }
     ensures { specs.IsRight start.variables K-Common.clauses start.required result }
 {
     let (mut search, mut engine) = match begin::<K>(start, 0) {
         Begun::Ready(search, engine) => (search, engine),
-        Begun::Ended(found) => return found,
+        Begun::Ended(answer) => return answer,
     };
     'alone: loop {
         match search.advance(engine, STEPS) {
-            Progress::Model(values) => return Found::Model(values),
-            Progress::Refuted(_) => return Found::Refuted,
-            Progress::OutOfRoom(full) => return Found::OutOfRoom(full),
+            Progress::Satisfiable(values) => return Answer::Satisfiable(values),
+            Progress::Unsatisfiable(_) => return Answer::Unsatisfiable,
+            Progress::Full(full) => return Answer::Full(full),
             Progress::Paused(next) => {
                 engine = next;
                 if search.has_to_trade() {
@@ -142,7 +142,7 @@ fn run_alone<K: Common>(start: Start<'_>) -> Found
 #[derive(Drop)]
 enum Begun {
     Ready(Search, Engine),
-    Ended(Found),
+    Ended(Answer),
 }
 
 /// Gets the search of a worker ready.
@@ -150,14 +150,14 @@ fn begin<K: Common>(start: Start<'_>, worker: u32) -> Begun
     requires { specs.CanStart K-Common.clauses start }
     ensures {
         elim result [
-          | Ended found ↦ specs.IsRight start.variables K-Common.clauses start.required found
+          | Ended answer ↦ specs.IsRight start.variables K-Common.clauses start.required answer
           | Ready search engine ↦ specs.HasStarted start search engine
         ]
     }
 {
     let mut kernel = match Kernel::new(start.variables, start.clauses.copy(), start.required) {
         Ok(kernel) => kernel,
-        Err(full) => return Begun::Ended(Found::OutOfRoom(full)),
+        Err(full) => return Begun::Ended(Answer::Full(full)),
     };
     let mut next = 0;
     'notes: for &note in start.notes {
@@ -169,7 +169,7 @@ fn begin<K: Common>(start: Start<'_>, worker: u32) -> Begun
     let is_calm = mode_of(worker);
     match Engine::begin(kernel, start.parts.for_worker(is_calm, worker / 3 % 2 == 1)) {
         Ok(engine) => Begun::Ready(start.first.for_worker(is_calm), engine),
-        Err(_) => Begun::Ended(Found::Refuted),
+        Err(_) => Begun::Ended(Answer::Unsatisfiable),
     }
 }
 
@@ -179,24 +179,24 @@ fn mode_of(worker: u32) -> Option<bool> {
 }
 
 /// `None` if another worker has an answer.
-fn run<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Option<Found>
+fn run<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Option<Answer>
     requires { specs.CanStart K-Common.clauses start }
     ensures { specs.IsRightIfAny start.variables K-Common.clauses start.required result }
 {
     let (mut search, mut engine) = match begin::<K>(start, worker) {
         Begun::Ready(search, engine) => (search, engine),
-        Begun::Ended(found) => {
+        Begun::Ended(answer) => {
             exchange.finish();
-            return Some(found);
+            return Some(answer);
         }
     };
     let mut told = Told { written: 0, read: Vec::zeroed(exchange.workers() as usize) };
     let mut next_trade = search.counts.work.wrapping_add(INTERVAL);
     'work: loop {
-        let found = match search.advance(engine, STEPS) {
-            Progress::Model(values) => Found::Model(values),
-            Progress::Refuted(_) => Found::Refuted,
-            Progress::OutOfRoom(full) => Found::OutOfRoom(full),
+        let answer = match search.advance(engine, STEPS) {
+            Progress::Satisfiable(values) => Answer::Satisfiable(values),
+            Progress::Unsatisfiable(_) => Answer::Unsatisfiable,
+            Progress::Full(full) => Answer::Full(full),
             Progress::Paused(next) => {
                 engine = next;
                 if exchange.is_done() {
@@ -211,13 +211,13 @@ fn run<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Opti
                 };
                 match search.learn(&mut engine, conflict) {
                     Lesson::Learned(_) => continue,
-                    Lesson::Refuted(_) => Found::Refuted,
-                    Lesson::Full(clause) => Found::OutOfRoom(engine.give_up(clause)),
+                    Lesson::Refuted(_) => Answer::Unsatisfiable,
+                    Lesson::Full(clause) => Answer::Full(engine.give_up(clause)),
                 }
             }
         };
         exchange.finish();
-        return Some(found);
+        return Some(answer);
     }
 }
 

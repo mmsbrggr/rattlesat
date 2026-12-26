@@ -20,12 +20,11 @@ const SHARED_GLUE: u32 = 10;
 /// How far the search is.
 #[derive(Drop)]
 pub enum Progress {
-    /// A model of the formula.
-    Model(Vec<bool>),
-    /// The formula has no model.
-    Refuted(Refutation),
-    /// The memory for clauses is full.
-    OutOfRoom(Full),
+    /// The value of each variable.
+    Satisfiable(Vec<bool>),
+    Unsatisfiable(Refutation),
+    /// The memory for clauses is full, and this one didn't fit.
+    Full(Full),
     /// The steps are used up, or a worker has to trade.
     Paused(Engine),
 }
@@ -136,7 +135,7 @@ impl Search {
                 engine.facts();
                 engine = match self.start_round(engine) {
                     Ok(tidied) => tidied,
-                    Err(refutation) => return Progress::Refuted(refutation),
+                    Err(refutation) => return Progress::Unsatisfiable(refutation),
                 };
                 engine.facts();
                 continue;
@@ -147,7 +146,7 @@ impl Search {
                     continue;
                 }
                 match engine.finish() {
-                    Finish::Model(values) => return Progress::Model(values),
+                    Finish::Model(values) => return Progress::Satisfiable(values),
                     Finish::Decided => continue,
                     Finish::Missed(clause) => clause,
                 }
@@ -156,8 +155,8 @@ impl Search {
             self.counts.conflicts = self.counts.conflicts.wrapping_add(1);
             match self.learn(&mut engine, conflict) {
                 Lesson::Learned(_) => {}
-                Lesson::Refuted(refutation) => return Progress::Refuted(refutation),
-                Lesson::Full(clause) => return Progress::OutOfRoom(engine.give_up(clause)),
+                Lesson::Refuted(refutation) => return Progress::Unsatisfiable(refutation),
+                Lesson::Full(clause) => return Progress::Full(engine.give_up(clause)),
             }
         }
         Progress::Paused(engine)

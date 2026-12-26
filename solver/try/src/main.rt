@@ -53,11 +53,11 @@ fn main() -> u8 {
     let begun = Instant::now();
     let answer = loop {
         match search.advance(engine, STEPS) {
-            Progress::Model(model) => {
+            Progress::Satisfiable(model) => {
                 break Some(Answer::Satisfiable(model));
             }
-            Progress::Refuted(_) => break Some(Answer::Unsatisfiable),
-            Progress::OutOfRoom(full) => break Some(Answer::Full(full)),
+            Progress::Unsatisfiable(_) => break Some(Answer::Unsatisfiable),
+            Progress::Full(full) => break Some(Answer::Full(full)),
             Progress::Paused(next) => {
                 engine = next;
                 if start.elapsed().as_secs() >= limit || search.counts.work >= work {

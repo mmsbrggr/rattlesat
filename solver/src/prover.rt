@@ -62,9 +62,9 @@ impl Prover {
     {
         let Prover { engine, mut search } = self;
         match search.advance(engine, STEPS) {
-            Progress::Model(values) => Step::Done(Vec::new(), Answer::Satisfiable(values)),
-            Progress::Refuted(refutation) => end(refutation),
-            Progress::OutOfRoom(full) => Step::Done(Vec::new(), Answer::Full(full)),
+            Progress::Satisfiable(values) => Step::Done(Vec::new(), Answer::Satisfiable(values)),
+            Progress::Unsatisfiable(refutation) => end(refutation),
+            Progress::Full(full) => Step::Done(Vec::new(), Answer::Full(full)),
             Progress::Paused(mut engine) => {
                 let lines = match engine.take_lines() {
                     Some(lines) => lines,

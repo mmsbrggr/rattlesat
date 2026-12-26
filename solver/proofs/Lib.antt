@@ -26,7 +26,7 @@ from Rattle.solver.crate.needs use
     search-impl-Search-advance-returns-in-Err-goal, search-impl-Search-advance-search-preserved-4-goal,
     search-impl-Search-advance-search-preserved-goal, search-impl-Search-restart-returns-clause-falls-goal,
     solve-alone-preserved-goal, solve-alone-smaller-goal, solve-new-requires-clause-below-goal,
-    solve-returns-else-new-goal, solve-returns-goal, solve-returns-in-Model-goal,
+    solve-returns-else-new-goal, solve-returns-goal, solve-returns-in-Satisfiable-goal,
     symmetries-impl-Symmetries-add-invariant_of-self-2-goal, symmetries-impl-Symmetries-add-loop-change-preserved-goal,
     symmetries-impl-Symmetries-new-loop-movers-preserved-goal,
     symmetries-impl-Symmetries-push_round-invariant_of-self-goal, uses-impl-Uses-hand_on-invariant_of-self-goal,
@@ -43,7 +43,7 @@ from Rattle.solver.crate.proofs.Uses use changed, no_longer, popped
 from Rattle.solver.specs use HasSaid, IsOnTrack, IsRight, IsStep, Paced, Proving, entries, potential, symmetry_entries
 use Rattle.solver.types as types
 from Rattle.solver.types use
-    Done, Found, Model, Paused, parity-Row as Row, search-Progress as Progress, worker-Start as Start
+    Answer, Done, Paused, Satisfiable, parity-Row as Row, search-Progress as Progress, worker-Start as Start
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌-◌, ◌∷◌, ◌≡◌
 from native.List use get_elem?, length-append, take-length
@@ -263,13 +263,13 @@ on_track : (problem : Problem) (progress : Progress) (next : State) → progress
     → IsOnTrack problem progress → next.problem ≡ problem
 on_track problem progress next is right = subst (IsOnTrack problem) is right
 
-right_for : (start : Start) (clauses : List (List ℕ)) (problem : Problem) (found : Found)
+right_for : (start : Start) (clauses : List (List ℕ)) (problem : Problem) (answer : Answer)
     → problem ≡ started start → start.clauses.now ≡ clauses
-    → IsRight problem.variables problem.clauses problem.required found
-    → IsRight start.variables clauses start.required found
-right_for start clauses problem found same given right =
-    subst (λ it. IsRight start.variables it start.required found) given
-      (subst (λ it. IsRight it.variables it.clauses it.required found) same right)
+    → IsRight problem.variables problem.clauses problem.required answer
+    → IsRight start.variables clauses start.required answer
+right_for start clauses problem answer same given right =
+    subst (λ it. IsRight start.variables it start.required answer) given
+      (subst (λ it. IsRight it.variables it.clauses it.required answer) same right)
 
 pub worker-begin-returns {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → worker-begin-returns-goal {𝓁}
 worker-begin-returns generics known =
@@ -379,23 +379,23 @@ worker-run-returns generics known =
     let given = known.requires.1 in
     let track = known.advance.ensures.value in
     elim known.match-advance.branch [
-      | inl way ↦ rw way.found-is
-          (right_for start _ known.work.engine.problem (Model way.in-Model.field-0) same given
-            (subst (IsOnTrack known.work.engine.problem) way.in-Model.is track))
-      | inr (inl way) ↦ rw way.found-is
-          (right_for start _ known.work.engine.problem types.Refuted same given
-            (subst (IsOnTrack known.work.engine.problem) way.in-Refuted.is track).0)
-      | inr (inr (inl way)) ↦ rw way.found-is
-          (subst (IsOnTrack known.work.engine.problem) way.in-OutOfRoom.is track)
+      | inl way ↦ rw way.answer-is
+          (right_for start _ known.work.engine.problem (Satisfiable way.in-Satisfiable.field-0) same given
+            (subst (IsOnTrack known.work.engine.problem) way.in-Satisfiable.is track))
+      | inr (inl way) ↦ rw way.answer-is
+          (right_for start _ known.work.engine.problem types.Unsatisfiable same given
+            (subst (IsOnTrack known.work.engine.problem) way.in-Unsatisfiable.is track).0)
+      | inr (inr (inl way)) ↦ rw way.answer-is
+          (subst (IsOnTrack known.work.engine.problem) way.in-Full.is track)
       | inr (inr (inr way)) ↦
           let on = on_track _ _ _ way.in-Paused.is track in
           let whole = way.trade-conflict.ensures.value ∙ on ∙ same in
-          rw way.found-is (elim way.match-learn.branch [
-              | inl then ↦ rw then.found-is
-                  (right_for start _ way.borrow-trade-in-Paused.new.problem types.Refuted whole given
-                    (way.learn.ensures.refuted _ then.in-Refuted-learn.is).0)
-              | inr then ↦ rw (then.found-is, then.give_up.ensures.value.0, then.give_up.ensures.value.1)
-                  (way.learn.ensures.full _ then.in-Full.is)
+          rw way.answer-is (elim way.match-learn.branch [
+              | inl then ↦ rw then.answer-is
+                  (right_for start _ way.borrow-trade-in-Paused.new.problem types.Unsatisfiable whole given
+                    (way.learn.ensures.refuted _ then.in-Refuted.is).0)
+              | inr then ↦ rw (then.answer-is, then.give_up.ensures.value.0, then.give_up.ensures.value.1)
+                  (way.learn.ensures.full _ then.in-Full-learn.is)
             ])
     ]
 
@@ -448,12 +448,12 @@ solve-returns-else-new known =
     subst (λ it. Unsatisfiable it.clauses) (known.new.ensures.value _ known.in-Ok.is)
       (known.new-engine.ensures.refuted _ known.in-Err-new.is).0
 
-pub solve-returns-in-Model {𝓁} : solve-returns-in-Model-goal {𝓁}
-solve-returns-in-Model known = 
+pub solve-returns-in-Satisfiable {𝓁} : solve-returns-in-Satisfiable-goal {𝓁}
+solve-returns-in-Satisfiable known = 
     let (same, _, _) = known.alone.invariant in
-    let values = known.in-Model.field-0 in
-    let right = subst (IsOnTrack known.alone.engine.problem) known.in-Model.is known.advance.ensures.value in
-    let (count, holds) = subst (λ it. IsOnTrack it (Model values)) same right in
+    let values = known.in-Satisfiable.field-0 in
+    let right = subst (IsOnTrack known.alone.engine.problem) known.in-Satisfiable.is known.advance.ensures.value in
+    let (count, holds) = subst (λ it. IsOnTrack it (Satisfiable values)) same right in
     (count, all_true known.args.clauses values holds)
 
 pub solve-alone-preserved {𝓁} : solve-alone-preserved-goal {𝓁}
@@ -482,18 +482,18 @@ solve-returns known =
     let same = known.open-kernel.ensures.value.0 ∙ known.alone.invariant.0 in
     elim known.match-search_together.branch [
       | inl way ↦
-          let before = way.in-Model-search_together.field-0 in
+          let before = way.in-Satisfiable-search_together.field-0 in
           let after = way.borrow-rebuild.new in
-          let (count, holds) = subst right way.in-Model-search_together.is found in
+          let (count, holds) = subst right way.in-Satisfiable-search_together.is found in
           let brings = subst (Brings poured.variables poured.clauses poured.required poured.removed) same
               known.pour-poured.ensures.returns in
           let (count_after, holds_after) = brings before after count holds way.rebuild.ensures.value in
           rw way.value-is (count_after, all_true known.args.clauses after holds_after)
-      | inr (inl way) ↦
-          let none = subst right way.in-Refuted-search_together.is found in
-          rw way.value-is
-            (subst (λ it. Unsatisfiable it.clauses) same (known.pour-poured.ensures.refutes none))
-      | inr (inr way) ↦ rw way.value-is (subst right way.in-OutOfRoom-search_together.is found)
+      | inr way ↦ elim way.in_default.is [
+          | inl none ↦ rw (way.value-is, none.is)
+              (subst (λ it. Unsatisfiable it.clauses) same (known.pour-poured.ensures.refutes (subst right none.is found)))
+          | inr full ↦ rw (way.value-is, full.is) (subst right full.is found)
+        ]
     ]
 
 -- ---- With a proof
@@ -559,14 +559,14 @@ prover-impl-Prover-advance-returns known variables clauses said (told, is, has) 
     let track = subst (λ it. IsOnTrack it known.advance.result) same known.advance.ensures.value in
     elim known.match-advance.branch [
       | inl way ↦
-          let values = way.in-Model.field-0 in
-          let (count, holds) = subst (IsOnTrack problem) way.in-Model.is track in
+          let values = way.in-Satisfiable.field-0 in
+          let (count, holds) = subst (IsOnTrack problem) way.in-Satisfiable.is track in
           rw way.value-is ((count, all_true clauses values holds), λ never. absurd (cc never))
       | inr (inl way) ↦ rw (way.value-is, way.end.ensures.value)
-          (done_after variables clauses said told way.in-Refuted.field-0 has
-            (subst (IsOnTrack problem) way.in-Refuted.is track))
+          (done_after variables clauses said told way.in-Unsatisfiable.field-0 has
+            (subst (IsOnTrack problem) way.in-Unsatisfiable.is track))
       | inr (inr (inl way)) ↦ rw way.value-is
-          (subst (IsOnTrack problem) way.in-OutOfRoom.is track, λ never. absurd (cc never))
+          (subst (IsOnTrack problem) way.in-Full.is track, λ never. absurd (cc never))
       | inr (inr (inr way)) ↦
           let on = on_track problem _ _ way.in-Paused.is track in
           rw way.value-is (elim way.match-take_lines.branch [
