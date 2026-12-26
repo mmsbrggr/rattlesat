@@ -59,7 +59,7 @@ abbrev pub stacked : (entries : List (List ℕ)) → List ℕ
 stacked [] = []
 stacked (entry ∷ older) = stacked older ++ (entry ++ [ length entry ])
 
--- Each is a clause with literals below the limit, and not empty.
+-- The literals of all clauses are below the limit.
 abbrev pub AllBelow : (limit : ℕ) (clauses : List (List ℕ)) → Type 0
 AllBelow limit clauses = (clause : List ℕ) → Contains clause clauses → below limit clause ≡ true
 
