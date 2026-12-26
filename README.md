@@ -78,11 +78,11 @@ Instances solved within 300 seconds on one thread, out of 40 from the SAT Compet
 
 | | All 40 | 8 with symmetries or parity constraints | 32 others |
 |---|--:|--:|--:|
-| RattleSAT 0.1.0 | 32 | 8 | 24 |
+| RattleSAT 0.2.0 | 31 | 8 | 23 |
 | Kissat 4.0.5 | 29 | 3 | 26 |
 | CaDiCaL 3.1.1 | 22 | 1 | 21 |
 
-These are the results of version 0.1.0. The current code hasn't been timed yet. RattleSAT was tuned on these instances, so this is not an independent comparison. [bench/README.md](bench/README.md) describes the method and has the full results.
+RattleSAT was tuned on these instances, so this is not an independent comparison. Version 0.1.0 solved 32 of them, one more than 0.2.0. [bench/README.md](bench/README.md) describes the method and has the full results.
 
 ## Documentation
 

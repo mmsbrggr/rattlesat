@@ -16,35 +16,37 @@ RattleSAT itself has to be built first, with `bazel build //rattlesat`. `check` 
 
 ## Results
 
-These are the results of version 0.1.0 on the 40 development instances with a limit of 300 seconds, measured on 24 and 25 December 2026. The current code hasn't been timed yet. PAR-2 is the mean time in seconds, where an unsolved instance counts as 600.
+These are the results of version 0.2.0 on the 40 development instances with a limit of 300 seconds. RattleSAT was timed on 26 December 2026, and the other solvers on 23 and 24 December. PAR-2 is the mean time in seconds, where an unsolved instance counts as 600.
 
 | Solver | Solved | PAR-2 | easy (11) | medium (8) | structure (8) | old (13) |
 |---|--:|--:|--:|--:|--:|--:|
 | MiniSat 2.2 | 19 | 333.0 | 5 | 1 | 0 | 13 |
 | CaDiCaL 3.1.1 | 22 | 289.9 | 7 | 3 | 0 | 12 |
 | Kissat 4.0.5 | 29 | 201.8 | 11 | 4 | 1 | 13 |
-| RattleSAT 0.1.0 | 32 | 150.9 | 10 | 5 | 4 | 13 |
-| RattleSAT 0.1.0, 6 threads | 34 | 119.9 | 10 | 7 | 4 | 13 |
+| RattleSAT 0.2.0 | 31 | 155.3 | 11 | 3 | 4 | 13 |
+| RattleSAT 0.2.0, 6 threads | 34 | 112.7 | 11 | 6 | 4 | 13 |
 
-With 6 threads, the wall time counts instead of the CPU time. This isn't a fair comparison with the others, since it uses 4.9 times as much CPU time as one thread in total.
+With 6 threads, the wall time counts instead of the CPU time. This isn't a fair comparison with the others, since it uses 4.6 times as much CPU time as one thread in total.
 
-No solver gave a wrong answer. The raw data is in `results/`, and `bench.py report FILE` prints the tables for a file.
+No solver gave a wrong answer. The raw data is in `results/`, and `bench.py report FILE` prints the tables for a file. [experiments.md](experiments.md) has the measurements made during development.
 
 ### How to read them
 
 RattleSAT was tuned on these 40 instances. The 20 held-out instances haven't been run with it yet.
 
-The version that was timed is slightly older than the release. When both do the same fixed amount of work on the 40 instances, they give the same answers and take the same time to within 1%. The instance `linear-equations` was timed separately, after a special solver written only for it had been removed. No solver solves it now.
-
-Its lead over Kissat comes from eight instances that are settled by symmetries or parity constraints. RattleSAT solves all eight in 0.1 seconds on average, and Kissat solves three. On the other 32, Kissat solves 26 with a PAR-2 of 158.2, and RattleSAT solves 24 with 188.6. There are 26 instances that both solve, and Kissat needs 793 seconds for them in total and RattleSAT 945.
+Its lead over Kissat comes from eight instances that are settled by symmetries or parity constraints. RattleSAT solves each of them in at most 0.1 seconds, and Kissat solves three. On the other 32, Kissat solves 26 with a PAR-2 of 158.2, and RattleSAT solves 23 with 194.1. There are 26 instances that both solve, and Kissat needs 1028 seconds for them in total and RattleSAT 811. The difference comes from one satisfiable instance, `hamiltonian`, where Kissat needs 261 seconds and RattleSAT 17. On the other 25, they need 767 and 794.
 
 The choice of instances matters too. The group "structure" was chosen because Kissat is bad at it. Instances that MiniSat solves within a minute are left out of the competition, so the group "old" adds some back.
 
-A limit of 300 seconds is much shorter than the competition's 5000, which hides techniques that pay off late. And 40 instances are few: Kissat needed 297 seconds for one of its solves and RattleSAT 291 for one of its own, so a difference of one or two means nothing.
+A limit of 300 seconds is much shorter than the competition's 5000, which hides techniques that pay off late. And 40 instances are few: Kissat needed 297 seconds for one of its solves, so a difference of one or two means nothing.
 
-On satisfiable formulas, the gain from more threads is mostly luck. On the unsatisfiable ones that take one thread at least 5 seconds, 6 threads are 2.1 times as fast in the median.
+On satisfiable formulas, the gain from more threads is mostly luck. On the unsatisfiable ones that take one thread at least 5 seconds, 6 threads are 2.5 times as fast in the median.
 
-[experiments.md](experiments.md) has the measurements made during development.
+### Compared with version 0.1.0
+
+Version 0.1.0 solved 32 of the 40 instances, one more than version 0.2.0, with a PAR-2 of 150.9. With 6 threads, it solved 34 with a PAR-2 of 119.9. It was timed on another day, and in a build slightly older than the release.
+
+The two released programs were therefore also compared side by side, with both runs of a pair on the same core, one after the other. On three renumbered copies of 20 instances used during development, each solves 56 of 60 within 300 seconds. On eight development instances that take long and on copies of them, 23 formulas in total, 0.1.0 solves 18 within 450 seconds and 0.2.0 solves 17. Where both solve one of these, 0.2.0 needs 0.95 times as long, with a range from 0.85 to 1.06. So with one thread, the two versions are about equally fast.
 
 ## Instances
 
@@ -71,7 +73,7 @@ Each run is pinned to its own physical core and limited to 300 seconds of CPU ti
 
 Every answer is compared with the known one, and `check_model.c` checks each assignment against the input. A wrong answer counts as unsolved and is listed.
 
-The machine is a laptop with an Intel i7-10750H, so expect a few percent of noise. The column `other_cpu` in the raw data shows how many CPU threads other programs kept busy during a run. Runs above 0.5 were repeated. The harness refuses to run while Rattle builds.
+The machine is a laptop with an Intel i7-10750H, so expect a few percent of noise. The column `other_cpu` in the raw data shows how many CPU threads other programs kept busy during a run. Runs above 0.5 were repeated, except for those of at most 0.01 seconds, where it says nothing. The harness refuses to run while Rattle builds.
 
 Runs are done one at a time, because they slow each other down. With two at once, Kissat and MiniSat ran at 0.88 to 0.95 of their speed, and with four at 0.77 to 0.87.
 
