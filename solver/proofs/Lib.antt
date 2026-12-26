@@ -82,7 +82,7 @@ all_true : (clauses : List (List ℕ)) (values : List Bool)
 all_true clauses values holds = ap (satisfies (given_by values)) (sym (take-length clauses)) ∙ holds
 
 pub solve-returns-in-Satisfiable {𝓁} : solve-returns-in-Satisfiable-goal {𝓁}
-solve-returns-in-Satisfiable known = 
+solve-returns-in-Satisfiable known =
     let (same, _, _) = known.alone.invariant in
     let values = known.in-Satisfiable.field-0 in
     let right = subst (IsOnTrack known.alone.engine.problem) known.in-Satisfiable.is known.advance.ensures.value in
@@ -102,7 +102,7 @@ solve-alone-preserved known =
       known.advance.ensures.worker ∙ alone)
 
 pub solve-alone-smaller {𝓁} : solve-alone-smaller-goal {𝓁}
-solve-alone-smaller known _ = 
+solve-alone-smaller known _ =
     let (_, is_paced, alone) = known.alone.invariant in
     let (_, _, less) = known.advance.ensures.goes_on 2000 _ known.in-Paused.is is_paced in
     elim (less omega) [
@@ -113,7 +113,7 @@ solve-alone-smaller known _ =
     ]
 
 pub solve-returns {𝓁} : solve-returns-goal {𝓁}
-solve-returns known = 
+solve-returns known =
     let poured = known.pour-poured.result in
     let right = IsRight poured.variables poured.clauses poured.required in
     let found = known.search_together.ensures.value in
@@ -654,7 +654,7 @@ worker-trade-clauses-preserved generics known =
 pub worker-trade-returns-in-Conflict-clause-conflict {𝓁} :
     ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄
     → worker-trade-returns-in-Conflict-clause-conflict-goal {𝓁}
-worker-trade-returns-in-Conflict-clause-conflict generics known slack conflict is is_paced = 
+worker-trade-returns-in-Conflict-clause-conflict generics known slack conflict is is_paced =
     let (_, more, pace, _, _) = known.clauses.invariant in
     let engine = known.borrow-accept.new in
     let false_one = subst (IsRightOutcome engine.memory engine.values) known.in-Conflict.is
