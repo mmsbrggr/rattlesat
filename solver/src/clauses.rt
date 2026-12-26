@@ -12,15 +12,38 @@ enum State {
     Useless,
     /// It has a false literal, or one twice.
     TooLong,
+    /// All its literals but this one are false.
+    Unit(u32),
 }
 
-/// Removes clauses that are always true, and shortens those with false or repeated literals.
-pub fn clean(kernel: &mut Kernel, variables: u32) -> Option<()>
+/// `clean_thoroughly` stops when it fixes fewer than one of so many variables, or after so many times.
+const MANY_FIXED: u32 = 16;
+const MOST_PASSES: u32 = 4;
+
+/// Cleans, and does so again while that fixes many literals. Units may take away most of a formula, and what is gone
+/// before there are watches never needs any. Kissat fixes units while it reads.
+pub fn clean_thoroughly(kernel: &mut Kernel, trail: &mut Trail, variables: u32)
+    ensures { kernel.new.problem ≡ kernel.old.problem }
+{
+    let mut passes_left = MOST_PASSES;
+    'clean: while let Some(fixed) = clean(kernel, trail, variables) {
+        passes_left -= 1;
+        if passes_left == 0 || fixed <= variables / MANY_FIXED {
+            break;
+        }
+        kernel.compact();
+    }
+}
+
+/// Removes clauses that are always true, shortens those with false or repeated literals, and fixes the literals of
+/// units, so that later clauses are seen with those. Gives how many it fixed.
+pub fn clean(kernel: &mut Kernel, trail: &mut Trail, variables: u32) -> Option<u32>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     // By literal: the last clause that had it, counted from 1.
     let mut owners = Vec::zeroed((variables as usize).wrapping_mul(2));
     let mut owner = 0u32;
+    let mut fixed = 0u32;
     // Shortened clauses go to the end, and need no second look.
     let end = kernel.end();
     let mut next = 0;
@@ -32,6 +55,11 @@ pub fn clean(kernel: &mut Kernel, variables: u32) -> Option<()>
         match inspect(kernel, kernel.clause(place)?, &mut owners, owner)? {
             State::Fine => {}
             State::Useless => remove(kernel, place, &[])?,
+            State::Unit(literal) => {
+                fix(kernel, trail, literal, place)?;
+                fixed = fixed.wrapping_add(1);
+                remove(kernel, place, &[])?;
+            }
             State::TooLong => {
                 // The kernel leaves out such literals.
                 let note = kernel.note(place)?;
@@ -43,11 +71,13 @@ pub fn clean(kernel: &mut Kernel, variables: u32) -> Option<()>
             }
         }
     }
-    Some(())
+    Some(fixed)
 }
 
 fn inspect(kernel: &Kernel, clause: &[u32], owners: &mut Vec<u32>, owner: u32) -> Option<State> {
     let mut state = State::Fine;
+    let mut free = NONE;
+    let mut frees = 0u32;
     for &literal in clause {
         let negation = negated(literal);
         if kernel.is_fixed(literal) || at(owners, negation as usize)? == owner {
@@ -55,10 +85,13 @@ fn inspect(kernel: &Kernel, clause: &[u32], owners: &mut Vec<u32>, owner: u32) -
         }
         if kernel.is_fixed(negation) || at(owners, literal as usize)? == owner {
             state = State::TooLong;
+        } else {
+            free = literal;
+            frees = frees.wrapping_add(1);
         }
         put(owners, literal as usize, owner)?;
     }
-    Some(state)
+    Some(if frees == 1 { State::Unit(free) } else { state })
 }
 
 fn remove(kernel: &mut Kernel, clause: u32, reason: &[u32]) -> Option<()>

@@ -10,6 +10,7 @@ from Rattle.formula.contracts use clauses-Clauses-read-Hidden
 from Rattle.engine.contracts use Engine-read-Hidden
 from Rattle.solver.crate.given use
     clauses-clean-given,
+    clauses-clean_thoroughly-given,
     clauses-reduce-given,
     cliques-impl-Finder-a-grow-given,
     congruence-close-given,
@@ -123,6 +124,12 @@ abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
 clauses-clean = record {
   clean = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
   clean-measure = λ now. 2 ^ 64 - now.next;
+}
+
+abbrev pub clauses-clean_thoroughly {𝓁} : clauses-clean_thoroughly-given {𝓁, _}
+clauses-clean_thoroughly = record {
+  clean = λ now. (now.kernel.old.problem ≡ now.args.kernel.old.problem) × (0 < now.passes_left);
+  clean-measure = λ now. now.passes_left;
 }
 
 abbrev pub clauses-reduce {𝓁} : clauses-reduce-given {𝓁, _}

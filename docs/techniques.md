@@ -31,6 +31,7 @@ These are the techniques that RattleSAT uses, the files that implement them, and
 | Equivalent literal substitution | [`substitute.rt`](../solver/src/substitute.rt) | [Van Gelder 2005](https://doi.org/10.1007/s10472-004-9433-0) |
 | Congruence closure | [`congruence.rt`](../solver/src/congruence.rt) | [Biere et al. 2024](https://doi.org/10.4230/LIPIcs.SAT.2024.6) |
 | Bounded variable addition | [`factor.rt`](../solver/src/factor.rt) | [Manthey et al. 2012](https://doi.org/10.1007/978-3-642-39611-3_14), [Haberlandt et al. 2023](https://doi.org/10.4230/LIPIcs.SAT.2023.11) |
+| Fixing units before there are watches | [`clauses.rt`](../solver/src/clauses.rt) | [Kissat](https://github.com/arminbiere/kissat) |
 | Failed literal probing | [`probe.rt`](../solver/src/probe.rt) | [Lynce and Marques-Silva 2003](https://doi.org/10.1109/TAI.2003.1250177) |
 | Lucky phases | [`probe.rt`](../solver/src/probe.rt) | [CaDiCaL](https://github.com/arminbiere/cadical) |
 | Vivification | [`vivify.rt`](../solver/src/vivify.rt) | [Piette et al. 2008](https://doi.org/10.3233/978-1-58603-891-5-525), [Li et al. 2020](https://doi.org/10.1016/j.artint.2019.103197) |

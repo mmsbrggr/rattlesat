@@ -170,7 +170,7 @@ impl Simplifier {
         'substitute: while rounds > 0 {
             rounds -= 1;
             // Leaves out what is fixed.
-            clean(kernel, variables)?;
+            clean(kernel, trail, variables)?;
             let mut substituter = Substituter::new();
             let (outcome, is_changed) = substituter.run(kernel, trail, &mut self.occurrences, variables)?;
             self.substituted = self.substituted.wrapping_add(substituter.substituted);
@@ -181,7 +181,7 @@ impl Simplifier {
                 return Some(Outcome::Settled);
             }
         }
-        clean(kernel, variables)?;
+        clean(kernel, trail, variables)?;
         Some(Outcome::Settled)
     }
 

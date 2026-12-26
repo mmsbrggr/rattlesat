@@ -333,7 +333,7 @@ search-impl-Search-tidy-returns-in_err-kernel-2-clause-refuted known =
         elim known.after-if-work-eq0.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
           | inr way ↦ ap (λ it. it.problem) way.kernel-is
-        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+        ] ∙ known.clean_thoroughly.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
     handed_on first (known.simplify-kernel.ensures.refuted _ known.in_err-kernel-2.is)
 
 pub search-impl-Search-tidy-returns-in_err-engine-clause-refuted {𝓁} :
@@ -343,7 +343,7 @@ search-impl-Search-tidy-returns-in_err-engine-clause-refuted known =
         elim known.after-if-work-eq0.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
           | inr way ↦ ap (λ it. it.problem) way.kernel-is
-        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+        ] ∙ known.clean_thoroughly.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
     let second : known.borrow-compact.new.problem ≡ known.args.engine.problem =
         known.compact.ensures.value ∙ elim known.if-is_simplified.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.simplify-kernel.ensures.value _ way.in_ok-kernel-2.is
@@ -357,7 +357,7 @@ search-impl-Search-tidy-returns-then-try_simple known it is =
         elim known.after-if-work-eq0.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
           | inr way ↦ ap (λ it. it.problem) way.kernel-is
-        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+        ] ∙ known.clean_thoroughly.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
     let second : known.borrow-compact.new.problem ≡ known.args.engine.problem =
         known.compact.ensures.value ∙ elim known.if-is_simplified.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.simplify-kernel.ensures.value _ way.in_ok-kernel-2.is
@@ -374,7 +374,7 @@ search-impl-Search-tidy-returns-in_err-engine-2-clause-refuted known =
         elim known.after-if-work-eq0.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
           | inr way ↦ ap (λ it. it.problem) way.kernel-is
-        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+        ] ∙ known.clean_thoroughly.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
     let second : known.borrow-compact.new.problem ≡ known.args.engine.problem =
         known.compact.ensures.value ∙ elim known.if-is_simplified.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.simplify-kernel.ensures.value _ way.in_ok-kernel-2.is
@@ -394,7 +394,7 @@ search-impl-Search-tidy-returns known it is =
         elim known.after-if-work-eq0.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
           | inr way ↦ ap (λ it. it.problem) way.kernel-is
-        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+        ] ∙ known.clean_thoroughly.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
     let second : known.borrow-compact.new.problem ≡ known.args.engine.problem =
         known.compact.ensures.value ∙ elim known.if-is_simplified.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.simplify-kernel.ensures.value _ way.in_ok-kernel-2.is
@@ -419,7 +419,7 @@ search-impl-Search-tidy-returns-clause-refuted known it is =
         elim known.after-if-work-eq0.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.break_symmetries-kernel.ensures.value _ way.in_ok-kernel.is
           | inr way ↦ ap (λ it. it.problem) way.kernel-is
-        ] ∙ known.clean.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
+        ] ∙ known.clean_thoroughly.ensures.value ∙ known.reduce.ensures.value ∙ known.open-kernel.ensures.value.0 in
     let second : known.borrow-compact.new.problem ≡ known.args.engine.problem =
         known.compact.ensures.value ∙ elim known.if-is_simplified.branch [
           | inl way ↦ ap (λ it. it.problem) way.kernel-is ∙ way.simplify-kernel.ensures.value _ way.in_ok-kernel-2.is
