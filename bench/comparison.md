@@ -31,3 +31,7 @@ A model is checked against the formula. An answer that contradicts the known res
 The main result is the number of solved instances and the PAR-2 score, for all instances and separately for satisfiable and unsatisfiable ones. For each pair of solvers, the instances that only one of them solves are counted, with an exact sign test. A difference counts as clear if its p-value is below 0.05.
 
 RattleSAT isn't changed or tuned in response to these results before they are published.
+
+## What happened during the runs
+
+The comparison was paused for a little over an hour on 26 December 2026, after 176 of its 500 runs. RattleSAT had missed a circuit formula that Kissat solved, and we wanted to know whether SAT sweeping should be in the release. On our own practice instances it cost more than it gained, so it was left out. The comparison then went on with the same executable, the same instances and the results so far.
