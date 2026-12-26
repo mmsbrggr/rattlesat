@@ -42,11 +42,10 @@ impl Occurrences {
     }
 
     /// Starts afresh with the original clauses that the kernel has.
-    pub fn collect(&mut self, kernel: &Kernel, variables: u32) -> Option<()> {
+    pub fn collect(&mut self, kernel: &Kernel) -> Option<()> {
         self.clear();
-        let literals = (variables as usize).wrapping_mul(2);
-        self.counts = Vec::zeroed(literals);
-        for _ in 0..variables {
+        self.counts = Vec::zeroed(kernel.literals());
+        for _ in 0..kernel.variables() {
             self.lists.push(Vec::new());
             self.lists.push(Vec::new());
         }

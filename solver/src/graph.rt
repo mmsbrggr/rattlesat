@@ -106,8 +106,9 @@ pub struct Graph<'a> {
 
 impl<'a> Graph<'a> {
     /// No clause may come twice. `None` also if there are too many.
-    pub fn new(kernel: &'a Kernel, literals: u32) -> Option<Graph<'a>> {
-        let room = (literals as usize).checked_add(2)?;
+    pub fn new(kernel: &'a Kernel) -> Option<Graph<'a>> {
+        let literals = small(kernel.literals())?;
+        let room = kernel.literals().checked_add(2)?;
         let mut short: Vec<u32> = Vec::zeroed(room);
         let mut long: Vec<u32> = Vec::zeroed(room);
         let mut longer: usize = 0;

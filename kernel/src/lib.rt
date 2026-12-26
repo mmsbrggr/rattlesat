@@ -238,6 +238,14 @@ impl Kernel {
         self.is_fixed.len()
     }
 
+    /// How many variables there are, with those that were added.
+    #[inline]
+    pub fn variables(&self) -> u32
+        ensures { result ≡ length self.now.is_fixed / 2 }
+    {
+        (self.is_fixed.len() / 2) as u32
+    }
+
     /// Where the next clause will start.
     pub fn end(&self) -> u32 {
         if self.memory.len() < MARK as usize { self.memory.len() as u32 } else { MARK }
@@ -822,7 +830,7 @@ impl Kernel {
             clauses.push(clause);
             notes.push(self.note(place).unwrap_or(SPARE_NOTE));
         }
-        let count = (self.is_fixed.len() / 2) as u32;
+        let count = self.variables();
         let Kernel { removed, variables, .. } = self;
         Poured { variables: count, clauses, required, notes, removed: Removed { words: removed, variables } }
     }

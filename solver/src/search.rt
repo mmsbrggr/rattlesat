@@ -85,13 +85,13 @@ impl Search {
         }
     }
 
-    /// The search of a worker, which goes on from here, in one of the two modes or as this one.
-    pub fn for_worker(&self, is_calm: Option<bool>) -> Search
+    /// The search of a worker, which goes on from here with so many variables, in one of the two modes or as this one.
+    pub fn for_worker(&self, variables: u32, is_calm: Option<bool>) -> Search
         ensures { (result.reduction ≡ self.now.reduction) × (result.until_reduction ≡ self.now.until_reduction) }
     {
         let mut search = Search {
             restarts: self.restarts.clone(),
-            tidier: self.tidier.for_worker(),
+            tidier: self.tidier.for_worker(variables),
             until_reduction: self.until_reduction,
             reduction: self.reduction,
             may_restart: false,

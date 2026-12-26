@@ -22,13 +22,13 @@ const MOST_PASSES: u32 = 4;
 
 /// Cleans, and does so again while that fixes many literals. Units may take away most of a formula, and what is gone
 /// before there are watches never needs any. Kissat fixes units while it reads.
-pub fn clean_thoroughly(kernel: &mut Kernel, trail: &mut Trail, variables: u32)
+pub fn clean_thoroughly(kernel: &mut Kernel, trail: &mut Trail)
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     let mut passes_left = MOST_PASSES;
-    'clean: while let Some(fixed) = clean(kernel, trail, variables) {
+    'clean: while let Some(fixed) = clean(kernel, trail) {
         passes_left -= 1;
-        if passes_left == 0 || fixed <= variables / MANY_FIXED {
+        if passes_left == 0 || fixed <= kernel.variables() / MANY_FIXED {
             break;
         }
         kernel.compact();
@@ -37,11 +37,11 @@ pub fn clean_thoroughly(kernel: &mut Kernel, trail: &mut Trail, variables: u32)
 
 /// Removes clauses that are always true, shortens those with false or repeated literals, and fixes the literals of
 /// units, so that later clauses are seen with those. Gives how many it fixed.
-pub fn clean(kernel: &mut Kernel, trail: &mut Trail, variables: u32) -> Option<u32>
+pub fn clean(kernel: &mut Kernel, trail: &mut Trail) -> Option<u32>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     // By literal: the last clause that had it, counted from 1.
-    let mut owners = Vec::zeroed((variables as usize).wrapping_mul(2));
+    let mut owners = Vec::zeroed(kernel.literals());
     let mut owner = 0u32;
     let mut fixed = 0u32;
     // Shortened clauses go to the end, and need no second look.

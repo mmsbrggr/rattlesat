@@ -133,8 +133,8 @@ impl-Engine-new-invariant_of-result known =
     record {
       fits = fits;
       watched = subst (λ count. Watched kernel.memory count known.new-watches.result.lists)
-        known.literals-2.ensures.value (known.new-watches.ensures.value kernel.memory);
-      ready = (omega only (room.0, known.variables.is, known.literals.ensures.value, even, fits.0), room.1);
+        known.literals.ensures.value (known.new-watches.ensures.value kernel.memory);
+      ready = (omega only (room.0, known.variables-variables.ensures.value, even, fits.0), room.1);
     }
 
 pub impl-Engine-refuted_by-highest_level-requires {𝓁} : impl-Engine-refuted_by-highest_level-requires-goal {𝓁}

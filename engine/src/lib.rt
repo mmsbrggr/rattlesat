@@ -133,7 +133,7 @@ impl Engine {
         kernel.facts();
         let Parts { trail: old, work, mut analyzer, mut order, mut phases } = parts;
         let trail = old.renew(&kernel)?;
-        let variables = (kernel.literals() / 2) as u32;
+        let variables = kernel.variables();
         let watches = Watches::new(kernel.literals(), work);
         analyzer.fit(variables);
         phases.fit(variables);
@@ -226,7 +226,7 @@ impl Engine {
     }
 
     pub fn variables(&self) -> u32 {
-        (self.kernel.literals() / 2) as u32
+        self.kernel.variables()
     }
 
     /// Roughly how many cache lines were read.

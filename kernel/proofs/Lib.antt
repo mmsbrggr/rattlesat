@@ -1555,18 +1555,18 @@ pub impl-Kernel-pour-returns-clause-returns {𝓁} : impl-Kernel-pour-returns-cl
 impl-Kernel-pour-returns-clause-returns known =
     let it = known.fields_of-self in
     let (even, _, more, small) = known.invariant_of-self.ranged in
-    let size : length it.is_fixed ≡ 2 * known.count.result =
-      omega only (even, known.count.is, known.len-3.ensures.value) in
+    let size : length it.is_fixed ≡ 2 * known.variables-count.result =
+      omega only (even, rw known.fields_of-self.is at known.variables-count.ensures.value) in
     rw known.fields_of-self.is
-      (brought it.original.1 it.variables it.required known.count.result it.memory it.is_fixed it.removed
+      (brought it.original.1 it.variables it.required known.variables-count.result it.memory it.is_fixed it.removed
         known.loop-place.clauses known.len-required.result small more size known.invariant_of-self.returns
         known.loop-place.invariant.1.1)
 
 pub impl-Kernel-pour-returns-clause-below {𝓁} : impl-Kernel-pour-returns-clause-below-goal {𝓁}
 impl-Kernel-pour-returns-clause-below known =
     let it = known.fields_of-self in
-    let size : length it.is_fixed ≡ 2 * known.count.result =
-      omega only (known.invariant_of-self.ranged.0, known.count.is, known.len-3.ensures.value) in
+    let size : length it.is_fixed ≡ 2 * known.variables-count.result =
+      omega only (known.invariant_of-self.ranged.0, rw known.fields_of-self.is at known.variables-count.ensures.value) in
     subst (λ limit. AllBelow limit known.loop-place.clauses) size known.loop-place.invariant.2
 
 -- ---- back.rt

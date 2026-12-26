@@ -18,7 +18,8 @@ const UNUSED: u64 = 0;
 
 /// Whether there may be symmetries. If this says no, all colours differ. It gives up when a pass doesn't tell half of the
 /// remaining literals apart. No clause may come twice.
-pub fn may_have_symmetries(kernel: &Kernel, literals: usize, work: &mut u64) -> Option<bool> {
+pub fn may_have_symmetries(kernel: &Kernel, work: &mut u64) -> Option<bool> {
+    let literals = kernel.literals();
     let mut colours: Vec<u64> = vec![1; literals];
     let mut passes = FIRST_PASSES;
     let mut shared = literals;

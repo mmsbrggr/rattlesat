@@ -33,17 +33,17 @@ pub struct Closure {
 }
 
 /// Derives which outputs are equal, and says how many it merged. No literal may be fixed.
-pub fn close(kernel: &mut Kernel, occurrences: &Occurrences, marks: &mut Vec<bool>, variables: u32) -> Option<u64>
+pub fn close(kernel: &mut Kernel, occurrences: &Occurrences, marks: &mut Vec<bool>) -> Option<u64>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
-    let literals = variables.checked_mul(2)?;
+    let literals = small(kernel.literals())?;
     let mut parents = Vec::new();
     for literal in 0..literals {
         parents.push(literal);
     }
-    let table = Table::new(kernel, occurrences, marks, variables)?;
+    let table = Table::new(kernel, occurrences, marks)?;
     let count = small(table.gates.len())?;
-    let uses = Uses::new(variables, &table.gates, &table.inputs)?;
+    let uses = Uses::new(kernel.variables(), &table.gates, &table.inputs)?;
     let links = vec![NONE; literals as usize];
     let mut closure = Closure { table, uses, parents, links, pending: Vec::new(), key: Vec::new(), merged: 0 };
     let mut number = 0;

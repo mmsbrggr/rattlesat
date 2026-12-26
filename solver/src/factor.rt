@@ -55,19 +55,18 @@ impl Factorer {
         trail: &mut Trail,
         occurrences: &mut Occurrences,
         marks: &mut Vec<bool>,
-        variables: u32,
         least: usize,
         limit: u64,
     ) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
-        let mut literal = variables.checked_mul(2)?;
+        let mut literal = small(kernel.literals())?;
         'schedule: while literal > 0 {
             literal -= 1;
             self.schedule.add(literal, occurrences.count_of(literal)?)?;
         }
         let mut steps_left = u64::MAX;
-        'literals: while let Some((literal, clauses)) = self.schedule.pop() {
+        'factor: while let Some((literal, clauses)) = self.schedule.pop() {
             steps_left = steps_left.checked_sub(1)?;
             if occurrences.work >= limit || occurrences.conflict.is_some() {
                 break;

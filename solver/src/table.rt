@@ -38,7 +38,7 @@ pub struct Table {
 
 impl Table {
     /// Finds the gates among the original clauses. None is in the table yet.
-    pub fn new(kernel: &Kernel, occurrences: &Occurrences, marks: &mut Vec<bool>, variables: u32) -> Option<Table> {
+    pub fn new(kernel: &Kernel, occurrences: &Occurrences, marks: &mut Vec<bool>) -> Option<Table> {
         let mut table = Table {
             gates: Vec::new(),
             inputs: Vec::new(),
@@ -47,7 +47,7 @@ impl Table {
             slots: Vec::new(),
         };
         let mut finder = Finder::new();
-        for variable in 0..variables {
+        for variable in 0..kernel.variables() {
             let positive = variable.checked_mul(2)?;
             let negative = negated(positive);
             let one = occurrences.count_of(positive)?;

@@ -238,8 +238,8 @@ exchange-may_be_kept = record {
 abbrev pub factor-impl-Factorer-run {𝓁} : factor-impl-Factorer-run-given {𝓁, _}
 factor-impl-Factorer-run = record {
   schedule = λ _. ⊤;
-  literals = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
-  literals-measure = λ now. now.steps_left;
+  factor = λ now. now.kernel.old.problem ≡ now.args.kernel.old.problem;
+  factor-measure = λ now. now.steps_left;
   schedule-measure = λ now. now.literal;
 }
 

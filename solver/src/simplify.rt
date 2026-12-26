@@ -87,13 +87,12 @@ impl Simplifier {
         &mut self,
         kernel: &mut Kernel,
         trail: &mut Trail,
-        variables: u32,
         conflicts: u64,
         work: u64,
     ) -> Option<Simplified>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
-        let simplified = self.simplify(kernel, trail, variables, conflicts, work);
+        let simplified = self.simplify(kernel, trail, conflicts, work);
         self.occurrences.clear();
         simplified
     }
@@ -102,7 +101,6 @@ impl Simplifier {
         &mut self,
         kernel: &mut Kernel,
         trail: &mut Trail,
-        variables: u32,
         conflicts: u64,
         work: u64,
     ) -> Option<Simplified>
@@ -114,18 +112,18 @@ impl Simplifier {
         self.occurrences.work = 0;
         let mut passes_left = MOST_PASSES;
         'equal: loop {
-            if let Outcome::Conflict(clause) = self.substitute(kernel, trail, variables)? {
+            if let Outcome::Conflict(clause) = self.substitute(kernel, trail)? {
                 return Some(Simplified { outcome: Outcome::Conflict(clause), work: 0 });
             }
             // The substitution writes many clauses anew, and the lists don't exist yet, so this is the time to close gaps.
             kernel.compact();
-            self.occurrences.collect(kernel, variables)?;
+            self.occurrences.collect(kernel)?;
             self.occurrences.settle(kernel, trail)?;
             if passes_left == 0 || self.occurrences.conflict.is_some() {
                 break;
             }
             passes_left -= 1;
-            let merged = close(kernel, &self.occurrences, &mut self.marks, variables)?;
+            let merged = close(kernel, &self.occurrences, &mut self.marks)?;
             if merged == 0 {
                 break;
             }
@@ -135,20 +133,18 @@ impl Simplifier {
         // Eliminating them again would give more clauses than that.
         let least = self.eliminator.bound;
         let factoring_limit = self.occurrences.work.wrapping_add(limit / 2);
-        let mut factorer = Factorer::new(variables);
+        let mut factorer = Factorer::new(kernel.variables());
         factorer.run(
             kernel,
             trail,
             &mut self.occurrences,
             &mut self.marks,
-            variables,
             least,
             factoring_limit,
         )?;
         self.added = self.added.wrapping_add(factorer.added);
         self.occurrences.settle(kernel, trail)?;
-        // Eliminating a new variable would only undo that, as soon as more clauses are allowed.
-        self.eliminate(kernel, trail, self.original, limit)?;
+        self.eliminate(kernel, trail, limit)?;
         self.occurrences.settle(kernel, trail)?;
         remove_eliminated(kernel, trail)?;
         let took = self.occurrences.work;
@@ -161,16 +157,16 @@ impl Simplifier {
     }
 
     /// Replaces equal literals as long as there are some.
-    fn substitute(&mut self, kernel: &mut Kernel, trail: &mut Trail, variables: u32) -> Option<Outcome>
+    fn substitute(&mut self, kernel: &mut Kernel, trail: &mut Trail) -> Option<Outcome>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         let mut passes_left = MOST_PASSES;
         'substitute: while passes_left > 0 {
             passes_left -= 1;
             // Leaves out what is fixed.
-            clean(kernel, trail, variables)?;
+            clean(kernel, trail)?;
             let mut substituter = Substituter::new();
-            let (outcome, is_changed) = substituter.run(kernel, trail, &mut self.occurrences, variables)?;
+            let (outcome, is_changed) = substituter.run(kernel, trail, &mut self.occurrences)?;
             self.substituted = self.substituted.wrapping_add(substituter.substituted);
             if let Outcome::Conflict(clause) = outcome {
                 return Some(Outcome::Conflict(clause));
@@ -179,12 +175,13 @@ impl Simplifier {
                 return Some(Outcome::Settled);
             }
         }
-        clean(kernel, trail, variables)?;
+        clean(kernel, trail)?;
         Some(Outcome::Settled)
     }
 
-    /// Tries all variables that lost a clause, those with the fewest clauses first, until none is left.
-    fn eliminate(&mut self, kernel: &mut Kernel, trail: &mut Trail, variables: u32, limit: u64) -> Option<()>
+    /// Tries all variables that lost a clause, those with the fewest clauses first, until none is left. To eliminate one
+    /// that we added would only undo that, as soon as more clauses are allowed.
+    fn eliminate(&mut self, kernel: &mut Kernel, trail: &mut Trail, limit: u64) -> Option<()>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
         kernel.count();
@@ -193,7 +190,7 @@ impl Simplifier {
         'passes: loop {
             steps_left = steps_left.checked_sub(1)?;
             ranks.clear();
-            for variable in 0..variables {
+            for variable in 0..self.original {
                 if self.occurrences.is_touched(variable)? {
                     let positive = variable.wrapping_mul(2);
                     let one = self.occurrences.count_of(positive)? as u64;

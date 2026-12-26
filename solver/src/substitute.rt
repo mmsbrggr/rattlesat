@@ -25,8 +25,8 @@ struct Graph {
 }
 
 impl Graph {
-    fn new(kernel: &Kernel, literals: usize) -> Option<Graph> {
-        let mut starts: Vec<u32> = Vec::zeroed(literals.wrapping_add(2));
+    fn new(kernel: &Kernel) -> Option<Graph> {
+        let mut starts: Vec<u32> = Vec::zeroed(kernel.literals().wrapping_add(2));
         let mut next = 0;
         'count: while let Some(place) = kernel.next_clause(&mut next) {
             let clause = kernel.clause(place)?;
@@ -91,25 +91,24 @@ impl Substituter {
         kernel: &mut Kernel,
         trail: &mut Trail,
         occurrences: &mut Occurrences,
-        variables: u32,
     ) -> Option<(Outcome, bool)>
         ensures { kernel.new.problem ≡ kernel.old.problem }
     {
-        let literals = (variables as usize).wrapping_mul(2);
-        let graph = Graph::new(kernel, literals)?;
+        let graph = Graph::new(kernel)?;
         if graph.arrows.is_empty() {
             return Some((Outcome::Settled, false));
         }
+        let literals = kernel.literals();
         self.times = Vec::zeroed(literals);
         self.lows = Vec::zeroed(literals);
         self.leaders = vec![NONE; literals];
-        if let Some(literal) = self.find_circles(&graph, small(literals)?)? {
+        if let Some(literal) = self.find_circles(&graph)? {
             // It implies its negation, and the other way round.
             let clause = self.refute(kernel, &graph, trail, literal)?;
             return Some((Outcome::Conflict(clause), true));
         }
         let mut is_changed = false;
-        for variable in 0..variables {
+        for variable in 0..kernel.variables() {
             let literal = variable.checked_mul(2)?;
             is_changed = is_changed || at(&self.leaders, literal as usize)? != literal;
         }
@@ -135,7 +134,7 @@ impl Substituter {
         let outcome = self.replace(kernel, trail, &links)?;
         if let Outcome::Settled = outcome {
             kernel.count();
-            for variable in 0..variables {
+            for variable in 0..kernel.variables() {
                 let literal = variable.checked_mul(2)?;
                 let leader = at(&self.leaders, literal as usize)?;
                 if leader != literal && trail.value(literal)? == UNSET {
@@ -153,12 +152,12 @@ impl Substituter {
 
     /// Finds the circles (Tarjan). The leader is the literal of the smallest variable, so that a literal's
     /// negation has the negated leader. Gives a literal that is in one circle with its negation, if any.
-    fn find_circles(&mut self, graph: &Graph, literals: u32) -> Option<Option<u32>> {
+    fn find_circles(&mut self, graph: &Graph) -> Option<Option<u32>> {
         let mut time = 0u32;
         // The literals whose circle isn't known, and those that are being visited, with their next arrow.
         let mut open: Vec<u32> = Vec::new();
         let mut visits: Vec<(u32, u32)> = Vec::new();
-        for root in 0..literals {
+        for root in 0..small(self.times.len())? {
             if at(&self.times, root as usize)? != 0 {
                 continue;
             }

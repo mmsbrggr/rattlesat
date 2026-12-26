@@ -100,7 +100,7 @@ struct Finder<'a> {
 
 /// Breaks the symmetries of the original clauses. No clause may be learned yet, or have a fixed literal. `None`
 /// if the formula is too big for this.
-pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
+pub fn break_symmetries(kernel: &mut Kernel) -> Option<Broken>
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     let (clauses, neighbours) = measure(kernel)?;
@@ -109,13 +109,12 @@ pub fn break_symmetries(kernel: &mut Kernel, variables: u32) -> Option<Broken>
         return None;
     }
     remove_doubles(kernel, clauses)?;
-    let literals = variables.checked_mul(2)?;
     // Three passes so far.
     let mut work = (clauses as u64).wrapping_mul(3);
-    if !may_have_symmetries(kernel, literals as usize, &mut work)? {
+    if !may_have_symmetries(kernel, &mut work)? {
         return Some(Broken { symmetries: 0, clauses: 0, doubtful: Vec::new(), is_small: true, work });
     }
-    let graph = Graph::new(kernel, literals)?;
+    let graph = Graph::new(kernel)?;
     let is_small = graph.size() <= SMALL;
     let found = find(graph)?;
     kernel.break_symmetries(&found.symmetries, &found.leaders);

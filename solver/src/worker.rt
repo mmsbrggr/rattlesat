@@ -166,7 +166,7 @@ fn begin<K: Common>(start: Start<'_>, worker: u32) -> Begun
     }
     let is_calm = mode_of(worker);
     match Engine::begin(kernel, start.parts.for_worker(is_calm, worker / 3 % 2 == 1)) {
-        Ok(engine) => Begun::Ready(start.first.for_worker(is_calm), engine),
+        Ok(engine) => Begun::Ready(start.first.for_worker(start.variables, is_calm), engine),
         Err(_) => Begun::Ended(Answer::Unsatisfiable),
     }
 }

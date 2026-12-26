@@ -48,8 +48,6 @@ pub struct Counts {
 
 #[derive(Drop)]
 pub struct Tidier {
-    /// How many variables there are, with those that we added.
-    variables: u32,
     simplifier: Simplifier,
     prober: Prober,
     /// Whether nothing was tidied yet.
@@ -65,7 +63,6 @@ pub struct Tidier {
 impl Tidier {
     pub fn new(variables: u32) -> Tidier {
         Tidier {
-            variables,
             simplifier: Simplifier::new(variables),
             prober: Prober::new(variables),
             is_new: true,
@@ -76,12 +73,11 @@ impl Tidier {
         }
     }
 
-    /// For a worker that goes on from here.
-    pub fn for_worker(&self) -> Tidier {
+    /// For a worker that goes on from here, with so many variables.
+    pub fn for_worker(&self, variables: u32) -> Tidier {
         Tidier {
-            variables: self.variables,
-            simplifier: self.simplifier.for_worker(self.variables),
-            prober: Prober::new(self.variables),
+            simplifier: self.simplifier.for_worker(variables),
+            prober: Prober::new(variables),
             is_new: false,
             probed: self.probed,
             vivified: self.vivified,
@@ -98,7 +94,7 @@ impl Tidier {
         let (mut kernel, mut parts) = engine.open();
         // What fails here is left out, as the next engine relies on nothing.
         reduce(&mut kernel);
-        clean_thoroughly(&mut kernel, &mut parts.trail, self.variables);
+        clean_thoroughly(&mut kernel, &mut parts.trail);
         // This only makes sense before the search learns clauses.
         if self.is_new && !kernel.is_told() {
             (kernel, parts) = self.break_symmetries(kernel, parts)?;
@@ -112,7 +108,7 @@ impl Tidier {
         kernel.compact();
         let mut engine = Engine::begin(kernel, parts)?;
         prove! { engine.problem ≡ args.engine.problem };
-        if conflicts == 0 && try_simple(&mut engine, self.variables) {
+        if conflicts == 0 && try_simple(&mut engine) {
             return Ok(engine);
         }
         if is_simplified {
@@ -127,14 +123,14 @@ impl Tidier {
     {
         // Units first, since they may take away what isn't symmetric.
         let (mut kernel, mut parts) = Engine::begin(kernel, parts)?.open();
-        clean(&mut kernel, &mut parts.trail, self.variables);
+        clean(&mut kernel, &mut parts.trail);
         kernel.compact();
         // The new clauses and what follows from them may bring new symmetries to light (Anders, Codel and Heule).
         let limit = parts.work().wrapping_add(REPEATING_WORK);
         let mut times = 0u32;
         let mut is_small = true;
         'repeat: while is_small && times < MOST_TIMES && parts.work() < limit {
-            let Some(broken) = break_symmetries(&mut kernel, self.variables) else {
+            let Some(broken) = break_symmetries(&mut kernel) else {
                 if times == 0 {
                     return Ok((kernel, parts));
                 }
@@ -151,7 +147,7 @@ impl Tidier {
             let engine = Engine::begin(kernel, parts)?;
             prove! { engine.problem ≡ args.kernel.problem };
             (kernel, parts) = self.try_doubtful(engine, &broken.doubtful)?.open();
-            clean(&mut kernel, &mut parts.trail, self.variables);
+            clean(&mut kernel, &mut parts.trail);
             kernel.compact();
         }
         // Afterwards, since the new clauses may not be symmetric.
@@ -180,7 +176,7 @@ impl Tidier {
         ensures { (it : _) → result ≡ Ok it → it.0.problem ≡ kernel.problem }
         ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
     {
-        if let Some(solved) = solve_parities(&mut kernel, self.variables) {
+        if let Some(solved) = solve_parities(&mut kernel) {
             parts.add_work(solved.work);
             self.counts.parities = solved.constraints;
             self.counts.solved = solved.short;
@@ -191,7 +187,7 @@ impl Tidier {
         self.broken = parts.work();
         self.probed = parts.work();
         self.vivified = parts.work();
-        clean(&mut kernel, &mut parts.trail, self.variables);
+        clean(&mut kernel, &mut parts.trail);
         Ok((kernel, parts))
     }
 
@@ -200,7 +196,7 @@ impl Tidier {
         ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
     {
         let counted = parts.work().wrapping_sub(self.broken);
-        let simplified = self.simplifier.run(&mut kernel, &mut parts.trail, self.variables, conflicts, counted);
+        let simplified = self.simplifier.run(&mut kernel, &mut parts.trail, conflicts, counted);
         self.counts.eliminated = self.simplifier.eliminated();
         self.counts.substituted = self.simplifier.substituted;
         self.counts.merged = self.simplifier.merged;
@@ -213,10 +209,8 @@ impl Tidier {
                 }
             }
         }
-        kernel.facts();
-        self.variables = (kernel.literals() / 2) as u32;
-        self.prober.fit(self.variables);
-        clean(&mut kernel, &mut parts.trail, self.variables);
+        self.prober.fit(kernel.variables());
+        clean(&mut kernel, &mut parts.trail);
         Ok((kernel, parts))
     }
 
@@ -227,7 +221,7 @@ impl Tidier {
     {
         let work = engine.work();
         let limit = work.wrapping_add(work.wrapping_sub(self.probed) / PROBING_SHARE).wrapping_add(PROBING_WORK);
-        let outcome = self.prober.probe(&mut engine, self.variables, limit);
+        let outcome = self.prober.probe(&mut engine, limit);
         self.probed = engine.work();
         self.counts.failed = self.prober.failed;
         if let Some(Outcome::Conflict(clause)) = outcome {
@@ -246,7 +240,7 @@ impl Tidier {
                 Kind::Learned => share,
                 Kind::Original => share / 4,
             });
-            let mut vivifier = Vivifier::new(self.variables);
+            let mut vivifier = Vivifier::new(engine.variables());
             let outcome = vivifier.run(&mut engine, kind, limit);
             self.counts.shortened = self.counts.shortened.wrapping_add(vivifier.shortened);
             if let Outcome::Conflict(clause) = outcome {
