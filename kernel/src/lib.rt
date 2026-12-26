@@ -96,8 +96,8 @@ pub struct Kernel {
     /// There are two literals for each variable, not more than 2^31 in all, and the first ones are those of the
     /// original formula. So its variables keep their numbers when others are added.
     ghost ranged: { Ranged variables original.1 (length is_fixed) },
-    /// A model of the needed clauses becomes one of the original formula if it is repaired with the removed ones, the
-    /// last one first. So nothing that the formula says was lost.
+    /// A model of the needed clauses, repaired with the removed ones from the last to the first, satisfies all clauses
+    /// that the original formula requires. So nothing that they say was lost.
     ghost returns: { Returns (take required original.1) memory is_fixed removed },
     /// There is a count for each literal.
     ghost numbered: { length counts ≡ length is_fixed },
@@ -106,7 +106,8 @@ pub struct Kernel {
     ghost counted: { is_counted ≡ true → Counted counts memory },
     /// While we derive a clause, the open literals are one that follows. So it may be added after any step.
     ghost derived: { is_deriving ≡ true → Derived memory is_fixed opened },
-    /// If lines are wanted, whoever has read them has all our clauses, so a checker accepts what we derive next.
+    /// If lines are wanted, whoever has read them has all our clauses, except maybe some that are always true. So a
+    /// checker accepts what we derive next.
     ghost told: { AreTold lines memory is_fixed },
 }
 
