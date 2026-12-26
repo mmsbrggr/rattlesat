@@ -13,6 +13,9 @@ from Rattle.solver.crate.given use
     clauses-clean_thoroughly-given,
     clauses-reduce-given,
     cliques-impl-Finder-a-grow-given,
+    colours-count_shared-given,
+    colours-may_have_symmetries-given,
+    colours-refine-given,
     congruence-close-given,
     congruence-impl-Closure-arrange_and-given,
     congruence-impl-Closure-enter-given,
@@ -25,18 +28,11 @@ from Rattle.solver.crate.given use
     congruence-impl-Closure-rewrite-given,
     congruence-impl-Closure-slot_of-given,
     congruence-imply_choice-given,
-    eliminate-choose_pair-given,
-    eliminate-collect_triples-given,
-    eliminate-find_and-given,
+    doubles-find_suspects-given,
+    doubles-remove_doubles-given,
     eliminate-impl-Eliminator-eliminate-given,
     eliminate-impl-Eliminator-has_few_resolvents-given,
-    eliminate-impl-Finder-find_choice-given,
-    eliminate-impl-Side-add_gate-given,
-    eliminate-impl-Side-choose_place-given,
-    eliminate-mark_inputs-given,
     exchange-may_be_kept-given,
-    matches-impl-Matches-note_paths-given,
-    matches-impl-Matches-sort-given,
     factor-impl-Factorer-best-given,
     factor-impl-Factorer-find-given,
     factor-impl-Factorer-find_match-given,
@@ -46,11 +42,13 @@ from Rattle.solver.crate.given use
     factor-impl-Factorer-run-given,
     factor-impl-Schedule-add-given,
     factor-impl-Schedule-pop-given,
-    colours-count_shared-given,
-    colours-may_have_symmetries-given,
-    colours-refine-given,
-    doubles-find_suspects-given,
-    doubles-remove_doubles-given,
+    gates-choose_pair-given,
+    gates-collect_triples-given,
+    gates-find_and-given,
+    gates-impl-Finder-find_choice-given,
+    gates-impl-Side-add_gate-given,
+    gates-impl-Side-choose_place-given,
+    gates-mark_inputs-given,
     graph-impl-Graph-a-new-given,
     graph-impl-Graph-a-put_places-given,
     graph-impl-Index-look_up-given,
@@ -60,6 +58,8 @@ from Rattle.solver.crate.given use
     leaders-impl-Leaders-next_in_clique-given,
     leaders-impl-Leaders-propagate-given,
     leaders-impl-Leaders-undo-given,
+    matches-impl-Matches-note_paths-given,
+    matches-impl-Matches-sort-given,
     occurrences-impl-Occurrences-collect-given,
     occurrences-impl-Occurrences-settle-given,
     occurrences-impl-Occurrences-touch_all-given,
@@ -73,9 +73,9 @@ from Rattle.solver.crate.given use
     parity-implied-given,
     parity-merge-given,
     partition-impl-Partition-undo-given,
+    partition-impl-Refiner-count-given,
     partition-impl-Refiner-refine-given,
     partition-impl-Refiner-split-given,
-    partition-impl-Refiner-count-given,
     partition-impl-Refiner-split_by-given,
     partition-impl-Refiner-start-given,
     probe-impl-Prober-fit-given,
@@ -99,12 +99,12 @@ from Rattle.solver.crate.given use
     substitute-impl-Substituter-replace-given,
     substitute-impl-Substituter-run-given,
     subsume-subsume-given,
-    symmetry-break_symmetries-given,
-    symmetry-descend-given,
-    symmetry-different-given,
     symmetries-impl-Symmetries-add-given,
     symmetries-impl-Symmetries-add_round-given,
     symmetries-impl-Symmetries-new-given,
+    symmetry-break_symmetries-given,
+    symmetry-descend-given,
+    symmetry-different-given,
     symmetry-find-given,
     symmetry-impl-Finder-a-choose-given,
     symmetry-impl-Finder-a-guess-given,
@@ -171,8 +171,8 @@ eliminate-impl-Eliminator-eliminate = record {
   resolvents-measure = λ now. 2 ^ 64 - now.next;
 }
 
-abbrev pub eliminate-impl-Side-add_gate {𝓁} : eliminate-impl-Side-add_gate-given {𝓁, _}
-eliminate-impl-Side-add_gate = record {
+abbrev pub gates-impl-Side-add_gate {𝓁} : gates-impl-Side-add_gate-given {𝓁, _}
+gates-impl-Side-add_gate = record {
   gate = λ _. ⊤;
   gate-measure = λ now. 2 ^ 64 - now.i;
 }
@@ -426,20 +426,20 @@ congruence-impl-Closure-slot_of = record {
   hash-measure = λ now. 2 ^ 64 - now.i;
 }
 
-abbrev pub eliminate-choose_pair {𝓁} : eliminate-choose_pair-given {𝓁, _}
-eliminate-choose_pair = record {
+abbrev pub gates-choose_pair {𝓁} : gates-choose_pair-given {𝓁, _}
+gates-choose_pair = record {
   find = λ _. ⊤;
   find-measure = λ now. 2 ^ 64 - now.i;
 }
 
-abbrev pub eliminate-collect_triples {𝓁} : eliminate-collect_triples-given {𝓁, _}
-eliminate-collect_triples = record {
+abbrev pub gates-collect_triples {𝓁} : gates-collect_triples-given {𝓁, _}
+gates-collect_triples = record {
   clauses = λ _. ⊤;
   clauses-measure = λ now. 2 ^ 64 - now.i;
 }
 
-abbrev pub eliminate-find_and {𝓁} : eliminate-find_and-given {𝓁, _}
-eliminate-find_and = record {
+abbrev pub gates-find_and {𝓁} : gates-find_and-given {𝓁, _}
+gates-find_and = record {
   inputs = λ _. ⊤;
   inputs-measure = λ now. 2 ^ 64 - now.j;
   look = λ _. ⊤;
@@ -457,8 +457,8 @@ eliminate-impl-Eliminator-has_few_resolvents = record {
   loop-literal-then-i-len = λ _. ⊤;
 }
 
-abbrev pub eliminate-impl-Finder-find_choice {𝓁} : eliminate-impl-Finder-find_choice-given {𝓁, _}
-eliminate-impl-Finder-find_choice = record {
+abbrev pub gates-impl-Finder-find_choice {𝓁} : gates-impl-Finder-find_choice-given {𝓁, _}
+gates-impl-Finder-find_choice = record {
   first = λ _. ⊤;
   first-measure = λ now. 2 ^ 64 - now.i;
   second = λ _. ⊤;
@@ -466,14 +466,14 @@ eliminate-impl-Finder-find_choice = record {
   loop-test = λ _. ⊤;
 }
 
-abbrev pub eliminate-impl-Side-choose_place {𝓁} : eliminate-impl-Side-choose_place-given {𝓁, _}
-eliminate-impl-Side-choose_place = record {
+abbrev pub gates-impl-Side-choose_place {𝓁} : gates-impl-Side-choose_place-given {𝓁, _}
+gates-impl-Side-choose_place = record {
   find = λ _. ⊤;
   find-measure = λ now. 2 ^ 64 - now.i;
 }
 
-abbrev pub eliminate-mark_inputs {𝓁} : eliminate-mark_inputs-given {𝓁, _}
-eliminate-mark_inputs = record {
+abbrev pub gates-mark_inputs {𝓁} : gates-mark_inputs-given {𝓁, _}
+gates-mark_inputs = record {
   pairs = λ _. ⊤;
   pairs-measure = λ now. 2 ^ 64 - now.i;
   loop-literal = λ _. ⊤;

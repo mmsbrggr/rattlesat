@@ -33,6 +33,7 @@ The solver simplifies the formula before the search and again while it runs. The
 | File | Technique |
 |---|---|
 | `substitute.rt` | Replaces equivalent literals |
+| `gates.rt` | Finds gates, which are clauses that define a variable by others |
 | `congruence.rt` | Finds gates that compute the same function |
 | `subsume.rt` | Subsumption and strengthening |
 | `eliminate.rt` | Bounded variable elimination, using gate definitions |

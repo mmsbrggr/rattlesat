@@ -11,6 +11,7 @@ mod doubles;
 mod eliminate;
 pub mod exchange;
 mod factor;
+mod gates;
 mod graph;
 mod hashes;
 mod leaders;
