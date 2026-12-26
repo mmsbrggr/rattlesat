@@ -83,243 +83,37 @@ from std.Path use ap, subst, sym, ◌∙◌
 
 pub ruleset default_tactic = (auto, append-nil, append_assoc)
 
--- ---- Text
+-- ---- main.rt
 
-pub push_decimal-returns {𝓁} : push_decimal-returns-goal {𝓁}
-push_decimal-returns known = grind (last_digit known.args.n, append_assoc)
+pub main-print-done-always {𝓁} : main-print-done-always-goal {𝓁}
+main-print-done-always known =
+    let given = arguments known.this-call.ends in
+    let is : text_asked_by given ≡ Some known.deref.result.now =
+      ap text_asked_by (sym known.args-1.ensures.value) ∙ sym known.text_asked_by.ensures.value ∙ known.in-Some.is
+      ∙ ap Some (sym known.deref.ensures.value) in
+    own_steps λ _ wrote. is_printing given is wrote
 
-pub in_words-returns {𝓁} : in_words-returns-goal {𝓁}
-in_words-returns known formula right =
-    let answers = λ (it : ℕ × List ℕ). Answers formula it.0 it.1 in
-    elim known.match-answer.branch [
-      | inl way ↦
-          let (every, holds) = rw way.in-Satisfiable.is at right in
-          let text = way.model_text.ensures.value ∙ ap model_text way.deref.ensures.value in
-          subst answers (sym (way.value-is ∙ ap (λ it. (10, it)) text)) (satisfiable _ every holds)
-      | inr (inl way) ↦
-          let none = rw way.in-Unsatisfiable.is at right in
-          subst answers (sym (way.value-is ∙ ap (λ it. (20, it)) (equal_clones _ _ way.to_vec.ensures.value)))
-            (unsatisfiable none)
-      | inr (inr way) ↦
-          subst answers (sym (way.value-is ∙ ap (λ it. (0, it)) (equal_clones _ _ way.to_vec-in-Full.ensures.value)))
-            unknown
-    ]
-
--- ---- Reading and writing
-
-abbrev as_result : ℤ → Result ℕ io-Errno
-as_result = decode Ok λ code. Err (record { field-0 = code })
-
-was_count : (answer : ℤ) (count : ℕ) → as_result answer ≡ Ok count → answer ≡ pos count
-was_count (pos _) _ is = cc
-was_count (negsuc _) _ is = absurd cc
-
-pub read_formula-read-count-always {𝓁} : read_formula-read-count-always-goal {𝓁}
-read_formula-read-count-always known = own_steps λ _ it. still_reads it known.loop-count.invariant.1
-
-pub read_formula-returns-then-count-eq0 {𝓁} : read_formula-returns-then-count-eq0-goal {𝓁}
-read_formula-returns-then-count-eq0 known =
-    let (it, starts, is) = known.read-count.ensures.io in
-    let (text, so_far, follows) = known.loop-count.invariant in
-    let (reads, in_order, has_read, gave) = read_whole it so_far starts (was_count it.call.result 0 cc) in
-    record {
-      plain = tt;
-      io = (reads, in_order, has_read,
-        subst (λ text. IsRead text known.finish.result) (sym gave) (known.finish.ensures.value text follows));
-    }
-
-pub read_formula-loop-count-preserved {𝓁} : read_formula-loop-count-preserved-goal {𝓁}
-read_formula-loop-count-preserved known =
-    let (it, starts, is) = known.read-count.ensures.io in
-    let count = known.in_ok-count.field-0 in
-    let (text, so_far, follows) = known.loop-count.invariant in
-    let more = read_more it count so_far starts (was_count it.call.result count cc) in
-    (_, more, subst (Follows known.borrow-read-2.new) (ap (text ++◌) known.split_at.ensures.front) (known.read.ensures.value text follows))
-
-pub write_all-loop-rest-init {𝓁} : write_all-loop-rest-init-goal {𝓁}
-write_all-loop-rest-init _ = no_write_yet
-
-pub write_all-write-count-always {𝓁} : write_all-write-count-always-goal {𝓁}
-write_all-write-count-always known =
-    own_steps λ after it. (_, one_more_write _ after _ known.loop-rest.invariant it)
-
-pub write_all-loop-rest-preserved {𝓁} : write_all-loop-rest-preserved-goal {𝓁}
-write_all-loop-rest-preserved known =
-    let (it, is) = known.write-count.ensures.io in
-    let count = known.in_ok-count.field-0 in
-    let took : drop (count_of it.call) known.loop-rest.rest.now ≡ known.split_at-rest.result.1.now =
-      ap (λ n. drop n known.loop-rest.rest.now) (count_is it.call count (was_count it.call.result count cc))
-      ∙ sym known.split_at-rest.ensures.rest in
-    subst (WritesOn known.args.file known.args.text.now known.io.old known.write-count.io) took
-      (one_more_write _ _ _ known.loop-rest.invariant it)
-
--- ---- Opening
-
-is_error : (answer : ℤ) → answer <ℤ pos 0 → (error : ℕ) × (answer ≡ negsuc error)
-is_error (pos _) low = absurd (omega only low)
-is_error (negsuc error) _ = (error, refl)
-
-is_file : (answer : ℤ) → pos 0 ≤ℤ answer → answer ≡ pos (positive_part answer)
-is_file (pos _) _ = refl
-is_file (negsuc _) high = absurd (omega only high)
-
-pub open-returns {𝓁} : open-returns-goal {𝓁}
-open-returns known =
-    let (it, (gave, _)) = known.openat-answer.ensures.io in
-    let result = known.if-answer-lt0.value in
-    let tells : Tells it.call.result result = elim known.if-answer-lt0.branch [
-      | inl way ↦
-          let (error, is) = is_error known.openat-answer.result way.if-answer-lt0.is in
-          subst (Tells it.call.result) (sym way.value-is) (error, sym gave ∙ is)
-      | inr way ↦
-          let is = is_file known.openat-answer.result way.if-answer-lt0.is in
-          subst (Tells it.call.result) (sym way.value-is) (sym gave ∙ is)
-    ] in
-    let sent : known.deref.result.now ≡ known.args.path.now ++ [ 0 ] =
-      known.deref.ensures.value ∙ known.push.ensures.value
-      ∙ ap (◌++ [ 0 ]) (equal_clones _ _ known.to_vec-text.ensures.value) in
-    record {
-      plain = tt;
-      io = subst
-        (λ sent.
-          (it : Appends (request "openat" [ 0xffffff9c, known.args.flags, known.args.mode ] [ sent ])
-            known.io.old known.openat-answer.io)
-          × Tells it.call.result result)
-        sent (it, tells);
-    }
-
-pub open_input-returns-else-input {𝓁} : open_input-returns-else-input-goal {𝓁}
-open_input-returns-else-input known = record {
-  plain = tt;
-  io = (None, rw (sym known.requires.io) (no_file (rw known.in-None.is refl)), refl);
-}
-
-pub open_input-returns-then-eq {𝓁} : open_input-returns-then-eq-goal {𝓁}
-open_input-returns-then-eq known = record {
-  plain = tt;
-  io = (None, rw (sym known.requires.io) (no_file (rw known.in-Some.is grind)), refl);
-}
-
-pub open_input-open-always {𝓁} : open_input-open-always-goal {𝓁}
-open_input-open-always known =
-    own_steps λ _ it. is_opening_input known.args.asked.now it known.requires.io (rw known.in-Some.is grind)
-
-pub open_input-returns {𝓁} : open_input-returns-goal {𝓁}
-open_input-returns known =
-    let (it, tells) = known.open.ensures.io in
-    record {
-      plain = tt;
-      io = input_is_open known.args.asked.now it known.open.result known.requires.io (rw known.in-Some.is grind) tells;
-    }
-
-pub open_proof-returns-else-proof {𝓁} : open_proof-returns-else-proof-goal {𝓁}
-open_proof-returns-else-proof known = record {
-  plain = tt;
-  io = λ input opened. needs_no_proof known.args.asked.now _ input opened (rw known.in-None.is refl);
-}
-
-pub open_proof-open-always {𝓁} : open_proof-open-always-goal {𝓁}
-open_proof-open-always known =
-    own_steps λ _ it input opened. is_opening_proof known.args.asked.now it input opened
-      (proof_request known.args.asked.now known.looks_like_formula.result known.in-Some.is
-        known.deref-2.ensures.value
-        (known.looks_like_formula.ensures.value ∙ ap looks_like_formula known.deref.ensures.value)
-        (grind_qf (known.after-if-looks_like_formula)))
-
-pub open_proof-returns {𝓁} : open_proof-returns-goal {𝓁}
-open_proof-returns known = record {
-  plain = tt;
-  io = λ input opened.
-    let (it, tells) = known.open.ensures.io in
-    let asked = known.args.asked.now in
-    let wanted = proof_request asked known.looks_like_formula.result known.in-Some.is
-      known.deref-2.ensures.value
-      (known.looks_like_formula.ensures.value ∙ ap looks_like_formula known.deref.ensures.value)
-      (grind_qf (known.after-if-looks_like_formula)) in
-    let IsOpen : Result (Option ℕ) Unit → Type 0 = λ result. elim result as (λ _. Type 0) [
-      | Ok proof ↦ (all : HasOpened asked known.open.io) × (all.input ≡ input) × (all.proof ≡ proof)
-      | Err _ ↦ GivesUp (Some asked) known.open.io no_proof
-    ] in
-    elim known.after-match-open.branch [
-      | inl way ↦ subst IsOpen (sym way.value-is)
-          (proof_is_open asked it input way.in-Some-open.field-0 opened wanted (rw way.in-Some-open.is at tells)
-            way.if-open-gt2.is)
-      | inr way ↦ subst IsOpen (sym way.value-is)
-          (proof_is_shut asked it input opened wanted λ file is. elim way.not-in-Some-2.branch [
-            | inl none ↦ absurd (cc only (is, (rw none.in-None-open.is at tells).1))
-            | inr low ↦
-                let same : low.in-Some-open.field-0 ≡ file = cc only (is, rw low.in-Some-open.is at tells) in
-                subst (λ n. n ≤ 2) same low.if-open-gt2.is
-          ])
-    ];
-}
-
--- ---- The proof
-
-pub search-write_all-always {𝓁} : search-write_all-always-goal {𝓁}
-search-write_all-always known = own_steps λ _ (_, wrote).
-  let (writes, _, in_order, only, _) = known.loop-step.invariant in
-  let (all_writes, is_next, (are, _)) = writes_on (writes, in_order, only) wrote in
-  (all_writes, is_next, subst (λ proof. OnlyProves proof all_writes) (sym known.in-Some.is) are)
-
-pub search-loop-step-preserved {𝓁} : search-loop-step-preserved-goal {𝓁}
-search-loop-step-preserved known =
-    let (writes, said, in_order, written, step) = known.loop-step.invariant in
-    let wrote = subst (λ lines. WritesOn known.in-Some.field-0 lines known.loop-step.io known.write_all.io [])
-      known.deref.ensures.value (rw known.in_ok-write_all.is at known.write_all.ensures.io) in
-    let (all_writes, is_next, all_written) = writes_on (writes, in_order, written) wrote in
-    (all_writes, said ++ known.in-Lines.field-0, is_next, all_written,
-      known.advance-step.ensures.value _ _ _ (rw known.in-Lines.is at step))
-
-pub search-write_all-in-Done-always {𝓁} : search-write_all-in-Done-always-goal {𝓁}
-search-write_all-in-Done-always known = own_steps λ _ (_, wrote).
-  let (writes, _, in_order, only, _) = known.loop-step.invariant in
-  let (all_writes, is_next, (are, _)) = writes_on (writes, in_order, only) wrote in
-  (all_writes, is_next, subst (λ proof. OnlyProves proof all_writes) (sym known.in-Some.is) are)
-
-pub search-returns-in-Done {𝓁} : search-returns-in-Done-goal {𝓁}
-search-returns-in-Done known =
-    let (writes, said, in_order, written, step) = known.loop-step.invariant in
-    let wrote = subst (λ lines. WritesOn known.in-Some.field-0 lines known.loop-step.io known.write_all-in-Done.io [])
-      known.deref-in-Done.ensures.value (rw known.in_ok-write_all-2.is at known.write_all-in-Done.ensures.io) in
-    let (all_writes, is_next, (are, all_written)) = writes_on (writes, in_order, written) wrote in
-    let (right, proved) = rw known.in-Done.is at step in
-    let clauses = known.args.formula.clauses in
-    let (proving, in_order, only, is_proof) = subst
-      (λ proof. (writes : List Exchange) × (known.io.old ++ writes ≡ known.write_all-in-Done.io)
-        × OnlyProves proof writes
-        × (known.in-Done.field-1 ≡ Unsatisfiable → proof ≢ None → IsProof clauses (bytes_to proof writes)))
-      (sym known.in-Some.is)
-      (all_writes, is_next, are, λ is _. subst (IsProof clauses) (sym all_written ∙ append-nil _) (proved is)) in
-    record { plain = tt; io = (right, proving, in_order, only, is_proof) }
-
--- ---- The command line
-
-pub arguments-is_path-returns-then-byte-eq0 {𝓁} : arguments-is_path-returns-then-byte-eq0-goal {𝓁}
-arguments-is_path-returns-then-byte-eq0 known = grind (zero_comes_early, known.loop-byte.invariant)
-
-pub arguments-is_path-returns {𝓁} : arguments-is_path-returns-goal {𝓁}
-arguments-is_path-returns known = grind (length_joined known.args.text.now [ 0 ], known.loop-byte.invariant)
-
-pub arguments-with_path-returns-then-eq {𝓁} : arguments-with_path-returns-then-eq-goal {𝓁}
-arguments-with_path-returns-then-eq known =
-    grind
-
-pub arguments-with_path-returns {𝓁} : arguments-with_path-returns-goal {𝓁}
-arguments-with_path-returns known = grind (equal_clones _ _ known.to_vec-2.ensures.value)
-
-pub arguments-asked_by-returns {𝓁} : arguments-asked_by-returns-goal {𝓁}
-arguments-asked_by-returns known = grind_qf (known.loop-arguments.invariant)
-
-pub arguments-asked_by-returns-in_err-asked {𝓁} : arguments-asked_by-returns-in_err-asked-goal {𝓁}
-arguments-asked_by-returns-in_err-asked known = grind (stays_none, known.loop-arguments.invariant)
-
-pub arguments-text_asked_by-returns-then-eq {𝓁} : arguments-text_asked_by-returns-then-eq-goal {𝓁}
-arguments-text_asked_by-returns-then-eq known =
-    let text : known.to_vec.result ≡ help = equal_clones _ _ known.to_vec.ensures.value in
-    rw text grind_qf
-
--- ---- The whole
+pub main-returns {𝓁} : main-returns-goal {𝓁}
+main-returns known _ ends =
+    let given = arguments known.this-call.ends in
+    let asks : text_asked_by given ≡ known.text_asked_by.result =
+      ap text_asked_by (sym known.args-1.ensures.value) ∙ sym known.text_asked_by.ensures.value in
+    let finished : Finishes given known.match-text_asked_by.done known.match-text_asked_by.io =
+      elim known.match-text_asked_by.branch [
+        | inl way ↦
+            let is : text_asked_by given ≡ Some way.deref.result.now =
+              asks ∙ way.in-Some.is ∙ ap Some (sym way.deref.ensures.value) in
+            rw (way.done-is, way.io-is) (has_printed given is way.print-done.result way.print-done.ensures.io)
+        | inr way ↦
+            let same : way.asked_by.result ≡ asked_for given =
+              way.asked_by.ensures.value ∙ ap asked_for way.args-in-None.ensures.value in
+            rw (way.done-is, way.io-is)
+              (has_run given way.run-done.result (asks ∙ way.in-None.is) (rw same at way.run-done.ensures.io))
+      ] in
+    rw (only_own ends) (elim known.match-done.branch [
+      | inl way ↦ record { plain = tt; io = rw way.value-is (rw way.in-Ok.is at finished) }
+      | inr way ↦ record { plain = tt; io = ends_with_error given way.value-is (rw way.in-Err.is at finished) }
+    ])
 
 pub run-give_up-always {𝓁} : run-give_up-always-goal {𝓁}
 run-give_up-always known = own_steps λ _ wrote.
@@ -443,32 +237,230 @@ run-returns known =
             known.deref.ensures.value wrote));
     }
 
-pub main-print-done-always {𝓁} : main-print-done-always-goal {𝓁}
-main-print-done-always known =
-    let given = arguments known.this-call.ends in
-    let is : text_asked_by given ≡ Some known.deref.result.now =
-      ap text_asked_by (sym known.args-1.ensures.value) ∙ sym known.text_asked_by.ensures.value ∙ known.in-Some.is
-      ∙ ap Some (sym known.deref.ensures.value) in
-    own_steps λ _ wrote. is_printing given is wrote
+pub open_input-returns-else-input {𝓁} : open_input-returns-else-input-goal {𝓁}
+open_input-returns-else-input known = record {
+  plain = tt;
+  io = (None, rw (sym known.requires.io) (no_file (rw known.in-None.is refl)), refl);
+}
 
-pub main-returns {𝓁} : main-returns-goal {𝓁}
-main-returns known _ ends =
-    let given = arguments known.this-call.ends in
-    let asks : text_asked_by given ≡ known.text_asked_by.result =
-      ap text_asked_by (sym known.args-1.ensures.value) ∙ sym known.text_asked_by.ensures.value in
-    let finished : Finishes given known.match-text_asked_by.done known.match-text_asked_by.io =
-      elim known.match-text_asked_by.branch [
-        | inl way ↦
-            let is : text_asked_by given ≡ Some way.deref.result.now =
-              asks ∙ way.in-Some.is ∙ ap Some (sym way.deref.ensures.value) in
-            rw (way.done-is, way.io-is) (has_printed given is way.print-done.result way.print-done.ensures.io)
-        | inr way ↦
-            let same : way.asked_by.result ≡ asked_for given =
-              way.asked_by.ensures.value ∙ ap asked_for way.args-in-None.ensures.value in
-            rw (way.done-is, way.io-is)
-              (has_run given way.run-done.result (asks ∙ way.in-None.is) (rw same at way.run-done.ensures.io))
-      ] in
-    rw (only_own ends) (elim known.match-done.branch [
-      | inl way ↦ record { plain = tt; io = rw way.value-is (rw way.in-Ok.is at finished) }
-      | inr way ↦ record { plain = tt; io = ends_with_error given way.value-is (rw way.in-Err.is at finished) }
-    ])
+pub open_input-returns-then-eq {𝓁} : open_input-returns-then-eq-goal {𝓁}
+open_input-returns-then-eq known = record {
+  plain = tt;
+  io = (None, rw (sym known.requires.io) (no_file (rw known.in-Some.is grind)), refl);
+}
+
+pub open_input-open-always {𝓁} : open_input-open-always-goal {𝓁}
+open_input-open-always known =
+    own_steps λ _ it. is_opening_input known.args.asked.now it known.requires.io (rw known.in-Some.is grind)
+
+pub open_input-returns {𝓁} : open_input-returns-goal {𝓁}
+open_input-returns known =
+    let (it, tells) = known.open.ensures.io in
+    record {
+      plain = tt;
+      io = input_is_open known.args.asked.now it known.open.result known.requires.io (rw known.in-Some.is grind) tells;
+    }
+
+pub open_proof-returns-else-proof {𝓁} : open_proof-returns-else-proof-goal {𝓁}
+open_proof-returns-else-proof known = record {
+  plain = tt;
+  io = λ input opened. needs_no_proof known.args.asked.now _ input opened (rw known.in-None.is refl);
+}
+
+pub open_proof-open-always {𝓁} : open_proof-open-always-goal {𝓁}
+open_proof-open-always known =
+    own_steps λ _ it input opened. is_opening_proof known.args.asked.now it input opened
+      (proof_request known.args.asked.now known.looks_like_formula.result known.in-Some.is
+        known.deref-2.ensures.value
+        (known.looks_like_formula.ensures.value ∙ ap looks_like_formula known.deref.ensures.value)
+        (grind_qf (known.after-if-looks_like_formula)))
+
+pub open_proof-returns {𝓁} : open_proof-returns-goal {𝓁}
+open_proof-returns known = record {
+  plain = tt;
+  io = λ input opened.
+    let (it, tells) = known.open.ensures.io in
+    let asked = known.args.asked.now in
+    let wanted = proof_request asked known.looks_like_formula.result known.in-Some.is
+      known.deref-2.ensures.value
+      (known.looks_like_formula.ensures.value ∙ ap looks_like_formula known.deref.ensures.value)
+      (grind_qf (known.after-if-looks_like_formula)) in
+    let IsOpen : Result (Option ℕ) Unit → Type 0 = λ result. elim result as (λ _. Type 0) [
+      | Ok proof ↦ (all : HasOpened asked known.open.io) × (all.input ≡ input) × (all.proof ≡ proof)
+      | Err _ ↦ GivesUp (Some asked) known.open.io no_proof
+    ] in
+    elim known.after-match-open.branch [
+      | inl way ↦ subst IsOpen (sym way.value-is)
+          (proof_is_open asked it input way.in-Some-open.field-0 opened wanted (rw way.in-Some-open.is at tells)
+            way.if-open-gt2.is)
+      | inr way ↦ subst IsOpen (sym way.value-is)
+          (proof_is_shut asked it input opened wanted λ file is. elim way.not-in-Some-2.branch [
+            | inl none ↦ absurd (cc only (is, (rw none.in-None-open.is at tells).1))
+            | inr low ↦
+                let same : low.in-Some-open.field-0 ≡ file = cc only (is, rw low.in-Some-open.is at tells) in
+                subst (λ n. n ≤ 2) same low.if-open-gt2.is
+          ])
+    ];
+}
+
+is_error : (answer : ℤ) → answer <ℤ pos 0 → (error : ℕ) × (answer ≡ negsuc error)
+is_error (pos _) low = absurd (omega only low)
+is_error (negsuc error) _ = (error, refl)
+
+is_file : (answer : ℤ) → pos 0 ≤ℤ answer → answer ≡ pos (positive_part answer)
+is_file (pos _) _ = refl
+is_file (negsuc _) high = absurd (omega only high)
+
+pub open-returns {𝓁} : open-returns-goal {𝓁}
+open-returns known =
+    let (it, (gave, _)) = known.openat-answer.ensures.io in
+    let result = known.if-answer-lt0.value in
+    let tells : Tells it.call.result result = elim known.if-answer-lt0.branch [
+      | inl way ↦
+          let (error, is) = is_error known.openat-answer.result way.if-answer-lt0.is in
+          subst (Tells it.call.result) (sym way.value-is) (error, sym gave ∙ is)
+      | inr way ↦
+          let is = is_file known.openat-answer.result way.if-answer-lt0.is in
+          subst (Tells it.call.result) (sym way.value-is) (sym gave ∙ is)
+    ] in
+    let sent : known.deref.result.now ≡ known.args.path.now ++ [ 0 ] =
+      known.deref.ensures.value ∙ known.push.ensures.value
+      ∙ ap (◌++ [ 0 ]) (equal_clones _ _ known.to_vec-text.ensures.value) in
+    record {
+      plain = tt;
+      io = subst
+        (λ sent.
+          (it : Appends (request "openat" [ 0xffffff9c, known.args.flags, known.args.mode ] [ sent ])
+            known.io.old known.openat-answer.io)
+          × Tells it.call.result result)
+        sent (it, tells);
+    }
+
+abbrev as_result : ℤ → Result ℕ io-Errno
+as_result = decode Ok λ code. Err (record { field-0 = code })
+
+was_count : (answer : ℤ) (count : ℕ) → as_result answer ≡ Ok count → answer ≡ pos count
+was_count (pos _) _ is = cc
+was_count (negsuc _) _ is = absurd cc
+
+pub read_formula-read-count-always {𝓁} : read_formula-read-count-always-goal {𝓁}
+read_formula-read-count-always known = own_steps λ _ it. still_reads it known.loop-count.invariant.1
+
+pub read_formula-returns-then-count-eq0 {𝓁} : read_formula-returns-then-count-eq0-goal {𝓁}
+read_formula-returns-then-count-eq0 known =
+    let (it, starts, is) = known.read-count.ensures.io in
+    let (text, so_far, follows) = known.loop-count.invariant in
+    let (reads, in_order, has_read, gave) = read_whole it so_far starts (was_count it.call.result 0 cc) in
+    record {
+      plain = tt;
+      io = (reads, in_order, has_read,
+        subst (λ text. IsRead text known.finish.result) (sym gave) (known.finish.ensures.value text follows));
+    }
+
+pub read_formula-loop-count-preserved {𝓁} : read_formula-loop-count-preserved-goal {𝓁}
+read_formula-loop-count-preserved known =
+    let (it, starts, is) = known.read-count.ensures.io in
+    let count = known.in_ok-count.field-0 in
+    let (text, so_far, follows) = known.loop-count.invariant in
+    let more = read_more it count so_far starts (was_count it.call.result count cc) in
+    (_, more, subst (Follows known.borrow-read-2.new) (ap (text ++◌) known.split_at.ensures.front) (known.read.ensures.value text follows))
+
+pub write_all-loop-rest-init {𝓁} : write_all-loop-rest-init-goal {𝓁}
+write_all-loop-rest-init _ = no_write_yet
+
+pub write_all-write-count-always {𝓁} : write_all-write-count-always-goal {𝓁}
+write_all-write-count-always known =
+    own_steps λ after it. (_, one_more_write _ after _ known.loop-rest.invariant it)
+
+pub write_all-loop-rest-preserved {𝓁} : write_all-loop-rest-preserved-goal {𝓁}
+write_all-loop-rest-preserved known =
+    let (it, is) = known.write-count.ensures.io in
+    let count = known.in_ok-count.field-0 in
+    let took : drop (count_of it.call) known.loop-rest.rest.now ≡ known.split_at-rest.result.1.now =
+      ap (λ n. drop n known.loop-rest.rest.now) (count_is it.call count (was_count it.call.result count cc))
+      ∙ sym known.split_at-rest.ensures.rest in
+    subst (WritesOn known.args.file known.args.text.now known.io.old known.write-count.io) took
+      (one_more_write _ _ _ known.loop-rest.invariant it)
+
+pub search-write_all-always {𝓁} : search-write_all-always-goal {𝓁}
+search-write_all-always known = own_steps λ _ (_, wrote).
+  let (writes, _, in_order, only, _) = known.loop-step.invariant in
+  let (all_writes, is_next, (are, _)) = writes_on (writes, in_order, only) wrote in
+  (all_writes, is_next, subst (λ proof. OnlyProves proof all_writes) (sym known.in-Some.is) are)
+
+pub search-loop-step-preserved {𝓁} : search-loop-step-preserved-goal {𝓁}
+search-loop-step-preserved known =
+    let (writes, said, in_order, written, step) = known.loop-step.invariant in
+    let wrote = subst (λ lines. WritesOn known.in-Some.field-0 lines known.loop-step.io known.write_all.io [])
+      known.deref.ensures.value (rw known.in_ok-write_all.is at known.write_all.ensures.io) in
+    let (all_writes, is_next, all_written) = writes_on (writes, in_order, written) wrote in
+    (all_writes, said ++ known.in-Lines.field-0, is_next, all_written,
+      known.advance-step.ensures.value _ _ _ (rw known.in-Lines.is at step))
+
+pub search-write_all-in-Done-always {𝓁} : search-write_all-in-Done-always-goal {𝓁}
+search-write_all-in-Done-always known = own_steps λ _ (_, wrote).
+  let (writes, _, in_order, only, _) = known.loop-step.invariant in
+  let (all_writes, is_next, (are, _)) = writes_on (writes, in_order, only) wrote in
+  (all_writes, is_next, subst (λ proof. OnlyProves proof all_writes) (sym known.in-Some.is) are)
+
+pub search-returns-in-Done {𝓁} : search-returns-in-Done-goal {𝓁}
+search-returns-in-Done known =
+    let (writes, said, in_order, written, step) = known.loop-step.invariant in
+    let wrote = subst (λ lines. WritesOn known.in-Some.field-0 lines known.loop-step.io known.write_all-in-Done.io [])
+      known.deref-in-Done.ensures.value (rw known.in_ok-write_all-2.is at known.write_all-in-Done.ensures.io) in
+    let (all_writes, is_next, (are, all_written)) = writes_on (writes, in_order, written) wrote in
+    let (right, proved) = rw known.in-Done.is at step in
+    let clauses = known.args.formula.clauses in
+    let (proving, in_order, only, is_proof) = subst
+      (λ proof. (writes : List Exchange) × (known.io.old ++ writes ≡ known.write_all-in-Done.io)
+        × OnlyProves proof writes
+        × (known.in-Done.field-1 ≡ Unsatisfiable → proof ≢ None → IsProof clauses (bytes_to proof writes)))
+      (sym known.in-Some.is)
+      (all_writes, is_next, are, λ is _. subst (IsProof clauses) (sym all_written ∙ append-nil _) (proved is)) in
+    record { plain = tt; io = (right, proving, in_order, only, is_proof) }
+
+pub in_words-returns {𝓁} : in_words-returns-goal {𝓁}
+in_words-returns known formula right =
+    let answers = λ (it : ℕ × List ℕ). Answers formula it.0 it.1 in
+    elim known.match-answer.branch [
+      | inl way ↦
+          let (every, holds) = rw way.in-Satisfiable.is at right in
+          let text = way.model_text.ensures.value ∙ ap model_text way.deref.ensures.value in
+          subst answers (sym (way.value-is ∙ ap (λ it. (10, it)) text)) (satisfiable _ every holds)
+      | inr (inl way) ↦
+          let none = rw way.in-Unsatisfiable.is at right in
+          subst answers (sym (way.value-is ∙ ap (λ it. (20, it)) (equal_clones _ _ way.to_vec.ensures.value)))
+            (unsatisfiable none)
+      | inr (inr way) ↦
+          subst answers (sym (way.value-is ∙ ap (λ it. (0, it)) (equal_clones _ _ way.to_vec-in-Full.ensures.value)))
+            unknown
+    ]
+
+pub push_decimal-returns {𝓁} : push_decimal-returns-goal {𝓁}
+push_decimal-returns known = grind (last_digit known.args.n, append_assoc)
+
+-- ---- arguments.rt
+
+pub arguments-text_asked_by-returns-then-eq {𝓁} : arguments-text_asked_by-returns-then-eq-goal {𝓁}
+arguments-text_asked_by-returns-then-eq known =
+    let text : known.to_vec.result ≡ help = equal_clones _ _ known.to_vec.ensures.value in
+    rw text grind_qf
+
+pub arguments-asked_by-returns {𝓁} : arguments-asked_by-returns-goal {𝓁}
+arguments-asked_by-returns known = grind_qf (known.loop-arguments.invariant)
+
+pub arguments-asked_by-returns-in_err-asked {𝓁} : arguments-asked_by-returns-in_err-asked-goal {𝓁}
+arguments-asked_by-returns-in_err-asked known = grind (stays_none, known.loop-arguments.invariant)
+
+pub arguments-with_path-returns-then-eq {𝓁} : arguments-with_path-returns-then-eq-goal {𝓁}
+arguments-with_path-returns-then-eq known =
+    grind
+
+pub arguments-with_path-returns {𝓁} : arguments-with_path-returns-goal {𝓁}
+arguments-with_path-returns known = grind (equal_clones _ _ known.to_vec-2.ensures.value)
+
+pub arguments-is_path-returns-then-byte-eq0 {𝓁} : arguments-is_path-returns-then-byte-eq0-goal {𝓁}
+arguments-is_path-returns-then-byte-eq0 known = grind (zero_comes_early, known.loop-byte.invariant)
+
+pub arguments-is_path-returns {𝓁} : arguments-is_path-returns-goal {𝓁}
+arguments-is_path-returns known = grind (length_joined known.args.text.now [ 0 ], known.loop-byte.invariant)

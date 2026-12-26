@@ -14,16 +14,7 @@ from Rattle.std.specs.System.Linux use ends_at_first_zero
 from RattleGenerated.Prelude use List, Some, [], length, ℕ, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌
 from RattleOwnership.References use MutValue
 
-abbrev pub arguments-asked_by {𝓁} : arguments-asked_by-given {𝓁, _}
-arguments-asked_by = record {
-  loop-arguments = λ now. with_arguments (Some now.asked) now.arguments ≡ asked_by now.args.arguments;
-}
-
-abbrev pub arguments-is_path {𝓁} : arguments-is_path-given {𝓁, _}
-arguments-is_path = record {
-  loop-byte = λ now.
-      ends_at_first_zero (now.args.text.now ++ [ 0 ]) ≡ ends_at_first_zero (now.byte-iterator ++ [ 0 ]);
-}
+-- ---- main.rt
 
 abbrev pub read_formula {𝓁} : read_formula-given {𝓁, _}
 read_formula = record {
@@ -52,3 +43,16 @@ model_text = record {
 
 abbrev pub push_decimal-size : MutValue (List ℕ) → ℕ → ℕ
 push_decimal-size _ n = n
+
+-- ---- arguments.rt
+
+abbrev pub arguments-asked_by {𝓁} : arguments-asked_by-given {𝓁, _}
+arguments-asked_by = record {
+  loop-arguments = λ now. with_arguments (Some now.asked) now.arguments ≡ asked_by now.args.arguments;
+}
+
+abbrev pub arguments-is_path {𝓁} : arguments-is_path-given {𝓁, _}
+arguments-is_path = record {
+  loop-byte = λ now.
+      ends_at_first_zero (now.args.text.now ++ [ 0 ]) ≡ ends_at_first_zero (now.byte-iterator ++ [ 0 ]);
+}

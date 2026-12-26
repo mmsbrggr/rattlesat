@@ -47,21 +47,7 @@ from RattleGenerated.Prelude use
 from RattleOwnership.References use MutValue, RefValue
 from native.List use get_elem?, get_or
 
-abbrev pub loading-start_of {𝓁} : loading-start_of-given {𝓁, _}
-loading-start_of = record {
-  scan = λ now.
-    (now.start ≤ now.end) × ((at : ℕ) → now.start ≤ at → at < now.end → get_elem? now.words.now at ≢ Some end);
-  scan-measure = λ now. now.start;
-}
-
--- The first `left` clauses are where they were, and the others have moved.
-abbrev pub loading-move_back {𝓁} : loading-move_back-given {𝓁, _}
-loading-move_back = record {
-  clauses = λ now.
-    Moving now.required (before now.args.words.old now.args.clauses) (length now.args.words.old) now.words.old now.from
-      now.to now.left;
-  clauses-measure = λ now. now.left;
-}
+-- ---- lib.rt
 
 abbrev pub impl-Kernel-next_clause {𝓁} : impl-Kernel-next_clause-given {𝓁, _}
 impl-Kernel-next_clause = record {
@@ -75,47 +61,72 @@ impl-Kernel-compact = record {
   compact-measure = λ now. length now.memory - now.at;
 }
 
-abbrev pub literals-impl-LiteralSet-clear {𝓁} : literals-impl-LiteralSet-clear-given {𝓁, _}
-literals-impl-LiteralSet-clear = record {
-  clear = λ now. let it = now.fields_of-self in
-    Listed it.marks it.members × (length it.marks ≡ length now.args.self.old);
-  clear-measure = λ now. length now.fields_of-self.members;
+abbrev pub impl-Kernel-pour {𝓁} : impl-Kernel-pour-given {𝓁, _}
+impl-Kernel-pour = record {
+  needed = λ now. let it = now.fields_of-self in
+    (now.at ≤ length it.memory) × Poured it.memory it.is_fixed now.clauses × PouredBelow it.memory now.at now.clauses
+    × AllBelow (length it.is_fixed) now.clauses;
+  needed-measure = λ now. length now.fields_of-self.memory - now.at;
+  fixed = λ now. let it = now.fields_of-self in
+    Poured it.memory it.is_fixed now.clauses × FixedBelow it.memory it.is_fixed now.literal now.clauses
+    × AllBelow (length it.is_fixed) now.clauses;
+  fixed-measure = λ now. 2 ^ 64 - now.literal;
+  loop-place = λ now. let it = now.fields_of-self in
+    Poured it.memory it.is_fixed now.clauses × PouredAll it.memory it.is_fixed now.required now.clauses
+    × AllBelow (length it.is_fixed) now.clauses;
 }
 
-abbrev pub literals-impl-LiteralSet-take {𝓁} : literals-impl-LiteralSet-take-given {𝓁, _}
-literals-impl-LiteralSet-take = record {
-  take = λ now. let it = now.fields_of-self in
-    Listed it.marks it.members
-    × (length it.marks ≡ length now.args.self.old)
-    × (below (length now.args.self.old) now.literals ≡ true)
-    × Collected now.args.self.old it.marks now.literals
-    × Once it.marks now.literals;
-  take-measure = λ now. length now.fields_of-self.members;
+-- ---- back.rt
+
+abbrev pub back-rebuild {𝓁} : back-rebuild-given {𝓁, _}
+back-rebuild = record {
+  repair = λ now. Repairs now.words.now now.args.values.old now.values.old now.end;
+  repair-measure = λ now. now.end;
 }
 
-abbrev pub literals-is_refuted {𝓁} : literals-is_refuted-given {𝓁, _}
-literals-is_refuted = record {
-  loop-literal = λ now.
-    Passed now.clause.now now.literal-iterator
-      (λ literal. (now.except ≡ Some literal) ⊎ (get_or now.is_fixed.now (negated literal) false ≡ true))
-    × Among now.literal-iterator now.clause.now;
+abbrev pub back-untrue_clause {𝓁} : back-untrue_clause-given {𝓁, _}
+back-untrue_clause = record {
+  clauses = λ now. FitsBefore now.at (given_by now.values.now) now.memory.now;
+  clauses-measure = λ now. length now.memory - now.at;
 }
 
-abbrev pub literals-open_all {𝓁} : literals-open_all-given {𝓁, _}
-literals-open_all = record {
-  loop-literal = λ now. record {
-    passed : Passed now.clause.now now.literal-iterator (Settled now.is_fixed.now now.except now.opened.old);
-    grows : Grows now.args.opened.old now.opened.old;
-    no_more : NoMore now.clause.now now.is_fixed.now now.except now.args.opened.old now.opened.old;
-    sized : length now.opened.old ≡ length now.args.opened.old;
-    among : Among now.literal-iterator now.clause.now;
-  };
+-- ---- count.rt
+
+abbrev pub count-count_all {𝓁} : count-count_all-given {𝓁, _}
+count-count_all = record {
+  count = λ now.
+    (now.at ≤ length now.memory.now)
+    × (length now.counts.old ≡ length now.args.counts.old)
+    × Tallied now.counts.old now.memory.now now.at;
+  count-measure = λ now. length now.memory - now.at;
 }
 
-abbrev pub literals-are_below {𝓁} : literals-are_below-given {𝓁, _}
-literals-are_below = record {
-  loop-literal = λ now. below now.limit now.clause.now ≡ below now.limit now.literal-iterator;
+abbrev pub count-count_in {𝓁} : count-count_in-given {𝓁, _}
+count-count_in = record {
+  loop-literal = λ now. Adds now.args.counts.old now.counts.old now.clause.now now.literal-iterator;
 }
+
+-- Backwards, the loop adds what it took away.
+abbrev pub count-count_out {𝓁} : count-count_out-given {𝓁, _}
+count-count_out = record {
+  loop-literal = λ now. Adds now.counts.old now.args.counts.old now.clause.now now.literal-iterator;
+}
+
+abbrev pub count-are_all {𝓁} : count-are_all-given {𝓁, _}
+count-are_all = record {
+  loop-place = λ now.
+    (now.least ≤ length now.memory.now)
+    × Among now.place-iterator now.places.now
+    × Passed now.places.now now.place-iterator (Has now.memory.now now.literal)
+    × Names now.memory.now now.literal now.places.now now.place-iterator now.least;
+}
+
+abbrev pub count-has {𝓁} : count-has-given {𝓁, _}
+count-has = record {
+  loop-it = λ now. Among now.it-iterator now.list.now × Passed now.list.now now.it-iterator λ it. it ≢ now.number;
+}
+
+-- ---- definition.rt
 
 abbrev pub definition-add_definition {𝓁} : definition-add_definition-given {𝓁, _}
 definition-add_definition = record {
@@ -130,16 +141,87 @@ definition-add_definition = record {
   };
 }
 
-abbrev pub watch-find {𝓁} : watch-find-given {𝓁, _}
-watch-find = record {
-  find = λ now.
-    now.args.start ≤ now.place × now.place ≤ now.end
-    × ((at : ℕ) → now.args.start ≤ at → at < now.place
-      → get_or now.values.now (get_or now.clause.now at 0) 0 ≡ 2);
-  find-measure = λ now. now.end - now.place;
+-- ---- eliminate.rt
+
+abbrev pub eliminate-add_resolvents {𝓁} : eliminate-add_resolvents-given {𝓁, _}
+eliminate-add_resolvents = record {
+  loop-one = λ now. record {
+    among : Among now.one-iterator now.with.now;
+    settled : Passed now.with.now now.one-iterator
+      (SettlesAll now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.against.now now.gate.now
+        now.has_gate);
+    growing : Growing now.args.memory.old now.memory.old now.is_fixed.now;
+    closed : Closed now.opened.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    counted : StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
+      now.counts.old now.memory.old;
+    numbered : length now.counts.old ≡ length now.args.counts.old;
+    told : AreTold now.args.lines.old now.args.memory.old now.is_fixed.now
+      → AreTold now.lines.old now.memory.old now.is_fixed.now;
+    from : before_of now.lines.old ≡ before_of now.args.lines.old;
+  };
+  loop-other = λ now. record {
+    among : Among now.other-iterator now.against.now;
+    settling : Settling now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.with.now
+      now.one-iterator now.against.now now.other-iterator now.gate.now now.has_gate now.one;
+    growing : Growing now.args.memory.old now.memory.old now.is_fixed.now;
+    closed : Closed now.opened.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    counted : StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
+      now.counts.old now.memory.old;
+    numbered : length now.counts.old ≡ length now.args.counts.old;
+    told : AreTold now.args.lines.old now.args.memory.old now.is_fixed.now
+      → AreTold now.lines.old now.memory.old now.is_fixed.now;
+    from : before_of now.lines.old ≡ before_of now.args.lines.old;
+  };
 }
 
--- ---- The lines of a proof file
+abbrev pub eliminate-collect {𝓁} : eliminate-collect-given {𝓁, _}
+eliminate-collect = record {
+  loop-literal = λ now. record {
+    collecting : Collecting now.source.now now.literal-iterator now.variable now.is_fixed.now now.args.collected.old
+      now.collected.old;
+    among : Among now.literal-iterator now.source.now;
+    listed : Listed now.opened.old now.collected.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    within : (limit : ℕ) → below limit now.args.collected.old ≡ true → below limit now.source.now ≡ true
+      → below limit now.collected.old ≡ true;
+    passed : Passed now.source.now now.literal-iterator (IsInBut now.variable now.is_fixed.now now.collected.old);
+    more : (literal : ℕ) → Contains literal now.args.collected.old → Contains literal now.collected.old;
+    once : below (length now.args.opened.old) now.source.now ≡ true → AreOpen now.args.opened.old now.args.collected.old
+      → AreOpen now.opened.old now.collected.old;
+  };
+}
+
+abbrev pub eliminate-save {𝓁} : eliminate-save-given {𝓁, _}
+eliminate-save = record {
+  loop-place = λ now.
+    Saving now.memory.now now.literal now.places.now now.place-iterator now.args.removed.old now.removed.old
+    × Among now.place-iterator now.places.now;
+}
+
+abbrev pub eliminate-take_away {𝓁} : eliminate-take_away-given {𝓁, _}
+eliminate-take_away = record {
+  loop-place = λ now. record {
+    removing : Removing now.args.memory.old now.places.now now.place-iterator now.memory.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    counted : ((at : ℕ) → Contains at now.places.now → IsNeeded now.args.memory.old at)
+      → StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
+        now.counts.old now.memory.old;
+    numbered : length now.counts.old ≡ length now.args.counts.old;
+    told : (is_fixed : List Bool) → AreTold now.args.lines.old now.args.memory.old is_fixed
+      → AreTold now.lines.old now.memory.old is_fixed;
+    from : before_of now.lines.old ≡ before_of now.args.lines.old;
+  };
+}
+
+-- ---- lines.rt
+
+abbrev pub lines-tell_first {𝓁} : lines-tell_first-given {𝓁, _}
+lines-tell_first = record {
+  find = λ now. length now.opened.old ≡ length now.args.opened.old;
+  find-measure = λ now. length now.memory - now.at;
+}
 
 abbrev pub lines-push_line {𝓁} : lines-push_line-given {𝓁, _}
 lines-push_line = record {
@@ -160,10 +242,48 @@ lines-is_long = record {
   loop-literal = λ now. is_within now.literal-iterator [ now.first ] ≡ is_within now.clause.now [ now.first ];
 }
 
-abbrev pub lines-tell_first {𝓁} : lines-tell_first-given {𝓁, _}
-lines-tell_first = record {
-  find = λ now. length now.opened.old ≡ length now.args.opened.old;
-  find-measure = λ now. length now.memory - now.at;
+-- ---- literals.rt
+
+abbrev pub literals-are_below {𝓁} : literals-are_below-given {𝓁, _}
+literals-are_below = record {
+  loop-literal = λ now. below now.limit now.clause.now ≡ below now.limit now.literal-iterator;
+}
+
+abbrev pub literals-impl-LiteralSet-clear {𝓁} : literals-impl-LiteralSet-clear-given {𝓁, _}
+literals-impl-LiteralSet-clear = record {
+  clear = λ now. let it = now.fields_of-self in
+    Listed it.marks it.members × (length it.marks ≡ length now.args.self.old);
+  clear-measure = λ now. length now.fields_of-self.members;
+}
+
+abbrev pub literals-impl-LiteralSet-take {𝓁} : literals-impl-LiteralSet-take-given {𝓁, _}
+literals-impl-LiteralSet-take = record {
+  take = λ now. let it = now.fields_of-self in
+    Listed it.marks it.members
+    × (length it.marks ≡ length now.args.self.old)
+    × (below (length now.args.self.old) now.literals ≡ true)
+    × Collected now.args.self.old it.marks now.literals
+    × Once it.marks now.literals;
+  take-measure = λ now. length now.fields_of-self.members;
+}
+
+abbrev pub literals-open_all {𝓁} : literals-open_all-given {𝓁, _}
+literals-open_all = record {
+  loop-literal = λ now. record {
+    passed : Passed now.clause.now now.literal-iterator (Settled now.is_fixed.now now.except now.opened.old);
+    grows : Grows now.args.opened.old now.opened.old;
+    no_more : NoMore now.clause.now now.is_fixed.now now.except now.args.opened.old now.opened.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    among : Among now.literal-iterator now.clause.now;
+  };
+}
+
+abbrev pub literals-is_refuted {𝓁} : literals-is_refuted-given {𝓁, _}
+literals-is_refuted = record {
+  loop-literal = λ now.
+    Passed now.clause.now now.literal-iterator
+      (λ literal. (now.except ≡ Some literal) ⊎ (get_or now.is_fixed.now (negated literal) false ≡ true))
+    × Among now.literal-iterator now.clause.now;
 }
 
 abbrev pub literals-are_distinct {𝓁} : literals-are_distinct-given {𝓁, _}
@@ -187,7 +307,97 @@ literals-is_always_true = record {
   };
 }
 
--- ---- Symmetries
+-- ---- loading.rt
+
+-- The first `left` clauses are where they were, and the others have moved.
+abbrev pub loading-move_back {𝓁} : loading-move_back-given {𝓁, _}
+loading-move_back = record {
+  clauses = λ now.
+    Moving now.required (before now.args.words.old now.args.clauses) (length now.args.words.old) now.words.old now.from
+      now.to now.left;
+  clauses-measure = λ now. now.left;
+}
+
+abbrev pub loading-start_of {𝓁} : loading-start_of-given {𝓁, _}
+loading-start_of = record {
+  scan = λ now.
+    (now.start ≤ now.end) × ((at : ℕ) → now.start ≤ at → at < now.end → get_elem? now.words.now at ≢ Some end);
+  scan-measure = λ now. now.start;
+}
+
+-- ---- memory.rt
+
+abbrev pub memory-are_needed {𝓁} : memory-are_needed-given {𝓁, _}
+memory-are_needed = record {
+  loop-place = λ now. Passed now.places.now now.place-iterator (IsNeeded now.memory.now);
+}
+
+-- ---- parity.rt
+
+abbrev pub parity-add_up {𝓁} : parity-add_up-given {𝓁, _}
+parity-add_up = record {
+  loop-source = λ now. AllHold now.memory.now now.rows × Unmarked now.marks;
+  loop-later = λ _. ⊤;
+  loop-sum = λ now. AllHold now.memory.now now.rows;
+}
+
+abbrev pub parity-add_short {𝓁} : parity-add_short-given {𝓁, _}
+parity-add_short = record {
+  loop-row = λ now.
+    Spelled now.args.memory.old now.limit now.rows.now now.memory.old × Among now.row-iterator now.rows.now
+    × Extended now.args.memory.old now.memory.old;
+  loop-clause = λ now.
+    Spelled now.args.memory.old now.limit now.rows.now now.memory.old × Among now.clause-iterator now.clauses
+    × Extended now.args.memory.old now.memory.old;
+}
+
+abbrev pub parity-says-size {𝓁} : RefValue (List ℕ) → MutValue (List Bool) → RefValue (List ℕ) → Bool → RefValue (List ℕ) → ℕ → ℕ
+parity-says-size _ _ literals _ _ _ = length literals.now
+
+abbrev pub parity-all_marked {𝓁} : parity-all_marked-given {𝓁, _}
+parity-all_marked = record {
+  loop-literal = λ now. Passed now.clause.now now.literal-iterator λ literal. get_or now.marks.now literal false ≡ true;
+}
+
+abbrev pub parity-merge {𝓁} : parity-merge-given {𝓁, _}
+parity-merge = record {
+  merge = λ now.
+    (now.i ≤ length now.one.now.literals)
+    × (now.j ≤ length now.other.now.literals)
+    × ((assignment : ℕ → Bool)
+      → Holds assignment now.one.now → Holds assignment now.other.now
+      → Splits assignment now.literals now.is_odd (drop now.i now.one.now.literals)
+        (drop now.j now.other.now.literals));
+  merge-measure = λ now. length now.one.literals + length now.other.literals - now.i - now.j;
+}
+
+-- ---- reason.rt
+
+abbrev pub reason-follows {𝓁} : reason-follows-given {𝓁, _}
+reason-follows = record {
+  loop-literal = λ now.
+    ((literal : ℕ) → get_or now.opened.old literal false ≡ true → Contains literal now.clause.now)
+    × Among now.literal-iterator now.clause.now
+    × (length now.opened.old ≡ length now.args.opened.old);
+  loop-hint = λ now.
+    Passed now.hints.now now.hint-iterator λ hint. (hint ≢ now.at) × IsNeeded now.memory.now hint;
+}
+
+abbrev pub reason-clash {𝓁} : reason-clash-given {𝓁, _}
+reason-clash = record {
+  loop-place = λ now.
+    Narrows now.memory.now now.is_fixed.now now.places.now now.variable now.args.opened.old now.opened.old
+    × Among now.place-iterator now.places.now
+    × (length now.opened.old ≡ length now.args.opened.old);
+}
+
+abbrev pub reason-left_of {𝓁} : reason-left_of-given {𝓁, _}
+reason-left_of = record {
+  loop-literal = λ now.
+    Leaves now.clause.now now.literal-iterator now.is_fixed.now now.variable now.opened.now now.left;
+}
+
+-- ---- symmetry.rt
 
 abbrev pub symmetry-choose {𝓁} : symmetry-choose-given {𝓁, _}
 symmetry-choose = record {
@@ -318,211 +528,13 @@ symmetry-stays = record {
   loop-change = λ now. Passed now.moves.now now.change-iterator λ move. move.variable ≢ now.variable;
 }
 
--- ---- Parity constraints
+-- ---- watch.rt
 
-abbrev pub parity-says-size {𝓁} : RefValue (List ℕ) → MutValue (List Bool) → RefValue (List ℕ) → Bool → RefValue (List ℕ) → ℕ → ℕ
-parity-says-size _ _ literals _ _ _ = length literals.now
-
-abbrev pub parity-add_up {𝓁} : parity-add_up-given {𝓁, _}
-parity-add_up = record {
-  loop-source = λ now. AllHold now.memory.now now.rows × Unmarked now.marks;
-  loop-later = λ _. ⊤;
-  loop-sum = λ now. AllHold now.memory.now now.rows;
-}
-
-abbrev pub parity-add_short {𝓁} : parity-add_short-given {𝓁, _}
-parity-add_short = record {
-  loop-row = λ now.
-    Spelled now.args.memory.old now.limit now.rows.now now.memory.old × Among now.row-iterator now.rows.now
-    × Extended now.args.memory.old now.memory.old;
-  loop-clause = λ now.
-    Spelled now.args.memory.old now.limit now.rows.now now.memory.old × Among now.clause-iterator now.clauses
-    × Extended now.args.memory.old now.memory.old;
-}
-
-abbrev pub parity-all_marked {𝓁} : parity-all_marked-given {𝓁, _}
-parity-all_marked = record {
-  loop-literal = λ now. Passed now.clause.now now.literal-iterator λ literal. get_or now.marks.now literal false ≡ true;
-}
-
-abbrev pub parity-merge {𝓁} : parity-merge-given {𝓁, _}
-parity-merge = record {
-  merge = λ now.
-    (now.i ≤ length now.one.now.literals)
-    × (now.j ≤ length now.other.now.literals)
-    × ((assignment : ℕ → Bool)
-      → Holds assignment now.one.now → Holds assignment now.other.now
-      → Splits assignment now.literals now.is_odd (drop now.i now.one.now.literals)
-        (drop now.j now.other.now.literals));
-  merge-measure = λ now. length now.one.literals + length now.other.literals - now.i - now.j;
-}
-
-abbrev pub impl-Kernel-pour {𝓁} : impl-Kernel-pour-given {𝓁, _}
-impl-Kernel-pour = record {
-  needed = λ now. let it = now.fields_of-self in
-    (now.at ≤ length it.memory) × Poured it.memory it.is_fixed now.clauses × PouredBelow it.memory now.at now.clauses
-    × AllBelow (length it.is_fixed) now.clauses;
-  needed-measure = λ now. length now.fields_of-self.memory - now.at;
-  fixed = λ now. let it = now.fields_of-self in
-    Poured it.memory it.is_fixed now.clauses × FixedBelow it.memory it.is_fixed now.literal now.clauses
-    × AllBelow (length it.is_fixed) now.clauses;
-  fixed-measure = λ now. 2 ^ 64 - now.literal;
-  loop-place = λ now. let it = now.fields_of-self in
-    Poured it.memory it.is_fixed now.clauses × PouredAll it.memory it.is_fixed now.required now.clauses
-    × AllBelow (length it.is_fixed) now.clauses;
-}
-
--- ---- Reasons
-
-abbrev pub memory-are_needed {𝓁} : memory-are_needed-given {𝓁, _}
-memory-are_needed = record {
-  loop-place = λ now. Passed now.places.now now.place-iterator (IsNeeded now.memory.now);
-}
-
-abbrev pub reason-left_of {𝓁} : reason-left_of-given {𝓁, _}
-reason-left_of = record {
-  loop-literal = λ now.
-    Leaves now.clause.now now.literal-iterator now.is_fixed.now now.variable now.opened.now now.left;
-}
-
-abbrev pub reason-clash {𝓁} : reason-clash-given {𝓁, _}
-reason-clash = record {
-  loop-place = λ now.
-    Narrows now.memory.now now.is_fixed.now now.places.now now.variable now.args.opened.old now.opened.old
-    × Among now.place-iterator now.places.now
-    × (length now.opened.old ≡ length now.args.opened.old);
-}
-
-abbrev pub reason-follows {𝓁} : reason-follows-given {𝓁, _}
-reason-follows = record {
-  loop-literal = λ now.
-    ((literal : ℕ) → get_or now.opened.old literal false ≡ true → Contains literal now.clause.now)
-    × Among now.literal-iterator now.clause.now
-    × (length now.opened.old ≡ length now.args.opened.old);
-  loop-hint = λ now.
-    Passed now.hints.now now.hint-iterator λ hint. (hint ≢ now.at) × IsNeeded now.memory.now hint;
-}
-
--- ---- Counts
-
-abbrev pub count-count_all {𝓁} : count-count_all-given {𝓁, _}
-count-count_all = record {
-  count = λ now.
-    (now.at ≤ length now.memory.now)
-    × (length now.counts.old ≡ length now.args.counts.old)
-    × Tallied now.counts.old now.memory.now now.at;
-  count-measure = λ now. length now.memory - now.at;
-}
-
-abbrev pub count-count_in {𝓁} : count-count_in-given {𝓁, _}
-count-count_in = record {
-  loop-literal = λ now. Adds now.args.counts.old now.counts.old now.clause.now now.literal-iterator;
-}
-
--- Backwards, the loop adds what it took away.
-abbrev pub count-count_out {𝓁} : count-count_out-given {𝓁, _}
-count-count_out = record {
-  loop-literal = λ now. Adds now.counts.old now.args.counts.old now.clause.now now.literal-iterator;
-}
-
-abbrev pub count-are_all {𝓁} : count-are_all-given {𝓁, _}
-count-are_all = record {
-  loop-place = λ now.
-    (now.least ≤ length now.memory.now)
-    × Among now.place-iterator now.places.now
-    × Passed now.places.now now.place-iterator (Has now.memory.now now.literal)
-    × Names now.memory.now now.literal now.places.now now.place-iterator now.least;
-}
-
-abbrev pub count-has {𝓁} : count-has-given {𝓁, _}
-count-has = record {
-  loop-it = λ now. Among now.it-iterator now.list.now × Passed now.list.now now.it-iterator λ it. it ≢ now.number;
-}
-
--- ---- The way back from a model
-
-abbrev pub back-rebuild {𝓁} : back-rebuild-given {𝓁, _}
-back-rebuild = record {
-  repair = λ now. Repairs now.words.now now.args.values.old now.values.old now.end;
-  repair-measure = λ now. now.end;
-}
-
-abbrev pub back-untrue_clause {𝓁} : back-untrue_clause-given {𝓁, _}
-back-untrue_clause = record {
-  clauses = λ now. FitsBefore now.at (given_by now.values.now) now.memory.now;
-  clauses-measure = λ now. length now.memory - now.at;
-}
-
--- ---- Eliminating a variable
-
-abbrev pub eliminate-collect {𝓁} : eliminate-collect-given {𝓁, _}
-eliminate-collect = record {
-  loop-literal = λ now. record {
-    collecting : Collecting now.source.now now.literal-iterator now.variable now.is_fixed.now now.args.collected.old
-      now.collected.old;
-    among : Among now.literal-iterator now.source.now;
-    listed : Listed now.opened.old now.collected.old;
-    sized : length now.opened.old ≡ length now.args.opened.old;
-    within : (limit : ℕ) → below limit now.args.collected.old ≡ true → below limit now.source.now ≡ true
-      → below limit now.collected.old ≡ true;
-    passed : Passed now.source.now now.literal-iterator (IsInBut now.variable now.is_fixed.now now.collected.old);
-    more : (literal : ℕ) → Contains literal now.args.collected.old → Contains literal now.collected.old;
-    once : below (length now.args.opened.old) now.source.now ≡ true → AreOpen now.args.opened.old now.args.collected.old
-      → AreOpen now.opened.old now.collected.old;
-  };
-}
-
-abbrev pub eliminate-add_resolvents {𝓁} : eliminate-add_resolvents-given {𝓁, _}
-eliminate-add_resolvents = record {
-  loop-one = λ now. record {
-    among : Among now.one-iterator now.with.now;
-    settled : Passed now.with.now now.one-iterator
-      (SettlesAll now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.against.now now.gate.now
-        now.has_gate);
-    growing : Growing now.args.memory.old now.memory.old now.is_fixed.now;
-    closed : Closed now.opened.old;
-    sized : length now.opened.old ≡ length now.args.opened.old;
-    counted : StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
-      now.counts.old now.memory.old;
-    numbered : length now.counts.old ≡ length now.args.counts.old;
-    told : AreTold now.args.lines.old now.args.memory.old now.is_fixed.now
-      → AreTold now.lines.old now.memory.old now.is_fixed.now;
-    from : before_of now.lines.old ≡ before_of now.args.lines.old;
-  };
-  loop-other = λ now. record {
-    among : Among now.other-iterator now.against.now;
-    settling : Settling now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.with.now
-      now.one-iterator now.against.now now.other-iterator now.gate.now now.has_gate now.one;
-    growing : Growing now.args.memory.old now.memory.old now.is_fixed.now;
-    closed : Closed now.opened.old;
-    sized : length now.opened.old ≡ length now.args.opened.old;
-    counted : StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
-      now.counts.old now.memory.old;
-    numbered : length now.counts.old ≡ length now.args.counts.old;
-    told : AreTold now.args.lines.old now.args.memory.old now.is_fixed.now
-      → AreTold now.lines.old now.memory.old now.is_fixed.now;
-    from : before_of now.lines.old ≡ before_of now.args.lines.old;
-  };
-}
-
-abbrev pub eliminate-save {𝓁} : eliminate-save-given {𝓁, _}
-eliminate-save = record {
-  loop-place = λ now.
-    Saving now.memory.now now.literal now.places.now now.place-iterator now.args.removed.old now.removed.old
-    × Among now.place-iterator now.places.now;
-}
-
-abbrev pub eliminate-take_away {𝓁} : eliminate-take_away-given {𝓁, _}
-eliminate-take_away = record {
-  loop-place = λ now. record {
-    removing : Removing now.args.memory.old now.places.now now.place-iterator now.memory.old;
-    sized : length now.opened.old ≡ length now.args.opened.old;
-    counted : ((at : ℕ) → Contains at now.places.now → IsNeeded now.args.memory.old at)
-      → StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
-        now.counts.old now.memory.old;
-    numbered : length now.counts.old ≡ length now.args.counts.old;
-    told : (is_fixed : List Bool) → AreTold now.args.lines.old now.args.memory.old is_fixed
-      → AreTold now.lines.old now.memory.old is_fixed;
-    from : before_of now.lines.old ≡ before_of now.args.lines.old;
-  };
+abbrev pub watch-find {𝓁} : watch-find-given {𝓁, _}
+watch-find = record {
+  find = λ now.
+    now.args.start ≤ now.place × now.place ≤ now.end
+    × ((at : ℕ) → now.args.start ≤ at → at < now.place
+      → get_or now.values.now (get_or now.clause.now at 0) 0 ≡ 2);
+  find-measure = λ now. now.end - now.place;
 }

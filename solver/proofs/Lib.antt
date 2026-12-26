@@ -52,380 +52,7 @@ from std.Path use ap, subst, sym, ◌∙◌
 
 pub from Rattle.core.specs.Lemmas.Auto use with_elements as default_tactic
 
--- ---- What workers share
-
-entailed_more : (original clauses : List (List ℕ)) (clause : List ℕ)
-    → AllEntailed original clauses
-    → Entails original clause
-    → AllEntailed original (clauses ++ [ clause ])
-entailed_more original clauses clause all new it (at, found) = elim (at_push clauses clause at found) [
-  | inl old ↦ all it (at, old)
-  | inr same ↦ subst (Entails original) same new
-]
-
-entailed_rest : (original : List (List ℕ)) (clause : List ℕ) (rest : List (List ℕ))
-    → AllEntailed original (clause ∷ rest)
-    → AllEntailed original rest
-entailed_rest _ _ _ all it (at, found) = all it (suc at, found)
-
-pub exchange-impl-Batch-K-push-invariant_of-self {𝓁} :
-    ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → exchange-impl-Batch-K-push-invariant_of-self-goal {𝓁}
-exchange-impl-Batch-K-push-invariant_of-self generics known =
-    let before = known.args.self.old.clauses in
-    let clause = known.args.clause.now in
-    let new : known.borrow-push.new ≡ before ++ [ clause ] = known.push.ensures.value in
-    let invariant = known.ranges.self-invariant in
-    record {
-      entailed = rw new (entailed_more generics.K-Common.clauses before clause invariant.entailed known.requires);
-      bounded = rw new
-        (omega only
-          (sum_append length before clause, length-append before [ clause ], invariant.bounded, known.if-len-room.is,
-            known.len.ensures.value, known.len-2.ensures.value));
-    }
-
--- ---- Lists of gates
-
-pub uses-impl-Uses-new-loop-lists-preserved {𝓁} : uses-impl-Uses-new-loop-lists-preserved-goal {𝓁}
-uses-impl-Uses-new-loop-lists-preserved known =
-    let empty = ap length known.new.ensures.value in
-    let one_more = ap entries known.push.ensures.value ∙ sum_append length known.loop-lists.lists known.new.result in
-    omega only (one_more, empty, known.loop-lists.invariant)
-
-pub uses-impl-Uses-new-loop-literal-preserved {𝓁} : uses-impl-Uses-new-loop-literal-preserved-goal {𝓁}
-uses-impl-Uses-new-loop-literal-preserved known =
-    let one_more = changed known.deref_mut.ensures.before known.deref_mut.ensures.after known.end-value
-      known.element-value.is in
-    let longer = ap length known.push-2.ensures.value
-      ∙ length-append known.element-value.value [ known.loop-gate.number ] in
-    let (small, within) = known.loop-literal.invariant in
-    (grind only (one_more, longer, small, known.next-2.ensures.value, known.in-Some-next.is), within)
-
-pub uses-impl-Uses-pop-returns-clause-shorter {𝓁} : uses-impl-Uses-pop-returns-clause-shorter-goal {𝓁}
-uses-impl-Uses-pop-returns-clause-shorter known gate is = elim known.if-index-len.branch [
-  | inl way ↦
-    let one_less = changed way.deref_mut.ensures.before way.deref_mut.ensures.after way.end-value
-      way.element-value.is in
-    let last : get_elem? way.element-value.value (length way.element-value.value - 1) ≡ Some gate =
-      sym way.pop.ensures.last ∙ sym way.value-is ∙ is in
-    let shorter = popped way.element-value.value last (ap length way.pop.ensures.rest) in
-    let same = ap (λ it. entries it.lists) known.end-self ∙ ap entries way.self-lists-is in
-    omega only (one_less, shorter, same)
-  | inr way ↦ absurd (grind only (way.value-is, is))
-]
-
-pub uses-impl-Uses-pop-invariant_of-self {𝓁} : uses-impl-Uses-pop-invariant_of-self-goal {𝓁}
-uses-impl-Uses-pop-invariant_of-self known = record {
-  bounded = elim known.if-index-len.branch [
-    | inl way ↦
-      let less = changed way.deref_mut.ensures.before way.deref_mut.ensures.after way.end-value
-        way.element-value.is in
-      let left = ap length way.pop.ensures.rest in
-      let shorter = no_longer way.element-value.value (length way.element-value.value - 1) in
-      let same = ap entries way.self-lists-is in
-      omega only (less, left, shorter, same, known.ranges.self-invariant.bounded)
-    | inr way ↦ omega only (ap entries way.self-lists-is, known.ranges.self-invariant.bounded)
-  ];
-}
-
-pub uses-impl-Uses-hand_on-invariant_of-self {𝓁} : uses-impl-Uses-hand_on-invariant_of-self-goal {𝓁}
-uses-impl-Uses-hand_on-invariant_of-self known =
-    let one_more = changed known.deref_mut.ensures.before known.deref_mut.ensures.after known.end-value
-      known.element-value.is in
-    let shorter = known.pop-gate.ensures.shorter known.in_ok-gate.field-0 known.in_ok-gate.is in
-    let longer = ap length known.push.ensures.value
-      ∙ length-append known.element-value.value [ known.in_ok-gate.field-0 ] in
-    let same = ap (λ it. it.1) known.pop-gate.ensures.value in
-    record { bounded = omega only (one_more, shorter, longer, same, known.ranges.self-invariant.bounded) }
-
--- ---- The answers
-
--- `solve` requires all clauses.
-all_true : (clauses : List (List ℕ)) (values : List Bool)
-    → satisfies (given_by values) (take (length clauses) clauses) ≡ true
-    → satisfies (given_by values) clauses ≡ true
-all_true clauses values holds = ap (satisfies (given_by values)) (sym (take-length clauses)) ∙ holds
-
--- ---- The search
-
-pub search-impl-Search-restart-returns-clause-falls {𝓁} : search-impl-Search-restart-returns-clause-falls-goal {𝓁}
-search-impl-Search-restart-returns-clause-falls known slack =
-    let after = known.if-change_mode.engine in
-    let went : known.if-change_mode.self-may_restart ≡ false → after.memory ≡ known.args.engine.old.memory
-          → potential slack known.args.self.new after ≤ potential slack known.args.self.old known.args.engine.old =
-        λ not same.
-          let falls = went_back slack known.args.self.old known.args.self.new known.args.engine.old after
-              (ap (λ it. it.reduction) known.end-self) (ap (λ it. length it.best) known.end-self)
-              known.if-not-may_restart.is (ap (λ it. it.may_restart) known.end-self ∙ not) (ap length same)
-              known.facts-2.ensures.value.1 in
-          omega only falls in
-    let falls : potential slack known.args.self.new after ≤ potential slack known.args.self.old known.args.engine.old =
-        elim known.if-change_mode.branch [
-          | inl way ↦ went way.self-may_restart-is
-              (ap (λ it. it.memory) (way.engine-is ∙ way.change_mode-then-change_mode.ensures.value)
-                ∙ way.undo.ensures.value.1)
-          | inr way ↦ elim way.if-is_due.branch [
-              | inl then ↦ went (way.self-may_restart-is ∙ then.self-may_restart-is)
-                  (ap (λ it. it.memory) (way.engine-is ∙ then.engine-is) ∙ then.restart.ensures.value.1)
-              | inr then ↦ rw (known.end-self, way.self-may_restart-is ∙ then.self-may_restart-is,
-                    way.engine-is ∙ then.engine-is) (le_refl _)
-            ]
-        ] in
-    rw known.end-engine falls
-
-pub search-impl-Search-advance-search-preserved {𝓁} : search-impl-Search-advance-search-preserved-goal {𝓁}
-search-impl-Search-advance-search-preserved known =
-    let start = known.search.invariant in
-    let kept = known.propagate-outcome.ensures.value in
-    let rounds = known.start_round.ensures.rounds in
-    let worker = rounds.2 ∙ start.1 in
-    (known.start_round.ensures.value _ known.in-Ok.is ∙ kept.0 ∙ start.0,
-      worker, omega only (known.left.is, start.2), known.ranges-returned-self.self-invariant.alone,
-      λ slack paced.
-        let (is_paced, falls, _) = start.4 slack paced in
-        let moved = same_paced slack known.search.self known.search.self known.search.engine known.borrow-propagate.new
-            refl refl kept.1 is_paced in
-        let same = fewer_free slack known.search.self known.search.self known.search.engine known.borrow-propagate.new 0
-            (refl, refl, refl, refl, refl) kept.1 (omega only known.propagate-outcome.ensures.fewer) in
-        let (now, less) = round_paced slack known.search.self known.borrow-start_round.new known.borrow-propagate.new
-            known.in-Ok.field-0 moved known.if-until_reduction-eq0.is rounds.0 rounds.1
-            known.facts.ensures.value.0 known.facts-then-until_reduction-eq0.ensures.value.0
-            known.facts-then-until_reduction-eq0.ensures.value.1 in
-        (now, omega only (less, same, falls), λ _. omega only (less, same, falls)))
-
-pub search-impl-Search-advance-prove {𝓁} : search-impl-Search-advance-prove-goal {𝓁}
-search-impl-Search-advance-prove known =
-    let start = known.search.invariant.0 in
-    let kept = known.propagate-outcome.ensures.value.0 in
-    elim known.after-match-outcome.branch [
-      | inl way ↦ rw (way.engine-is, way.conflict-is)
-          (kept ∙ start, rw way.in-Conflict.is at known.propagate-outcome.ensures.right)
-      | inr way ↦
-          let (missed, is_false) = way.finish.ensures.missed _ way.in-Missed.is in
-          let decided = way.decide_next.ensures.same way.if-decide_next.is in
-          let same = ap (λ it. it.problem) (missed ∙ decided) ∙ way.restart.ensures.value.0 in
-          rw way.engine-is (same ∙ kept ∙ start, rw (way.conflict-is, missed) is_false)
-    ]
-
-pub search-impl-Search-advance-search-preserved-4 {𝓁} : search-impl-Search-advance-search-preserved-4-goal {𝓁}
-search-impl-Search-advance-search-preserved-4 known =
-    let start = known.search.invariant in
-    let kept = known.propagate-outcome.ensures.value in
-    let now = known.after-match-outcome in
-    let worker : now.self.is_worker ≡ known.search.self.is_worker = elim now.branch [
-      | inl way ↦ ap (λ it. it.is_worker) way.self-is
-      | inr way ↦ ap (λ it. it.is_worker) way.self-is ∙ way.restart.ensures.pace.3
-    ] in
-    let before : (slack : ℕ) → Paced slack known.search.self known.search.engine
-          → Paced slack now.self now.engine
-            × (potential slack now.self now.engine ≤ potential slack known.search.self known.search.engine) =
-        λ slack is_paced.
-          let moved = same_paced slack known.search.self known.search.self known.search.engine
-              known.borrow-propagate.new refl refl kept.1 is_paced in
-          let less = fewer_free slack known.search.self known.search.self known.search.engine
-              known.borrow-propagate.new 0 (refl, refl, refl, refl, refl) kept.1
-              (omega only known.propagate-outcome.ensures.fewer) in
-          elim now.branch [
-            | inl way ↦ rw (way.self-is, way.engine-is) (moved, omega only less)
-            | inr way ↦
-                let missed = (way.finish.ensures.missed _ way.in-Missed.is).0 in
-                let decided = way.decide_next.ensures.same way.if-decide_next.is in
-                let pace = way.restart.ensures.pace in
-                rw (way.self-is, way.engine-is, missed, decided)
-                  (same_paced slack known.search.self way.borrow-restart-else-until_reduction-eq0.new
-                      known.borrow-propagate.new way.borrow-restart.new pace.0 pace.1
-                      (ap length way.restart.ensures.value.1) moved,
-                    omega only (way.restart.ensures.falls slack, less))
-          ] in
-    (known.learn.ensures.value ∙ known.prove.0,
-      known.learn.ensures.worker ∙ worker ∙ start.1,
-      omega only (known.left.is, start.2), known.ranges-returned-self.self-invariant.alone,
-      λ slack paced.
-        let (is_paced, falls, _) = start.4 slack paced in
-        let (is_paced_now, falls_now) = before slack is_paced in
-        let (paced_after, less) = known.learn.ensures.learned slack _ known.in-Learned.is is_paced_now in
-        (paced_after, omega only (less, falls_now, falls), λ _. omega only (less, falls_now, falls)))
-
-pub search-impl-Search-advance-returns-in-Err {𝓁} : search-impl-Search-advance-returns-in-Err-goal {𝓁}
-search-impl-Search-advance-returns-in-Err known =
-    subst (λ it. IsRefuted it known.in-Err.field-0.lines)
-      (known.propagate-outcome.ensures.value.0 ∙ known.search.invariant.0)
-      (known.start_round.ensures.refuted _ known.in-Err.is)
-
--- ---- Workers
-
--- The problem that a worker starts from.
-abbrev started : Start → Problem
-started start =
-    record { variables = start.variables; clauses = start.clauses.now; required = start.required; told_from = None }
-
--- While it isn't done, the formula stays.
-on_track : (problem : Problem) (progress : Progress) (next : State) → progress ≡ Paused next
-    → IsOnTrack problem progress → next.problem ≡ problem
-on_track problem progress next is right = subst (IsOnTrack problem) is right
-
-right_for : (start : Start) (clauses : List (List ℕ)) (problem : Problem) (answer : Answer)
-    → problem ≡ started start → start.clauses.now ≡ clauses
-    → IsRight problem.variables problem.clauses problem.required answer
-    → IsRight start.variables clauses start.required answer
-right_for start clauses problem answer same given right =
-    subst (λ it. IsRight start.variables it start.required answer) given
-      (subst (λ it. IsRight it.variables it.clauses it.required answer) same right)
-
-pub worker-begin-returns {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → worker-begin-returns-goal {𝓁}
-worker-begin-returns generics known =
-    let start = known.args.start in
-    let given = known.requires in
-    let new : known.in-Ok.field-0.problem ≡ started start =
-      known.new.ensures.value _ known.in-Ok.is
-      ∙ ap (λ clauses. record (started start) { clauses = clauses }) known.copy.ensures.value in
-    let same : known.notes.kernel.problem ≡ started start = known.notes.invariant in
-    elim known.match-begin.branch [
-      | inl way ↦ rw way.value-2-is
-          ((known.begin.ensures.value _ way.in-Ok-begin.is).0 ∙ same,
-            first_paced way.for_worker-in-Ok.result way.in-Ok-begin.field-0 start.first.now.reduction given.3 way.for_worker-in-Ok.ensures.value.0)
-      | inr way ↦ rw way.value-2-is
-          (subst Unsatisfiable (ap (λ it. it.clauses) same ∙ given.1)
-            (known.begin.ensures.refuted _ way.in-Err-begin.is).0)
-    ]
-
-pub worker-run_alone-alone-preserved {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run_alone-alone-preserved-goal {𝓁}
-worker-run_alone-alone-preserved generics known =
-    let slack = known.args.start.first.now.reduction in
-    let (same, is_paced) = known.alone.invariant in
-    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
-    let (paced, _, _) = known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced in
-    elim known.if-has_to_trade.branch [
-      | inl way ↦
-          let after = way.has_traded.ensures.value in
-          rw (way.search-is, way.engine-is) (way.undo.ensures.value.0 ∙ on ∙ same,
-            same_paced slack known.borrow-advance.new way.borrow-has_traded.new known.in-Paused.field-0
-              way.borrow-undo.new after.0 after.1 (ap length way.undo.ensures.value.1) paced)
-      | inr way ↦ rw (way.search-is, way.engine-is) (on ∙ same, paced)
-    ]
-
-pub worker-run_alone-alone-smaller {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run_alone-alone-smaller-goal {𝓁}
-worker-run_alone-alone-smaller generics known =
-    let slack = known.args.start.first.now.reduction in
-    let (_, is_paced) = known.alone.invariant in
-    let (_, falls, less) = known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced in
-    elim known.if-has_to_trade.branch [
-      | inl way ↦
-          let after = way.has_traded.ensures.value in
-          let has = known.has_to_trade.ensures.value way.if-has_to_trade.is in
-          let now = traded slack known.borrow-advance.new way.borrow-has_traded.new known.in-Paused.field-0
-              way.borrow-undo.new after.0 after.3 after.2 (le_of_eq (ap length (sym way.undo.ensures.value.1)))
-              way.facts.ensures.value.1 (inr has.1) in
-          rw (way.search-is, way.engine-is) (omega only (now, falls))
-      | inr way ↦ rw (way.search-is, way.engine-is) (elim (less omega) [
-          | inl now ↦ now
-          | inr has ↦ absurd (known.has_to_trade.ensures.not way.if-has_to_trade.is has)
-        ])
-    ]
-
-pub worker-run-work-preserved {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-preserved-goal {𝓁}
-worker-run-work-preserved generics known =
-    let slack = known.args.start.first.now.reduction in
-    let (same, is_paced) = known.work.invariant in
-    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
-    (on ∙ same, (known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced).0)
-
-pub worker-run-work-preserved-2 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-preserved-2-goal {𝓁}
-worker-run-work-preserved-2 generics known =
-    let slack = known.args.start.first.now.reduction in
-    let (same, is_paced) = known.work.invariant in
-    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
-    let paced = (known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced).0 in
-    (known.trade-conflict.ensures.value ∙ on ∙ same,
-      (known.trade-conflict.ensures.traded slack known.in-None.is paced).0)
-
-pub worker-run-work-smaller-2 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-smaller-2-goal {𝓁}
-worker-run-work-smaller-2 generics known =
-    let slack = known.args.start.first.now.reduction in
-    let (_, is_paced) = known.work.invariant in
-    let (paced, falls, _) = known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced in
-    let less = (known.trade-conflict.ensures.traded slack known.in-None.is paced).1 in
-    omega only (falls, less)
-
-pub worker-run-learn-requires {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-learn-requires-goal {𝓁}
-worker-run-learn-requires generics known =
-    let slack = known.args.start.first.now.reduction in
-    let (_, is_paced) = known.work.invariant in
-    let paced = (known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced).0 in
-    (known.trade-conflict.ensures.conflict slack _ known.in-Some.is paced).0
-
-pub worker-run-work-preserved-3 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-preserved-3-goal {𝓁}
-worker-run-work-preserved-3 generics known =
-    let slack = known.args.start.first.now.reduction in
-    let (same, is_paced) = known.work.invariant in
-    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
-    let paced = (known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced).0 in
-    let paced_after = (known.trade-conflict.ensures.conflict slack _ known.in-Some.is paced).1 in
-    (known.learn.ensures.value ∙ known.trade-conflict.ensures.value ∙ on ∙ same,
-      (known.learn.ensures.learned slack _ known.in-Learned.is paced_after).0)
-
-pub worker-run-work-smaller-3 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-smaller-3-goal {𝓁}
-worker-run-work-smaller-3 generics known =
-    let slack = known.args.start.first.now.reduction in
-    let (_, is_paced) = known.work.invariant in
-    let (paced, falls, _) = known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced in
-    let (_, paced_after, more) = known.trade-conflict.ensures.conflict slack _ known.in-Some.is paced in
-    let less = (known.learn.ensures.learned slack _ known.in-Learned.is paced_after).1 in
-    omega only (falls, more, less)
-
-pub worker-run-returns {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-returns-goal {𝓁}
-worker-run-returns generics known =
-    let start = known.args.start in
-    let (same, is_paced) = known.work.invariant in
-    let given = known.requires.1 in
-    let track = known.advance.ensures.value in
-    elim known.match-advance.branch [
-      | inl way ↦ rw way.answer-is
-          (right_for start _ known.work.engine.problem (Satisfiable way.in-Satisfiable.field-0) same given
-            (subst (IsOnTrack known.work.engine.problem) way.in-Satisfiable.is track))
-      | inr (inl way) ↦ rw way.answer-is
-          (right_for start _ known.work.engine.problem types.Unsatisfiable same given
-            (subst (IsOnTrack known.work.engine.problem) way.in-Unsatisfiable.is track).0)
-      | inr (inr (inl way)) ↦ rw way.answer-is
-          (subst (IsOnTrack known.work.engine.problem) way.in-Full.is track)
-      | inr (inr (inr way)) ↦
-          let on = on_track _ _ _ way.in-Paused.is track in
-          let whole = way.trade-conflict.ensures.value ∙ on ∙ same in
-          rw way.answer-is (elim way.match-learn.branch [
-              | inl then ↦ rw then.answer-is
-                  (right_for start _ way.borrow-trade-in-Paused.new.problem types.Unsatisfiable whole given
-                    (way.learn.ensures.refuted _ then.in-Refuted.is).0)
-              | inr then ↦ rw (then.answer-is, then.give_up.ensures.value.0, then.give_up.ensures.value.1)
-                  (way.learn.ensures.full _ then.in-Full-learn.is)
-            ])
-    ]
-
-pub worker-trade-clauses-preserved {𝓁} :
-    ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄
-    → worker-trade-clauses-preserved-goal {𝓁}
-worker-trade-clauses-preserved generics known =
-    let (same, more, pace, few, all) = known.clauses.invariant in
-    let clause = known.in-Some-next-2.field-0.now in
-    let rest = known.borrow-next-in-Some.new in
-    let is : known.clauses.clauses ≡ clause ∷ rest =
-      known.next-in-Some.ensures.some known.in-Some-next-2.field-0 known.in-Some-next-2.is in
-    (known.accept.ensures.value ∙ same, omega only (more, known.accept.ensures.more), pace, few,
-      entailed_rest generics.K-Common.clauses clause rest (subst (AllEntailed generics.K-Common.clauses) is all))
-
-pub worker-trade-returns-in-Conflict-clause-conflict {𝓁} :
-    ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄
-    → worker-trade-returns-in-Conflict-clause-conflict-goal {𝓁}
-worker-trade-returns-in-Conflict-clause-conflict generics known slack conflict is is_paced = 
-    let (_, more, pace, _, _) = known.clauses.invariant in
-    let engine = known.borrow-accept.new in
-    let false_one = subst (IsRightOutcome engine.memory engine.values) known.in-Conflict.is
-        known.accept.ensures.right in
-    let one : known.in-Conflict.field-0 ≡ conflict = cc is in
-    let now = grown slack known.args.search.old known.borrow-best_clauses.new known.args.engine.old engine
-        pace (omega only (more, known.accept.ensures.more)) known.facts-in-Conflict.ensures.value.1 is_paced in
-    rw (known.end-engine, known.end-search)
-      (subst (λ it. IsRightOutcome engine.memory engine.values (Conflict it)) one false_one, now.0, now.1)
-
--- ---- The whole solver
+-- ---- lib.rt
 
 all_in_range : (limit : ℕ) (clause : List ℕ)
     → ((place literal : ℕ) → get_elem? clause place ≡ Some literal → literal < limit) → below limit clause ≡ true
@@ -448,6 +75,12 @@ solve-returns-else-new known =
     subst (λ it. Unsatisfiable it.clauses) (known.new.ensures.value _ known.in-Ok.is)
       (known.new-engine.ensures.refuted _ known.in-Err-new.is).0
 
+-- `solve` requires all clauses.
+all_true : (clauses : List (List ℕ)) (values : List Bool)
+    → satisfies (given_by values) (take (length clauses) clauses) ≡ true
+    → satisfies (given_by values) clauses ≡ true
+all_true clauses values holds = ap (satisfies (given_by values)) (sym (take-length clauses)) ∙ holds
+
 pub solve-returns-in-Satisfiable {𝓁} : solve-returns-in-Satisfiable-goal {𝓁}
 solve-returns-in-Satisfiable known = 
     let (same, _, _) = known.alone.invariant in
@@ -455,6 +88,11 @@ solve-returns-in-Satisfiable known =
     let right = subst (IsOnTrack known.alone.engine.problem) known.in-Satisfiable.is known.advance.ensures.value in
     let (count, holds) = subst (λ it. IsOnTrack it (Satisfiable values)) same right in
     (count, all_true known.args.clauses values holds)
+
+-- While it isn't done, the formula stays.
+on_track : (problem : Problem) (progress : Progress) (next : State) → progress ≡ Paused next
+    → IsOnTrack problem progress → next.problem ≡ problem
+on_track problem progress next is right = subst (IsOnTrack problem) is right
 
 pub solve-alone-preserved {𝓁} : solve-alone-preserved-goal {𝓁}
 solve-alone-preserved known =
@@ -496,7 +134,70 @@ solve-returns known =
         ]
     ]
 
--- ---- With a proof
+-- ---- exchange.rt
+
+entailed_more : (original clauses : List (List ℕ)) (clause : List ℕ)
+    → AllEntailed original clauses
+    → Entails original clause
+    → AllEntailed original (clauses ++ [ clause ])
+entailed_more original clauses clause all new it (at, found) = elim (at_push clauses clause at found) [
+  | inl old ↦ all it (at, old)
+  | inr same ↦ subst (Entails original) same new
+]
+
+entailed_rest : (original : List (List ℕ)) (clause : List ℕ) (rest : List (List ℕ))
+    → AllEntailed original (clause ∷ rest)
+    → AllEntailed original rest
+entailed_rest _ _ _ all it (at, found) = all it (suc at, found)
+
+pub exchange-impl-Batch-K-push-invariant_of-self {𝓁} :
+    ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → exchange-impl-Batch-K-push-invariant_of-self-goal {𝓁}
+exchange-impl-Batch-K-push-invariant_of-self generics known =
+    let before = known.args.self.old.clauses in
+    let clause = known.args.clause.now in
+    let new : known.borrow-push.new ≡ before ++ [ clause ] = known.push.ensures.value in
+    let invariant = known.ranges.self-invariant in
+    record {
+      entailed = rw new (entailed_more generics.K-Common.clauses before clause invariant.entailed known.requires);
+      bounded = rw new
+        (omega only
+          (sum_append length before clause, length-append before [ clause ], invariant.bounded, known.if-len-room.is,
+            known.len.ensures.value, known.len-2.ensures.value));
+    }
+
+-- ---- parity.rt
+
+pub parity-impl-Rows-new-loop-uses-preserved {𝓁} : parity-impl-Rows-new-loop-uses-preserved-goal {𝓁}
+parity-impl-Rows-new-loop-uses-preserved known =
+    grind_qf (sum_append length known.loop-uses.uses known.new.result)
+
+pub parity-impl-Rows-add-invariant_of-self {𝓁} : parity-impl-Rows-add-invariant_of-self-goal {𝓁}
+parity-impl-Rows-add-invariant_of-self known =
+    grind_qf (sum_append (λ (it : Row). length it.variables) known.args.self.old.rows known.args.row)
+
+pub parity-impl-Rows-replace-invariant_of-self {𝓁} : parity-impl-Rows-replace-invariant_of-self-goal {𝓁}
+parity-impl-Rows-replace-invariant_of-self known =
+    let rows = known.args.self.old.rows in
+    let old = known.element-value.value in
+    let found : get_elem? rows known.args.index ≡ Some old = grind_qf only (known.deref.ensures.value, known.element-value.is, known.index.is) in
+    grind_qf (sum_set (λ (it : Row). length it.variables) rows known.args.index known.args.row found)
+
+pub parity-impl-Rows-add_use-invariant_of-self {𝓁} : parity-impl-Rows-add_use-invariant_of-self-goal {𝓁}
+parity-impl-Rows-add_use-invariant_of-self known =
+    let uses = known.args.self.old.uses in
+    let list = known.element-value.value in
+    let found : get_elem? uses known.args.variable ≡ Some list =
+      grind_qf only (known.deref_mut.ensures.before, known.element-value.is, known.index.is) in
+    grind_qf (sum_set length uses known.args.variable (list ++ [ known.args.row ]) found, length-append list [ known.args.row ])
+
+pub parity-impl-Rows-forget_uses-forget-preserved {𝓁} : parity-impl-Rows-forget_uses-forget-preserved-goal {𝓁}
+parity-impl-Rows-forget_uses-forget-preserved known =
+    let uses = known.forget.self-uses in
+    let last = known.in-Some.field-0 in
+    let found : get_elem? uses (length uses - 1) ≡ Some last = grind_qf only (known.pop.ensures.last, known.in-Some.is) in
+    grind_qf (sum_last length uses found)
+
+-- ---- prover.rt
 
 pub prover-impl-Prover-begin-new-requires-clause-below {𝓁} :
     prover-impl-Prover-begin-new-requires-clause-below-goal {𝓁}
@@ -605,39 +306,113 @@ prover-impl-Prover-advance-returns-clause-less known lines next is =
           ]
     ]
 
--- ---- The room for parities
+-- ---- search.rt
 
-pub parity-impl-Rows-new-loop-uses-preserved {𝓁} : parity-impl-Rows-new-loop-uses-preserved-goal {𝓁}
-parity-impl-Rows-new-loop-uses-preserved known =
-    grind_qf (sum_append length known.loop-uses.uses known.new.result)
+pub search-impl-Search-advance-search-preserved {𝓁} : search-impl-Search-advance-search-preserved-goal {𝓁}
+search-impl-Search-advance-search-preserved known =
+    let start = known.search.invariant in
+    let kept = known.propagate-outcome.ensures.value in
+    let rounds = known.start_round.ensures.rounds in
+    let worker = rounds.2 ∙ start.1 in
+    (known.start_round.ensures.value _ known.in-Ok.is ∙ kept.0 ∙ start.0,
+      worker, omega only (known.left.is, start.2), known.ranges-returned-self.self-invariant.alone,
+      λ slack paced.
+        let (is_paced, falls, _) = start.4 slack paced in
+        let moved = same_paced slack known.search.self known.search.self known.search.engine known.borrow-propagate.new
+            refl refl kept.1 is_paced in
+        let same = fewer_free slack known.search.self known.search.self known.search.engine known.borrow-propagate.new 0
+            (refl, refl, refl, refl, refl) kept.1 (omega only known.propagate-outcome.ensures.fewer) in
+        let (now, less) = round_paced slack known.search.self known.borrow-start_round.new known.borrow-propagate.new
+            known.in-Ok.field-0 moved known.if-until_reduction-eq0.is rounds.0 rounds.1
+            known.facts.ensures.value.0 known.facts-then-until_reduction-eq0.ensures.value.0
+            known.facts-then-until_reduction-eq0.ensures.value.1 in
+        (now, omega only (less, same, falls), λ _. omega only (less, same, falls)))
 
-pub parity-impl-Rows-add-invariant_of-self {𝓁} : parity-impl-Rows-add-invariant_of-self-goal {𝓁}
-parity-impl-Rows-add-invariant_of-self known =
-    grind_qf (sum_append (λ (it : Row). length it.variables) known.args.self.old.rows known.args.row)
+pub search-impl-Search-advance-prove {𝓁} : search-impl-Search-advance-prove-goal {𝓁}
+search-impl-Search-advance-prove known =
+    let start = known.search.invariant.0 in
+    let kept = known.propagate-outcome.ensures.value.0 in
+    elim known.after-match-outcome.branch [
+      | inl way ↦ rw (way.engine-is, way.conflict-is)
+          (kept ∙ start, rw way.in-Conflict.is at known.propagate-outcome.ensures.right)
+      | inr way ↦
+          let (missed, is_false) = way.finish.ensures.missed _ way.in-Missed.is in
+          let decided = way.decide_next.ensures.same way.if-decide_next.is in
+          let same = ap (λ it. it.problem) (missed ∙ decided) ∙ way.restart.ensures.value.0 in
+          rw way.engine-is (same ∙ kept ∙ start, rw (way.conflict-is, missed) is_false)
+    ]
 
-pub parity-impl-Rows-replace-invariant_of-self {𝓁} : parity-impl-Rows-replace-invariant_of-self-goal {𝓁}
-parity-impl-Rows-replace-invariant_of-self known =
-    let rows = known.args.self.old.rows in
-    let old = known.element-value.value in
-    let found : get_elem? rows known.args.index ≡ Some old = grind_qf only (known.deref.ensures.value, known.element-value.is, known.index.is) in
-    grind_qf (sum_set (λ (it : Row). length it.variables) rows known.args.index known.args.row found)
+pub search-impl-Search-advance-search-preserved-4 {𝓁} : search-impl-Search-advance-search-preserved-4-goal {𝓁}
+search-impl-Search-advance-search-preserved-4 known =
+    let start = known.search.invariant in
+    let kept = known.propagate-outcome.ensures.value in
+    let now = known.after-match-outcome in
+    let worker : now.self.is_worker ≡ known.search.self.is_worker = elim now.branch [
+      | inl way ↦ ap (λ it. it.is_worker) way.self-is
+      | inr way ↦ ap (λ it. it.is_worker) way.self-is ∙ way.restart.ensures.pace.3
+    ] in
+    let before : (slack : ℕ) → Paced slack known.search.self known.search.engine
+          → Paced slack now.self now.engine
+            × (potential slack now.self now.engine ≤ potential slack known.search.self known.search.engine) =
+        λ slack is_paced.
+          let moved = same_paced slack known.search.self known.search.self known.search.engine
+              known.borrow-propagate.new refl refl kept.1 is_paced in
+          let less = fewer_free slack known.search.self known.search.self known.search.engine
+              known.borrow-propagate.new 0 (refl, refl, refl, refl, refl) kept.1
+              (omega only known.propagate-outcome.ensures.fewer) in
+          elim now.branch [
+            | inl way ↦ rw (way.self-is, way.engine-is) (moved, omega only less)
+            | inr way ↦
+                let missed = (way.finish.ensures.missed _ way.in-Missed.is).0 in
+                let decided = way.decide_next.ensures.same way.if-decide_next.is in
+                let pace = way.restart.ensures.pace in
+                rw (way.self-is, way.engine-is, missed, decided)
+                  (same_paced slack known.search.self way.borrow-restart-else-until_reduction-eq0.new
+                      known.borrow-propagate.new way.borrow-restart.new pace.0 pace.1
+                      (ap length way.restart.ensures.value.1) moved,
+                    omega only (way.restart.ensures.falls slack, less))
+          ] in
+    (known.learn.ensures.value ∙ known.prove.0,
+      known.learn.ensures.worker ∙ worker ∙ start.1,
+      omega only (known.left.is, start.2), known.ranges-returned-self.self-invariant.alone,
+      λ slack paced.
+        let (is_paced, falls, _) = start.4 slack paced in
+        let (is_paced_now, falls_now) = before slack is_paced in
+        let (paced_after, less) = known.learn.ensures.learned slack _ known.in-Learned.is is_paced_now in
+        (paced_after, omega only (less, falls_now, falls), λ _. omega only (less, falls_now, falls)))
 
-pub parity-impl-Rows-add_use-invariant_of-self {𝓁} : parity-impl-Rows-add_use-invariant_of-self-goal {𝓁}
-parity-impl-Rows-add_use-invariant_of-self known =
-    let uses = known.args.self.old.uses in
-    let list = known.element-value.value in
-    let found : get_elem? uses known.args.variable ≡ Some list =
-      grind_qf only (known.deref_mut.ensures.before, known.element-value.is, known.index.is) in
-    grind_qf (sum_set length uses known.args.variable (list ++ [ known.args.row ]) found, length-append list [ known.args.row ])
+pub search-impl-Search-advance-returns-in-Err {𝓁} : search-impl-Search-advance-returns-in-Err-goal {𝓁}
+search-impl-Search-advance-returns-in-Err known =
+    subst (λ it. IsRefuted it known.in-Err.field-0.lines)
+      (known.propagate-outcome.ensures.value.0 ∙ known.search.invariant.0)
+      (known.start_round.ensures.refuted _ known.in-Err.is)
 
-pub parity-impl-Rows-forget_uses-forget-preserved {𝓁} : parity-impl-Rows-forget_uses-forget-preserved-goal {𝓁}
-parity-impl-Rows-forget_uses-forget-preserved known =
-    let uses = known.forget.self-uses in
-    let last = known.in-Some.field-0 in
-    let found : get_elem? uses (length uses - 1) ≡ Some last = grind_qf only (known.pop.ensures.last, known.in-Some.is) in
-    grind_qf (sum_last length uses found)
+pub search-impl-Search-restart-returns-clause-falls {𝓁} : search-impl-Search-restart-returns-clause-falls-goal {𝓁}
+search-impl-Search-restart-returns-clause-falls known slack =
+    let after = known.if-change_mode.engine in
+    let went : known.if-change_mode.self-may_restart ≡ false → after.memory ≡ known.args.engine.old.memory
+          → potential slack known.args.self.new after ≤ potential slack known.args.self.old known.args.engine.old =
+        λ not same.
+          let falls = went_back slack known.args.self.old known.args.self.new known.args.engine.old after
+              (ap (λ it. it.reduction) known.end-self) (ap (λ it. length it.best) known.end-self)
+              known.if-not-may_restart.is (ap (λ it. it.may_restart) known.end-self ∙ not) (ap length same)
+              known.facts-2.ensures.value.1 in
+          omega only falls in
+    let falls : potential slack known.args.self.new after ≤ potential slack known.args.self.old known.args.engine.old =
+        elim known.if-change_mode.branch [
+          | inl way ↦ went way.self-may_restart-is
+              (ap (λ it. it.memory) (way.engine-is ∙ way.change_mode-then-change_mode.ensures.value)
+                ∙ way.undo.ensures.value.1)
+          | inr way ↦ elim way.if-is_due.branch [
+              | inl then ↦ went (way.self-may_restart-is ∙ then.self-may_restart-is)
+                  (ap (λ it. it.memory) (way.engine-is ∙ then.engine-is) ∙ then.restart.ensures.value.1)
+              | inr then ↦ rw (known.end-self, way.self-may_restart-is ∙ then.self-may_restart-is,
+                    way.engine-is ∙ then.engine-is) (le_refl _)
+            ]
+        ] in
+    rw known.end-engine falls
 
--- ---- The room for symmetries
+-- ---- symmetries.rt
 
 pub symmetries-impl-Symmetries-new-loop-movers-preserved {𝓁} :
     symmetries-impl-Symmetries-new-loop-movers-preserved-goal {𝓁}
@@ -666,3 +441,226 @@ symmetries-impl-Symmetries-push_round-invariant_of-self known =
     grind_qf
       (sum_append (λ (it : Round). length it.steps) self.rounds known.args.round,
         sum_append length self.orbits known.args.orbit)
+
+-- ---- uses.rt
+
+pub uses-impl-Uses-new-loop-lists-preserved {𝓁} : uses-impl-Uses-new-loop-lists-preserved-goal {𝓁}
+uses-impl-Uses-new-loop-lists-preserved known =
+    let empty = ap length known.new.ensures.value in
+    let one_more = ap entries known.push.ensures.value ∙ sum_append length known.loop-lists.lists known.new.result in
+    omega only (one_more, empty, known.loop-lists.invariant)
+
+pub uses-impl-Uses-new-loop-literal-preserved {𝓁} : uses-impl-Uses-new-loop-literal-preserved-goal {𝓁}
+uses-impl-Uses-new-loop-literal-preserved known =
+    let one_more = changed known.deref_mut.ensures.before known.deref_mut.ensures.after known.end-value
+      known.element-value.is in
+    let longer = ap length known.push-2.ensures.value
+      ∙ length-append known.element-value.value [ known.loop-gate.number ] in
+    let (small, within) = known.loop-literal.invariant in
+    (grind only (one_more, longer, small, known.next-2.ensures.value, known.in-Some-next.is), within)
+
+pub uses-impl-Uses-pop-returns-clause-shorter {𝓁} : uses-impl-Uses-pop-returns-clause-shorter-goal {𝓁}
+uses-impl-Uses-pop-returns-clause-shorter known gate is = elim known.if-index-len.branch [
+  | inl way ↦
+    let one_less = changed way.deref_mut.ensures.before way.deref_mut.ensures.after way.end-value
+      way.element-value.is in
+    let last : get_elem? way.element-value.value (length way.element-value.value - 1) ≡ Some gate =
+      sym way.pop.ensures.last ∙ sym way.value-is ∙ is in
+    let shorter = popped way.element-value.value last (ap length way.pop.ensures.rest) in
+    let same = ap (λ it. entries it.lists) known.end-self ∙ ap entries way.self-lists-is in
+    omega only (one_less, shorter, same)
+  | inr way ↦ absurd (grind only (way.value-is, is))
+]
+
+pub uses-impl-Uses-pop-invariant_of-self {𝓁} : uses-impl-Uses-pop-invariant_of-self-goal {𝓁}
+uses-impl-Uses-pop-invariant_of-self known = record {
+  bounded = elim known.if-index-len.branch [
+    | inl way ↦
+      let less = changed way.deref_mut.ensures.before way.deref_mut.ensures.after way.end-value
+        way.element-value.is in
+      let left = ap length way.pop.ensures.rest in
+      let shorter = no_longer way.element-value.value (length way.element-value.value - 1) in
+      let same = ap entries way.self-lists-is in
+      omega only (less, left, shorter, same, known.ranges.self-invariant.bounded)
+    | inr way ↦ omega only (ap entries way.self-lists-is, known.ranges.self-invariant.bounded)
+  ];
+}
+
+pub uses-impl-Uses-hand_on-invariant_of-self {𝓁} : uses-impl-Uses-hand_on-invariant_of-self-goal {𝓁}
+uses-impl-Uses-hand_on-invariant_of-self known =
+    let one_more = changed known.deref_mut.ensures.before known.deref_mut.ensures.after known.end-value
+      known.element-value.is in
+    let shorter = known.pop-gate.ensures.shorter known.in_ok-gate.field-0 known.in_ok-gate.is in
+    let longer = ap length known.push.ensures.value
+      ∙ length-append known.element-value.value [ known.in_ok-gate.field-0 ] in
+    let same = ap (λ it. it.1) known.pop-gate.ensures.value in
+    record { bounded = omega only (one_more, shorter, longer, same, known.ranges.self-invariant.bounded) }
+
+-- ---- worker.rt
+
+pub worker-run_alone-alone-preserved {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run_alone-alone-preserved-goal {𝓁}
+worker-run_alone-alone-preserved generics known =
+    let slack = known.args.start.first.now.reduction in
+    let (same, is_paced) = known.alone.invariant in
+    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
+    let (paced, _, _) = known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced in
+    elim known.if-has_to_trade.branch [
+      | inl way ↦
+          let after = way.has_traded.ensures.value in
+          rw (way.search-is, way.engine-is) (way.undo.ensures.value.0 ∙ on ∙ same,
+            same_paced slack known.borrow-advance.new way.borrow-has_traded.new known.in-Paused.field-0
+              way.borrow-undo.new after.0 after.1 (ap length way.undo.ensures.value.1) paced)
+      | inr way ↦ rw (way.search-is, way.engine-is) (on ∙ same, paced)
+    ]
+
+pub worker-run_alone-alone-smaller {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run_alone-alone-smaller-goal {𝓁}
+worker-run_alone-alone-smaller generics known =
+    let slack = known.args.start.first.now.reduction in
+    let (_, is_paced) = known.alone.invariant in
+    let (_, falls, less) = known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced in
+    elim known.if-has_to_trade.branch [
+      | inl way ↦
+          let after = way.has_traded.ensures.value in
+          let has = known.has_to_trade.ensures.value way.if-has_to_trade.is in
+          let now = traded slack known.borrow-advance.new way.borrow-has_traded.new known.in-Paused.field-0
+              way.borrow-undo.new after.0 after.3 after.2 (le_of_eq (ap length (sym way.undo.ensures.value.1)))
+              way.facts.ensures.value.1 (inr has.1) in
+          rw (way.search-is, way.engine-is) (omega only (now, falls))
+      | inr way ↦ rw (way.search-is, way.engine-is) (elim (less omega) [
+          | inl now ↦ now
+          | inr has ↦ absurd (known.has_to_trade.ensures.not way.if-has_to_trade.is has)
+        ])
+    ]
+
+-- The problem that a worker starts from.
+abbrev started : Start → Problem
+started start =
+    record { variables = start.variables; clauses = start.clauses.now; required = start.required; told_from = None }
+
+right_for : (start : Start) (clauses : List (List ℕ)) (problem : Problem) (answer : Answer)
+    → problem ≡ started start → start.clauses.now ≡ clauses
+    → IsRight problem.variables problem.clauses problem.required answer
+    → IsRight start.variables clauses start.required answer
+right_for start clauses problem answer same given right =
+    subst (λ it. IsRight start.variables it start.required answer) given
+      (subst (λ it. IsRight it.variables it.clauses it.required answer) same right)
+
+pub worker-begin-returns {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄ → worker-begin-returns-goal {𝓁}
+worker-begin-returns generics known =
+    let start = known.args.start in
+    let given = known.requires in
+    let new : known.in-Ok.field-0.problem ≡ started start =
+      known.new.ensures.value _ known.in-Ok.is
+      ∙ ap (λ clauses. record (started start) { clauses = clauses }) known.copy.ensures.value in
+    let same : known.notes.kernel.problem ≡ started start = known.notes.invariant in
+    elim known.match-begin.branch [
+      | inl way ↦ rw way.value-2-is
+          ((known.begin.ensures.value _ way.in-Ok-begin.is).0 ∙ same,
+            first_paced way.for_worker-in-Ok.result way.in-Ok-begin.field-0 start.first.now.reduction given.3 way.for_worker-in-Ok.ensures.value.0)
+      | inr way ↦ rw way.value-2-is
+          (subst Unsatisfiable (ap (λ it. it.clauses) same ∙ given.1)
+            (known.begin.ensures.refuted _ way.in-Err-begin.is).0)
+    ]
+
+pub worker-run-work-preserved {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-preserved-goal {𝓁}
+worker-run-work-preserved generics known =
+    let slack = known.args.start.first.now.reduction in
+    let (same, is_paced) = known.work.invariant in
+    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
+    (on ∙ same, (known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced).0)
+
+pub worker-run-work-preserved-2 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-preserved-2-goal {𝓁}
+worker-run-work-preserved-2 generics known =
+    let slack = known.args.start.first.now.reduction in
+    let (same, is_paced) = known.work.invariant in
+    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
+    let paced = (known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced).0 in
+    (known.trade-conflict.ensures.value ∙ on ∙ same,
+      (known.trade-conflict.ensures.traded slack known.in-None.is paced).0)
+
+pub worker-run-work-smaller-2 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-smaller-2-goal {𝓁}
+worker-run-work-smaller-2 generics known =
+    let slack = known.args.start.first.now.reduction in
+    let (_, is_paced) = known.work.invariant in
+    let (paced, falls, _) = known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced in
+    let less = (known.trade-conflict.ensures.traded slack known.in-None.is paced).1 in
+    omega only (falls, less)
+
+pub worker-run-learn-requires {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-learn-requires-goal {𝓁}
+worker-run-learn-requires generics known =
+    let slack = known.args.start.first.now.reduction in
+    let (_, is_paced) = known.work.invariant in
+    let paced = (known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced).0 in
+    (known.trade-conflict.ensures.conflict slack _ known.in-Some.is paced).0
+
+pub worker-run-work-preserved-3 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-preserved-3-goal {𝓁}
+worker-run-work-preserved-3 generics known =
+    let slack = known.args.start.first.now.reduction in
+    let (same, is_paced) = known.work.invariant in
+    let on = on_track _ _ _ known.in-Paused.is known.advance.ensures.value in
+    let paced = (known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced).0 in
+    let paced_after = (known.trade-conflict.ensures.conflict slack _ known.in-Some.is paced).1 in
+    (known.learn.ensures.value ∙ known.trade-conflict.ensures.value ∙ on ∙ same,
+      (known.learn.ensures.learned slack _ known.in-Learned.is paced_after).0)
+
+pub worker-run-work-smaller-3 {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-work-smaller-3-goal {𝓁}
+worker-run-work-smaller-3 generics known =
+    let slack = known.args.start.first.now.reduction in
+    let (_, is_paced) = known.work.invariant in
+    let (paced, falls, _) = known.advance.ensures.goes_on slack _ known.in-Paused.is is_paced in
+    let (_, paced_after, more) = known.trade-conflict.ensures.conflict slack _ known.in-Some.is paced in
+    let less = (known.learn.ensures.learned slack _ known.in-Learned.is paced_after).1 in
+    omega only (falls, more, less)
+
+pub worker-run-returns {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ → worker-run-returns-goal {𝓁}
+worker-run-returns generics known =
+    let start = known.args.start in
+    let (same, is_paced) = known.work.invariant in
+    let given = known.requires.1 in
+    let track = known.advance.ensures.value in
+    elim known.match-advance.branch [
+      | inl way ↦ rw way.answer-is
+          (right_for start _ known.work.engine.problem (Satisfiable way.in-Satisfiable.field-0) same given
+            (subst (IsOnTrack known.work.engine.problem) way.in-Satisfiable.is track))
+      | inr (inl way) ↦ rw way.answer-is
+          (right_for start _ known.work.engine.problem types.Unsatisfiable same given
+            (subst (IsOnTrack known.work.engine.problem) way.in-Unsatisfiable.is track).0)
+      | inr (inr (inl way)) ↦ rw way.answer-is
+          (subst (IsOnTrack known.work.engine.problem) way.in-Full.is track)
+      | inr (inr (inr way)) ↦
+          let on = on_track _ _ _ way.in-Paused.is track in
+          let whole = way.trade-conflict.ensures.value ∙ on ∙ same in
+          rw way.answer-is (elim way.match-learn.branch [
+              | inl then ↦ rw then.answer-is
+                  (right_for start _ way.borrow-trade-in-Paused.new.problem types.Unsatisfiable whole given
+                    (way.learn.ensures.refuted _ then.in-Refuted.is).0)
+              | inr then ↦ rw (then.answer-is, then.give_up.ensures.value.0, then.give_up.ensures.value.1)
+                  (way.learn.ensures.full _ then.in-Full-learn.is)
+            ])
+    ]
+
+pub worker-trade-clauses-preserved {𝓁} :
+    ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄
+    → worker-trade-clauses-preserved-goal {𝓁}
+worker-trade-clauses-preserved generics known =
+    let (same, more, pace, few, all) = known.clauses.invariant in
+    let clause = known.in-Some-next-2.field-0.now in
+    let rest = known.borrow-next-in-Some.new in
+    let is : known.clauses.clauses ≡ clause ∷ rest =
+      known.next-in-Some.ensures.some known.in-Some-next-2.field-0 known.in-Some-next-2.is in
+    (known.accept.ensures.value ∙ same, omega only (more, known.accept.ensures.more), pace, few,
+      entailed_rest generics.K-Common.clauses clause rest (subst (AllEntailed generics.K-Common.clauses) is all))
+
+pub worker-trade-returns-in-Conflict-clause-conflict {𝓁} :
+    ⦃the-clauses-Clauses-read : clauses-Clauses-read-Hidden {𝓁}⦄ ⦃the-Engine-read : Engine-read-Hidden {𝓁}⦄
+    → worker-trade-returns-in-Conflict-clause-conflict-goal {𝓁}
+worker-trade-returns-in-Conflict-clause-conflict generics known slack conflict is is_paced = 
+    let (_, more, pace, _, _) = known.clauses.invariant in
+    let engine = known.borrow-accept.new in
+    let false_one = subst (IsRightOutcome engine.memory engine.values) known.in-Conflict.is
+        known.accept.ensures.right in
+    let one : known.in-Conflict.field-0 ≡ conflict = cc is in
+    let now = grown slack known.args.search.old known.borrow-best_clauses.new known.args.engine.old engine
+        pace (omega only (more, known.accept.ensures.more)) known.facts-in-Conflict.ensures.value.1 is_paced in
+    rw (known.end-engine, known.end-search)
+      (subst (λ it. IsRightOutcome engine.memory engine.values (Conflict it)) one false_one, now.0, now.1)

@@ -13,6 +13,8 @@ from Rattle.formula.specs.Reading use Reads
 from Rattle.formula.specs.Text use are_digits
 from RattleGenerated.Prelude use List, Option, drop, length, take, ℕ, ◌++◌, ◌-◌, ◌≡◌, ◌≤◌
 
+-- ---- lib.rt
+
 abbrev pub satisfies {𝓁} : satisfies-given {𝓁, _}
 satisfies = record {
   loop-rest = λ now.
@@ -27,6 +29,8 @@ satisfies_clause = record {
     ≡ satisfies_one (given_by now.values.now) now.clause.now;
 }
 
+-- ---- clauses.rt
+
 abbrev pub clauses-impl-Iter-a-next {𝓁} : clauses-impl-Iter-a-next-given {𝓁, _}
 clauses-impl-Iter-a-next = record {
   scan = λ now. let words = now.fields_of-self.words.now in
@@ -34,12 +38,7 @@ clauses-impl-Iter-a-next = record {
   scan-measure = λ now. length now.fields_of-self.words.now - now.size;
 }
 
-abbrev pub text-natural {𝓁} : text-natural-given {𝓁, _}
-text-natural = record {
-  loop-byte = λ now.
-    (are_digits now.byte-iterator ≡ are_digits now.word.now)
-    × (value_after now.value now.byte-iterator ≡ value_after 0 now.word.now);
-}
+-- ---- dimacs.rt
 
 abbrev pub dimacs-impl-Reader-read {𝓁} : dimacs-impl-Reader-read-given {𝓁, _}
 dimacs-impl-Reader-read = record {
@@ -51,4 +50,13 @@ dimacs-impl-Reader-read = record {
 abbrev pub dimacs-impl-Reader-read_clauses {𝓁} : dimacs-impl-Reader-read_clauses-given {𝓁, _}
 dimacs-impl-Reader-read_clauses = record {
   loop-byte = λ now. ReadsOn now.args.self.old now.piece.now now.byte-iterator now.self.old now.spot;
+}
+
+-- ---- text.rt
+
+abbrev pub text-natural {𝓁} : text-natural-given {𝓁, _}
+text-natural = record {
+  loop-byte = λ now.
+    (are_digits now.byte-iterator ≡ are_digits now.word.now)
+    × (value_after now.value now.byte-iterator ≡ value_after 0 now.word.now);
 }

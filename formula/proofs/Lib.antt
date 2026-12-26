@@ -50,44 +50,16 @@ from std.Path use ap, subst, sym, ◌∙◌
 
 pub ruleset default_tactic = (with_elements, append-nil, append_assoc, joined_nothing, joined_one, natural_is)
 
-pub text-natural-returns-in_err-checked_mul-clause-large {𝓁} : text-natural-returns-in_err-checked_mul-clause-large-goal {𝓁}
-text-natural-returns-in_err-checked_mul-clause-large known _ n is =
-    let value = known.loop-byte.value in
-    let byte = known.in-Some.field-0.now in
-    let next : known.loop-byte.byte-iterator ≡ byte ∷ known.borrow-next.new = grind_qf in
-    let least = digit_grows known.args.word.now n value byte known.borrow-next.new is
-      (ap (value_after value) (sym next) ∙ known.loop-byte.invariant.1) in
-    grind (least)
-
-pub text-natural-returns-in_err-value-clause-large {𝓁} : text-natural-returns-in_err-value-clause-large-goal {𝓁}
-text-natural-returns-in_err-value-clause-large known _ n is =
-    let value = known.loop-byte.value in
-    let byte = known.in-Some.field-0.now in
-    let next : known.loop-byte.byte-iterator ≡ byte ∷ known.borrow-next.new = grind_qf in
-    let least = digit_grows known.args.word.now n value byte known.borrow-next.new is
-      (ap (value_after value) (sym next) ∙ known.loop-byte.invariant.1) in
-    grind (least)
-
-has_first : (word : List ℕ) → length word ≢ 0 → (words : List (List ℕ)) → with_word word words ≡ word ∷ words
-has_first [] some _ = absurd (some refl)
-has_first (_ ∷ _) _ _ = refl
-
--- ---- Lists of clauses
-
--- The words that `push` leaves.
-abbrev after_push : (words clause : List ℕ) → List ℕ
-after_push words clause = (words ++ clause) ++ [ end ]
-
-pub clauses-impl-Clauses-copy-overflow_add-words {𝓁} : clauses-impl-Clauses-copy-overflow_add-words-goal {𝓁}
-clauses-impl-Clauses-copy-overflow_add-words known =
-    let few = no_more_clauses [] known.fields_of-self.words in
-    grind only (few, known.invariant_of-self.counted, known.len.ensures.value,
-      known.ranges-fields_of-self.self-words-facts, known.wide_words.address_space)
+-- ---- clauses.rt
 
 pub clauses-impl-Clauses-push-overflow_add-count {𝓁} : clauses-impl-Clauses-push-overflow_add-count-goal {𝓁}
 clauses-impl-Clauses-push-overflow_add-count known =
     let few = no_more_clauses [] known.fields_of-self.words in
     grind only (few, known.invariant_of-self.counted, known.ranges-fields_of-self.self-words-facts, known.wide_words.address_space)
+
+-- The words that `push` leaves.
+abbrev after_push : (words clause : List ℕ) → List ℕ
+after_push words clause = (words ++ clause) ++ [ end ]
 
 pub clauses-impl-Clauses-push-invariant_of-self {𝓁} : clauses-impl-Clauses-push-invariant_of-self-goal {𝓁}
 clauses-impl-Clauses-push-invariant_of-self known =
@@ -112,6 +84,16 @@ clauses-impl-Clauses-push-returns known =
     known.end-self ∙ ap clauses_in is ∙ pushed words clause known.invariant_of-self.ended known.requires
     ∙ ap (◌++ [ clause ]) (sym known.fields_of-self.is)
 
+has_first : (word : List ℕ) → length word ≢ 0 → (words : List (List ℕ)) → with_word word words ≡ word ∷ words
+has_first [] some _ = absurd (some refl)
+has_first (_ ∷ _) _ _ = refl
+
+pub clauses-impl-Clauses-copy-overflow_add-words {𝓁} : clauses-impl-Clauses-copy-overflow_add-words-goal {𝓁}
+clauses-impl-Clauses-copy-overflow_add-words known =
+    let few = no_more_clauses [] known.fields_of-self.words in
+    grind only (few, known.invariant_of-self.counted, known.len.ensures.value,
+      known.ranges-fields_of-self.self-words-facts, known.wide_words.address_space)
+
 pub clauses-impl-Iter-a-next-scan-preserved {𝓁} : clauses-impl-Iter-a-next-scan-preserved-goal {𝓁}
 clauses-impl-Iter-a-next-scan-preserved known =
     let words = known.fields_of-self.words.now in
@@ -132,50 +114,65 @@ clauses-impl-Iter-a-next-returns-then-words-eq4294967295-clause-some known it is
     ∙ stop words size (known.element-self-words.is ∙ ap Some known.if-words-eq4294967295.is)
     ∙ (λ i. sym front i ∷ clauses_in (sym rest i)) ∙ ap (it.now ∷◌) (sym known.end-self)
 
--- ---- Reading in pieces
+-- ---- dimacs.rt
 
-pub dimacs-impl-Reader-end_item-invariant_of-self {𝓁} : dimacs-impl-Reader-end_item-invariant_of-self-goal {𝓁}
-dimacs-impl-Reader-end_item-invariant_of-self known =
-    let before = known.ranges.self-invariant in
-    record {
-      short = before.short;
-      small = before.small;
-      fits = before.fits;
-      smaller = elim known.match-spot.branch [
-        | inl way ↦ rw way.self-clause-is before.smaller
-        | inr way ↦ elim way.match-item_of.branch [
-          | inl item ↦
-              let fits : way.in-Digits.field-1 ≤ 2 ^ 30 = rw way.in-Digits.is at known.requires in
-              let small = item_smaller way.in-Digits.field-0 way.in-Digits.field-1 item.in-Literal.field-0 fits
-                (sym way.item_of.ensures.value ∙ item.in-Literal.is) in
-              rw (way.self-clause-is, item.self-clause-is, item.push.ensures.value)
-                (smaller_more known.args.self.old.clause item.in-Literal.field-0 before.smaller small)
-          | inr item ↦ rw (way.self-clause-is, item.self-clause-is, item.clear.ensures.empties) refl
-        ]
-      ];
-    }
+-- The text that a reader has read, without anything after it.
+now_read : (reader : Reader) (text : List ℕ) → Follows reader text → Reads reader [] (parse text)
+now_read reader text follows = subst (λ it. Reads reader [] (parse it)) (append-nil text) (follows [])
 
-pub dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong {𝓁} :
-    dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong-goal {𝓁}
-dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong known _ words =
-    let word = known.args.self.old.word in
-    let cnf : List ℕ = [ 99, 110, 102 ] in
-    let differs : is_same word cnf ≡ false = elim (true_or_false (is_same word cnf)) [
-      | inl same ↦ absurd (grind (same_is word cnf same))
-      | inr other ↦ other
-    ] in
-    let some : with_word word words ≡ word ∷ words = has_first word (grind only (known.if-len-eq0.is, known.len.ensures.value)) words in
-    nothing (rw (known.in-Format.is, some, differs) refl)
+is_header : (stage : Stage) → stage ≢ Number → stage ≢ Refused → IsHeader stage
+is_header Problem _ _ = tt
+is_header Format _ _ = tt
+is_header Variables _ _ = tt
+is_header Count _ _ = tt
+is_header Number other _ = absurd (other refl)
+is_header Refused _ other = absurd (other refl)
 
-pub dimacs-impl-Reader-extend_word-returns-then-deref-ne48 {𝓁} : dimacs-impl-Reader-extend_word-returns-then-deref-ne48-goal {𝓁}
-dimacs-impl-Reader-extend_word-returns-then-deref-ne48 known more words =
-    let before = known.args.self.old in
-    let long : length before.word ≡ 10 = sym known.len.ensures.value ∙ known.if-len-eq10.is in
-    let longer = length-append before.word (known.args.byte ∷ more) in
-    out_of_room before.stage before (before.word ++ known.args.byte ∷ more) words known.requires (omega only (long, longer))
-      (λ zero_first. grind_qf only
-        (zero_first, at_front before.word (known.args.byte ∷ more) 0 (omega only long), known.deref.ensures.value,
-          known.element-value.is, known.if-deref-ne48.is))
+pub dimacs-impl-Reader-finish-returns-in_err-end_item {𝓁} : dimacs-impl-Reader-finish-returns-in_err-end_item-goal {𝓁}
+dimacs-impl-Reader-finish-returns-in_err-end_item known text follows =
+    let found = subst (λ stage. ReadsIn stage known.args.self [] (parse text)) known.in-Number.is (now_read known.args.self text follows) in
+    nothing (ending_minus known.args.self (parse text) found (rw known.in_err-end_item.is at known.end_item.ensures.value))
+
+pub dimacs-impl-Reader-finish-returns-in_err-end_word {𝓁} : dimacs-impl-Reader-finish-returns-in_err-end_word-goal {𝓁}
+dimacs-impl-Reader-finish-returns-in_err-end_word known text follows =
+    let reader = known.args.self in
+    let header = is_header reader.stage (λ is. grind_qf only (known.in_default.is, is)) (λ is. grind_qf only (known.in_default.is, is)) in
+    let found = ending_word reader (parse text) header (now_read reader text follows) in
+    subst IsTooLarge (sym found) (known.end_word.ensures.wrong known.in_err-end_word.is [])
+
+pub dimacs-impl-Reader-finish-returns {𝓁} : dimacs-impl-Reader-finish-returns-goal {𝓁}
+dimacs-impl-Reader-finish-returns known text follows =
+    let reader = known.args.self in
+    let now = now_read reader text follows in
+    elim known.match-stage.branch [
+      | inl way ↦ rw way.value-is (subst (λ stage. ReadsIn stage reader [] (parse text)) way.in-Refused.is now)
+      | inr (inl way) ↦
+          let (other, is) = rw way.in_ok-end_item.is at way.end_item.ensures.value in
+          let found = ending_item reader (parse text) (subst (λ stage. ReadsIn stage reader [] (parse text)) way.in-Number.is now) other in
+          rw way.value-is (way.into_formula.ensures.value text (found ∙ ap (λ it. after_stage Number it []) (sym is)))
+      | inr (inr way) ↦
+          let header = is_header reader.stage (λ is. grind_qf only (way.in_default.is, is)) (λ is. grind_qf only (way.in_default.is, is)) in
+          let stage = way.in_ok-end_word.field-0 in
+          let found : parse text ≡ after_stage stage way.borrow-end_word.new [] =
+            ending_word reader (parse text) header now ∙ (way.end_word.ensures.next stage way.in_ok-end_word.is []).2 in
+          rw way.value-is (elim way.match-end_word.branch [
+            | inl last ↦ rw last.value-is (last.into_formula-in-Number.ensures.value text
+                (found ∙ ap (λ it. after_stage it way.borrow-end_word.new []) last.in-Number-end_word.is))
+            | inr last ↦ rw last.value-is
+                (nothing (found ∙ nothing_after stage way.borrow-end_word.new (λ is. grind_qf only (last.in_default-end_word.is, is))))
+          ])
+    ]
+
+pub dimacs-impl-Reader-into_formula-returns {𝓁} : dimacs-impl-Reader-into_formula-returns-goal {𝓁}
+dimacs-impl-Reader-into_formula-returns known text found =
+    let reader = known.args.self in
+    let is = found
+      ∙ finished reader.clauses reader.clause reader.variables reader.count
+          (omega only (known.if-len-gt0.is, known.len.ensures.value))
+          (sym known.len-else-len-gt0.ensures.value ∙ known.if-len-count.is) in
+    let right : parse text ≡ Some (record { variables = reader.variables; clauses = known.borrow-shrink.new }) =
+      is ∙ ap (λ clauses. Some (record { variables = reader.variables; clauses = clauses })) (sym known.shrink.ensures.value) in
+    (known.ranges.self-invariant.small, parsed_in_range text _ right, right)
 
 stopped : (result : Option ⊤) (stage : Stage) → elim result [ Some _ ↦ false | None ↦ true ] ≡ true
     → Refused ≡ elim result [ Some _ ↦ stage | None ↦ Refused ]
@@ -240,63 +237,27 @@ dimacs-impl-Reader-read_header-returns known later parsed given =
         known.unwrap_or-stage.result known.next_place.result later parsed known.end_word.ensures.spot
         known.end_word.ensures.next known.end_word.ensures.wrong (found ∙ sym same) known.unwrap_or-stage.ensures.chooses)
 
--- The text that a reader has read, without anything after it.
-now_read : (reader : Reader) (text : List ℕ) → Follows reader text → Reads reader [] (parse text)
-now_read reader text follows = subst (λ it. Reads reader [] (parse it)) (append-nil text) (follows [])
+pub dimacs-impl-Reader-extend_word-returns-then-deref-ne48 {𝓁} : dimacs-impl-Reader-extend_word-returns-then-deref-ne48-goal {𝓁}
+dimacs-impl-Reader-extend_word-returns-then-deref-ne48 known more words =
+    let before = known.args.self.old in
+    let long : length before.word ≡ 10 = sym known.len.ensures.value ∙ known.if-len-eq10.is in
+    let longer = length-append before.word (known.args.byte ∷ more) in
+    out_of_room before.stage before (before.word ++ known.args.byte ∷ more) words known.requires (omega only (long, longer))
+      (λ zero_first. grind_qf only
+        (zero_first, at_front before.word (known.args.byte ∷ more) 0 (omega only long), known.deref.ensures.value,
+          known.element-value.is, known.if-deref-ne48.is))
 
-is_header : (stage : Stage) → stage ≢ Number → stage ≢ Refused → IsHeader stage
-is_header Problem _ _ = tt
-is_header Format _ _ = tt
-is_header Variables _ _ = tt
-is_header Count _ _ = tt
-is_header Number other _ = absurd (other refl)
-is_header Refused _ other = absurd (other refl)
-
-pub dimacs-impl-Reader-finish-returns-in_err-end_item {𝓁} : dimacs-impl-Reader-finish-returns-in_err-end_item-goal {𝓁}
-dimacs-impl-Reader-finish-returns-in_err-end_item known text follows =
-    let found = subst (λ stage. ReadsIn stage known.args.self [] (parse text)) known.in-Number.is (now_read known.args.self text follows) in
-    nothing (ending_minus known.args.self (parse text) found (rw known.in_err-end_item.is at known.end_item.ensures.value))
-
-pub dimacs-impl-Reader-finish-returns-in_err-end_word {𝓁} : dimacs-impl-Reader-finish-returns-in_err-end_word-goal {𝓁}
-dimacs-impl-Reader-finish-returns-in_err-end_word known text follows =
-    let reader = known.args.self in
-    let header = is_header reader.stage (λ is. grind_qf only (known.in_default.is, is)) (λ is. grind_qf only (known.in_default.is, is)) in
-    let found = ending_word reader (parse text) header (now_read reader text follows) in
-    subst IsTooLarge (sym found) (known.end_word.ensures.wrong known.in_err-end_word.is [])
-
-pub dimacs-impl-Reader-finish-returns {𝓁} : dimacs-impl-Reader-finish-returns-goal {𝓁}
-dimacs-impl-Reader-finish-returns known text follows =
-    let reader = known.args.self in
-    let now = now_read reader text follows in
-    elim known.match-stage.branch [
-      | inl way ↦ rw way.value-is (subst (λ stage. ReadsIn stage reader [] (parse text)) way.in-Refused.is now)
-      | inr (inl way) ↦
-          let (other, is) = rw way.in_ok-end_item.is at way.end_item.ensures.value in
-          let found = ending_item reader (parse text) (subst (λ stage. ReadsIn stage reader [] (parse text)) way.in-Number.is now) other in
-          rw way.value-is (way.into_formula.ensures.value text (found ∙ ap (λ it. after_stage Number it []) (sym is)))
-      | inr (inr way) ↦
-          let header = is_header reader.stage (λ is. grind_qf only (way.in_default.is, is)) (λ is. grind_qf only (way.in_default.is, is)) in
-          let stage = way.in_ok-end_word.field-0 in
-          let found : parse text ≡ after_stage stage way.borrow-end_word.new [] =
-            ending_word reader (parse text) header now ∙ (way.end_word.ensures.next stage way.in_ok-end_word.is []).2 in
-          rw way.value-is (elim way.match-end_word.branch [
-            | inl last ↦ rw last.value-is (last.into_formula-in-Number.ensures.value text
-                (found ∙ ap (λ it. after_stage it way.borrow-end_word.new []) last.in-Number-end_word.is))
-            | inr last ↦ rw last.value-is
-                (nothing (found ∙ nothing_after stage way.borrow-end_word.new (λ is. grind_qf only (last.in_default-end_word.is, is))))
-          ])
-    ]
-
-pub dimacs-impl-Reader-into_formula-returns {𝓁} : dimacs-impl-Reader-into_formula-returns-goal {𝓁}
-dimacs-impl-Reader-into_formula-returns known text found =
-    let reader = known.args.self in
-    let is = found
-      ∙ finished reader.clauses reader.clause reader.variables reader.count
-          (omega only (known.if-len-gt0.is, known.len.ensures.value))
-          (sym known.len-else-len-gt0.ensures.value ∙ known.if-len-count.is) in
-    let right : parse text ≡ Some (record { variables = reader.variables; clauses = known.borrow-shrink.new }) =
-      is ∙ ap (λ clauses. Some (record { variables = reader.variables; clauses = clauses })) (sym known.shrink.ensures.value) in
-    (known.ranges.self-invariant.small, parsed_in_range text _ right, right)
+pub dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong {𝓁} :
+    dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong-goal {𝓁}
+dimacs-impl-Reader-end_word-returns-then-not-eq-2-clause-wrong known _ words =
+    let word = known.args.self.old.word in
+    let cnf : List ℕ = [ 99, 110, 102 ] in
+    let differs : is_same word cnf ≡ false = elim (true_or_false (is_same word cnf)) [
+      | inl same ↦ absurd (grind (same_is word cnf same))
+      | inr other ↦ other
+    ] in
+    let some : with_word word words ≡ word ∷ words = has_first word (grind only (known.if-len-eq0.is, known.len.ensures.value)) words in
+    nothing (rw (known.in-Format.is, some, differs) refl)
 
 -- The next byte, in the loop's invariant.
 next_byte : (reader : Reader) (left rest : List ℕ) (byte : ℕ) (later : List ℕ) (parsed : Option Formula) → left ≡ byte ∷ rest
@@ -431,3 +392,44 @@ dimacs-impl-Reader-read_clauses-loop-byte-preserved-2 known =
                 ])
           ]
     ]
+
+pub dimacs-impl-Reader-end_item-invariant_of-self {𝓁} : dimacs-impl-Reader-end_item-invariant_of-self-goal {𝓁}
+dimacs-impl-Reader-end_item-invariant_of-self known =
+    let before = known.ranges.self-invariant in
+    record {
+      short = before.short;
+      small = before.small;
+      fits = before.fits;
+      smaller = elim known.match-spot.branch [
+        | inl way ↦ rw way.self-clause-is before.smaller
+        | inr way ↦ elim way.match-item_of.branch [
+          | inl item ↦
+              let fits : way.in-Digits.field-1 ≤ 2 ^ 30 = rw way.in-Digits.is at known.requires in
+              let small = item_smaller way.in-Digits.field-0 way.in-Digits.field-1 item.in-Literal.field-0 fits
+                (sym way.item_of.ensures.value ∙ item.in-Literal.is) in
+              rw (way.self-clause-is, item.self-clause-is, item.push.ensures.value)
+                (smaller_more known.args.self.old.clause item.in-Literal.field-0 before.smaller small)
+          | inr item ↦ rw (way.self-clause-is, item.self-clause-is, item.clear.ensures.empties) refl
+        ]
+      ];
+    }
+
+-- ---- text.rt
+
+pub text-natural-returns-in_err-checked_mul-clause-large {𝓁} : text-natural-returns-in_err-checked_mul-clause-large-goal {𝓁}
+text-natural-returns-in_err-checked_mul-clause-large known _ n is =
+    let value = known.loop-byte.value in
+    let byte = known.in-Some.field-0.now in
+    let next : known.loop-byte.byte-iterator ≡ byte ∷ known.borrow-next.new = grind_qf in
+    let least = digit_grows known.args.word.now n value byte known.borrow-next.new is
+      (ap (value_after value) (sym next) ∙ known.loop-byte.invariant.1) in
+    grind (least)
+
+pub text-natural-returns-in_err-value-clause-large {𝓁} : text-natural-returns-in_err-value-clause-large-goal {𝓁}
+text-natural-returns-in_err-value-clause-large known _ n is =
+    let value = known.loop-byte.value in
+    let byte = known.in-Some.field-0.now in
+    let next : known.loop-byte.byte-iterator ≡ byte ∷ known.borrow-next.new = grind_qf in
+    let least = digit_grows known.args.word.now n value byte known.borrow-next.new is
+      (ap (value_after value) (sym next) ∙ known.loop-byte.invariant.1) in
+    grind (least)
