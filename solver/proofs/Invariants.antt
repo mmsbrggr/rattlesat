@@ -34,23 +34,23 @@ from Rattle.solver.crate.given use
     parity-implied-given, parity-merge-given, partition-impl-Partition-undo-given, partition-impl-Refiner-count-given,
     partition-impl-Refiner-refine-given, partition-impl-Refiner-split-given, partition-impl-Refiner-split_by-given,
     partition-impl-Refiner-start-given, probe-impl-Prober-fit-given, probe-impl-Prober-probe-given,
-    probe-try_simple-given, search-impl-Search-advance-given, simplify-impl-Simplifier-eliminate-given,
-    simplify-impl-Simplifier-simplify-given, simplify-impl-Simplifier-substitute-given,
-    simplify-remove_eliminated-given, solve-given, substitute-impl-Graph-new-given,
-    substitute-impl-Substituter-close-given, substitute-impl-Substituter-find_circles-given,
-    substitute-impl-Substituter-imply_negation-given, substitute-impl-Substituter-link-given,
-    substitute-impl-Substituter-replace-given, substitute-impl-Substituter-run-given, subsume-subsume-given,
-    symmetries-impl-Symmetries-add-given, symmetries-impl-Symmetries-add_round-given,
-    symmetries-impl-Symmetries-new-given, symmetry-break_symmetries-given, symmetry-descend-given,
-    symmetry-different-given, symmetry-find-given, symmetry-impl-Finder-a-choose-given,
+    probe-try_simple-given, search-impl-Search-advance-given, signatures-different-given,
+    signatures-moves_between-given, simplify-impl-Simplifier-eliminate-given, simplify-impl-Simplifier-simplify-given,
+    simplify-impl-Simplifier-substitute-given, simplify-remove_eliminated-given, solve-given,
+    substitute-impl-Graph-new-given, substitute-impl-Substituter-close-given,
+    substitute-impl-Substituter-find_circles-given, substitute-impl-Substituter-imply_negation-given,
+    substitute-impl-Substituter-link-given, substitute-impl-Substituter-replace-given,
+    substitute-impl-Substituter-run-given, subsume-subsume-given, symmetries-impl-Symmetries-add-given,
+    symmetries-impl-Symmetries-add_round-given, symmetries-impl-Symmetries-new-given, symmetry-break_symmetries-given,
+    symmetry-descend-given, symmetry-find-given, symmetry-impl-Finder-a-choose-given,
     symmetry-impl-Finder-a-guess-given, symmetry-impl-Finder-a-match_up-given, symmetry-impl-Finder-a-moves-given,
     symmetry-impl-Finder-a-pair_up-given, symmetry-impl-Finder-a-pair_up_short-given, symmetry-impl-Finder-a-root-given,
-    symmetry-measure-given, symmetry-moves_between-given, table-arrange_and-given, table-impl-Table-enter-given,
-    table-impl-Table-find_same-given, table-impl-Table-is_same-given, table-impl-Table-leave-given,
-    table-impl-Table-slot_of-given, tidy-impl-Tidier-break_symmetries-given, tidy-impl-Tidier-try_doubtful-given,
-    tidy-impl-Tidier-vivify-given, uses-impl-Uses-new-given, vivify-impl-Vivifier-plan-given,
-    vivify-impl-Vivifier-run-given, vivify-impl-Vivifier-shorten-given, worker-begin-given, worker-run-given,
-    worker-run_alone-given, worker-search_together-given, worker-trade-given
+    symmetry-measure-given, table-arrange_and-given, table-impl-Table-enter-given, table-impl-Table-find_same-given,
+    table-impl-Table-is_same-given, table-impl-Table-leave-given, table-impl-Table-slot_of-given,
+    tidy-impl-Tidier-break_symmetries-given, tidy-impl-Tidier-try_doubtful-given, tidy-impl-Tidier-vivify-given,
+    uses-impl-Uses-new-given, vivify-impl-Vivifier-plan-given, vivify-impl-Vivifier-run-given,
+    vivify-impl-Vivifier-shorten-given, worker-begin-given, worker-run-given, worker-run_alone-given,
+    worker-search_together-given, worker-trade-given
 from Rattle.solver.specs use
     HasStarted, Paced, SamePace, entries, potential, row_entries, step_entries, symmetry_entries
 from Rattle.solver.types use
@@ -734,14 +734,14 @@ symmetry-impl-Finder-a-guess = record {
   loop-literal = λ _. ⊤;
 }
 
-abbrev pub symmetry-different {𝓁} : symmetry-different-given {𝓁, _}
-symmetry-different = record {
+abbrev pub signatures-different {𝓁} : signatures-different-given {𝓁, _}
+signatures-different = record {
   compare = λ _. ⊤;
   compare-measure = λ now. 2 ^ 64 - now.i;
 }
 
-abbrev pub symmetry-moves_between {𝓁} : symmetry-moves_between-given {𝓁, _}
-symmetry-moves_between = record {
+abbrev pub signatures-moves_between {𝓁} : signatures-moves_between-given {𝓁, _}
+signatures-moves_between = record {
   pair = λ _. ⊤;
   pair-measure = λ now. 2 ^ 64 - now.i;
 }

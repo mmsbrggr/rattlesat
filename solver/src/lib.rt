@@ -23,6 +23,7 @@ mod probe;
 pub mod prover;
 mod restarts;
 pub mod search;
+mod signatures;
 mod simplify;
 mod subsume;
 mod substitute;

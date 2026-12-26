@@ -10,9 +10,10 @@ use engine::notes::is_original;
 use crate::colours::may_have_symmetries;
 use crate::doubles::remove_doubles;
 use crate::graph::Graph;
-use crate::hashes::{hash_of, mixed};
+use crate::hashes::hash_of;
 use crate::leaders::Leaders;
 use crate::partition::{Partition, Refiner, Trace};
+use crate::signatures::{Signer, different, moves_between};
 use crate::symmetries::Symmetries;
 use kernel::symmetry::{Move, Pair, Round, Symmetry};
 use kernel::{Kernel, negated};
@@ -614,115 +615,4 @@ fn only_in(partition: &Partition, other: &Partition, cell: u32) -> Option<Option
         }
     }
     Some(None)
-}
-
-/// What the signatures of literals are made of.
-#[derive(Drop)]
-struct Signer {
-    /// By moved literal: what it counts as in its clauses.
-    names: Vec<u64>,
-    /// By vertex: what a clause's literals add up to, and what a literal's clauses add up to.
-    sums: Vec<u64>,
-}
-
-impl Signer {
-    fn new(graph: &Graph) -> Signer {
-        Signer { names: Vec::zeroed(graph.literals as usize), sums: Vec::zeroed(graph.vertices as usize) }
-    }
-
-    /// At first, moved literals count as their cells.
-    fn start(&mut self, partition: &Partition, moved: &[u32]) -> Option<()> {
-        for &literal in moved {
-            put(&mut self.names, literal as usize, !hash_of(partition.cell_of(literal)?))?;
-        }
-        Some(())
-    }
-
-    /// From now on, they count as these signatures.
-    fn rename(&mut self, signatures: &[(u64, u32)]) -> Option<()> {
-        for &(signature, literal) in signatures {
-            put(&mut self.names, literal as usize, signature)?;
-        }
-        Some(())
-    }
-
-    /// The moved literals with their signatures, in order of those. The stamps say which literals are moved, and which
-    /// clauses have their sum.
-    fn sign(
-        &mut self,
-        graph: &Graph,
-        moved: &[u32],
-        is_moved: u32,
-        stamps: &mut [u32],
-        has_sum: u32,
-        work: &mut u64,
-    ) -> Option<Vec<(u64, u32)>> {
-        for &literal in moved {
-            let mut signature = at(&self.names, literal as usize)?;
-            let partners = graph.partners(literal)?;
-            *work = work.wrapping_add(partners.len() as u64);
-            for &partner in partners {
-                signature = signature.wrapping_add(mixed(self.name_of(partner, is_moved, stamps)?));
-            }
-            for &clause in graph.clauses(literal)? {
-                if at(stamps, clause as usize)? != has_sum {
-                    put(stamps, clause as usize, has_sum)?;
-                    let mut sum: u64 = 0;
-                    let literals = graph.literals_of(clause)?;
-                    *work = work.wrapping_add(literals.len() as u64);
-                    for &other in literals {
-                        sum = sum.wrapping_add(self.name_of(other, is_moved, stamps)?);
-                    }
-                    put(&mut self.sums, clause as usize, mixed(sum))?;
-                }
-                signature = signature.wrapping_add(at(&self.sums, clause as usize)?);
-            }
-            *work = work.wrapping_add(1);
-            put(&mut self.sums, literal as usize, signature)?;
-        }
-        let mut signatures = Vec::new();
-        for &literal in moved {
-            let negation = at(&self.sums, negated(literal) as usize)?;
-            signatures.push((at(&self.sums, literal as usize)?.wrapping_add(mixed(negation)), literal));
-        }
-        signatures.sort_unstable();
-        Some(signatures)
-    }
-
-    #[inline]
-    fn name_of(&self, literal: u32, is_moved: u32, stamps: &[u32]) -> Option<u64> {
-        if at(stamps, literal as usize)? == is_moved { at(&self.names, literal as usize) } else { Some(hash_of(literal)) }
-    }
-}
-
-/// How many different signatures there are, if both lists have the same.
-fn different(from: &[(u64, u32)], to: &[(u64, u32)]) -> Option<usize> {
-    let mut count: usize = 0;
-    let mut last = None;
-    let mut i = 0;
-    'compare: while let Some((signature, _)) = at(from, i) {
-        if at(to, i)?.0 != signature {
-            return None;
-        }
-        if last != Some(signature) {
-            count = count.wrapping_add(1);
-            last = Some(signature);
-        }
-        i = i.wrapping_add(1);
-    }
-    Some(count)
-}
-
-/// Each literal goes to the one in the same place.
-fn moves_between(from: &[(u64, u32)], to: &[(u64, u32)]) -> Option<Vec<Move>> {
-    let mut moves = Vec::new();
-    let mut i = 0;
-    'pair: while let Some((_, literal)) = at(from, i) {
-        let (_, image) = at(to, i)?;
-        if literal % 2 == 0 && literal != image {
-            moves.push(Move { variable: literal / 2, image });
-        }
-        i = i.wrapping_add(1);
-    }
-    Some(moves)
 }
