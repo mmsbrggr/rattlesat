@@ -1,35 +1,21 @@
-//! Conflict-driven clause learning (GRASP, Chaff, MiniSat).
+//! The search: it decides literals, propagates them, and learns a clause from each conflict (conflict-driven clause
+//! learning, from GRASP, Chaff and MiniSat). It runs in rounds, and tidies up between them.
 
-use crate::clauses::{clean, clean_thoroughly, reduce};
-use crate::parity::solve_parities;
-use crate::probe::{Prober, try_simple};
 use crate::restarts::Restarts;
-use crate::simplify::Simplifier;
-use crate::symmetry::break_symmetries;
-use crate::vivify::{Kind, Vivifier};
-use engine::notes::is_original;
-use engine::{Engine, Finish, Lesson, Outcome, Parts};
-use kernel::{Full, Kernel, Refutation};
+use crate::tidy::Tidier;
+use engine::{Engine, Finish, Lesson, Outcome};
+use kernel::{Full, Refutation};
 
 ghost { from Rattle.engine.specs use IsFalse, State };
 ghost { from Rattle.engine.types use Full, Learned, Refuted };
 ghost { from Rattle.kernel.specs use IsFull };
 ghost { from Rattle.kernel.specs.Proof use IsRefuted };
 
+/// The first round ends after this many conflicts, and each later one takes so many more.
 const FIRST_REDUCTION: u64 = 2000;
 const REDUCTION_STEP: u64 = 300;
-/// Looking for failed literals may take this share of the work since the last time, and some more.
-const PROBING_SHARE: u64 = 20;
-/// How much work goes into literals that symmetries may rule out.
-const DOUBTFUL_WORK: u64 = 50_000_000;
-/// How often symmetries are broken, and how much work there may be before the last time.
-const MOST_TIMES: u32 = 20;
-const REPEATING_WORK: u64 = 50_000_000;
-const PROBING_WORK: u64 = 1_000_000;
 /// Learned clauses with at most this glue may be worth telling other workers. How many are told is up to them.
 const SHARED_GLUE: u32 = 10;
-/// Shortening learned clauses may take this share of the work since the last time, and original ones a quarter of it.
-const VIVIFYING_SHARE: u64 = 10;
 
 /// How far the search is.
 #[derive(Drop)]
@@ -45,7 +31,7 @@ pub enum Progress {
 }
 
 /// What the search has done so far.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct Counts {
     pub conflicts: u64,
     pub decisions: u64,
@@ -53,41 +39,19 @@ pub struct Counts {
     pub propagations: u64,
     /// Roughly how many cache lines were read. It says how far the search is, whatever the machine does.
     pub work: u64,
-    pub eliminated: u64,
-    /// Literals that were found by trying their negations.
-    pub failed: u64,
-    pub shortened: u64,
-    pub substituted: u64,
-    /// Gates that were found to equal another one.
-    pub merged: u64,
-    /// Variables that stand for several literals.
-    pub added: u64,
-    /// Symmetries, and the clauses that break them.
-    pub symmetries: u64,
-    pub breaking: u64,
-    /// Parity constraints, and what is short and follows from them.
-    pub parities: u64,
-    pub solved: u64,
 }
 
 #[derive(Drop)]
 pub struct Search {
-    /// How many variables there are, with those that we added.
-    variables: u32,
     restarts: Restarts,
-    simplifier: Simplifier,
-    prober: Prober,
+    pub tidier: Tidier,
+    /// How many conflicts are left in this round, and how many it has in all.
     until_reduction: u64,
     reduction: u64,
     /// Whether there was a conflict since it last went back without one.
     may_restart: bool,
     /// The work that wasn't for the search itself. It doesn't count for the turns of the two modes.
     tidied: u64,
-    /// The work when we last looked for failed literals, and when we last shortened clauses.
-    probed: u64,
-    vivified: u64,
-    /// How much work went into symmetries. That buys no other simplification.
-    broken: u64,
     /// Whether it works with others on clauses that an earlier search has simplified.
     is_worker: bool,
     /// Learned clauses that may be worth telling, by `share_rank`, and how many of the fixed literals the others
@@ -106,47 +70,36 @@ impl Search {
         }
     {
         Search {
-            variables,
             restarts: Restarts::new(),
-            simplifier: Simplifier::new(variables),
-            prober: Prober::new(variables),
+            tidier: Tidier::new(variables),
             until_reduction: 0,
             reduction: FIRST_REDUCTION - REDUCTION_STEP,
             may_restart: false,
             tidied: 0,
-            probed: 0,
-            vivified: 0,
-            broken: 0,
             is_worker: false,
             best: Vec::new(),
             told: 0,
-            counts: Counts { conflicts: 0, decisions: 0, propagations: 0, work: 0, eliminated: 0, failed: 0, shortened: 0, substituted: 0, merged: 0, added: 0, symmetries: 0, breaking: 0, parities: 0, solved: 0 },
+            counts: Counts::default(),
         }
     }
 
-    /// The search of the worker with this number, which goes on from here. The numbers give different styles, and 0
-    /// the same as this one.
-    pub fn for_worker(&self, number: u32) -> Search
+    /// The search of a worker, which goes on from here, in one of the two modes or as this one.
+    pub fn for_worker(&self, is_calm: Option<bool>) -> Search
         ensures { (result.reduction ≡ self.now.reduction) × (result.until_reduction ≡ self.now.until_reduction) }
     {
         let mut search = Search {
-            variables: self.variables,
             restarts: self.restarts.clone(),
-            simplifier: self.simplifier.for_worker(self.variables),
-            prober: Prober::new(self.variables),
+            tidier: self.tidier.for_worker(),
             until_reduction: self.until_reduction,
             reduction: self.reduction,
             may_restart: false,
             tidied: self.tidied,
-            probed: self.probed,
-            vivified: self.vivified,
-            broken: self.broken,
             is_worker: true,
             best: Vec::new(),
             told: 0,
             counts: self.counts,
         };
-        if let Some(is_calm) = mode_of(number) {
+        if let Some(is_calm) = is_calm {
             search.restarts.stay(is_calm);
         }
         search
@@ -180,14 +133,12 @@ impl Search {
                 if self.has_to_trade() {
                     break;
                 }
-                let before = engine.work();
                 engine.facts();
-                engine = match self.tidy(engine) {
+                engine = match self.start_round(engine) {
                     Ok(tidied) => tidied,
                     Err(refutation) => return Progress::Refuted(refutation),
                 };
                 engine.facts();
-                self.tidied = self.tidied.wrapping_add(engine.work().wrapping_sub(before));
                 continue;
             } else {
                 self.restart(&mut engine);
@@ -210,6 +161,24 @@ impl Search {
             }
         }
         Progress::Paused(engine)
+    }
+
+    /// Tidies up, and starts a round that is longer than the last. It fails if the formula has no model.
+    fn start_round(&mut self, engine: Engine) -> Result<Engine, Refutation>
+        ensures { (it : _) → result ≡ Ok it → it.problem ≡ engine.problem }
+        ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
+        ensures rounds {
+            (self.old.reduction + 300 < 2 ^ 64 → self.new.reduction ≡ self.old.reduction + 300)
+              × (self.new.until_reduction ≡ self.new.reduction)
+              × (self.new.is_worker ≡ self.old.is_worker)
+        }
+    {
+        self.reduction = self.reduction.saturating_add(REDUCTION_STEP);
+        self.until_reduction = self.reduction;
+        let before = engine.work();
+        let engine = self.tidier.tidy(engine, self.counts.conflicts)?;
+        self.tidied = self.tidied.wrapping_add(engine.work().wrapping_sub(before));
+        Ok(engine)
     }
 
     /// Goes back if it is time for that.
@@ -316,210 +285,6 @@ impl Search {
         self.may_restart = false;
     }
 
-    /// Removes and shortens clauses. It fails if the formula has no model.
-    fn tidy(&mut self, engine: Engine) -> Result<Engine, Refutation>
-        ensures { (it : _) → result ≡ Ok it → it.problem ≡ engine.problem }
-        ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
-        ensures rounds {
-            (self.old.reduction + 300 < 2 ^ 64 → self.new.reduction ≡ self.old.reduction + 300)
-              × (self.new.until_reduction ≡ self.new.reduction)
-              × (self.new.is_worker ≡ self.old.is_worker)
-        }
-    {
-        self.reduction = self.reduction.saturating_add(REDUCTION_STEP);
-        self.until_reduction = self.reduction;
-        let (mut kernel, mut parts) = engine.open();
-        // What fails here is left out, as the next engine relies on nothing.
-        reduce(&mut kernel);
-        clean_thoroughly(&mut kernel, &mut parts.trail, self.variables);
-        if self.counts.work == 0 && !self.is_worker && !kernel.is_told() {
-            (kernel, parts) = self.break_symmetries(kernel, parts)?;
-        }
-        let is_simplified = self.simplifier.is_due(self.counts.conflicts);
-        if is_simplified {
-            (kernel, parts) = self.simplify(kernel, parts)?;
-        }
-        kernel.compact();
-        let mut engine = Engine::begin(kernel, parts)?;
-        if self.counts.conflicts == 0 && try_simple(&mut engine, self.variables) {
-            return Ok(engine);
-        }
-        if is_simplified {
-            engine = self.probe(engine)?;
-        }
-        self.vivify(engine)
-    }
-
-    /// It fails if the formula has no model, as all that follow.
-    fn simplify(&mut self, mut kernel: Kernel, mut parts: Parts) -> Result<(Kernel, Parts), Refutation>
-        ensures { (it : _) → result ≡ Ok it → it.0.problem ≡ kernel.problem }
-        ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
-        ensures pace { specs.SamePace self.old self.new }
-    {
-        let counted = parts.work().wrapping_sub(self.broken);
-        let simplified =
-            self.simplifier.run(&mut kernel, &mut parts.trail, self.variables, self.counts.conflicts, counted);
-        self.counts.eliminated = self.simplifier.eliminated();
-        self.counts.substituted = self.simplifier.substituted;
-        self.counts.merged = self.simplifier.merged;
-        self.counts.added = self.simplifier.added;
-        if let Some(simplified) = simplified {
-            parts.add_work(simplified.work);
-            if let Outcome::Conflict(clause) = simplified.outcome {
-                if let Some(refutation) = kernel.refutes(clause) {
-                    return Err(refutation);
-                }
-            }
-        }
-        kernel.facts();
-        self.variables = (kernel.literals() / 2) as u32;
-        self.prober.fit(self.variables);
-        clean(&mut kernel, &mut parts.trail, self.variables);
-        Ok((kernel, parts))
-    }
-
-    /// Looks for failed literals.
-    fn probe(&mut self, mut engine: Engine) -> Result<Engine, Refutation>
-        ensures { (it : _) → result ≡ Ok it → it.problem ≡ engine.problem }
-        ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
-        ensures pace { specs.SamePace self.old self.new }
-    {
-        let work = engine.work();
-        let limit = work.wrapping_add(work.wrapping_sub(self.probed) / PROBING_SHARE).wrapping_add(PROBING_WORK);
-        let outcome = self.prober.probe(&mut engine, self.variables, limit);
-        self.probed = engine.work();
-        self.counts.failed = self.prober.failed;
-        if let Some(Outcome::Conflict(clause)) = outcome {
-            return go_on(engine, clause);
-        }
-        Ok(engine)
-    }
-
-    /// This only makes sense once, before the search learns clauses.
-    fn break_symmetries(&mut self, kernel: Kernel, parts: Parts) -> Result<(Kernel, Parts), Refutation>
-        ensures { (it : _) → result ≡ Ok it → it.0.problem ≡ kernel.problem }
-        ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
-        ensures pace { specs.SamePace self.old self.new }
-    {
-        // Units first, since they may take away what isn't symmetric.
-        let (mut kernel, mut parts) = Engine::begin(kernel, parts)?.open();
-        clean(&mut kernel, &mut parts.trail, self.variables);
-        kernel.compact();
-        // The new clauses and what follows from them may bring new symmetries to light (Anders, Codel and Heule).
-        let limit = parts.work().wrapping_add(REPEATING_WORK);
-        let mut times = 0u32;
-        let mut is_small = true;
-        'repeat: while is_small && times < MOST_TIMES && parts.work() < limit {
-            let Some(broken) = break_symmetries(&mut kernel, self.variables) else {
-                if times == 0 {
-                    return Ok((kernel, parts));
-                }
-                break;
-            };
-            times += 1;
-            is_small = broken.is_small;
-            parts.add_work(broken.work);
-            self.counts.symmetries = self.counts.symmetries.wrapping_add(broken.symmetries);
-            self.counts.breaking = self.counts.breaking.wrapping_add(broken.clauses);
-            if broken.clauses == 0 {
-                break;
-            }
-            (kernel, parts) = self.try_doubtful(Engine::begin(kernel, parts)?, &broken.doubtful)?.open();
-            clean(&mut kernel, &mut parts.trail, self.variables);
-            kernel.compact();
-        }
-        // Afterwards, since the new clauses may not be symmetric.
-        self.solve_parities(kernel, parts)
-    }
-
-    /// Adds what is short and follows from the parity constraints. The work so far buys no other simplification.
-    fn solve_parities(&mut self, mut kernel: Kernel, mut parts: Parts) -> Result<(Kernel, Parts), Refutation>
-        ensures { (it : _) → result ≡ Ok it → it.0.problem ≡ kernel.problem }
-        ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
-        ensures pace { specs.SamePace self.old self.new }
-    {
-        if let Some(solved) = solve_parities(&mut kernel, self.variables) {
-            parts.add_work(solved.work);
-            self.counts.parities = solved.constraints;
-            self.counts.solved = solved.short;
-            if solved.short > 0 {
-                (kernel, parts) = Engine::begin(kernel, parts)?.open();
-            }
-        }
-        self.broken = parts.work();
-        self.probed = parts.work();
-        self.vivified = parts.work();
-        clean(&mut kernel, &mut parts.trail, self.variables);
-        Ok((kernel, parts))
-    }
-
-    /// Tries literals that the new clauses may rule out, before other simplifications change those clauses.
-    fn try_doubtful(&mut self, mut engine: Engine, doubtful: &[u32]) -> Result<Engine, Refutation>
-        ensures { (it : _) → result ≡ Ok it → it.problem ≡ engine.problem }
-        ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
-        ensures pace { specs.SamePace self.old self.new }
-    {
-        let limit = engine.work().wrapping_add(DOUBTFUL_WORK);
-        'doubtful: for &literal in doubtful {
-            if engine.work() >= limit {
-                break;
-            }
-            if let Outcome::Conflict(clause) = self.prober.assume(&mut engine, literal) {
-                return go_on(engine, clause);
-            }
-        }
-        Ok(engine)
-    }
-
-    fn vivify(&mut self, mut engine: Engine) -> Result<Engine, Refutation>
-        ensures { (it : _) → result ≡ Ok it → it.problem ≡ engine.problem }
-        ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
-        ensures pace { specs.SamePace self.old self.new }
-    {
-        let share = engine.work().wrapping_sub(self.vivified) / VIVIFYING_SHARE;
-        for kind in [Kind::Learned, Kind::Original] {
-            let limit = engine.work().wrapping_add(match kind {
-                Kind::Learned => share,
-                Kind::Original => share / 4,
-            });
-            let mut vivifier = Vivifier::new(self.variables);
-            let outcome = vivifier.run(&mut engine, kind, limit);
-            self.counts.shortened = self.counts.shortened.wrapping_add(vivifier.shortened);
-            if let Outcome::Conflict(clause) = outcome {
-                return go_on(engine, clause);
-            }
-        }
-        self.vivified = engine.work();
-        Ok(engine)
-    }
-}
-
-/// After a simplification had a conflict. That refutes the formula, and if not, the search goes on.
-fn go_on(engine: Engine, conflict: u32) -> Result<Engine, Refutation>
-    ensures { (it : _) → result ≡ Ok it → it ≡ engine }
-    ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
-{
-    match engine.kernel().refutes(conflict) {
-        Some(refutation) => Err(refutation),
-        None => Ok(engine),
-    }
-}
-
-/// The mode that the worker with this number stays in, if it does.
-pub fn mode_of(worker: u32) -> Option<bool> {
-    if worker % 3 == 0 { None } else { Some(worker % 3 == 1) }
-}
-
-/// The places of the learned clauses.
-pub fn spare_places(kernel: &Kernel) -> Vec<u32> {
-    let mut places = Vec::new();
-    let mut next = 0;
-    'places: while let Some(place) = kernel.next_clause(&mut next) {
-        if is_original(kernel, place) == Some(false) {
-            places.push(place);
-        }
-    }
-    places
 }
 
 /// Less glue ranks first, then fewer literals.

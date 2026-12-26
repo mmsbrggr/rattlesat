@@ -3,7 +3,7 @@
 
 use crate::Found;
 use crate::exchange::{Batch, Common, Exchange};
-use crate::search::{Progress, Search, mode_of};
+use crate::search::{Progress, Search};
 use engine::checked::{at, put};
 use engine::notes::foreign_note;
 use engine::{Engine, Lesson, Outcome, Parts};
@@ -166,10 +166,16 @@ fn begin<K: Common>(start: Start<'_>, worker: u32) -> Begun
         };
         kernel.set_note(place, note);
     }
-    match Engine::begin(kernel, start.parts.for_worker(mode_of(worker), worker / 3 % 2 == 1)) {
-        Ok(engine) => Begun::Ready(start.first.for_worker(worker), engine),
+    let is_calm = mode_of(worker);
+    match Engine::begin(kernel, start.parts.for_worker(is_calm, worker / 3 % 2 == 1)) {
+        Ok(engine) => Begun::Ready(start.first.for_worker(is_calm), engine),
         Err(_) => Begun::Ended(Found::Refuted),
     }
+}
+
+/// The mode that the worker with this number stays in, if it does.
+fn mode_of(worker: u32) -> Option<bool> {
+    if worker % 3 == 0 { None } else { Some(worker % 3 == 1) }
 }
 
 /// `None` if another worker has an answer.

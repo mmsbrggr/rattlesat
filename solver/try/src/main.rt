@@ -67,22 +67,23 @@ fn main() -> u8 {
         }
     };
     let counts = search.counts;
+    let tidied = search.tidier.counts;
     eprintln!(
         "c conflicts {} decisions {} propagations {} work {} eliminated {} failed {} shortened {} substituted {} merged {} added {} symmetries {} breaking {} parities {} solved {} search_ms {}",
         counts.conflicts,
         counts.decisions,
         counts.propagations,
         counts.work,
-        counts.eliminated,
-        counts.failed,
-        counts.shortened,
-        counts.substituted,
-        counts.merged,
-        counts.added,
-        counts.symmetries,
-        counts.breaking,
-        counts.parities,
-        counts.solved,
+        tidied.eliminated,
+        tidied.failed,
+        tidied.shortened,
+        tidied.substituted,
+        tidied.merged,
+        tidied.added,
+        tidied.symmetries,
+        tidied.breaking,
+        tidied.parities,
+        tidied.solved,
         begun.elapsed().as_millis() as u64,
     );
     report(answer)

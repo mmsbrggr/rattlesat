@@ -28,7 +28,7 @@ With several threads, the same argument holds for each of them. In theory, all t
 
 ## Simplification
 
-The solver simplifies the formula before the search and again while it runs. The files are in [`solver/src`](../solver/src):
+The solver simplifies the formula before the search and again while it runs, always between two rounds. [`tidy.rt`](../solver/src/tidy.rt) says what happens there and in which order. The other files are in [`solver/src`](../solver/src), too:
 
 | File | Technique |
 |---|---|

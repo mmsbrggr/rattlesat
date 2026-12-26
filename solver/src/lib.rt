@@ -29,14 +29,16 @@ mod substitute;
 mod symmetries;
 mod symmetry;
 mod table;
+pub mod tidy;
 mod uses;
 mod vivify;
 pub mod worker;
 
+use clauses::learned_places;
 use engine::{Engine, Parts};
 use formula::clauses::Clauses;
 use kernel::{Full, Kernel};
-use search::{Progress, Search, spare_places};
+use search::{Progress, Search};
 use worker::search_together;
 
 ghost { from Rattle.formula.specs use InRange, Unsatisfiable as HasNoModel, given_by, satisfies };
@@ -113,7 +115,7 @@ pub fn solve(variables: u32, clauses: Clauses, plan: Plan) -> Answer
         }
     }
     let (kernel, parts) = engine.open();
-    let places = spare_places(&kernel);
+    let places = learned_places(&kernel);
     let poured = kernel.pour(&places);
     match search_together(&search, &parts, poured.variables, poured.clauses, poured.required, &poured.notes, plan.threads) {
         Found::Model(mut values) => {

@@ -1,7 +1,7 @@
 //! Upkeep of the kernel's clauses, while no engine owns them.
 
 use engine::checked::{NONE, at, put};
-use engine::notes::spend_round;
+use engine::notes::{is_original, spend_round};
 use engine::trail::Trail;
 use kernel::{Kernel, negated};
 
@@ -141,4 +141,16 @@ pub fn fix(kernel: &mut Kernel, trail: &mut Trail, literal: u32, clause: u32) ->
     }
     trail.fix(literal);
     Some(())
+}
+
+/// The places of the learned clauses.
+pub fn learned_places(kernel: &Kernel) -> Vec<u32> {
+    let mut places = Vec::new();
+    let mut next = 0;
+    'places: while let Some(place) = kernel.next_clause(&mut next) {
+        if is_original(kernel, place) == Some(false) {
+            places.push(place);
+        }
+    }
+    places
 }

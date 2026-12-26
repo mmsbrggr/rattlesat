@@ -6,131 +6,56 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 use Rattle.solver.crate.given as given
 
-from Rattle.formula.contracts use clauses-Clauses-read-Hidden
 from Rattle.engine.contracts use Engine-read-Hidden
-from Rattle.solver.crate.given use
-    clauses-clean-given,
-    clauses-clean_thoroughly-given,
-    clauses-reduce-given,
-    cliques-impl-Finder-a-grow-given,
-    colours-count_shared-given,
-    colours-may_have_symmetries-given,
-    colours-refine-given,
-    congruence-close-given,
-    congruence-impl-Closure-enter-given,
-    congruence-impl-Closure-equate-given,
-    congruence-impl-Closure-imply_and-given,
-    congruence-impl-Closure-leader_of-given,
-    congruence-impl-Closure-merge-given,
-    congruence-impl-Closure-rewrite-given,
-    congruence-imply_choice-given,
-    doubles-find_suspects-given,
-    doubles-remove_doubles-given,
-    eliminate-impl-Eliminator-eliminate-given,
-    eliminate-impl-Eliminator-has_few_resolvents-given,
-    exchange-may_be_kept-given,
-    factor-impl-Factorer-best-given,
-    factor-impl-Factorer-find-given,
-    factor-impl-Factorer-find_match-given,
-    factor-impl-Factorer-forget_paths-given,
-    factor-impl-Factorer-keep_columns-given,
-    factor-impl-Factorer-replace-given,
-    factor-impl-Factorer-run-given,
-    factor-impl-Schedule-add-given,
-    factor-impl-Schedule-pop-given,
-    gates-choose_pair-given,
-    gates-collect_triples-given,
-    gates-find_and-given,
-    gates-impl-Finder-find_choice-given,
-    gates-impl-Side-add_gate-given,
-    gates-impl-Side-choose_place-given,
-    gates-mark_inputs-given,
-    graph-impl-Graph-a-new-given,
-    graph-impl-Graph-a-put_places-given,
-    graph-impl-Index-look_up-given,
-    graph-impl-Lists-new-given,
-    hashes-hash_of_clause-given,
-    leaders-impl-Leaders-next_best-given,
-    leaders-impl-Leaders-next_in_clique-given,
-    leaders-impl-Leaders-propagate-given,
-    leaders-impl-Leaders-undo-given,
-    matches-impl-Matches-note_paths-given,
-    matches-impl-Matches-sort-given,
-    occurrences-impl-Occurrences-collect-given,
-    occurrences-impl-Occurrences-settle-given,
-    occurrences-impl-Occurrences-touch_all-given,
-    parity-find-given,
-    parity-impl-Rows-forget_uses-given,
-    parity-impl-Rows-new-given,
-    parity-impl-System-eliminate-given,
-    parity-impl-System-keep_needed-given,
-    parity-impl-System-replace-given,
-    parity-impl-System-substitute-given,
-    parity-implied-given,
-    parity-merge-given,
-    partition-impl-Partition-undo-given,
-    partition-impl-Refiner-count-given,
-    partition-impl-Refiner-refine-given,
-    partition-impl-Refiner-split-given,
-    partition-impl-Refiner-split_by-given,
-    partition-impl-Refiner-start-given,
-    probe-impl-Prober-fit-given,
-    probe-impl-Prober-probe-given,
-    probe-try_simple-given,
-    search-impl-Search-advance-given,
-    search-impl-Search-break_symmetries-given,
-    search-impl-Search-try_doubtful-given,
-    search-impl-Search-vivify-given,
-    search-spare_places-given,
-    simplify-impl-Simplifier-eliminate-given,
-    simplify-impl-Simplifier-simplify-given,
-    simplify-impl-Simplifier-substitute-given,
-    simplify-remove_eliminated-given,
-    solve-given,
-    substitute-impl-Graph-new-given,
-    substitute-impl-Substituter-close-given,
-    substitute-impl-Substituter-find_circles-given,
-    substitute-impl-Substituter-imply_negation-given,
-    substitute-impl-Substituter-link-given,
-    substitute-impl-Substituter-replace-given,
-    substitute-impl-Substituter-run-given,
-    subsume-subsume-given,
-    symmetries-impl-Symmetries-add-given,
-    symmetries-impl-Symmetries-add_round-given,
-    symmetries-impl-Symmetries-new-given,
-    symmetry-break_symmetries-given,
-    symmetry-descend-given,
-    symmetry-different-given,
-    symmetry-find-given,
-    symmetry-impl-Finder-a-choose-given,
-    symmetry-impl-Finder-a-guess-given,
-    symmetry-impl-Finder-a-match_up-given,
-    symmetry-impl-Finder-a-moves-given,
-    symmetry-impl-Finder-a-pair_up-given,
-    symmetry-impl-Finder-a-pair_up_short-given,
-    symmetry-impl-Finder-a-root-given,
-    symmetry-measure-given,
-    symmetry-moves_between-given,
-    table-arrange_and-given,
-    table-impl-Table-enter-given,
-    table-impl-Table-find_same-given,
-    table-impl-Table-is_same-given,
-    table-impl-Table-leave-given,
-    table-impl-Table-slot_of-given,
-    uses-impl-Uses-new-given,
-    vivify-impl-Vivifier-plan-given,
-    vivify-impl-Vivifier-run-given,
-    vivify-impl-Vivifier-shorten-given,
-    worker-begin-given,
-    worker-run-given,
-    worker-run_alone-given,
-    worker-search_together-given,
-    worker-trade-given
+from Rattle.formula.contracts use clauses-Clauses-read-Hidden
 from Rattle.formula.specs.Clauses use are_smaller
 from Rattle.kernel.specs use AllEntailed
-from Rattle.solver.specs use HasStarted, Paced, SamePace, entries, potential, row_entries, step_entries, symmetry_entries
-from Rattle.solver.types use matches-MOST_MATCHES as MOST_MATCHES, parity-MOST_ENTRIES as MOST_ENTRIES, symmetries-MOST_WORDS as MOST_WORDS
-from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌<◌, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≡◌, ◌≤◌
+from Rattle.solver.crate.given use
+    clauses-clean-given, clauses-clean_thoroughly-given, clauses-learned_places-given, clauses-reduce-given,
+    cliques-impl-Finder-a-grow-given, colours-count_shared-given, colours-may_have_symmetries-given,
+    colours-refine-given, congruence-close-given, congruence-impl-Closure-enter-given,
+    congruence-impl-Closure-equate-given, congruence-impl-Closure-imply_and-given,
+    congruence-impl-Closure-leader_of-given, congruence-impl-Closure-merge-given, congruence-impl-Closure-rewrite-given,
+    congruence-imply_choice-given, doubles-find_suspects-given, doubles-remove_doubles-given,
+    eliminate-impl-Eliminator-eliminate-given, eliminate-impl-Eliminator-has_few_resolvents-given,
+    exchange-may_be_kept-given, factor-impl-Factorer-best-given, factor-impl-Factorer-find-given,
+    factor-impl-Factorer-find_match-given, factor-impl-Factorer-forget_paths-given,
+    factor-impl-Factorer-keep_columns-given, factor-impl-Factorer-replace-given, factor-impl-Factorer-run-given,
+    factor-impl-Schedule-add-given, factor-impl-Schedule-pop-given, gates-choose_pair-given,
+    gates-collect_triples-given, gates-find_and-given, gates-impl-Finder-find_choice-given,
+    gates-impl-Side-add_gate-given, gates-impl-Side-choose_place-given, gates-mark_inputs-given,
+    graph-impl-Graph-a-new-given, graph-impl-Graph-a-put_places-given, graph-impl-Index-look_up-given,
+    graph-impl-Lists-new-given, hashes-hash_of_clause-given, leaders-impl-Leaders-next_best-given,
+    leaders-impl-Leaders-next_in_clique-given, leaders-impl-Leaders-propagate-given, leaders-impl-Leaders-undo-given,
+    matches-impl-Matches-note_paths-given, matches-impl-Matches-sort-given, occurrences-impl-Occurrences-collect-given,
+    occurrences-impl-Occurrences-settle-given, occurrences-impl-Occurrences-touch_all-given, parity-find-given,
+    parity-impl-Rows-forget_uses-given, parity-impl-Rows-new-given, parity-impl-System-eliminate-given,
+    parity-impl-System-keep_needed-given, parity-impl-System-replace-given, parity-impl-System-substitute-given,
+    parity-implied-given, parity-merge-given, partition-impl-Partition-undo-given, partition-impl-Refiner-count-given,
+    partition-impl-Refiner-refine-given, partition-impl-Refiner-split-given, partition-impl-Refiner-split_by-given,
+    partition-impl-Refiner-start-given, probe-impl-Prober-fit-given, probe-impl-Prober-probe-given,
+    probe-try_simple-given, search-impl-Search-advance-given, simplify-impl-Simplifier-eliminate-given,
+    simplify-impl-Simplifier-simplify-given, simplify-impl-Simplifier-substitute-given,
+    simplify-remove_eliminated-given, solve-given, substitute-impl-Graph-new-given,
+    substitute-impl-Substituter-close-given, substitute-impl-Substituter-find_circles-given,
+    substitute-impl-Substituter-imply_negation-given, substitute-impl-Substituter-link-given,
+    substitute-impl-Substituter-replace-given, substitute-impl-Substituter-run-given, subsume-subsume-given,
+    symmetries-impl-Symmetries-add-given, symmetries-impl-Symmetries-add_round-given,
+    symmetries-impl-Symmetries-new-given, symmetry-break_symmetries-given, symmetry-descend-given,
+    symmetry-different-given, symmetry-find-given, symmetry-impl-Finder-a-choose-given,
+    symmetry-impl-Finder-a-guess-given, symmetry-impl-Finder-a-match_up-given, symmetry-impl-Finder-a-moves-given,
+    symmetry-impl-Finder-a-pair_up-given, symmetry-impl-Finder-a-pair_up_short-given, symmetry-impl-Finder-a-root-given,
+    symmetry-measure-given, symmetry-moves_between-given, table-arrange_and-given, table-impl-Table-enter-given,
+    table-impl-Table-find_same-given, table-impl-Table-is_same-given, table-impl-Table-leave-given,
+    table-impl-Table-slot_of-given, tidy-impl-Tidier-break_symmetries-given, tidy-impl-Tidier-try_doubtful-given,
+    tidy-impl-Tidier-vivify-given, uses-impl-Uses-new-given, vivify-impl-Vivifier-plan-given,
+    vivify-impl-Vivifier-run-given, vivify-impl-Vivifier-shorten-given, worker-begin-given, worker-run-given,
+    worker-run_alone-given, worker-search_together-given, worker-trade-given
+from Rattle.solver.specs use
+    HasStarted, Paced, SamePace, entries, potential, row_entries, step_entries, symmetry_entries
+from Rattle.solver.types use
+    matches-MOST_MATCHES as MOST_MATCHES, parity-MOST_ENTRIES as MOST_ENTRIES, symmetries-MOST_WORDS as MOST_WORDS
+from RattleGenerated.Prelude use None, false, length, ℕ, ⊤, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≡◌, ◌≤◌
 
 abbrev pub clauses-clean {𝓁} : clauses-clean-given {𝓁, _}
 clauses-clean = record {
@@ -203,9 +128,9 @@ probe-impl-Prober-probe = record {
   probe-measure = λ now. now.left;
 }
 
-abbrev pub search-impl-Search-vivify {𝓁} : search-impl-Search-vivify-given {𝓁, _}
-search-impl-Search-vivify = record {
-  loop-kind = λ now. (now.engine.problem ≡ now.args.engine.problem) × SamePace now.args.self.old now.self.old;
+abbrev pub tidy-impl-Tidier-vivify {𝓁} : tidy-impl-Tidier-vivify-given {𝓁, _}
+tidy-impl-Tidier-vivify = record {
+  loop-kind = λ now. now.engine.problem ≡ now.args.engine.problem;
 }
 
 abbrev pub simplify-impl-Simplifier-eliminate {𝓁} : simplify-impl-Simplifier-eliminate-given {𝓁, _}
@@ -387,15 +312,15 @@ factor-impl-Factorer-replace = record {
   touched-measure = λ now. length now.touched;
 }
 
-abbrev pub search-impl-Search-break_symmetries {𝓁} : search-impl-Search-break_symmetries-given {𝓁, _}
-search-impl-Search-break_symmetries = record {
-  repeat = λ now. (now.kernel.problem ≡ now.args.kernel.problem) × SamePace now.args.self.old now.self.old;
+abbrev pub tidy-impl-Tidier-break_symmetries {𝓁} : tidy-impl-Tidier-break_symmetries-given {𝓁, _}
+tidy-impl-Tidier-break_symmetries = record {
+  repeat = λ now. now.kernel.problem ≡ now.args.kernel.problem;
   repeat-measure = λ now. 2 ^ 32 - now.times;
 }
 
-abbrev pub search-impl-Search-try_doubtful {𝓁} : search-impl-Search-try_doubtful-given {𝓁, _}
-search-impl-Search-try_doubtful = record {
-  doubtful = λ now. (now.engine.problem ≡ now.args.engine.problem) × SamePace now.args.self.old now.self.old;
+abbrev pub tidy-impl-Tidier-try_doubtful {𝓁} : tidy-impl-Tidier-try_doubtful-given {𝓁, _}
+tidy-impl-Tidier-try_doubtful = record {
+  doubtful = λ now. now.engine.problem ≡ now.args.engine.problem;
 }
 
 abbrev pub table-impl-Table-enter {𝓁} : table-impl-Table-enter-given {𝓁, _}
@@ -941,8 +866,8 @@ solve = record {
   alone-measure = λ now. potential 2000 now.search now.engine;
 }
 
-abbrev pub search-spare_places {𝓁} : search-spare_places-given {𝓁, _}
-search-spare_places = record {
+abbrev pub clauses-learned_places {𝓁} : clauses-learned_places-given {𝓁, _}
+clauses-learned_places = record {
   places = λ _. ⊤;
   places-measure = λ now. 2 ^ 64 - now.next;
 }
