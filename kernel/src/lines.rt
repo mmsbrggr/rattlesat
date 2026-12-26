@@ -1,11 +1,11 @@
 //! Writes the lines of a proof file, in the binary DRAT format: see `Proof` in the specs of `formula`.
 
-use crate::literals::LiteralSet;
-use crate::{clause_at, negated};
+use crate::literals::{LiteralSet, are_distinct, is_always_true};
+use crate::memory::clause_at;
 use core::cell::Seen;
 use core::marker::Model;
 
-ghost { from Rattle.formula.specs.Proof use adds, code, has_repeats, is_always_true, is_long, line, literals };
+ghost { from Rattle.formula.specs.Proof use adds, code, is_always_true, is_long, line, literals };
 ghost { from Rattle.kernel.specs.Back use Closed };
 ghost { from Rattle.kernel.specs.Proof use AreTold, Lines as AllLines, before_of, fixed, learned, more_lines, removed };
 
@@ -161,41 +161,4 @@ fn is_long(clause: &[u32]) -> bool
         }
     }
     false
-}
-
-/// Whether each literal is of another variable. This clears `opened`.
-pub fn are_distinct(literals: &[u32], opened: &mut LiteralSet) -> bool
-    ensures { result ≡ true → (is_always_true literals.now ≡ false) × (has_repeats literals.now ≡ false) }
-    ensures sized { length opened.new ≡ length opened.old }
-{
-    opened.clear();
-    let mut are = true;
-    for &literal in literals {
-        if opened.has(literal) || opened.has(negated(literal)) || opened.insert(literal).is_none() {
-            are = false;
-            break;
-        }
-    }
-    opened.clear();
-    are
-}
-
-/// Whether it has a literal and its negation. This clears `opened`.
-fn is_always_true(clause: &[u32], opened: &mut LiteralSet) -> bool
-    requires below { specs.below (length opened.old) clause.now ≡ true }
-    ensures { result ≡ is_always_true clause.now }
-    ensures closed { Closed opened.new }
-    ensures sized { length opened.new ≡ length opened.old }
-{
-    opened.clear();
-    let mut is_always = false;
-    for &literal in clause {
-        if opened.has(negated(literal)) {
-            is_always = true;
-            break;
-        }
-        opened.insert(literal);
-    }
-    opened.clear();
-    is_always
 }

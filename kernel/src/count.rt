@@ -1,7 +1,8 @@
 //! How often the needed clauses have each literal. So the kernel knows whether the caller has named all clauses with a
 //! literal, without going through the others.
 
-use crate::{HEAD, MARK, SPARE, clause_at, is_needed, negated};
+use crate::literals::negated;
+use crate::memory::{HEAD, MARK, SPARE, clause_at, is_needed};
 
 ghost { from Rattle.kernel.specs.Back use AreAll, Counted, occurrences, tally };
 ghost { from native.List use get_or };

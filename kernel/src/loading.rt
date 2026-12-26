@@ -2,7 +2,7 @@
 //! kernel, each has two words in front of it instead of one behind it. The formula can be the largest thing that we have,
 //! so there is no second copy: the clauses move back in place, the last one first.
 
-use crate::{HEAD, MARK, SPARE_NOTE};
+use crate::memory::{HEAD, MARK, SPARE_NOTE};
 use formula::clauses::END;
 
 ghost { from Rattle.kernel.specs.Loading use IsLast, IsReady, before, laid_out };

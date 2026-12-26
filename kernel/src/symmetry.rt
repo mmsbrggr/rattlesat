@@ -8,7 +8,8 @@
 //! caller finds the symmetries and picks the leaders. All of it is checked here, in time for the clauses that
 //! change, since there may be thousands of symmetries that move little.
 
-use crate::{MARK, add, are_below, clause_at, negated};
+use crate::literals::{are_below, negated};
+use crate::memory::{MARK, add, clause_at};
 
 ghost { from Rattle.kernel.specs.Back use Extended };
 ghost { from native.List use get_or };

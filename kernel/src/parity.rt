@@ -5,7 +5,8 @@
 //! The caller finds the constraints and says what to add up. Here we check that the clauses say each constraint,
 //! and do the sums.
 
-use crate::{add, are_below, clause_at, negated};
+use crate::literals::{are_below, negated};
+use crate::memory::{add, clause_at};
 use core::marker::Model;
 
 /// So the constraints take at most 128 MB, or twice that with the room that they keep for more.

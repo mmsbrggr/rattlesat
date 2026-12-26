@@ -4,7 +4,7 @@ from Rattle.formula.specs.Clauses use clauses_in, end
 from Rattle.formula.specs.Lemmas.Lists use sum_of
 from Rattle.kernel.specs use mark
 from Rattle.kernel.specs.Back use AllBelow
-from Rattle.kernel.types use SPARE_NOTE
+from Rattle.kernel.types use memory-SPARE_NOTE as SPARE_NOTE
 from RattleGenerated.Prelude use
     List, Some, [], cond, length, ltb, take, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from native.List use get_elem?

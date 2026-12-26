@@ -3,8 +3,8 @@
 
 use crate::count::{count_in, count_out, has};
 use crate::lines::{Lines, tell_learned, tell_removed};
-use crate::literals::{LiteralSet, is_marked};
-use crate::{MARK, add, clause_at, negated};
+use crate::literals::{LiteralSet, is_marked, negated};
+use crate::memory::{MARK, add, clause_at};
 
 ghost { from Rattle.kernel.specs.Back use AreAll, AreOpen, Closed, Counted, Extended, FitsFrom, IsNeeded, IsResolvent, Joined, Resolved, Thinned, WithinBut, saved, stacked };
 ghost { from Rattle.kernel.specs.Proof use AreTold, before_of };

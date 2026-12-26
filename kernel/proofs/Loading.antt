@@ -14,7 +14,7 @@ from Rattle.kernel.specs use Added, Everywhere, Satisfied, Shaped, below, mark
 from Rattle.kernel.specs.Back use AllBelow, block
 from Rattle.kernel.specs.Loading use IsLast, IsReady, before, first_note, laid_out, room_of, spelled
 from Rattle.kernel.specs.Proof use copies, count
-from Rattle.kernel.types use SPARE_NOTE
+from Rattle.kernel.types use memory-SPARE_NOTE as SPARE_NOTE
 from RattleGenerated.Prelude use
     Bool, List, Some, [], cond, drop, eqb, false, inl, inr, length, ltb, min, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
     ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌

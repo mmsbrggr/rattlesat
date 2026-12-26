@@ -32,15 +32,15 @@ from Rattle.formula.specs.Lemmas.Literals use negated_twice
 from Rattle.formula.specs.Lemmas.Truth use never_both
 from Rattle.formula.specs.Proof use adds, code_within, is_alike, line
 from Rattle.kernel.crate.needs use
-    add-returns-goal, add_definition-loop-literal-init-goal, add_definition-loop-literal-preserved-goal,
-    add_definition-returns-clause-told-goal, add_definition-tell_learned-2-requires-clause-below-goal,
-    add_definition-tell_learned-requires-clause-below-goal, back-rebuild-repair-init-goal,
-    back-rebuild-repair-preserved-goal, back-rebuild-returns-goal, back-untrue_clause-clauses-preserved-2-goal,
-    back-untrue_clause-returns-then-not-satisfies_clause-clause-untrue-goal, clause_at-returns-clause-lies-goal,
-    clause_at-returns-clause-small-goal, count-are_all-loop-place-preserved-goal, count-are_all-returns-goal,
-    count-count_all-count-preserved-2-goal, count-count_in-loop-literal-preserved-goal,
+    back-rebuild-repair-init-goal, back-rebuild-repair-preserved-goal, back-rebuild-returns-goal,
+    back-untrue_clause-clauses-preserved-2-goal,
+    back-untrue_clause-returns-then-not-satisfies_clause-clause-untrue-goal, count-are_all-loop-place-preserved-goal,
+    count-are_all-returns-goal, count-count_all-count-preserved-2-goal, count-count_in-loop-literal-preserved-goal,
     count-count_out-loop-literal-preserved-goal, count-has-loop-it-preserved-goal, count-has-returns-clause-no-goal,
-    count-has-returns-then-it-number-clause-yes-goal, eliminate-add_resolvents-loop-one-preserved-goal,
+    count-has-returns-then-it-number-clause-yes-goal, definition-add_definition-loop-literal-init-goal,
+    definition-add_definition-loop-literal-preserved-goal, definition-add_definition-returns-clause-told-goal,
+    definition-add_definition-tell_learned-2-requires-clause-below-goal,
+    definition-add_definition-tell_learned-requires-clause-below-goal, eliminate-add_resolvents-loop-one-preserved-goal,
     eliminate-add_resolvents-loop-other-preserved-2-goal, eliminate-add_resolvents-loop-other-preserved-goal,
     eliminate-add_resolvents-tell_learned-requires-clause-below-goal, eliminate-collect-loop-literal-preserved-2-goal,
     eliminate-collect-loop-literal-preserved-goal, eliminate-collect-returns-then-has-goal,
@@ -79,29 +79,32 @@ from Rattle.kernel.crate.needs use
     impl-Kernel-swap-returns-clause-remains-goal, impl-Kernel-swap-returns-then-deref-lt2147483648-clause-remains-goal,
     impl-Kernel-swap-returns-then-other-len-clause-remains-goal, impl-Kernel-watch-invariant_of-self-goal,
     impl-Kernel-watch-returns-clause-remains-goal, impl-Kernel-watch-returns-clause-watched-goal,
-    impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains-goal, is_refuted-loop-literal-preserved-goal,
-    is_refuted-returns-then-not-is_marked-clause-complete-goal, lines-are_distinct-loop-literal-init-goal,
-    lines-are_distinct-loop-literal-preserved-goal, lines-are_distinct-returns-goal,
-    lines-is_always_true-loop-literal-init-goal, lines-is_always_true-loop-literal-preserved-goal,
-    lines-is_always_true-returns-goal, lines-push_number-digits-init-goal, lines-push_number-digits-preserved-goal,
-    lines-push_number-returns-goal, lines-tell_first-returns-then-are_distinct-clause-told-goal,
+    impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains-goal, lines-push_number-digits-init-goal,
+    lines-push_number-digits-preserved-goal, lines-push_number-returns-goal,
+    lines-tell_first-returns-then-are_distinct-clause-told-goal, literals-are_distinct-loop-literal-init-goal,
+    literals-are_distinct-loop-literal-preserved-goal, literals-are_distinct-returns-goal,
     literals-impl-LiteralSet-add_variable-invariant_of-self-goal, literals-impl-LiteralSet-clear-clear-preserved-goal,
     literals-impl-LiteralSet-insert-invariant_of-self-goal, literals-impl-LiteralSet-insert-returns-goal,
     literals-impl-LiteralSet-insert-returns-then-index-len-goal, literals-impl-LiteralSet-remove-invariant_of-self-goal,
     literals-impl-LiteralSet-remove-returns-goal, literals-impl-LiteralSet-take-returns-goal,
-    literals-impl-LiteralSet-take-take-preserved-goal, loading-move_back-clauses-init-goal,
-    loading-move_back-clauses-preserved-goal, open_all-loop-literal-preserved-2-goal,
-    open_all-loop-literal-preserved-goal, open_all-returns-in_err-insert-clause-all-goal,
-    open_all-returns-in_err-insert-clause-grows-goal, open_all-returns-in_err-insert-clause-no_more-goal,
-    parity-add_short-loop-clause-preserved-goal, parity-add_short-loop-row-preserved-goal,
-    parity-add_short-returns-clause-extended-goal, parity-add_short-returns-then-is_none-clause-extended-goal,
-    parity-add_short-returns-then-is_none-goal, parity-add_up-loop-source-preserved-goal,
-    parity-add_up-loop-sum-preserved-goal, parity-impl-Rows-forget-invariant_of-self-goal,
-    parity-impl-Rows-forget-returns-goal, parity-impl-Rows-push-invariant_of-self-goal,
-    parity-merge-merge-preserved-goal, parity-merge-returns-goal, parity-says-returns-clause-said-goal,
-    parity-says-returns-clause-same-goal, parity-says-returns-then-len-eq0-clause-said-goal, parity-spell-returns-goal,
+    literals-impl-LiteralSet-take-take-preserved-goal, literals-is_always_true-loop-literal-init-goal,
+    literals-is_always_true-loop-literal-preserved-goal, literals-is_always_true-returns-goal,
+    literals-is_refuted-loop-literal-preserved-goal,
+    literals-is_refuted-returns-then-not-is_marked-clause-complete-goal,
+    literals-open_all-loop-literal-preserved-2-goal, literals-open_all-loop-literal-preserved-goal,
+    literals-open_all-returns-in_err-insert-clause-all-goal, literals-open_all-returns-in_err-insert-clause-grows-goal,
+    literals-open_all-returns-in_err-insert-clause-no_more-goal, loading-move_back-clauses-init-goal,
+    loading-move_back-clauses-preserved-goal, memory-add-returns-goal, memory-clause_at-returns-clause-lies-goal,
+    memory-clause_at-returns-clause-small-goal, parity-add_short-loop-clause-preserved-goal,
+    parity-add_short-loop-row-preserved-goal, parity-add_short-returns-clause-extended-goal,
+    parity-add_short-returns-then-is_none-clause-extended-goal, parity-add_short-returns-then-is_none-goal,
+    parity-add_up-loop-source-preserved-goal, parity-add_up-loop-sum-preserved-goal,
+    parity-impl-Rows-forget-invariant_of-self-goal, parity-impl-Rows-forget-returns-goal,
+    parity-impl-Rows-push-invariant_of-self-goal, parity-merge-merge-preserved-goal, parity-merge-returns-goal,
+    parity-says-returns-clause-said-goal, parity-says-returns-clause-same-goal,
+    parity-says-returns-then-len-eq0-clause-said-goal, parity-spell-returns-goal,
     reason-clash-loop-place-preserved-goal, reason-clash-returns-in-Nothing-clause-clashes-goal,
-    reason-define-returns-clause-defines-goal, reason-follows-loop-literal-preserved-goal,
+    reason-defines-returns-clause-defines-goal, reason-follows-loop-literal-preserved-goal,
     reason-follows-returns-clause-follows-goal, reason-follows-returns-then-has-clause-follows-goal,
     reason-left_of-loop-literal-preserved-goal, symmetry-add_groups-loop-group-preserved-goal,
     symmetry-add_groups-loop-literal-preserved-goal, symmetry-add_groups-returns-clause-extended-goal,
@@ -114,8 +117,8 @@ from Rattle.kernel.crate.needs use
     symmetry-keeps_marks-loop-change-preserved-goal, symmetry-mark_all-loop-literal-preserved-goal,
     symmetry-reach-loop-step-init-goal, symmetry-reach-loop-step-preserved-goal,
     symmetry-reset_images-loop-change-preserved-goal, symmetry-set_images-set-preserved-goal,
-    symmetry-stays-loop-change-preserved-goal, watch_other-returns-clause-kept-goal,
-    watch_other-returns-then-place-first-clause-watched-goal
+    symmetry-stays-loop-change-preserved-goal, watch-watch_other-returns-clause-kept-goal,
+    watch-watch_other-returns-then-place-first-clause-watched-goal
 from Rattle.kernel.crate.private use Kernel-invariant-Kernel-as-written
 from Rattle.kernel.crate.proofs.Checker use
     copied_one, copies_appended, copies_more, copies_removed, derived_alike, ending, in_pair, same_before, told_again,
@@ -194,8 +197,8 @@ pub ruleset default_tactic = (with_elements, append-nil, append_assoc, ends_with
 
 -- ---- The clause memory
 
-pub clause_at-returns-clause-lies {𝓁} : clause_at-returns-clause-lies-goal {𝓁}
-clause_at-returns-clause-lies known it returned =
+pub memory-clause_at-returns-clause-lies {𝓁} : memory-clause_at-returns-clause-lies-goal {𝓁}
+memory-clause_at-returns-clause-lies known it returned =
     let memory = known.args.memory.now in
     let at = known.args.at in
     let value = word_is memory known.index.result known.element-memory.is in
@@ -210,13 +213,13 @@ clause_at-returns-clause-lies known it returned =
       part ∙ known.index-2.ensures.value ∙ ap (λ i. drop i (take last memory)) start
       ∙ ap (λ i. drop (at + 2) (take i memory)) end ∙ part_is memory at)
 
-pub clause_at-returns-clause-small {𝓁} : clause_at-returns-clause-small-goal {𝓁}
-clause_at-returns-clause-small known it returned =
+pub memory-clause_at-returns-clause-small {𝓁} : memory-clause_at-returns-clause-small-goal {𝓁}
+memory-clause_at-returns-clause-small known it returned =
     literals_small known.args.memory.now it.now known.args.at known.requires
-      (clause_at-returns-clause-lies known it returned)
+      (memory-clause_at-returns-clause-lies known it returned)
 
-pub add-returns {𝓁} : add-returns-goal {𝓁}
-add-returns known =
+pub memory-add-returns {𝓁} : memory-add-returns-goal {𝓁}
+memory-add-returns known =
     let before = known.args.memory.old in
     let clause = known.args.clause.now in
     let first = 2147483648 + known.len-3.result in
@@ -653,11 +656,11 @@ impl-Kernel-eliminate-invariant_of-self-in_err-add_resolvents known =
       limited = adds.extended.2 invariant.limited;
       shaped = adds.shaped;
       sized = adds.sized ∙ known.clear.ensures.sized ∙ elim known.after-if-len-gt0.branch [
-        | inl way ↦ ap length way.self-opened-is ∙ way.define.ensures.sized ∙ invariant.sized
+        | inl way ↦ ap length way.self-opened-is ∙ way.defines.ensures.sized ∙ invariant.sized
         | inr way ↦ ap length way.self-opened-is ∙ elim way.not-then-len-gt0.branch [
             | inl one ↦ ap length one.self-opened-is ∙ invariant.sized
             | inr (inl one) ↦ ap length one.self-opened-is ∙ invariant.sized
-            | inr (inr one) ↦ ap length one.self-opened-is ∙ one.define.ensures.sized ∙ invariant.sized
+            | inr (inr one) ↦ ap length one.self-opened-is ∙ one.defines.ensures.sized ∙ invariant.sized
           ]
       ];
       within = adds.within (length it.is_fixed) invariant.within;
@@ -702,7 +705,7 @@ impl-Kernel-eliminate-invariant_of-self-2 known =
     let defines : has_gate ≡ true → Defines it.memory it.is_fixed gate (literal / 2) =
       λ has. elim known.after-if-len-gt0.branch [
         | inl way ↦ rw (way.deref-then-are_needed.ensures.value, way.deref-then-are_needed-2.ensures.value) at
-          way.define.ensures.defines way.if-define.is
+          way.defines.ensures.defines way.if-defines.is
         | inr way ↦ absurd (grind only (way.has_gate-is, has))
       ] in
     let needed_gate : has_gate ≡ true → (at : ℕ) → Contains at gate → IsNeeded it.memory at =
@@ -740,11 +743,11 @@ impl-Kernel-eliminate-invariant_of-self-2 known =
       limited = omega only (thins.4, thins_again.4, adds.extended.2 invariant.limited);
       shaped = thins_again.0;
       sized = known.take_away-2.ensures.sized ∙ known.take_away.ensures.sized ∙ adds.sized ∙ known.clear.ensures.sized ∙ elim known.after-if-len-gt0.branch [
-        | inl way ↦ ap length way.self-opened-is ∙ way.define.ensures.sized ∙ invariant.sized
+        | inl way ↦ ap length way.self-opened-is ∙ way.defines.ensures.sized ∙ invariant.sized
         | inr way ↦ ap length way.self-opened-is ∙ elim way.not-then-len-gt0.branch [
             | inl one ↦ ap length one.self-opened-is ∙ invariant.sized
             | inr (inl one) ↦ ap length one.self-opened-is ∙ invariant.sized
-            | inr (inr one) ↦ ap length one.self-opened-is ∙ one.define.ensures.sized ∙ invariant.sized
+            | inr (inr one) ↦ ap length one.self-opened-is ∙ one.defines.ensures.sized ∙ invariant.sized
           ]
       ];
       within = thins_again.1 (below (length it.is_fixed))
@@ -1080,8 +1083,8 @@ impl-Kernel-define-invariant_of-self-2 known =
       told = rw marks_are (known.add_definition.ensures.told it.is_fixed (sym count) invariant.told);
     }
 
-pub add_definition-loop-literal-preserved {𝓁} : add_definition-loop-literal-preserved-goal {𝓁}
-add_definition-loop-literal-preserved known =
+pub definition-add_definition-loop-literal-preserved {𝓁} : definition-add_definition-loop-literal-preserved-goal {𝓁}
+definition-add_definition-loop-literal-preserved known =
     let literal = known.in-Some.field-0.now in
     let left = known.borrow-next.new in
     let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
@@ -1117,8 +1120,8 @@ add_definition-loop-literal-preserved known =
           (so_far.told is_fixed size first));
     }
 
-pub add_definition-loop-literal-init {𝓁} : add_definition-loop-literal-init-goal {𝓁}
-add_definition-loop-literal-init known =
+pub definition-add_definition-loop-literal-init {𝓁} : definition-add_definition-loop-literal-init-goal {𝓁}
+definition-add_definition-loop-literal-init known =
     let all : known.into_iter.result ≡ known.args.literals.now = grind_qf in
     let first : known.borrow-push.new ≡ [ known.args.positive ] = grind_qf in
     rw (all, first) record {
@@ -1132,8 +1135,8 @@ add_definition-loop-literal-init known =
         (λ it. introduced_none known.args.positive known.args.literals.now known.args.memory.old is_fixed it size) first;
     }
 
-pub add_definition-tell_learned-requires-clause-below {𝓁} : add_definition-tell_learned-requires-clause-below-goal {𝓁}
-add_definition-tell_learned-requires-clause-below known =
+pub definition-add_definition-tell_learned-requires-clause-below {𝓁} : definition-add_definition-tell_learned-requires-clause-below-goal {𝓁}
+definition-add_definition-tell_learned-requires-clause-below known =
     let positive = known.args.positive in
     let literal = known.in-Some.field-0.now in
     let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
@@ -1143,8 +1146,8 @@ add_definition-tell_learned-requires-clause-below known =
     let size : length known.loop-literal.opened ≡ positive + 2 = so_far.sized ∙ known.requires.sized in
     rw (size, known.negated-negative.ensures.value) (pair_below positive literal small)
 
-pub add_definition-tell_learned-2-requires-clause-below {𝓁} : add_definition-tell_learned-2-requires-clause-below-goal {𝓁}
-add_definition-tell_learned-2-requires-clause-below known =
+pub definition-add_definition-tell_learned-2-requires-clause-below {𝓁} : definition-add_definition-tell_learned-2-requires-clause-below-goal {𝓁}
+definition-add_definition-tell_learned-2-requires-clause-below known =
     let positive = known.args.positive in
     let done : known.loop-literal.literal-iterator ≡ [] = grind_qf in
     let so_far = rw done at known.loop-literal.invariant in
@@ -1153,8 +1156,8 @@ add_definition-tell_learned-2-requires-clause-below known =
     rw (known.deref-2.ensures.value, whole, so_far.sized ∙ known.requires.sized)
       (long_below positive known.args.literals.now known.requires.below)
 
-pub add_definition-returns-clause-told {𝓁} : add_definition-returns-clause-told-goal {𝓁}
-add_definition-returns-clause-told known is_fixed size first =
+pub definition-add_definition-returns-clause-told {𝓁} : definition-add_definition-returns-clause-told-goal {𝓁}
+definition-add_definition-returns-clause-told known is_fixed size first =
     let positive = known.args.positive in
     let literals = known.args.literals.now in
     let memory = known.loop-literal.memory in
@@ -1247,8 +1250,8 @@ pub impl-Kernel-learn-tell_learned-requires-clause-below {𝓁} :
 impl-Kernel-learn-tell_learned-requires-clause-below known =
     rw (known.deref-then-is_some.ensures.value, known.take-clause.ensures.sized) known.take-clause.ensures.below
 
-pub open_all-loop-literal-preserved-2 {𝓁} : open_all-loop-literal-preserved-2-goal {𝓁}
-open_all-loop-literal-preserved-2 known =
+pub literals-open_all-loop-literal-preserved-2 {𝓁} : literals-open_all-loop-literal-preserved-2-goal {𝓁}
+literals-open_all-loop-literal-preserved-2 known =
     let literal = known.in-Some.field-0.now in
     let before = known.loop-literal.opened in
     let clause = known.args.clause.now in
@@ -1517,8 +1520,8 @@ impl-Kernel-add_parities-invariant_of-self-2 known =
       told = untold it.lines after it.is_fixed (nothing_there known.is_some.ensures.value known.if-is_some.is);
     }
 
-pub watch_other-returns-clause-kept {𝓁} : watch_other-returns-clause-kept-goal {𝓁}
-watch_other-returns-clause-kept known _ =
+pub watch-watch_other-returns-clause-kept {𝓁} : watch-watch_other-returns-clause-kept-goal {𝓁}
+watch-watch_other-returns-clause-kept known _ =
     rw known.end-second (kept_note known.args.second.old known.if-place-len.place known.ranges.second)
 
 -- ---- Symmetries
@@ -2365,8 +2368,8 @@ reason-clash-loop-place-preserved known =
           rw way.opened-is (way.insert.ensures.sized ∙ sized))
     ]
 
-pub reason-define-returns-clause-defines {𝓁} : reason-define-returns-clause-defines-goal {𝓁}
-reason-define-returns-clause-defines known returned = elim known.after-if-is_some.branch [
+pub reason-defines-returns-clause-defines {𝓁} : reason-defines-returns-clause-defines-goal {𝓁}
+reason-defines-returns-clause-defines known returned = elim known.after-if-is_some.branch [
   | inr way ↦ absurd (grind only (way.value-is, returned))
   | inl way ↦
     let test = known.args.test in
@@ -3261,8 +3264,8 @@ impl-Kernel-accept-returns-clause-accepted known place returned =
       has_new it.memory after clause known.args.note shaped (adds.value shaped).0 is few in
     rw (known.end-self, it.is, at_end) new
 
-pub is_refuted-loop-literal-preserved {𝓁} : is_refuted-loop-literal-preserved-goal {𝓁}
-is_refuted-loop-literal-preserved known =
+pub literals-is_refuted-loop-literal-preserved {𝓁} : literals-is_refuted-loop-literal-preserved-goal {𝓁}
+literals-is_refuted-loop-literal-preserved known =
     let literal = known.in-Some.field-0.now in
     let clause = known.args.clause.now in
     let is_fixed = known.args.is_fixed.now in
@@ -3273,9 +3276,9 @@ is_refuted-loop-literal-preserved known =
     let Holds : ℕ → Type 0 = λ it. (known.args.except ≡ Some it) ⊎ (get_or is_fixed (negated it) false ≡ true) in
     (passed_one clause left literal Holds Holds passed (λ _ was. was) refuted, among_rest literal left clause among)
 
-pub is_refuted-returns-then-not-is_marked-clause-complete {𝓁} :
-    is_refuted-returns-then-not-is_marked-clause-complete-goal {𝓁}
-is_refuted-returns-then-not-is_marked-clause-complete known refuted =
+pub literals-is_refuted-returns-then-not-is_marked-clause-complete {𝓁} :
+    literals-is_refuted-returns-then-not-is_marked-clause-complete-goal {𝓁}
+literals-is_refuted-returns-then-not-is_marked-clause-complete known refuted =
     let literal = known.in-Some.field-0.now in
     let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
     let (_, among) = rw next at known.loop-literal.invariant in
@@ -3285,8 +3288,8 @@ is_refuted-returns-then-not-is_marked-clause-complete known refuted =
         known.if-not-is_marked.is))
     ]
 
-pub open_all-loop-literal-preserved {𝓁} : open_all-loop-literal-preserved-goal {𝓁}
-open_all-loop-literal-preserved known =
+pub literals-open_all-loop-literal-preserved {𝓁} : literals-open_all-loop-literal-preserved-goal {𝓁}
+literals-open_all-loop-literal-preserved known =
     let literal = known.in-Some.field-0.now in
     let clause = known.args.clause.now in
     let is_fixed = known.args.is_fixed.now in
@@ -3305,18 +3308,18 @@ open_all-loop-literal-preserved known =
       among = among_rest literal left clause so_far.among;
     }
 
-pub open_all-returns-in_err-insert-clause-grows {𝓁} : open_all-returns-in_err-insert-clause-grows-goal {𝓁}
-open_all-returns-in_err-insert-clause-grows known =
+pub literals-open_all-returns-in_err-insert-clause-grows {𝓁} : literals-open_all-returns-in_err-insert-clause-grows-goal {𝓁}
+literals-open_all-returns-in_err-insert-clause-grows known =
     let outside = known.insert.ensures.outside known.in_err-insert.is in
     rw (known.end-opened, outside.1) known.loop-literal.invariant.grows
 
-pub open_all-returns-in_err-insert-clause-no_more {𝓁} : open_all-returns-in_err-insert-clause-no_more-goal {𝓁}
-open_all-returns-in_err-insert-clause-no_more known =
+pub literals-open_all-returns-in_err-insert-clause-no_more {𝓁} : literals-open_all-returns-in_err-insert-clause-no_more-goal {𝓁}
+literals-open_all-returns-in_err-insert-clause-no_more known =
     let outside = known.insert.ensures.outside known.in_err-insert.is in
     rw (known.end-opened, outside.1) known.loop-literal.invariant.no_more
 
-pub open_all-returns-in_err-insert-clause-all {𝓁} : open_all-returns-in_err-insert-clause-all-goal {𝓁}
-open_all-returns-in_err-insert-clause-all known small =
+pub literals-open_all-returns-in_err-insert-clause-all {𝓁} : literals-open_all-returns-in_err-insert-clause-all-goal {𝓁}
+literals-open_all-returns-in_err-insert-clause-all known small =
     let literal = known.in-Some.field-0.now in
     let next : known.loop-literal.literal-iterator ≡ literal ∷ known.borrow-next.new = grind_qf in
     let so_far = rw next at known.loop-literal.invariant in
@@ -3325,9 +3328,9 @@ open_all-returns-in_err-insert-clause-all known small =
     let outside = known.insert.ensures.outside known.in_err-insert.is in
     absurd (omega only (within, so_far.sized, outside.0))
 
-pub watch_other-returns-then-place-first-clause-watched {𝓁} :
-    watch_other-returns-then-place-first-clause-watched-goal {𝓁}
-watch_other-returns-then-place-first-clause-watched known found returned =
+pub watch-watch_other-returns-then-place-first-clause-watched {𝓁} :
+    watch-watch_other-returns-then-place-first-clause-watched-goal {𝓁}
+watch-watch_other-returns-then-place-first-clause-watched known found returned =
     let clause = known.args.clause.old in
     let values = known.args.values.now in
     let x = known.element-clause.value in
@@ -3390,8 +3393,8 @@ lines-tell_first-returns-then-are_distinct-clause-told known is_fixed size told 
         known.push_line.ensures.value, is) refl in
     rw new (told_copy known.args.lines.old memory is_fixed at marked plain once within told)
 
-pub lines-are_distinct-loop-literal-init {𝓁} : lines-are_distinct-loop-literal-init-goal {𝓁}
-lines-are_distinct-loop-literal-init known =
+pub literals-are_distinct-loop-literal-init {𝓁} : literals-are_distinct-loop-literal-init-goal {𝓁}
+literals-are_distinct-loop-literal-init known =
     let all : known.into_iter.result ≡ known.args.literals.now = grind_qf in
     rw all record {
       are = refl;
@@ -3401,8 +3404,8 @@ lines-are_distinct-loop-literal-init known =
       once = λ once _. once;
     }
 
-pub lines-are_distinct-loop-literal-preserved {𝓁} : lines-are_distinct-loop-literal-preserved-goal {𝓁}
-lines-are_distinct-loop-literal-preserved known =
+pub literals-are_distinct-loop-literal-preserved {𝓁} : literals-are_distinct-loop-literal-preserved-goal {𝓁}
+literals-are_distinct-loop-literal-preserved known =
     let literal = known.in-Some.field-0.now in
     let clause = known.args.literals.now in
     let before = known.loop-literal.opened in
@@ -3420,8 +3423,8 @@ lines-are_distinct-loop-literal-preserved known =
       once = still_once_one clause left before literal inside closed so_far.once;
     }
 
-pub lines-are_distinct-returns {𝓁} : lines-are_distinct-returns-goal {𝓁}
-lines-are_distinct-returns known holds =
+pub literals-are_distinct-returns {𝓁} : literals-are_distinct-returns-goal {𝓁}
+literals-are_distinct-returns known holds =
     let clause = known.args.literals.now in
     elim known.after-loop-literal.branch [
       | inl way ↦ absurd (grind only (way.are-is, holds))
@@ -3431,8 +3434,8 @@ lines-are_distinct-returns known holds =
         (opens_last clause known.loop-literal.opened all.opens, all.once refl λ _ never. absurd (grind_qf only never))
     ]
 
-pub lines-is_always_true-loop-literal-init {𝓁} : lines-is_always_true-loop-literal-init-goal {𝓁}
-lines-is_always_true-loop-literal-init known =
+pub literals-is_always_true-loop-literal-init {𝓁} : literals-is_always_true-loop-literal-init-goal {𝓁}
+literals-is_always_true-loop-literal-init known =
     let all : known.into_iter.result ≡ known.args.clause.now = grind_qf in
     rw all record {
       is_always = refl;
@@ -3441,8 +3444,8 @@ lines-is_always_true-loop-literal-init known =
       opens = opens_first known.args.clause.now known.borrow-clear.new known.clear.ensures.value;
     }
 
-pub lines-is_always_true-loop-literal-preserved {𝓁} : lines-is_always_true-loop-literal-preserved-goal {𝓁}
-lines-is_always_true-loop-literal-preserved known =
+pub literals-is_always_true-loop-literal-preserved {𝓁} : literals-is_always_true-loop-literal-preserved-goal {𝓁}
+literals-is_always_true-loop-literal-preserved known =
     let literal = known.in-Some.field-0.now in
     let clause = known.args.clause.now in
     let before = known.loop-literal.opened in
@@ -3460,8 +3463,8 @@ lines-is_always_true-loop-literal-preserved known =
       opens = opens_one clause left before literal here (omega only (small, so_far.sized)) free so_far.opens;
     }
 
-pub lines-is_always_true-returns {𝓁} : lines-is_always_true-returns-goal {𝓁}
-lines-is_always_true-returns known =
+pub literals-is_always_true-returns {𝓁} : literals-is_always_true-returns-goal {𝓁}
+literals-is_always_true-returns known =
     let clause = known.args.clause.now in
     let before = known.loop-literal.opened in
     let so_far = known.loop-literal.invariant in

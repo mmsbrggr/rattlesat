@@ -1,10 +1,29 @@
-//! Marks for literals, and sets of them.
+//! Literals, marks for them, and sets of them.
 
 use core::marker::Model;
 
-ghost { from Rattle.formula.specs.Proof use has_repeats };
+ghost { from Rattle.formula.specs.Proof use has_repeats, is_always_true };
 ghost { from Rattle.kernel.specs.Back use Closed };
 ghost { from native.List use get_or, replicate, set };
+
+#[inline]
+pub fn negated(literal: u32) -> u32
+    ensures { result ≡ specs.negated literal }
+{
+    literal ^ 1
+}
+
+/// Whether all literals of the clause are below the limit.
+pub fn are_below(clause: &[u32], limit: usize) -> bool
+    ensures { result ≡ specs.below limit clause.now }
+{
+    for &literal in clause {
+        if literal as usize >= limit {
+            return false;
+        }
+    }
+    true
+}
 
 /// Whether the literal is marked in a list that has a mark for each literal below some limit.
 #[inline]
@@ -109,4 +128,81 @@ impl LiteralSet {
         }
         literals
     }
+}
+
+/// Opens each literal but `except` that isn't fixed to false. `None` if one is out of range.
+pub fn open_all(
+    clause: &[u32],
+    is_fixed: &[bool],
+    except: Option<u32>,
+    opened: &mut LiteralSet,
+) -> Option<()>
+    ensures opened { result ≢ None → specs.Opened clause.now is_fixed.now except opened.new }
+    ensures grows { specs.Grows opened.old opened.new }
+    ensures no_more {
+        (literal : ℕ) → get_or opened.new literal false ≡ true
+          → (get_or opened.old literal false ≡ true)
+            ⊎ (specs.Contains literal clause.now × (except ≢ Some literal)
+              × (get_or is_fixed.now (specs.negated literal) false ≡ false))
+    }
+    ensures all { specs.below (length opened.old) clause.now ≡ true → result ≢ None }
+    ensures sized { length opened.new ≡ length opened.old }
+{
+    for &literal in clause {
+        if except == Some(literal) || is_marked(is_fixed, negated(literal)) {
+            continue;
+        }
+        opened.insert(literal)?;
+    }
+    Some(())
+}
+
+/// Whether each literal but `except` is fixed to false.
+pub fn is_refuted(clause: &[u32], is_fixed: &[bool], except: Option<u32>) -> bool
+    ensures { result ≡ true → specs.Refuted clause.now is_fixed.now except }
+    ensures complete { specs.Refuted clause.now is_fixed.now except → result ≡ true }
+{
+    for &literal in clause {
+        if except != Some(literal) && !is_marked(is_fixed, negated(literal)) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether each literal is of another variable. This clears `opened`.
+pub fn are_distinct(literals: &[u32], opened: &mut LiteralSet) -> bool
+    ensures { result ≡ true → (is_always_true literals.now ≡ false) × (has_repeats literals.now ≡ false) }
+    ensures sized { length opened.new ≡ length opened.old }
+{
+    opened.clear();
+    let mut are = true;
+    for &literal in literals {
+        if opened.has(literal) || opened.has(negated(literal)) || opened.insert(literal).is_none() {
+            are = false;
+            break;
+        }
+    }
+    opened.clear();
+    are
+}
+
+/// Whether it has a literal and its negation. This clears `opened`.
+pub fn is_always_true(clause: &[u32], opened: &mut LiteralSet) -> bool
+    requires below { specs.below (length opened.old) clause.now ≡ true }
+    ensures { result ≡ is_always_true clause.now }
+    ensures closed { Closed opened.new }
+    ensures sized { length opened.new ≡ length opened.old }
+{
+    opened.clear();
+    let mut is_always = false;
+    for &literal in clause {
+        if opened.has(negated(literal)) {
+            is_always = true;
+            break;
+        }
+        opened.insert(literal);
+    }
+    opened.clear();
+    is_always
 }

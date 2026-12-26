@@ -2,7 +2,7 @@
 //! removed although the others don't imply them. Each of those is kept with a literal that is safe to make true if the
 //! clause is false, and the last one is repaired first.
 
-use crate::{HEAD, MARK, SPARE};
+use crate::memory::{HEAD, MARK, SPARE};
 use formula::satisfies_clause;
 
 ghost { from Rattle.formula.specs use given_by, satisfies_clause };

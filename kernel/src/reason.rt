@@ -1,10 +1,13 @@
 //! Why a needed clause may go: it follows from other needed ones. The caller names those, and one pass over them has
 //! to show it by unit propagation (as in the LRAT format, by Cruz-Filipe, Heule, Hunt, Kaufmann and Schneider-Kamp).
 
-use crate::literals::{LiteralSet, is_marked};
-use crate::{NOWHERE, clause_at, is_needed, negated};
+use crate::literals::{LiteralSet, is_marked, negated};
+use crate::memory::{clause_at, is_needed};
 
 ghost { from Rattle.kernel.specs.Back use Clashes, Defines, Follows, IsLeft };
+
+/// No literal is of this variable.
+const NO_VARIABLE: u32 = 0xffff_ffff;
 
 /// What is left of a clause without the literals that are false.
 #[derive(Clone, Copy)]
@@ -39,12 +42,12 @@ pub fn follows(memory: &[u32], is_fixed: &[bool], at: u32, hints: &[u32], opened
             return false;
         }
     }
-    clash(memory, is_fixed, hints, NOWHERE, opened)
+    clash(memory, is_fixed, hints, NO_VARIABLE, opened)
 }
 
 /// Whether, whatever the assignment, one of these clauses is false without this variable. Then they define the
 /// variable. Tries both values of the literal `test`. Leaves some literals open.
-pub fn define(
+pub fn defines(
     memory: &[u32],
     is_fixed: &[bool],
     places: &[u32],

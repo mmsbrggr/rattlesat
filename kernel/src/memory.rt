@@ -1,0 +1,90 @@
+//! The clauses lie one after the other in one list of words. Each has two words in front of its literals.
+
+use crate::literals::are_below;
+use crate::{NEEDED, NOTES};
+
+ghost { from Rattle.kernel.specs.Back use Appended, IsNeeded };
+
+/// The first word of a clause has this bit, and its length in the others. No other word has this bit. So any
+/// word shows by itself whether a clause starts there, and the caller may ask for any place.
+pub const MARK: u32 = 0x8000_0000;
+/// How many words lie before the literals. The second one has the note, and in these bits the place where the
+/// search for a new watch stopped last.
+pub const HEAD: usize = 2;
+pub const PLACE: u32 = 0xffff;
+/// The second word of a spare clause is at least this.
+pub const SPARE: u32 = NEEDED << 16;
+/// A note for spare clauses.
+pub const SPARE_NOTE: u32 = NOTES - 1;
+
+/// The literals of the clause at this place.
+#[inline]
+pub fn clause_at(memory: &[u32], at: u32) -> Option<&[u32]>
+    requires { specs.Shaped memory.now }
+    ensures lies { (it : _) → result ≡ Some it → specs.ClauseAt memory.now at it.now }
+    ensures small { (it : _) → result ≡ Some it → specs.Small it.now }
+    ensures missing { result ≡ None → specs.word memory.now at < specs.mark }
+{
+    let index = at as usize;
+    if index >= memory.len() || memory[index] < MARK {
+        return None;
+    }
+    let start = index + HEAD;
+    Some(&memory[start..start + (memory[index] - MARK) as usize])
+}
+
+/// Whether a needed clause starts at this place.
+#[inline]
+pub fn is_needed(memory: &[u32], at: u32) -> bool
+    requires { specs.Shaped memory.now }
+    ensures { result ≡ true → IsNeeded memory.now at }
+{
+    let index = at as usize;
+    index < memory.len() && memory[index] >= MARK && memory[index + 1] < SPARE
+}
+
+pub fn are_needed(memory: &[u32], places: &[u32]) -> bool
+    requires { specs.Shaped memory.now }
+    ensures { result ≡ true → (at : ℕ) → specs.Contains at places.now → IsNeeded memory.now at }
+{
+    for &place in places {
+        if !is_needed(memory, place) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Adds a clause at the end, and gives its place.
+pub fn add(memory: &mut Vec<u32>, clause: &[u32], note: u32) -> Option<u32>
+    ensures { specs.Added memory.old clause.now memory.new }
+    ensures full {
+        result ≡ None → note < types.NOTES → specs.below specs.mark clause.now ≡ true
+          → specs.IsFull memory.old clause.now
+    }
+    ensures appended { Appended memory.old note clause.now result memory.new }
+{
+    let at = memory.len();
+    if note >= NOTES
+        || clause.len() >= MARK as usize
+        || at + clause.len() + HEAD >= MARK as usize
+        || !are_below(clause, MARK as usize)
+    {
+        return None;
+    }
+    make_room(memory, clause.len() + HEAD);
+    memory.push(MARK + clause.len() as u32);
+    memory.push(note << 16);
+    memory.extend_from_copies(clause);
+    Some(at as u32)
+}
+
+/// Room for so many more words. The memory is the largest thing that we have, so it doesn't grow to twice its size.
+#[inline]
+fn make_room(memory: &mut Vec<u32>, words: usize)
+    ensures { memory.new ≡ memory.old }
+{
+    if memory.capacity() - memory.len() < words {
+        memory.reserve_exact(words.max(memory.len() / 8));
+    }
+}

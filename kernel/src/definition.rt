@@ -1,0 +1,45 @@
+//! Adds a new variable, and the clauses that define it.
+
+use crate::lines::{Lines, tell_learned};
+use crate::literals::{LiteralSet, negated};
+use crate::memory::{SPARE_NOTE, add};
+
+ghost { from Rattle.kernel.specs.Back use Extended };
+ghost { from Rattle.kernel.specs.Proof use AreTold, before_of };
+ghost { from Rattle.formula.specs.Proof use has_repeats };
+
+/// Adds the clauses of `Kernel::define`, and gives the positive literal.
+pub fn add_definition(
+    memory: &mut Vec<u32>,
+    positive: u32,
+    literals: &[u32],
+    opened: &mut LiteralSet,
+    lines: &mut Option<Lines>,
+) -> Option<u32>
+    requires shaped { specs.Shaped memory.old }
+    requires below { specs.below positive literals.now ≡ true }
+    requires sized { length opened.old ≡ positive + 2 }
+    requires even { positive % 2 ≡ 0 }
+    requires once { has_repeats literals.now ≡ false }
+    ensures { specs.Defined memory.old positive literals.now memory.new }
+    ensures extended { Extended memory.old memory.new }
+    ensures told {
+        (is_fixed : List Bool) → length is_fixed ≡ positive → AreTold lines.old memory.old is_fixed
+          → AreTold lines.new memory.new (is_fixed ++ [ false, false ])
+    }
+    ensures from { before_of lines.new ≡ before_of lines.old }
+    ensures sized { length opened.new ≡ length opened.old }
+{
+    let negative = negated(positive);
+    let mut all = Vec::new();
+    all.push(positive);
+    for &literal in literals {
+        let clause = [negative, literal];
+        add(memory, &clause, 0)?;
+        tell_learned(lines, &clause, opened);
+        all.push(negated(literal));
+    }
+    add(memory, &all, SPARE_NOTE)?;
+    tell_learned(lines, &all, opened);
+    Some(positive)
+}

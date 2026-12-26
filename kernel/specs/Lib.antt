@@ -4,8 +4,8 @@ from Rattle.formula.specs use is_true, satisfies, satisfies_clause
 from Rattle.formula.specs.Lemmas.Lists use sum_of
 pub from Rattle.formula.specs.Proof use negated
 from Rattle.kernel.types use
-    Forced, Moved, Satisfied as OtherTrue, Watched, parity-Parity as Parity, symmetry-Group as Group,
-    symmetry-Move as Move, symmetry-Symmetry as Symmetry
+    Forced, Moved, Satisfied as OtherTrue, parity-Parity as Parity, symmetry-Group as Group, symmetry-Move as Move,
+    symmetry-Symmetry as Symmetry, watch-Watched as Watched
 from RattleGenerated.Prelude use
     Bool, List, Option, Some, [], bit_xor, cond, drop, false, length, ltb, not, take, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌+◌, ◌-◌,
     ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌

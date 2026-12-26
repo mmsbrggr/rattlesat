@@ -6,19 +6,19 @@ from Rattle.formula.specs.Clauses use end
 from Rattle.formula.specs.Lemmas.Clauses use Within
 from Rattle.formula.specs.Proof use code, code_within, is_within, literals
 from Rattle.kernel.crate.given use
-    add_definition-given, are_below-given, are_needed-given, back-rebuild-given, back-untrue_clause-given,
-    count-are_all-given, count-count_all-given, count-count_in-given, count-count_out-given, count-has-given,
-    eliminate-add_resolvents-given, eliminate-collect-given, eliminate-save-given, eliminate-take_away-given,
-    find-given, impl-Kernel-compact-given, impl-Kernel-next_clause-given, impl-Kernel-pour-given, is_refuted-given,
-    lines-are_distinct-given, lines-is_always_true-given, lines-is_long-given, lines-push_line-given,
-    lines-push_number-given, lines-tell_first-given, literals-impl-LiteralSet-clear-given,
-    literals-impl-LiteralSet-take-given, loading-move_back-given, loading-start_of-given, open_all-given,
-    parity-add_short-given, parity-add_up-given, parity-all_marked-given, parity-merge-given, reason-clash-given,
-    reason-follows-given, reason-left_of-given, symmetry-add_groups-given, symmetry-are_checked-given,
-    symmetry-check_pairs-given, symmetry-choose-given, symmetry-collect_uses-given, symmetry-count_staying-given,
-    symmetry-count_symmetries-given, symmetry-identity-given, symmetry-is_within_image-given,
-    symmetry-keeps_marks-given, symmetry-mark_all-given, symmetry-reach-given, symmetry-reset_images-given,
-    symmetry-set_images-given, symmetry-stays-given
+    back-rebuild-given, back-untrue_clause-given, count-are_all-given, count-count_all-given, count-count_in-given,
+    count-count_out-given, count-has-given, definition-add_definition-given, eliminate-add_resolvents-given,
+    eliminate-collect-given, eliminate-save-given, eliminate-take_away-given, impl-Kernel-compact-given,
+    impl-Kernel-next_clause-given, impl-Kernel-pour-given, lines-is_long-given, lines-push_line-given,
+    lines-push_number-given, lines-tell_first-given, literals-are_below-given, literals-are_distinct-given,
+    literals-impl-LiteralSet-clear-given, literals-impl-LiteralSet-take-given, literals-is_always_true-given,
+    literals-is_refuted-given, literals-open_all-given, loading-move_back-given, loading-start_of-given,
+    memory-are_needed-given, parity-add_short-given, parity-add_up-given, parity-all_marked-given, parity-merge-given,
+    reason-clash-given, reason-follows-given, reason-left_of-given, symmetry-add_groups-given,
+    symmetry-are_checked-given, symmetry-check_pairs-given, symmetry-choose-given, symmetry-collect_uses-given,
+    symmetry-count_staying-given, symmetry-count_symmetries-given, symmetry-identity-given,
+    symmetry-is_within_image-given, symmetry-keeps_marks-given, symmetry-mark_all-given, symmetry-reach-given,
+    symmetry-reset_images-given, symmetry-set_images-given, symmetry-stays-given, watch-find-given
 from Rattle.kernel.crate.proofs.Count use Adds, Has, Names, Tallied
 from Rattle.kernel.crate.proofs.Definitions use Defines
 from Rattle.kernel.crate.proofs.Eliminate use Collecting, Growing, Removing, Saving, SettlesAll, Settling, StillCounted
@@ -93,16 +93,16 @@ literals-impl-LiteralSet-take = record {
   take-measure = λ now. length now.fields_of-self.members;
 }
 
-abbrev pub is_refuted {𝓁} : is_refuted-given {𝓁, _}
-is_refuted = record {
+abbrev pub literals-is_refuted {𝓁} : literals-is_refuted-given {𝓁, _}
+literals-is_refuted = record {
   loop-literal = λ now.
     Passed now.clause.now now.literal-iterator
       (λ literal. (now.except ≡ Some literal) ⊎ (get_or now.is_fixed.now (negated literal) false ≡ true))
     × Among now.literal-iterator now.clause.now;
 }
 
-abbrev pub open_all {𝓁} : open_all-given {𝓁, _}
-open_all = record {
+abbrev pub literals-open_all {𝓁} : literals-open_all-given {𝓁, _}
+literals-open_all = record {
   loop-literal = λ now. record {
     passed : Passed now.clause.now now.literal-iterator (Settled now.is_fixed.now now.except now.opened.old);
     grows : Grows now.args.opened.old now.opened.old;
@@ -112,13 +112,13 @@ open_all = record {
   };
 }
 
-abbrev pub are_below {𝓁} : are_below-given {𝓁, _}
-are_below = record {
+abbrev pub literals-are_below {𝓁} : literals-are_below-given {𝓁, _}
+literals-are_below = record {
   loop-literal = λ now. below now.limit now.clause.now ≡ below now.limit now.literal-iterator;
 }
 
-abbrev pub add_definition {𝓁} : add_definition-given {𝓁, _}
-add_definition = record {
+abbrev pub definition-add_definition {𝓁} : definition-add_definition-given {𝓁, _}
+definition-add_definition = record {
   loop-literal = λ now. record {
     defines : Defines now.args.memory.old now.positive now.literals.now now.memory.old now.all now.literal-iterator;
     extended : Extended now.args.memory.old now.memory.old;
@@ -130,8 +130,8 @@ add_definition = record {
   };
 }
 
-abbrev pub find {𝓁} : find-given {𝓁, _}
-find = record {
+abbrev pub watch-find {𝓁} : watch-find-given {𝓁, _}
+watch-find = record {
   find = λ now.
     now.args.start ≤ now.place × now.place ≤ now.end
     × ((at : ℕ) → now.args.start ≤ at → at < now.place
@@ -166,8 +166,8 @@ lines-tell_first = record {
   find-measure = λ now. length now.memory - now.at;
 }
 
-abbrev pub lines-are_distinct {𝓁} : lines-are_distinct-given {𝓁, _}
-lines-are_distinct = record {
+abbrev pub literals-are_distinct {𝓁} : literals-are_distinct-given {𝓁, _}
+literals-are_distinct = record {
   loop-literal = λ now. record {
     are : now.are ≡ true;
     sized : length now.opened.old ≡ length now.args.opened.old;
@@ -177,8 +177,8 @@ lines-are_distinct = record {
   };
 }
 
-abbrev pub lines-is_always_true {𝓁} : lines-is_always_true-given {𝓁, _}
-lines-is_always_true = record {
+abbrev pub literals-is_always_true {𝓁} : literals-is_always_true-given {𝓁, _}
+literals-is_always_true = record {
   loop-literal = λ now. record {
     is_always : now.is_always ≡ false;
     sized : length now.opened.old ≡ length now.args.opened.old;
@@ -374,8 +374,8 @@ impl-Kernel-pour = record {
 
 -- ---- Reasons
 
-abbrev pub are_needed {𝓁} : are_needed-given {𝓁, _}
-are_needed = record {
+abbrev pub memory-are_needed {𝓁} : memory-are_needed-given {𝓁, _}
+memory-are_needed = record {
   loop-place = λ now. Passed now.places.now now.place-iterator (IsNeeded now.memory.now);
 }
 
