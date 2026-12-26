@@ -1,4 +1,13 @@
-# RattleSAT
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/logo-dark.svg">
+    <img src="docs/pictures/logo-light.svg" width="164" alt="A rattlesnake in the shape of a check mark">
+  </picture>
+</p>
+
+<h1 align="center">RattleSAT</h1>
+
+<p align="center"><b>A SAT solver verified down to its bytes</b></p>
 
 RattleSAT is a [SAT solver](https://en.wikipedia.org/wiki/SAT_solver) that is proved correct, from reading the input to printing the answer, down to the bytes of its executable. It is written in [Rattle](https://github.com/anthropics/rattle), a language similar to Rust that checks such proofs and came out in December 2026. The code and the proofs were written with [Claude Code](https://claude.com/claude-code). In [a comparison](#how-fast-it-is), it keeps up with leading solvers such as Kissat.
 

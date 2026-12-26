@@ -19,12 +19,27 @@ def text(x, y, words, fill, size=18, weight=400, anchor="start"):
     return f'<text x="{x}" y="{y}" fill="{fill}" font-size="{size}" font-weight="{weight}" text-anchor="{anchor}">{words}</text>'
 
 
-def svg(height, title, parts):
+def svg(height, title, parts, width=640):
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 {height}" width="640" height="{height}" role="img" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" '
         f'font-family="-apple-system, BlinkMacSystemFont, \'Segoe UI\', \'Noto Sans\', Helvetica, Arial, sans-serif">\n'
         f"<title>{title}</title>\n" + "\n".join(parts) + "\n</svg>\n"
     )
+
+
+def logo(c):
+    """A rattlesnake that is a check mark."""
+    head = "M-15 9C-21 -3 -17 -13 -9 -22Q0 -31 9 -22C17 -13 21 -3 15 9Q12 13 12 19H-12Q-12 13 -15 9Z"
+    eyes = "".join(f"M{x - 3} -8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z" for x in (-8, 8))
+    parts = [
+        f'<path d="M0 -24V-31M-4 -36L0 -31L4 -36" transform="translate(32 66) rotate(-45)" fill="none" stroke="{c["ink"]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+        f'<path d="{head}{eyes}" transform="translate(32 66) rotate(-45)" fill="{c["accent"]}" fill-rule="evenodd"/>',
+        f'<path d="M40 74L61 95Q68 102 75 95L111 59" fill="none" stroke="{c["accent"]}" stroke-width="24"/>',
+    ]
+    for i, length in enumerate((29, 23, 17, 11)):
+        x, y, half = 119.5 + 9.6 * i, 50.5 - 9.6 * i, (length - 10) / 8**0.5
+        parts.append(f'<path d="M{x - half:.1f} {y - half:.1f}L{x + half:.1f} {y + half:.1f}" stroke="{c["ink"]}" stroke-width="10" stroke-linecap="round"/>')
+    return svg(120, "RattleSAT", parts, width=164)
 
 
 def proof(c):
@@ -107,5 +122,5 @@ def speed(c):
 if __name__ == "__main__":
     folder = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).parent
     for theme, colours in THEMES.items():
-        for draw in (proof, speed):
+        for draw in (logo, proof, speed):
             (folder / f"{draw.__name__}-{theme}.svg").write_text(draw(colours))
