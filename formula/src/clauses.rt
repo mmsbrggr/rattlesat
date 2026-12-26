@@ -5,7 +5,7 @@ use core::marker::Model;
 ghost { from Rattle.formula.specs.Clauses use are_smaller, clauses_in };
 
 /// This word ends a clause, as 0 does in a file. No literal is as large.
-const END: u32 = 0xffff_ffff;
+pub const END: u32 = 0xffff_ffff;
 
 /// Contracts see it as the list of its clauses.
 #[derive(Drop)]
@@ -37,12 +37,6 @@ impl Clauses {
         self.count
     }
 
-    /// How many literals all clauses have together.
-    #[total]
-    pub fn literals(&self) -> usize {
-        self.words.len().saturating_sub(self.count)
-    }
-
     /// Adds a clause at the end.
     #[total]
     pub fn push(&mut self, clause: &[u32])
@@ -52,6 +46,24 @@ impl Clauses {
         self.words.extend_from_copies(clause);
         self.words.push(END);
         self.count += 1;
+    }
+
+    /// The words: the literals of each clause, and `END` after them.
+    #[total]
+    pub fn into_words(self) -> Vec<u32>
+        ensures { (more : List ℕ) → clauses_in (result ++ more) ≡ self ++ clauses_in more }
+    {
+        self.words
+    }
+
+    /// Has room for one more word for each clause, which a kernel needs.
+    #[total]
+    pub fn copy(&self) -> Clauses
+        ensures { result ≡ self.now }
+    {
+        let mut words = Vec::with_capacity(self.words.len() + self.count);
+        words.extend_from_copies(&self.words);
+        Clauses { words, count: self.count }
     }
 
     /// Gives back the room that was taken for more clauses.

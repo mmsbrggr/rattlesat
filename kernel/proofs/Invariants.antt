@@ -9,8 +9,9 @@ from Rattle.kernel.crate.given use
     parity-add_up-given, parity-all_marked-given, parity-merge-given, add_definition-given, are_below-given, find-given,
     impl-Kernel-compact-given, impl-Kernel-learn-given, impl-Kernel-next_clause-given, are_needed-given,
     lines-are_distinct-given, lines-is_always_true-given, lines-is_long-given, lines-push_line-given,
-    lines-push_number-given, lines-tell_first-given, reason-clash-given, reason-close_all-given, reason-follows-given,
-    reason-left_of-given, impl-Kernel-new-given, impl-Kernel-pour-given, is_refuted-given, open_all-given,
+    lines-push_number-given, lines-tell_first-given, loading-move_back-given, loading-start_of-given,
+    reason-clash-given, reason-close_all-given, reason-follows-given, reason-left_of-given, impl-Kernel-pour-given,
+    is_refuted-given, open_all-given,
     symmetry-add_groups-given, symmetry-choose-given, symmetry-are_checked-given, symmetry-check_pairs-given,
     symmetry-collect_uses-given, symmetry-count_staying-given, symmetry-count_symmetries-given, symmetry-identity-given,
     symmetry-is_within_image-given, symmetry-keeps_marks-given, symmetry-mark_all-given, symmetry-reach-given,
@@ -20,39 +21,46 @@ from Rattle.kernel.crate.proofs.Definitions use Defines
 from Rattle.kernel.crate.proofs.Eliminate use
     Collecting, Growing, Removing, Saving, SettlesAll, Settling, StillCounted
 from Rattle.kernel.crate.proofs.Gaps use Closing
+from Rattle.kernel.crate.proofs.Loading use Moving
 from Rattle.kernel.crate.proofs.Logic use Passed
-from Rattle.kernel.crate.proofs.Memory use Copies
 from Rattle.kernel.crate.proofs.Parity use Splits, Unmarked
-from Rattle.kernel.crate.proofs.Returns use FixedBelow, PouredAll, PouredBelow, Started
+from Rattle.kernel.crate.proofs.Returns use FixedBelow, PouredAll, PouredBelow
 from Rattle.kernel.crate.proofs.Reason use Leaves, Narrows
 from Rattle.kernel.crate.proofs.Rebuild use FitsBefore, Repairs
 from Rattle.kernel.crate.proofs.Symmetry use Among, Preserved
 from Rattle.kernel.crate.proofs.Users use Collected, NoMore
 from Rattle.formula.specs use given_by
+from Rattle.formula.specs.Clauses use end
 from Rattle.formula.specs.Proof use code, code_within, is_within, literals
 
 from Rattle.kernel.crate.proofs.Introduced use Introduces
 from Rattle.kernel.crate.proofs.Lines use Once, Opens, StillOnce, has_digits
-from Rattle.kernel.specs.Proof use AreTold, AreToldTo, before_of, copies, count
+from Rattle.kernel.specs.Proof use AreTold, AreToldTo, before_of, count
 from Rattle.kernel.specs use
-    AllHold, AllReachable, AllStay, AllSymmetric, Choosable, Contains, Covered, Everywhere, Grows, Holds, Listed,
-    Ordering, Poured, Settled, Spelled, Unmoved, below, image, literals_at, mark, negated, word
+    AllHold, AllReachable, AllStay, AllSymmetric, Choosable, Contains, Covered, Grows, Holds, Listed, Ordering, Poured,
+    Settled, Spelled, Unmoved, below, image, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use AllBelow, AreOpen, Closed, Extended, IsInBut, IsNeeded
+from Rattle.kernel.specs.Loading use before
 from Rattle.kernel.types use symmetry-Move as Move
 from RattleGenerated.Prelude use
     Bool, List, Some, [], bit_xor, drop, false, length, take, true, ⊤, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from RattleOwnership.References use MutValue, RefValue
-from native.List use get_or
+from native.List use get_elem?, get_or
 
-abbrev pub impl-Kernel-new {𝓁} : impl-Kernel-new-given {𝓁, _}
-impl-Kernel-new = record {
-  copy = λ now.
-    Copies now.original.now now.memory now.rest
-    × ((clause : List ℕ) → copies now.memory clause + count clause now.rest ≡ count clause now.original.now)
-    × (length now.memory ≤ mark)
-    × Everywhere (below now.literals) now.memory
-    × Started now.literals now.original.now now.args.required now.memory now.left now.rest;
-  copy-measure = λ now. length now.rest;
+abbrev pub loading-start_of {𝓁} : loading-start_of-given {𝓁, _}
+loading-start_of = record {
+  scan = λ now.
+    (now.start ≤ now.end) × ((at : ℕ) → now.start ≤ at → at < now.end → get_elem? now.words.now at ≢ Some end);
+  scan-measure = λ now. now.start;
+}
+
+-- The first `left` clauses are where they were, and the others have moved.
+abbrev pub loading-move_back {𝓁} : loading-move_back-given {𝓁, _}
+loading-move_back = record {
+  clauses = λ now.
+    Moving now.required (before now.args.words.old now.args.clauses) (length now.args.words.old) now.words.old now.from
+      now.to now.left;
+  clauses-measure = λ now. now.left;
 }
 
 abbrev pub impl-Kernel-next_clause {𝓁} : impl-Kernel-next_clause-given {𝓁, _}

@@ -13,6 +13,7 @@ from native.List use get_elem?, get_or, set
 
 pub mod Back
 pub mod Lemmas
+pub mod Loading
 pub mod Proof
 
 -- A kernel's clauses and fixed literals at some time.

@@ -155,7 +155,7 @@ fn begin<K: Common>(start: Start<'_>, worker: u32) -> Begun
         ]
     }
 {
-    let mut kernel = match Kernel::new(start.variables, start.clauses, start.required) {
+    let mut kernel = match Kernel::new(start.variables, start.clauses.copy(), start.required) {
         Ok(kernel) => kernel,
         Err(full) => return Begun::Ended(Found::OutOfRoom(full)),
     };

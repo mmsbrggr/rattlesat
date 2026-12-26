@@ -1,0 +1,49 @@
+-- How the words of the original clauses become a kernel's memory.
+
+from Rattle.formula.specs.Clauses use clauses_in, end
+from Rattle.formula.specs.Lemmas.Lists use sum_of
+from Rattle.kernel.specs use mark
+from Rattle.kernel.specs.Back use AllBelow
+from Rattle.kernel.types use SPARE_NOTE
+from RattleGenerated.Prelude use
+    List, Some, [], cond, length, ltb, take, ℕ, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+
+-- The words before: the literals of each clause, and a word that ends it.
+abbrev pub spelled : (clauses : List (List ℕ)) → List ℕ
+spelled [] = []
+spelled (clause ∷ rest) = clause ++ (end ∷ spelled rest)
+
+-- The second word of a clause, if so many clauses from here on are needed.
+abbrev pub first_note : (required : ℕ) → ℕ
+first_note required = cond (ltb 0 required) 0 (SPARE_NOTE * 2 ^ 16)
+
+-- The memory afterwards. The first `required` clauses are needed.
+abbrev pub laid_out : (required : ℕ) (clauses : List (List ℕ)) → List ℕ
+laid_out _ [] = []
+laid_out required (clause ∷ rest) =
+    (mark + length clause) ∷ first_note required ∷ (clause ++ laid_out (required - 1) rest)
+
+-- How many words the clauses take in a memory.
+abbrev pub room_of : (clauses : List (List ℕ)) → ℕ
+room_of clauses = sum_of (λ clause. 2 + length clause) clauses
+
+-- The clauses in these words, of which the last ones are one more for each clause.
+abbrev pub before : (words : List ℕ) (count : ℕ) → List (List ℕ)
+before words count = clauses_in (take (length words - count) words)
+
+-- What `move_back` needs. There is room for all clauses in a memory.
+abbrev pub IsReady : (words : List ℕ) (count : ℕ) → Type 0
+IsReady words count =
+    (take (length words - count) words ≡ spelled (before words count))
+    × (length (before words count) ≡ count)
+    × (count ≤ length words)
+    × AllBelow mark (before words count)
+    × (length words < mark)
+
+-- A clause has its literals from `start` to `stop`, and the words before `start` belong to others.
+abbrev pub IsLast : (words : List ℕ) (start stop : ℕ) → Type 0
+IsLast words start stop =
+    (start ≤ stop)
+    × ((at : ℕ) → start ≤ at → at < stop → get_elem? words at ≢ Some end)
+    × ((start ≡ 0) ⊎ (get_elem? words (start - 1) ≡ Some end))

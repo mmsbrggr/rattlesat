@@ -1,0 +1,400 @@
+-- How the words of the original clauses become the memory. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Traits.Clone use Appends, AreClones, Relation
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_bound, at_front, at_take, drop_next, has_some, take_next
+from Rattle.formula.specs.Clauses use clauses_from, clauses_in, end
+from Rattle.formula.specs.Lemmas.Lists use below_or
+from Rattle.formula.specs use satisfies
+from Rattle.kernel.crate.proofs.Checker use copies_appended
+from Rattle.kernel.crate.proofs.Memory use Copies, added, below_is, below_more, copies_first, copies_one, everywhere_first
+from Rattle.kernel.crate.proofs.Returns use AllNeeded, Started, started_first, started_one
+from Rattle.kernel.specs use Added, Everywhere, Satisfied, Shaped, below, mark
+from Rattle.kernel.specs.Back use AllBelow, block
+from Rattle.kernel.specs.Loading use IsLast, IsReady, before, first_note, laid_out, room_of, spelled
+from Rattle.kernel.specs.Proof use copies, count
+from Rattle.kernel.types use SPARE_NOTE
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, drop, eqb, false, inl, inr, length, ltb, min, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
+    ◌-◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use
+    drop-length, drop-take, get_elem?, get_or, length-append, length-drop, length-replicate, length-take_of_le, replicate,
+    set, take-append_of_le, take-length, take-take, take_of_length-le
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Parts of lists
+
+take_twice : (few more : ℕ) (words : List ℕ) → few ≤ more → take few (take more words) ≡ take few words
+take_twice few more words less =
+    let is : min few more ≡ few = omega only less in take-take few more words ∙ ap (λ it. take it words) is
+
+take_front : (front rest : List ℕ) (at : ℕ) → at ≡ length front → take at (front ++ rest) ≡ front
+take_front front rest at is =
+    take-append_of_le at front rest (omega only is) ∙ ap (λ it. take it front) is ∙ take-length front
+
+drop_front : (front rest : List ℕ) (at : ℕ) → at ≡ length front → drop at (front ++ rest) ≡ rest
+drop_front [] rest at is = ap (λ it. drop it rest) is
+drop_front (_ ∷ front) rest (suc at) is = drop_front front rest at (omega only is)
+drop_front (_ ∷ _) _ zero is = absurd (omega only is)
+
+clones_are_as_many : {R : Relation ℕ} (originals clones : List ℕ) → AreClones R originals clones
+    → length clones ≡ length originals
+clones_are_as_many [] [] _ = refl
+clones_are_as_many {R = R} (_ ∷ originals) (_ ∷ clones) (_, rest) = ap suc (clones_are_as_many {R = R} originals clones rest)
+clones_are_as_many [] (_ ∷ _) never = absurd never
+clones_are_as_many (_ ∷ _) [] never = absurd never
+
+-- ---- The words are the clauses
+
+-- The words after the last one that ends a clause.
+abbrev unfinished : (front words : List ℕ) → List ℕ
+unfinished front [] = front
+unfinished front (word ∷ rest) =
+    cond (eqb word end) (unfinished [] rest) (unfinished (front ++ [ word ]) rest)
+
+all_words : (front words : List ℕ) → front ++ words ≡ spelled (clauses_from front words) ++ unfinished front words
+all_words front [] = append-nil front
+all_words front (word ∷ rest) = grind (all_words [] rest, all_words (front ++ [ word ]) rest, append_assoc)
+
+one_more : (front words : List ℕ)
+    → clauses_from front (words ++ [ end ]) ≡ clauses_from front words ++ [ unfinished front words ]
+one_more front [] = refl
+one_more front (word ∷ rest) = grind (one_more [] rest, one_more (front ++ [ word ]) rest)
+
+same_last : (front : List (List ℕ)) (one other : List ℕ) → front ++ [ one ] ≡ front ++ [ other ] → one ≡ other
+same_last [] _ _ same = cc
+same_last (_ ∷ rest) one other same = same_last rest one other cc
+
+-- Words that can be followed by any others are exactly these clauses.
+pub is_spelled : (words : List ℕ) (original : List (List ℕ))
+    → ((more : List ℕ) → clauses_in (words ++ more) ≡ original ++ clauses_in more)
+    → (clauses_in words ≡ original) × (words ≡ spelled original)
+is_spelled words original splits =
+    let same : clauses_in words ≡ original =
+      ap clauses_in (sym (append-nil words)) ∙ splits [] ∙ append-nil original in
+    let last : original ++ [ unfinished [] words ] ≡ original ++ [ [] ] =
+      ap (◌++ [ unfinished [] words ]) (sym same) ∙ sym (one_more [] words) ∙ splits [ end ] in
+    let none : unfinished [] words ≡ [] = same_last original (unfinished [] words) [] last in
+    (same, all_words [] words ∙ ap (spelled (clauses_in words) ++◌) none ∙ append-nil (spelled (clauses_in words))
+      ∙ ap spelled same)
+
+room_is : (clauses : List (List ℕ)) → length (spelled clauses) + length clauses ≡ room_of clauses
+room_is [] = refl
+room_is (clause ∷ rest) = omega only (room_is rest, length-append clause (end ∷ spelled rest))
+
+pub laid_out_room : (required : ℕ) (clauses : List (List ℕ)) → length (laid_out required clauses) ≡ room_of clauses
+laid_out_room _ [] = refl
+laid_out_room required (clause ∷ rest) =
+    omega only (laid_out_room (required - 1) rest, length-append clause (laid_out (required - 1) rest))
+
+one_word_each : (clauses : List (List ℕ)) → length clauses ≤ length (spelled clauses)
+one_word_each [] = omega
+one_word_each (clause ∷ rest) = omega only (one_word_each rest, length-append clause (end ∷ spelled rest))
+
+pub fewer_clauses : (words : List ℕ) (original : List (List ℕ)) → words ≡ spelled original
+    → length original ≤ length words
+fewer_clauses _ original is = rw is (one_word_each original)
+
+pub all_room : (words : List ℕ) (original : List (List ℕ)) → words ≡ spelled original
+    → length words + length original ≡ room_of original
+all_room _ original is = rw is (room_is original)
+
+-- The words with one more for each clause are what `move_back` needs.
+is_ready : (words more : List ℕ) (original : List (List ℕ))
+    → ((more : List ℕ) → clauses_in (words ++ more) ≡ original ++ clauses_in more)
+    → length more ≡ length original
+    → AllBelow mark original
+    → length (words ++ more) < mark
+    → (before (words ++ more) (length original) ≡ original) × IsReady (words ++ more) (length original)
+is_ready words more original splits counted small few =
+    let (are, spells) = is_spelled words original splits in
+    let size = length-append words more in
+    let first : take (length (words ++ more) - length original) (words ++ more) ≡ words =
+      take_front words more (length (words ++ more) - length original) (omega only (size, counted)) in
+    let same : before (words ++ more) (length original) ≡ original = ap clauses_in first ∙ are in
+    (same, (first ∙ spells ∙ ap spelled (sym same), ap length same, omega only (size, counted),
+      subst (AllBelow mark) (sym same) small, few))
+
+-- The same for a list that was just lengthened.
+pub ready : {R : Relation ℕ} (words new : List ℕ) (original : List (List ℕ)) (count total : ℕ)
+    → ((more : List ℕ) → clauses_in (words ++ more) ≡ original ++ clauses_in more)
+    → AllBelow mark original
+    → count ≡ length original
+    → total ≡ length words + count
+    → Appends R (take total words) (replicate (total - length words) 0) new
+    → total < mark → (before new count ≡ original) × IsReady new count
+ready {R = R} words new original count total splits small counted total_is (more, are, is) few =
+    let long : length more ≡ length original =
+      clones_are_as_many {R = R} (replicate (total - length words) 0) more are
+      ∙ length-replicate (total - length words) 0 ∙ omega only (total_is, counted) in
+    let new_is : new ≡ words ++ more = is ∙ ap (◌++ more) (take_of_length-le words (omega only total_is)) in
+    let less : length (words ++ more) < mark = omega only (length-append words more, long, counted, total_is, few) in
+    rw (new_is, counted) (is_ready words more original splits long small less)
+
+-- ---- Finding the last clause
+
+spelled_append : (one other : List (List ℕ)) → spelled (one ++ other) ≡ spelled one ++ spelled other
+spelled_append [] _ = refl
+spelled_append (clause ∷ rest) other = grind only (spelled_append rest other, append_assoc)
+
+-- The last word ends a clause, if there is one.
+abbrev Ended : (words : List ℕ) → Type 0
+Ended words = (length words ≡ 0) ⊎ (get_elem? words (length words - 1) ≡ Some end)
+
+spelled_ended : (clauses : List (List ℕ)) → Ended (spelled clauses)
+spelled_ended [] = inl refl
+spelled_ended (clause ∷ rest) =
+    let more = end ∷ spelled rest in
+    let size = length-append clause more in
+    inr (elim (spelled_ended rest) [
+      | inl none ↦ at_back clause more (length (clause ++ more) - 1) 0 (omega only (size, none))
+      | inr is ↦
+        let some = at_bound (spelled rest) (length (spelled rest) - 1) is in
+        at_back clause more (length (clause ++ more) - 1) (suc (length (spelled rest) - 1)) (omega only (size, some)) ∙ is
+    ])
+
+start_is : (words before clause : List ℕ) (start stop : ℕ)
+    → take stop words ≡ before ++ clause
+    → stop ≡ length before + length clause
+    → Ended before
+    → below mark clause ≡ true
+    → IsLast words start stop
+    → start ≡ length before
+start_is words before clause start stop are size ended small (within, quiet, begins) =
+    elim (below_or start (length before)) [
+      | inl early ↦ elim ended [
+        | inl none ↦ absurd (omega only (none, early))
+        | inr is ↦
+          let place = length before - 1 in
+          absurd (quiet place (omega only early) (omega only (early, size))
+            (sym (at_take words stop place (omega only (early, size))) ∙ ap (λ it. get_elem? it place) are
+              ∙ at_front before clause place (omega only early) ∙ is))
+      ]
+      | inr late ↦ elim (below_or (length before) start) [
+        | inr same ↦ omega only (late, same)
+        | inl later ↦ elim begins [
+          | inl zero_is ↦ absurd (omega only (zero_is, later))
+          | inr is ↦
+            let place = start - 1 - length before in
+            let found : get_elem? clause place ≡ Some end =
+              sym (at_back before clause (start - 1) place (omega only later)) ∙ ap (λ it. get_elem? it (start - 1)) (sym are)
+              ∙ at_take words stop (start - 1) (omega only (later, within)) ∙ is in
+            absurd (omega only (below_is mark clause place end small found))
+        ]
+      ]
+    ]
+
+-- ---- Moving one clause after the other
+
+pub note_needed : (required : ℕ) → 0 < required → first_note required ≡ 0
+note_needed zero never = absurd (omega only never)
+note_needed (suc _) _ = grind
+
+pub note_spare : (required : ℕ) → required ≡ 0 → first_note required ≡ SPARE_NOTE * 2 ^ 16 % 2 ^ 32
+note_spare zero _ = grind
+note_spare (suc _) never = absurd (omega only never)
+
+-- The first `left` clauses are still where they were, up to `from`, and the others are done, from `to` on.
+abbrev pub Moving :
+    (required : ℕ) (original : List (List ℕ)) (total : ℕ) (words : List ℕ) (from to left : ℕ) → Type 0
+Moving required original total words from to left =
+    (left ≤ length original)
+    × (to ≡ from + left)
+    × (to ≤ length words)
+    × (length words ≡ total)
+    × (take from words ≡ spelled (take left original))
+    × (drop to words ≡ laid_out (required - left) (drop left original))
+
+pub moving_first : (required : ℕ) (original : List (List ℕ)) (words : List ℕ) (from to count : ℕ)
+    → from ≡ length words - count
+    → length words ≡ to
+    → length original ≡ count
+    → count ≤ length words
+    → take (length words - count) words ≡ spelled original
+    → Moving required original (length words) words from to count
+moving_first required original words from to count from_is to_is counted few are =
+    (omega only counted, omega only (from_is, to_is, few), omega only to_is, refl,
+      ap (λ it. take it words) from_is ∙ are ∙ ap spelled (sym (take_whole original count counted)),
+      ap (λ it. drop it words) (sym to_is) ∙ drop-length words
+      ∙ ap (laid_out (required - count)) (sym (drop-length original) ∙ ap (λ it. drop it original) counted))
+  where
+    take_whole : (clauses : List (List ℕ)) (count : ℕ) → length clauses ≡ count → take count clauses ≡ clauses
+    take_whole clauses count is = ap (λ it. take it clauses) (sym is) ∙ take-length clauses
+
+-- The last clause of those that are left.
+abbrev pub Next : (original : List (List ℕ)) (words : List ℕ) (from left : ℕ) (clause : List ℕ) → Type 0
+Next original words from left clause =
+    (get_elem? original (left - 1) ≡ Some clause)
+    × (from ≡ length (spelled (take (left - 1) original)) + length clause + 1)
+    × (take (from - 1) words ≡ spelled (take (left - 1) original) ++ clause)
+
+next_is : (required : ℕ) (original : List (List ℕ)) (total : ℕ) (words : List ℕ) (from to left : ℕ)
+    → Moving required original total words from to left
+    → 0 < left
+    → (clause : List ℕ) × Next original words from left clause
+next_is required original total words from to left (few, place, within, _, are, _) some =
+    let (clause, found) = has_some original (left - 1) (omega only (few, some)) in
+    let front = spelled (take (left - 1) original) in
+    let one_less : left - 1 + 1 ≡ left = omega only some in
+    let split : take from words ≡ (front ++ clause) ++ [ end ] =
+      are ∙ ap (λ it. spelled (take it original)) (sym one_less) ∙ ap spelled (take_next original (left - 1) found)
+      ∙ spelled_append (take (left - 1) original) [ clause ] ∙ sym (append_assoc front clause [ end ]) in
+    let size : from ≡ length front + length clause + 1 =
+      omega only (sym (length-take_of_le from words (omega only (place, within))) ∙ ap length split,
+        length-append (front ++ clause) [ end ], length-append front clause) in
+    let less = take_less words (front ++ clause) from split (omega only (size, length-append front clause)) in
+    (clause, (found, size, less))
+  where
+    take_less : (words front : List ℕ) (from : ℕ) → take from words ≡ front ++ [ end ] → from ≡ length front + 1
+      → take (from - 1) words ≡ front
+    take_less words front from split size =
+      let smaller : min (from - 1) from ≡ from - 1 = omega only in
+      ap (λ it. take it words) (sym smaller) ∙ sym (take-take (from - 1) from words) ∙ ap (take (from - 1)) split
+      ∙ take-append_of_le (from - 1) front [ end ] (omega only size) ∙ ap (λ it. take it front) (omega only size)
+      ∙ take-length front
+
+-- What a step of the loop knows once it has found the start.
+pub last_clause : (required : ℕ) (original : List (List ℕ)) (total : ℕ) (words : List ℕ) (from to left start : ℕ)
+    → Moving required original total words from to left
+    → 0 < left
+    → AllBelow mark original
+    → IsLast words start (from - 1)
+    → (clause : List ℕ)
+      × Next original words from left clause
+      × (start ≡ length (spelled (take (left - 1) original)))
+last_clause required original total words from to left start moving some small last =
+    let (clause, next) = next_is required original total words from to left moving some in
+    let before = spelled (take (left - 1) original) in
+    (clause, next, start_is words before clause start (from - 1) next.2 (omega only next.1)
+      (spelled_ended (take (left - 1) original)) (small clause (left - 1, next.0)) last)
+
+set_two : (words : List ℕ) (at first second : ℕ) → at + 2 ≤ length words
+    → set (set words at first) (at + 1) second ≡ take at words ++ first ∷ second ∷ drop (at + 2) words
+set_two [] _ _ _ within = absurd (omega only within)
+set_two (_ ∷ []) _ _ _ within = absurd (omega only within)
+set_two (_ ∷ _ ∷ _) zero _ _ _ = refl
+set_two (word ∷ rest) (suc at) first second within = grind only (set_two rest at first second (omega only within))
+
+-- The clause goes from `start` to the end of the room before `to`, and its two words in front of it.
+pub clause_moved : (required : ℕ) (original : List (List ℕ)) (total : ℕ) (words : List ℕ) (from to left : ℕ)
+    → Moving required original total words from to left
+    → 0 < left
+    → (clause : List ℕ) (start size at : ℕ) (copied after : List ℕ)
+    → Next original words from left clause
+    → start ≡ length (spelled (take (left - 1) original))
+    → size ≡ length clause
+    → at + 2 + size ≡ to
+    → copied ≡ take (at + 2) words ++ (take size (drop start words) ++ drop (at + 2 + size) words)
+    → after ≡ set (set copied at (mark + size)) (at + 1) (first_note (required - (left - 1)))
+    → Moving required original total after start at (left - 1)
+clause_moved required original total words from to left (few, place, within, all, _, done) some clause start size at
+      copied after (found, from_is, are) start_at size_is to_is copied_is after_is =
+    let front = spelled (take (left - 1) original) in
+    let more = clause ++ drop to words in
+    let first = mark + length clause in
+    let second = first_note (required - (left - 1)) in
+    let piece : take size (drop start words) ≡ clause =
+      ap (λ it. take it (drop start words)) (omega only (from_is, start_at, size_is))
+      ∙ sym (drop-take start (from - 1) words) ∙ ap (drop start) are ∙ drop_front front clause start start_at in
+    let copied_more : copied ≡ take (at + 2) words ++ more =
+      copied_is ∙ ap (λ it. take (at + 2) words ++ (it ++ drop (at + 2 + size) words)) piece
+      ∙ ap (λ it. take (at + 2) words ++ (clause ++ drop it words)) to_is in
+    let room : length (take (at + 2) words) ≡ at + 2 = length-take_of_le (at + 2) words (omega only (to_is, within)) in
+    let now : after ≡ take at words ++ first ∷ second ∷ more =
+      after_is ∙ ap (λ it. set (set copied at (mark + it)) (at + 1) second) size_is
+      ∙ set_two copied at first second
+        (omega only (ap length copied_more, length-append (take (at + 2) words) more, room))
+      ∙ ap (λ it. take at it ++ first ∷ second ∷ drop (at + 2) it) copied_more
+      ∙ ap (λ it. it ++ first ∷ second ∷ drop (at + 2) (take (at + 2) words ++ more))
+        (take-append_of_le at (take (at + 2) words) more (omega only room) ∙ take_twice at (at + 2) words (omega only))
+      ∙ ap (λ it. take at words ++ first ∷ second ∷ it) (drop_front (take (at + 2) words) more (at + 2) (sym room)) in
+    let shorter : length (take at words) ≡ at = length-take_of_le at words (omega only (to_is, within)) in
+    let last : length (drop to words) ≡ length words - to = length-drop to words in
+    let long : length after ≡ length words =
+      omega only (ap length now, length-append (take at words) (first ∷ second ∷ more),
+        length-append clause (drop to words), shorter, last, to_is, size_is, within) in
+    let kept : take start after ≡ front =
+      ap (take start) now
+      ∙ take-append_of_le start (take at words) (first ∷ second ∷ more)
+        (omega only (shorter, to_is, place, from_is, start_at, size_is, some))
+      ∙ take_twice start at words (omega only (to_is, place, from_is, start_at, size_is, some))
+      ∙ sym (take_twice start (from - 1) words (omega only (from_is, start_at))) ∙ ap (take start) are
+      ∙ take_front front clause start start_at in
+    let one_less : left - 1 + 1 ≡ left = omega only some in
+    let one_more_needed : required - (left - 1) - 1 ≡ required - left = omega only some in
+    let next : drop (left - 1) original ≡ clause ∷ drop left original =
+      drop_next original (left - 1) found ∙ ap (λ it. clause ∷ drop it original) one_less in
+    let there : drop at after ≡ laid_out (required - (left - 1)) (drop (left - 1) original) =
+      ap (drop at) now ∙ drop_front (take at words) (first ∷ second ∷ more) at (sym shorter)
+      ∙ ap (λ it. first ∷ second ∷ (clause ++ it))
+        (done ∙ ap (λ it. laid_out it (drop left original)) (sym one_more_needed))
+      ∙ ap (laid_out (required - (left - 1))) (sym next) in
+    (omega only few, omega only (to_is, place, from_is, start_at, size_is, some),
+      omega only (long, to_is, within), long ∙ all, kept, there)
+
+-- ---- The whole memory
+
+-- What the kernel has to know of its first memory.
+abbrev pub Loaded : (limit : ℕ) (original : List (List ℕ)) (required : ℕ) (memory : List ℕ) → Type 0
+Loaded limit original required memory =
+    Shaped memory
+    × ((assignment : ℕ → Bool) → satisfies assignment original ≡ true → Satisfied assignment memory)
+    × ((clause : List ℕ) → copies memory clause ≡ count clause original)
+    × Everywhere (below limit) memory
+    × ((assignment : ℕ → Bool) → AllNeeded assignment memory → satisfies assignment (take required original) ≡ true)
+
+loaded_after : (limit : ℕ) (original : List (List ℕ)) (required : ℕ) (memory : List ℕ) (left : ℕ) (rest : List (List ℕ))
+    → limit ≤ mark
+    → Copies original memory rest
+    → ((clause : List ℕ) → copies memory clause + count clause rest ≡ count clause original)
+    → Everywhere (below limit) memory
+    → Started limit original required memory left rest
+    → Loaded limit original required (memory ++ laid_out left rest)
+loaded_after limit original required memory left [] _ (shaped, holds) counts all (_, takes) =
+    rw (append-nil memory) (shaped, (λ assignment is. (holds assignment is).0), (λ clause. omega only (counts clause)), all,
+      λ assignment needed. takes assignment needed (ap (satisfies assignment) (take_none left)))
+  where
+    take_none : (left : ℕ) → take {A = List ℕ} left [] ≡ []
+    take_none zero = refl
+    take_none (suc _) = refl
+loaded_after limit original required memory left (clause ∷ rest) few copied counts all started =
+    let note = cond (ltb 0 left) 0 SPARE_NOTE in
+    let after = memory ++ block note clause in
+    let is_small : below limit clause ≡ true = started.0 clause (0, refl) in
+    let second_is : first_note left ≡ note * 65536 = second_word left in
+    let adds : Added memory clause after =
+      added memory clause (mark + length clause) (note * 65536) refl (second_small left)
+        λ at literal found. below_is mark clause at literal (below_more limit mark clause few is_small) found in
+    let shaped_after = (adds copied.0).0 in
+    let whole : memory ++ laid_out left (clause ∷ rest) ≡ after ++ laid_out (left - 1) rest =
+      ap (λ it. memory ++ (mark + length clause) ∷ it ∷ (clause ++ laid_out (left - 1) rest)) second_is
+      ∙ sym (append_assoc memory (block note clause) (laid_out (left - 1) rest)) in
+    rw whole
+      (loaded_after limit original required after (left - 1) rest few
+        (copies_one original memory clause after rest copied adds)
+        (λ it. omega only (counts it, copies_appended memory note clause it copied.0 shaped_after))
+        ((adds copied.0).1 (below limit) all is_small)
+        (started_one limit original required memory left note clause rest copied.0 shaped_after (needed_note left) started))
+  where
+    second_word : (left : ℕ) → first_note left ≡ cond (ltb 0 left) 0 SPARE_NOTE * 65536
+    second_word zero = grind
+    second_word (suc _) = grind
+    second_small : (left : ℕ) → cond (ltb 0 left) 0 SPARE_NOTE * 65536 < mark
+    second_small zero = omega
+    second_small (suc _) = grind
+    needed_note : (left : ℕ) → 0 < left → cond (ltb 0 left) 0 SPARE_NOTE ≡ 0
+    needed_note zero never = absurd (omega only never)
+    needed_note (suc _) _ = grind
+
+pub loaded : (limit : ℕ) (original : List (List ℕ)) (required : ℕ)
+    → limit ≤ mark → AllBelow limit original → Loaded limit original required (laid_out required original)
+loaded limit original required few small =
+    loaded_after limit original required [] required original few (copies_first original) (λ _. omega only)
+      (everywhere_first (below limit)) (started_first limit original required small)
+
+pub none_marked : (size literal : ℕ) → get_or (replicate size false) literal false ≡ true → ⊥
+unfolding replicate
+none_marked zero _ never = absurd (grind_qf only never)
+none_marked (suc _) zero never = absurd (grind_qf only never)
+none_marked (suc size) (suc literal) never = none_marked size literal never

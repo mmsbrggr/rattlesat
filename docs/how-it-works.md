@@ -60,7 +60,7 @@ The threads exchange fixed literals and their best learned clauses. A kernel can
 
 ## Memory
 
-The program reads the formula in pieces, so the text is never in memory as a whole. The clauses go into one list of numbers. The kernel copies them, and the list is freed before the search starts. The proof that an assignment is right still goes back to the original formula, but only the contracts refer to it. When clauses are removed, the kernel closes the gaps in place.
+The program reads the formula in pieces, so the text is never in memory as a whole. The clauses go into one list of numbers, and the kernel takes that list over instead of copying it. In the kernel, two words come before each clause, and in the list, one word ends it. So the list gets one more word for each clause, and [`loading.rt`](../kernel/src/loading.rt) moves the clauses back in place, the last one first. The proof that an assignment is right still goes back to the original formula, but only the contracts refer to it. When clauses are removed, the kernel closes the gaps in place.
 
 Some formulas mostly consist of units and of what follows from them. So the search fixes those literals and removes the clauses that they make true before it builds the first watch lists.
 

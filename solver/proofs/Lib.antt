@@ -462,7 +462,9 @@ pub worker-begin-returns {𝓁} : ⦃the-clauses-Clauses-read : clauses-Clauses-
 worker-begin-returns generics known =
     let start = known.args.start in
     let given = known.requires in
-    let new : known.in-Ok.field-0.problem ≡ started start = known.new.ensures.value _ known.in-Ok.is in
+    let new : known.in-Ok.field-0.problem ≡ started start =
+      known.new.ensures.value _ known.in-Ok.is
+      ∙ ap (λ clauses. record (started start) { clauses = clauses }) known.copy.ensures.value in
     let same : known.notes.kernel.problem ≡ started start = known.notes.invariant in
     elim known.match-begin.branch [
       | inl way ↦ rw way.value-2-is
@@ -710,7 +712,7 @@ prover-impl-Prover-begin-returns known =
     let same : known.borrow-tell.new.problem ≡ problem =
         known.tell.ensures.told ∙ ap (λ (it : Problem). record it { told_from = Some now })
           (known.new.ensures.value _ known.in-Ok.is
-            ∙ ap (λ required. record problem { required = required; told_from = None }) known.len.ensures.value) in
+            ∙ ap (λ required. record problem { required = required; told_from = None }) known.len-required.ensures.value) in
     elim known.match-new-2.branch [
       | inl way ↦ rw (way.value-is, way.new-in-Ok.ensures.value)
           (Some now, (known.new-3.ensures.value _ way.in-Ok-new.is).0 ∙ same, has)

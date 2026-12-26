@@ -11,6 +11,7 @@ mod back;
 mod count;
 mod eliminate;
 mod lines;
+mod loading;
 pub mod parity;
 mod reason;
 pub mod symmetry;
@@ -23,11 +24,13 @@ use count::{are_all, count_all, count_in, count_out};
 use eliminate::{add_resolvents, save, take_away};
 use formula::clauses::Clauses;
 use lines::{Lines, are_distinct, tell_first, tell_fixed, tell_learned, tell_removed};
+use loading::move_back;
 use parity::{Source, Sum, add_short, add_up};
 use reason::{close_all, define, follows};
 use symmetry::{Round, Symmetry, add_groups, choose};
 
 ghost { from Rattle.kernel.specs.Back use AllBelow, Appended, Brings, Counted, Extended, Fixes, IsNeeded, Ranged, Returns };
+ghost { from Rattle.kernel.specs.Loading use IsReady, before, room_of };
 ghost { from Rattle.formula.specs use Unsatisfiable, given_by, is_true, satisfies };
 ghost { from Rattle.formula.specs.Proof use begin, has_repeats };
 ghost { from Rattle.kernel.specs use Snapshot };
@@ -125,7 +128,8 @@ impl Model for Kernel {
     };
 }
 
-/// A memory that is full, and the clause that didn't fit.
+/// A memory that is full, and the clause that didn't fit. If the original formula alone needs all the room, that is an
+/// empty one.
 #[derive(Drop)]
 pub struct Full {
     pub memory: Vec<u32>,
@@ -151,37 +155,39 @@ pub struct Poured {
 }
 
 impl Kernel {
-    /// Starts with a copy of the clauses, in the same order. A model only has to satisfy the first `required` ones,
-    /// and the others start as spare.
-    pub fn new(variables: u32, original: &Clauses, required: usize) -> Result<Kernel, Full>
+    /// Starts with these clauses, in the same order, and keeps them where they are in the computer's memory. A model
+    /// only has to satisfy the first `required` ones, and the others start as spare. It fails if the clauses alone need
+    /// all the room.
+    pub fn new(variables: u32, original: Clauses, required: usize) -> Result<Kernel, Full>
         requires { variables ≤ 2 ^ 30 }
-        requires below { AllBelow (2 * variables) original.now }
+        requires below { AllBelow (2 * variables) original }
         ensures {
             (it : _) → result ≡ Ok it
               → it.problem
-                ≡ record { variables = variables; clauses = original.now; required = required; told_from = None }
+                ≡ record { variables = variables; clauses = original; required = required; told_from = None }
         }
         ensures covered {
             (it : _) → result ≡ Ok it
-              → Knows (begin original.now) (record { memory = it.memory; is_fixed = it.is_fixed })
+              → Knows (begin original) (record { memory = it.memory; is_fixed = it.is_fixed })
         }
         ensures full { (it : _) → result ≡ Err it → specs.IsFull it.memory it.clause }
+        ensures needed { (it : _) → result ≡ Err it → specs.mark ≤ room_of original }
     {
         let literals = 2 * variables as usize;
-        let mut memory = Vec::new();
-        make_room(&mut memory, words_of(original));
-        let mut left = required;
-        let mut rest = original.iter();
-        'copy: while let Some(clause) = rest.next() {
-            if add(&mut memory, clause, if left > 0 { 0 } else { SPARE_NOTE }).is_none() {
-                let mut copy = Vec::new();
-                copy.extend_from_copies(clause);
-                return Err(Full { memory, clause: copy });
-            }
-            left = left.saturating_sub(1);
+        let seen = Seen::of(&original);
+        let clauses = original.len();
+        let mut memory = original.into_words();
+        // One word ends each clause here, and in a kernel's memory it has two in front.
+        let words = memory.len() + clauses;
+        memory.reserve_exact(clauses);
+        memory.resize(words, 0);
+        if words >= MARK as usize {
+            return Err(Full { memory, clause: Vec::new() });
         }
+        prove! { (before memory clauses ≡ original) × IsReady memory clauses };
+        move_back(&mut memory, clauses, required);
         Ok(Kernel {
-            original: Seen::of(original),
+            original: seen,
             variables,
             required,
             shared: variables,
@@ -938,11 +944,6 @@ fn add(memory: &mut Vec<u32>, clause: &[u32], note: u32) -> Option<u32>
     memory.push(note << 16);
     memory.extend_from_copies(clause);
     Some(at as u32)
-}
-
-/// How many words the clauses take in the memory.
-fn words_of(clauses: &Clauses) -> usize {
-    clauses.literals().saturating_add(clauses.len().saturating_mul(HEAD))
 }
 
 /// Room for so many more words. The memory is the largest thing that we have, so it doesn't grow to twice its size.
