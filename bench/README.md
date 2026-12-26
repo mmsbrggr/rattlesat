@@ -1,6 +1,6 @@
 # Benchmarks
 
-This folder compares RattleSAT with other solvers and tests it on random formulas. You need GCC, make, git, curl, xz, zlib, Python 3.11 and about 1 GB of disk space.
+This folder compares RattleSAT with other solvers and tests it on random formulas. You need GCC, make, git, curl, xz, zlib, Python 3.11 and about 1 GB of disk space, or 15 GB more for the 100 instances of the comparison.
 
 ```sh
 bench/bench.py check      # small instances with known answers, takes seconds
@@ -16,9 +16,9 @@ RattleSAT itself has to be built first, with `bazel build //rattlesat`. `check` 
 
 ## Results
 
-[comparison.md](comparison.md) compares RattleSAT with Kissat, CaDiCaL and IsaSAT on 100 instances that it was never tuned on. RattleSAT solves 51 of them within 300 seconds, Kissat 48, CaDiCaL 44 and IsaSAT 19.
+[comparison.md](comparison.md) compares RattleSAT with Kissat, CaDiCaL and IsaSAT on 100 instances that it was never tuned on. RattleSAT solves 51 of them within 300 seconds, Kissat 48, CaDiCaL 44 and IsaSAT 19. The differences to Kissat and CaDiCaL could be chance.
 
-These are the results of version 0.2.0 on the 40 development instances with a limit of 300 seconds. RattleSAT was timed on 26 December 2026, and the other solvers on 23 and 24 December. PAR-2 is the mean time in seconds, where an unsolved instance counts as 600.
+The table has the results of version 0.2.0 on the 40 development instances with a limit of 300 seconds. RattleSAT was timed on 26 December 2026, and the other solvers on 23 and 24 December. PAR-2 is the mean time in seconds, where an unsolved instance counts as 600.
 
 | Solver | Solved | PAR-2 | easy (11) | medium (8) | structure (8) | old (13) |
 |---|--:|--:|--:|--:|--:|--:|
@@ -72,6 +72,8 @@ The 60 competition instances in `instances.csv` were drawn at random with a fixe
 The 100 instances of the [comparison](comparison.md) are in `instances-2025.csv`.
 
 ## Method
+
+This is how the 40 development instances were timed. The comparison has [its own rules](comparison.md#runs).
 
 Each run is pinned to its own physical core and limited to 300 seconds of CPU time and 8 GiB of memory. With several threads, each thread gets a physical core and the limit is on the wall time.
 
