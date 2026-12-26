@@ -286,7 +286,6 @@ impl Search {
         self.told = engine.trail().literals().len();
         self.may_restart = false;
     }
-
 }
 
 /// Less glue ranks first, then fewer literals.

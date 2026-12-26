@@ -28,7 +28,7 @@ With several threads, the same argument holds for each of them. In theory, all t
 
 ## Simplification
 
-The solver simplifies the formula before the search and again while it runs, always between two rounds. [`tidy.rt`](../solver/src/tidy.rt) says what happens there and in which order. The other files are in [`solver/src`](../solver/src), too:
+The solver simplifies the formula before the search and again while it runs, always between two rounds. [`tidy.rt`](../solver/src/tidy.rt) says what happens there and in which order, and [`simplify.rt`](../solver/src/simplify.rt) does the same for the first six of these techniques. All of them are in [`solver/src`](../solver/src):
 
 | File | Technique |
 |---|---|
@@ -55,7 +55,7 @@ A group of clauses can say that an odd or even number of certain variables is tr
 
 ## Threads
 
-The first thread starts alone. It breaks symmetries, solves parity constraints and simplifies, so easy formulas are finished before other threads are started. The others then continue from its simplified formula, each with its own kernel. They differ in how often they restart and which values they try first.
+The first thread starts alone. It breaks symmetries, solves parity constraints and simplifies, so easy formulas are finished before other threads are started. The others then continue from its simplified formula, each with its own kernel ([`worker.rt`](../solver/src/worker.rt)). They differ in how often they restart and which values they try first.
 
 The threads exchange fixed literals and their best learned clauses. A kernel can't recheck a clause from another thread, so its interface asks for a proof that the clause follows from the shared formula. The type `Batch` in `exchange.rt` carries that proof, and only clauses from a kernel can be put into one. A batch is written once and only read afterwards, so no thread waits for a lock.
 
