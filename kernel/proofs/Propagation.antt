@@ -10,9 +10,8 @@ from Rattle.formula.specs.Lemmas.Literals use negated_twice
 from Rattle.formula.specs.Lemmas.Truth use and_both, both, or_left, true_or_false
 from Rattle.formula.specs.Proof use has, is_within
 from Rattle.kernel.crate.proofs.Logic use decide, keeps_more, negated_is, negated_true
-from Rattle.kernel.crate.proofs.Users use Collected, collected_all
 from Rattle.kernel.specs use
-    Added, Contains, Everywhere, Grows, Keeps, Listed, Models, Opened, Refuted, Shaped, literals_at, mark, negated, word
+    Added, Contains, Everywhere, Grows, Keeps, Marks, Models, Opened, Refuted, Shaped, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use WithinBut
 from Rattle.kernel.specs.Proof use Derived, Derives, clashes, conflicts, holds, implies
 from RattleGenerated.Prelude use
@@ -287,14 +286,13 @@ derives_true assignment memory is_fixed wrong (all, fixed) (holds literal _ is r
 
 -- ---- What `learn` and `refutes` need
 
--- All marked literals are in the clause now.
-pub gathered : (memory : List ℕ) (is_fixed before now : List Bool) (clause : List ℕ)
-    → Listed now []
-    → Collected before now clause
-    → Derived memory is_fixed before
+-- The clause has all marked literals.
+pub gathered : (memory : List ℕ) (is_fixed is_open : List Bool) (clause : List ℕ)
+    → Marks is_open clause
+    → Derived memory is_fixed is_open
     → Derives memory is_fixed clause
-gathered _ _ before now clause listed collected derived = derived clause λ literal marked.
-    within_one literal clause (contains_has literal clause ((collected_all before now clause listed collected).1 literal marked))
+gathered _ _ _ clause marks derived =
+    derived clause λ literal marked. within_one literal clause (contains_has literal clause (marks.1 literal marked))
 
 pub keeps_derived : (shared : ℕ) (original : List (List ℕ)) (before clause after : List ℕ) (is_fixed : List Bool)
     → Shaped before

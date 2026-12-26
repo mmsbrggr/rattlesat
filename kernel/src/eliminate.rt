@@ -3,6 +3,7 @@
 
 use crate::count::{count_in, count_out, has};
 use crate::lines::{Lines, tell_learned, tell_removed};
+use crate::literals::{LiteralSet, is_marked};
 use crate::{MARK, add, clause_at, negated};
 
 ghost { from Rattle.kernel.specs.Back use AreAll, AreOpen, Closed, Counted, Extended, FitsFrom, IsNeeded, IsResolvent, Joined, Resolved, Thinned, WithinBut, saved, stacked };
@@ -17,8 +18,7 @@ pub fn add_resolvents(
     is_fixed: &[bool],
     counts: &mut Vec<u32>,
     is_counted: &mut bool,
-    is_open: &mut Vec<bool>,
-    members: &mut Vec<u32>,
+    opened: &mut LiteralSet,
     lines: &mut Option<Lines>,
     with: &[u32],
     against: &[u32],
@@ -27,11 +27,11 @@ pub fn add_resolvents(
     has_gate: bool,
 ) -> Option<()>
     requires shaped { specs.Shaped memory.old }
-    requires closed { Closed is_open.old }
+    requires closed { Closed opened.old }
     requires with { AreAll memory.old literal with.now }
     requires against { AreAll memory.old (specs.negated literal) against.now }
-    requires within { specs.Everywhere (specs.below (length is_open.old)) memory.old }
-    requires marks { length is_fixed.now ≡ length is_open.old }
+    requires within { specs.Everywhere (specs.below (length opened.old)) memory.old }
+    requires marks { length is_fixed.now ≡ length opened.old }
     ensures shaped { specs.Shaped memory.new }
     ensures extended { Extended memory.old memory.new }
     ensures implied {
@@ -50,8 +50,8 @@ pub fn add_resolvents(
           → is_counted.new ≡ true → Counted counts.new memory.new
     }
     ensures numbered { length counts.new ≡ length counts.old }
-    ensures closed { Closed is_open.new }
-    ensures sized { length is_open.new ≡ length is_open.old }
+    ensures closed { Closed opened.new }
+    ensures sized { length opened.new ≡ length opened.old }
     ensures told { AreTold lines.old memory.old is_fixed.now → AreTold lines.new memory.new is_fixed.now }
     ensures from { before_of lines.new ≡ before_of lines.old }
 {
@@ -62,10 +62,10 @@ pub fn add_resolvents(
                 continue;
             }
             let (clause, its) = (clause_at(memory, one)?, clause_at(memory, other)?);
-            if let Some(clause) = resolve(clause, its, literal / 2, is_fixed, is_open) {
+            if let Some(clause) = resolve(clause, its, literal / 2, is_fixed, opened) {
                 add(memory, &clause, 0)?;
                 *is_counted = *is_counted && count_in(&clause, counts);
-                tell_learned(lines, &clause, is_open, members);
+                tell_learned(lines, &clause, opened);
             }
         }
     }
@@ -74,75 +74,60 @@ pub fn add_resolvents(
 
 /// All literals of the two clauses but those of the variable, without repetitions and those that are fixed to false.
 /// `None` if one of them is always true.
-fn resolve(
-    one: &[u32],
-    other: &[u32],
-    variable: u32,
-    is_fixed: &[bool],
-    is_open: &mut Vec<bool>,
-) -> Option<Vec<u32>>
-    requires { Closed is_open.old }
+fn resolve(one: &[u32], other: &[u32], variable: u32, is_fixed: &[bool], opened: &mut LiteralSet) -> Option<Vec<u32>>
+    requires { Closed opened.old }
     ensures value { IsResolvent one.now other.now variable is_fixed.now result }
     ensures literals {
         (it : _) → result ≡ Some it
           → WithinBut variable is_fixed.now one.now it × WithinBut variable is_fixed.now other.now it
     }
     ensures once {
-        (it : _) → result ≡ Some it → specs.below (length is_open.old) one.now ≡ true
-          → specs.below (length is_open.old) other.now ≡ true → has_repeats it ≡ false
+        (it : _) → result ≡ Some it → specs.below (length opened.old) one.now ≡ true
+          → specs.below (length opened.old) other.now ≡ true → has_repeats it ≡ false
     }
     ensures within {
         (it : _) → result ≡ Some it → (limit : ℕ) → specs.below limit one.now ≡ true
           → specs.below limit other.now ≡ true → specs.below limit it ≡ true
     }
-    ensures closed { Closed is_open.new }
-    ensures sized { length is_open.new ≡ length is_open.old }
+    ensures closed { Closed opened.new }
+    ensures sized { length opened.new ≡ length opened.old }
 {
     let mut clause = Vec::new();
-    let is_new = collect(one, variable, is_fixed, is_open, &mut clause)
-        && collect(other, variable, is_fixed, is_open, &mut clause);
-    for &literal in &clause {
-        if (literal as usize) < is_open.len() {
-            is_open[literal as usize] = false;
-        }
-    }
+    let is_new = collect(one, variable, is_fixed, opened, &mut clause)
+        && collect(other, variable, is_fixed, opened, &mut clause);
+    opened.clear();
     if is_new { Some(clause) } else { None }
 }
 
 /// Adds the literals that aren't open yet to the collected ones, and opens them. Says `false` if they are always true
 /// together.
-fn collect(source: &[u32], variable: u32, is_fixed: &[bool], is_open: &mut Vec<bool>, collected: &mut Vec<u32>) -> bool
-    requires { specs.Listed is_open.old collected.old }
+fn collect(source: &[u32], variable: u32, is_fixed: &[bool], opened: &mut LiteralSet, collected: &mut Vec<u32>) -> bool
+    requires { specs.Listed opened.old collected.old }
     ensures value { Joined source.now variable is_fixed.now collected.old collected.new result }
     ensures literals { result ≡ true → WithinBut variable is_fixed.now source.now collected.new }
     ensures more { (literal : ℕ) → specs.Contains literal collected.old → specs.Contains literal collected.new }
     ensures once {
-        specs.below (length is_open.old) source.now ≡ true → AreOpen is_open.old collected.old
-          → AreOpen is_open.new collected.new
+        specs.below (length opened.old) source.now ≡ true → AreOpen opened.old collected.old
+          → AreOpen opened.new collected.new
     }
     ensures within {
         (limit : ℕ) → specs.below limit collected.old ≡ true → specs.below limit source.now ≡ true
           → specs.below limit collected.new ≡ true
     }
-    ensures listed { specs.Listed is_open.new collected.new }
-    ensures sized { length is_open.new ≡ length is_open.old }
+    ensures listed { specs.Listed opened.new collected.new }
+    ensures sized { length opened.new ≡ length opened.old }
 {
     for &literal in source {
-        let index = literal as usize;
-        let negation = negated(literal) as usize;
-        if literal / 2 == variable || negation < is_fixed.len() && is_fixed[negation] {
+        if literal / 2 == variable || is_marked(is_fixed, negated(literal)) {
             continue;
         }
-        if index < is_fixed.len() && is_fixed[index] || negation < is_open.len() && is_open[negation] {
+        if is_marked(is_fixed, literal) || opened.has(negated(literal)) {
             return false;
         }
-        if index < is_open.len() {
-            if is_open[index] {
-                continue;
-            }
-            is_open[index] = true;
+        if !opened.has(literal) {
+            opened.insert(literal);
+            collected.push(literal);
         }
-        collected.push(literal);
     }
     true
 }
@@ -170,14 +155,12 @@ pub fn take_away(
     memory: &mut Vec<u32>,
     counts: &mut Vec<u32>,
     is_counted: &mut bool,
-    is_open: &mut Vec<bool>,
-    members: &mut Vec<u32>,
+    opened: &mut LiteralSet,
     lines: &mut Option<Lines>,
     places: &[u32],
 )
     requires { specs.Shaped memory.old }
-    requires within { specs.Everywhere (specs.below (length is_open.old)) memory.old }
-    requires listed { specs.Listed is_open.old members.old }
+    requires within { specs.Everywhere (specs.below (length opened.old)) memory.old }
     ensures thinned { Thinned memory.old places.now memory.new }
     ensures counted {
         ((at : ℕ) → specs.Contains at places.now → IsNeeded memory.old at)
@@ -185,8 +168,7 @@ pub fn take_away(
           → is_counted.new ≡ true → Counted counts.new memory.new
     }
     ensures numbered { length counts.new ≡ length counts.old }
-    ensures listed { specs.Listed is_open.new members.new }
-    ensures sized { length is_open.new ≡ length is_open.old }
+    ensures sized { length opened.new ≡ length opened.old }
     ensures told {
         (is_fixed : List Bool) → AreTold lines.old memory.old is_fixed → AreTold lines.new memory.new is_fixed
     }
@@ -195,7 +177,7 @@ pub fn take_away(
     for &place in places {
         if let Some(clause) = clause_at(memory, place) {
             *is_counted = *is_counted && count_out(clause, counts);
-            tell_removed(lines, clause, is_open, members);
+            tell_removed(lines, clause, opened);
             memory[place as usize] -= MARK;
         }
     }

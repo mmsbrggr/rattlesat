@@ -1,49 +1,49 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
+from Rattle.formula.specs use given_by
+from Rattle.formula.specs.Clauses use end
 from Rattle.formula.specs.Lemmas.Clauses use Within
+from Rattle.formula.specs.Proof use code, code_within, is_within, literals
 from Rattle.kernel.crate.given use
+    add_definition-given, are_below-given, are_needed-given, back-rebuild-given, back-untrue_clause-given,
     count-are_all-given, count-count_all-given, count-count_in-given, count-count_out-given, count-has-given,
-    back-rebuild-given, back-untrue_clause-given, eliminate-add_resolvents-given, eliminate-collect-given,
-    eliminate-resolve-given, eliminate-save-given, eliminate-take_away-given, parity-add_short-given,
-    parity-add_up-given, parity-all_marked-given, parity-merge-given, add_definition-given, are_below-given, find-given,
-    impl-Kernel-compact-given, impl-Kernel-learn-given, impl-Kernel-next_clause-given, are_needed-given,
+    eliminate-add_resolvents-given, eliminate-collect-given, eliminate-save-given, eliminate-take_away-given,
+    find-given, impl-Kernel-compact-given, impl-Kernel-next_clause-given, impl-Kernel-pour-given, is_refuted-given,
     lines-are_distinct-given, lines-is_always_true-given, lines-is_long-given, lines-push_line-given,
-    lines-push_number-given, lines-tell_first-given, loading-move_back-given, loading-start_of-given,
-    reason-clash-given, reason-close_all-given, reason-follows-given, reason-left_of-given, impl-Kernel-pour-given,
-    is_refuted-given, open_all-given,
-    symmetry-add_groups-given, symmetry-choose-given, symmetry-are_checked-given, symmetry-check_pairs-given,
-    symmetry-collect_uses-given, symmetry-count_staying-given, symmetry-count_symmetries-given, symmetry-identity-given,
-    symmetry-is_within_image-given, symmetry-keeps_marks-given, symmetry-mark_all-given, symmetry-reach-given,
-    symmetry-reset_images-given, symmetry-set_images-given, symmetry-stays-given
+    lines-push_number-given, lines-tell_first-given, literals-impl-LiteralSet-clear-given,
+    literals-impl-LiteralSet-take-given, loading-move_back-given, loading-start_of-given, open_all-given,
+    parity-add_short-given, parity-add_up-given, parity-all_marked-given, parity-merge-given, reason-clash-given,
+    reason-follows-given, reason-left_of-given, symmetry-add_groups-given, symmetry-are_checked-given,
+    symmetry-check_pairs-given, symmetry-choose-given, symmetry-collect_uses-given, symmetry-count_staying-given,
+    symmetry-count_symmetries-given, symmetry-identity-given, symmetry-is_within_image-given,
+    symmetry-keeps_marks-given, symmetry-mark_all-given, symmetry-reach-given, symmetry-reset_images-given,
+    symmetry-set_images-given, symmetry-stays-given
 from Rattle.kernel.crate.proofs.Count use Adds, Has, Names, Tallied
 from Rattle.kernel.crate.proofs.Definitions use Defines
-from Rattle.kernel.crate.proofs.Eliminate use
-    Collecting, Growing, Removing, Saving, SettlesAll, Settling, StillCounted
+from Rattle.kernel.crate.proofs.Eliminate use Collecting, Growing, Removing, Saving, SettlesAll, Settling, StillCounted
 from Rattle.kernel.crate.proofs.Gaps use Closing
+from Rattle.kernel.crate.proofs.Introduced use Introduces
+from Rattle.kernel.crate.proofs.Lines use Once, Opens, StillOnce, has_digits
+from Rattle.kernel.crate.proofs.Literals use Collected
 from Rattle.kernel.crate.proofs.Loading use Moving
 from Rattle.kernel.crate.proofs.Logic use Passed
 from Rattle.kernel.crate.proofs.Parity use Splits, Unmarked
-from Rattle.kernel.crate.proofs.Returns use FixedBelow, PouredAll, PouredBelow
 from Rattle.kernel.crate.proofs.Reason use Leaves, Narrows
 from Rattle.kernel.crate.proofs.Rebuild use FitsBefore, Repairs
+from Rattle.kernel.crate.proofs.Returns use FixedBelow, PouredAll, PouredBelow
 from Rattle.kernel.crate.proofs.Symmetry use Among, Preserved
-from Rattle.kernel.crate.proofs.Users use Collected, NoMore
-from Rattle.formula.specs use given_by
-from Rattle.formula.specs.Clauses use end
-from Rattle.formula.specs.Proof use code, code_within, is_within, literals
-
-from Rattle.kernel.crate.proofs.Introduced use Introduces
-from Rattle.kernel.crate.proofs.Lines use Once, Opens, StillOnce, has_digits
-from Rattle.kernel.specs.Proof use AreTold, AreToldTo, before_of, count
+from Rattle.kernel.crate.proofs.Users use NoMore
 from Rattle.kernel.specs use
     AllHold, AllReachable, AllStay, AllSymmetric, Choosable, Contains, Covered, Grows, Holds, Listed, Ordering, Poured,
     Settled, Spelled, Unmoved, below, image, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use AllBelow, AreOpen, Closed, Extended, IsInBut, IsNeeded
 from Rattle.kernel.specs.Loading use before
+from Rattle.kernel.specs.Proof use AreTold, AreToldTo, before_of, count
 from Rattle.kernel.types use symmetry-Move as Move
 from RattleGenerated.Prelude use
-    Bool, List, Some, [], bit_xor, drop, false, length, take, true, ⊤, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+    Bool, List, Some, [], bit_xor, drop, false, length, take, true, ℕ, ⊤, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌∷◌,
+    ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
 from RattleOwnership.References use MutValue, RefValue
 from native.List use get_elem?, get_or
 
@@ -75,15 +75,22 @@ impl-Kernel-compact = record {
   compact-measure = λ now. length now.memory - now.at;
 }
 
-abbrev pub impl-Kernel-learn {𝓁} : impl-Kernel-learn-given {𝓁, _}
-impl-Kernel-learn = record {
-  collect = λ now. let it = now.fields_of-self in
-    Listed it.is_open it.members
-    × (length it.is_open ≡ length it.is_fixed)
-    × (below (length it.is_fixed) now.clause ≡ true)
-    × Collected now.args.self.old.is_open it.is_open now.clause
-    × Once it.is_open now.clause;
-  collect-measure = λ now. length now.fields_of-self.members;
+abbrev pub literals-impl-LiteralSet-clear {𝓁} : literals-impl-LiteralSet-clear-given {𝓁, _}
+literals-impl-LiteralSet-clear = record {
+  clear = λ now. let it = now.fields_of-self in
+    Listed it.marks it.members × (length it.marks ≡ length now.args.self.old);
+  clear-measure = λ now. length now.fields_of-self.members;
+}
+
+abbrev pub literals-impl-LiteralSet-take {𝓁} : literals-impl-LiteralSet-take-given {𝓁, _}
+literals-impl-LiteralSet-take = record {
+  take = λ now. let it = now.fields_of-self in
+    Listed it.marks it.members
+    × (length it.marks ≡ length now.args.self.old)
+    × (below (length now.args.self.old) now.literals ≡ true)
+    × Collected now.args.self.old it.marks now.literals
+    × Once it.marks now.literals;
+  take-measure = λ now. length now.fields_of-self.members;
 }
 
 abbrev pub is_refuted {𝓁} : is_refuted-given {𝓁, _}
@@ -96,13 +103,13 @@ is_refuted = record {
 
 abbrev pub open_all {𝓁} : open_all-given {𝓁, _}
 open_all = record {
-  loop-literal = λ now.
-    Passed now.clause.now now.literal-iterator (Settled now.is_fixed.now now.except now.is_open.old)
-    × Grows now.args.is_open.old now.is_open.old
-    × (Listed now.args.is_open.old now.args.members.old → Listed now.is_open.old now.members.old)
-    × (length now.is_open.old ≡ length now.args.is_open.old)
-    × Among now.literal-iterator now.clause.now
-    × NoMore now.clause.now now.is_fixed.now now.except now.args.is_open.old now.is_open.old;
+  loop-literal = λ now. record {
+    passed : Passed now.clause.now now.literal-iterator (Settled now.is_fixed.now now.except now.opened.old);
+    grows : Grows now.args.opened.old now.opened.old;
+    no_more : NoMore now.clause.now now.is_fixed.now now.except now.args.opened.old now.opened.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    among : Among now.literal-iterator now.clause.now;
+  };
 }
 
 abbrev pub are_below {𝓁} : are_below-given {𝓁, _}
@@ -112,14 +119,15 @@ are_below = record {
 
 abbrev pub add_definition {𝓁} : add_definition-given {𝓁, _}
 add_definition = record {
-  loop-literal = λ now.
-    Defines now.args.memory.old now.positive now.literals.now now.memory.old now.all now.literal-iterator
-    × Extended now.args.memory.old now.memory.old
-    × Listed now.is_open.old now.members.old
-    × (length now.is_open.old ≡ length now.args.is_open.old)
-    × (before_of now.lines.old ≡ before_of now.args.lines.old)
-    × ((is_fixed : List Bool) → length is_fixed ≡ now.positive → AreTold now.args.lines.old now.args.memory.old is_fixed
-      → AreToldTo now.lines.old (Introduces now.positive now.literals.now now.memory.old is_fixed));
+  loop-literal = λ now. record {
+    defines : Defines now.args.memory.old now.positive now.literals.now now.memory.old now.all now.literal-iterator;
+    extended : Extended now.args.memory.old now.memory.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    from : before_of now.lines.old ≡ before_of now.args.lines.old;
+    told : (is_fixed : List Bool) → length is_fixed ≡ now.positive
+      → AreTold now.args.lines.old now.args.memory.old is_fixed
+      → AreToldTo now.lines.old (Introduces now.positive now.literals.now now.memory.old is_fixed);
+  };
 }
 
 abbrev pub find {𝓁} : find-given {𝓁, _}
@@ -154,30 +162,29 @@ lines-is_long = record {
 
 abbrev pub lines-tell_first {𝓁} : lines-tell_first-given {𝓁, _}
 lines-tell_first = record {
-  find = λ now.
-    Listed now.is_open.old now.members.old × (length now.is_open.old ≡ length now.args.is_open.old);
+  find = λ now. length now.opened.old ≡ length now.args.opened.old;
   find-measure = λ now. length now.memory - now.at;
 }
 
 abbrev pub lines-are_distinct {𝓁} : lines-are_distinct-given {𝓁, _}
 lines-are_distinct = record {
-  loop-literal = λ now.
-    (now.are ≡ true)
-    × Listed now.is_open.old now.members.old
-    × (length now.is_open.old ≡ length now.args.is_open.old)
-    × Within now.literal-iterator now.literals.now
-    × Opens now.literals.now now.literal-iterator now.is_open.old
-    × StillOnce now.literals.now now.literal-iterator now.is_open.old;
+  loop-literal = λ now. record {
+    are : now.are ≡ true;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    within : Within now.literal-iterator now.literals.now;
+    opens : Opens now.literals.now now.literal-iterator now.opened.old;
+    once : StillOnce now.literals.now now.literal-iterator now.opened.old;
+  };
 }
 
 abbrev pub lines-is_always_true {𝓁} : lines-is_always_true-given {𝓁, _}
 lines-is_always_true = record {
-  loop-literal = λ now.
-    (now.is_always ≡ false)
-    × Listed now.is_open.old now.members.old
-    × (length now.is_open.old ≡ length now.args.is_open.old)
-    × Within now.literal-iterator now.clause.now
-    × Opens now.clause.now now.literal-iterator now.is_open.old;
+  loop-literal = λ now. record {
+    is_always : now.is_always ≡ false;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    within : Within now.literal-iterator now.clause.now;
+    opens : Opens now.clause.now now.literal-iterator now.opened.old;
+  };
 }
 
 -- ---- Symmetries
@@ -372,35 +379,26 @@ are_needed = record {
   loop-place = λ now. Passed now.places.now now.place-iterator (IsNeeded now.memory.now);
 }
 
-abbrev pub reason-close_all {𝓁} : reason-close_all-given {𝓁, _}
-reason-close_all = record {
-  close = λ now.
-    Listed now.is_open.old now.members.old × (length now.is_open.old ≡ length now.args.is_open.old);
-  close-measure = λ now. length now.members;
-}
-
 abbrev pub reason-left_of {𝓁} : reason-left_of-given {𝓁, _}
 reason-left_of = record {
   loop-literal = λ now.
-    Leaves now.clause.now now.literal-iterator now.is_fixed.now now.variable now.is_open.now now.left;
+    Leaves now.clause.now now.literal-iterator now.is_fixed.now now.variable now.opened.now now.left;
 }
 
 abbrev pub reason-clash {𝓁} : reason-clash-given {𝓁, _}
 reason-clash = record {
   loop-place = λ now.
-    Narrows now.memory.now now.is_fixed.now now.places.now now.variable now.args.is_open.old now.is_open.old
+    Narrows now.memory.now now.is_fixed.now now.places.now now.variable now.args.opened.old now.opened.old
     × Among now.place-iterator now.places.now
-    × (Listed now.args.is_open.old now.args.members.old → Listed now.is_open.old now.members.old)
-    × (length now.is_open.old ≡ length now.args.is_open.old);
+    × (length now.opened.old ≡ length now.args.opened.old);
 }
 
 abbrev pub reason-follows {𝓁} : reason-follows-given {𝓁, _}
 reason-follows = record {
   loop-literal = λ now.
-    ((literal : ℕ) → get_or now.is_open.old literal false ≡ true → Contains literal now.clause.now)
+    ((literal : ℕ) → get_or now.opened.old literal false ≡ true → Contains literal now.clause.now)
     × Among now.literal-iterator now.clause.now
-    × Listed now.is_open.old now.members.old
-    × (length now.is_open.old ≡ length now.args.is_open.old);
+    × (length now.opened.old ≡ length now.args.opened.old);
   loop-hint = λ now.
     Passed now.hints.now now.hint-iterator λ hint. (hint ≢ now.at) × IsNeeded now.memory.now hint;
 }
@@ -459,55 +457,52 @@ back-untrue_clause = record {
 
 abbrev pub eliminate-collect {𝓁} : eliminate-collect-given {𝓁, _}
 eliminate-collect = record {
-  loop-literal = λ now.
-    Collecting now.source.now now.literal-iterator now.variable now.is_fixed.now now.args.collected.old
-      now.collected.old
-    × Among now.literal-iterator now.source.now
-    × Listed now.is_open.old now.collected.old
-    × (length now.is_open.old ≡ length now.args.is_open.old)
-    × ((limit : ℕ) → below limit now.args.collected.old ≡ true → below limit now.source.now ≡ true
-      → below limit now.collected.old ≡ true)
-    × Passed now.source.now now.literal-iterator (IsInBut now.variable now.is_fixed.now now.collected.old)
-    × ((literal : ℕ) → Contains literal now.args.collected.old → Contains literal now.collected.old)
-    × (below (length now.args.is_open.old) now.source.now ≡ true → AreOpen now.args.is_open.old now.args.collected.old
-      → AreOpen now.is_open.old now.collected.old);
-}
-
-abbrev pub eliminate-resolve {𝓁} : eliminate-resolve-given {𝓁, _}
-eliminate-resolve = record {
-  loop-literal = λ now.
-    Listed now.is_open.old now.literal-iterator × (length now.is_open.old ≡ length now.args.is_open.old);
+  loop-literal = λ now. record {
+    collecting : Collecting now.source.now now.literal-iterator now.variable now.is_fixed.now now.args.collected.old
+      now.collected.old;
+    among : Among now.literal-iterator now.source.now;
+    listed : Listed now.opened.old now.collected.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    within : (limit : ℕ) → below limit now.args.collected.old ≡ true → below limit now.source.now ≡ true
+      → below limit now.collected.old ≡ true;
+    passed : Passed now.source.now now.literal-iterator (IsInBut now.variable now.is_fixed.now now.collected.old);
+    more : (literal : ℕ) → Contains literal now.args.collected.old → Contains literal now.collected.old;
+    once : below (length now.args.opened.old) now.source.now ≡ true → AreOpen now.args.opened.old now.args.collected.old
+      → AreOpen now.opened.old now.collected.old;
+  };
 }
 
 abbrev pub eliminate-add_resolvents {𝓁} : eliminate-add_resolvents-given {𝓁, _}
 eliminate-add_resolvents = record {
-  loop-one = λ now.
-    Growing now.args.memory.old now.memory.old now.is_fixed.now
-    × Closed now.is_open.old
-    × (length now.is_open.old ≡ length now.args.is_open.old)
-    × (length now.counts.old ≡ length now.args.counts.old)
-    × StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old now.counts.old
-      now.memory.old
-    × Among now.one-iterator now.with.now
-    × Passed now.with.now now.one-iterator
+  loop-one = λ now. record {
+    among : Among now.one-iterator now.with.now;
+    settled : Passed now.with.now now.one-iterator
       (SettlesAll now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.against.now now.gate.now
-        now.has_gate)
-    × (before_of now.lines.old ≡ before_of now.args.lines.old)
-    × (AreTold now.args.lines.old now.args.memory.old now.is_fixed.now
-      → AreTold now.lines.old now.memory.old now.is_fixed.now);
-  loop-other = λ now.
-    Growing now.args.memory.old now.memory.old now.is_fixed.now
-    × Closed now.is_open.old
-    × (length now.is_open.old ≡ length now.args.is_open.old)
-    × (length now.counts.old ≡ length now.args.counts.old)
-    × StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old now.counts.old
-      now.memory.old
-    × Among now.other-iterator now.against.now
-    × Settling now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.with.now now.one-iterator
-      now.against.now now.other-iterator now.gate.now now.has_gate now.one
-    × (before_of now.lines.old ≡ before_of now.args.lines.old)
-    × (AreTold now.args.lines.old now.args.memory.old now.is_fixed.now
-      → AreTold now.lines.old now.memory.old now.is_fixed.now);
+        now.has_gate);
+    growing : Growing now.args.memory.old now.memory.old now.is_fixed.now;
+    closed : Closed now.opened.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    counted : StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
+      now.counts.old now.memory.old;
+    numbered : length now.counts.old ≡ length now.args.counts.old;
+    told : AreTold now.args.lines.old now.args.memory.old now.is_fixed.now
+      → AreTold now.lines.old now.memory.old now.is_fixed.now;
+    from : before_of now.lines.old ≡ before_of now.args.lines.old;
+  };
+  loop-other = λ now. record {
+    among : Among now.other-iterator now.against.now;
+    settling : Settling now.args.memory.old now.memory.old now.is_fixed.now (now.literal / 2) now.with.now
+      now.one-iterator now.against.now now.other-iterator now.gate.now now.has_gate now.one;
+    growing : Growing now.args.memory.old now.memory.old now.is_fixed.now;
+    closed : Closed now.opened.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    counted : StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
+      now.counts.old now.memory.old;
+    numbered : length now.counts.old ≡ length now.args.counts.old;
+    told : AreTold now.args.lines.old now.args.memory.old now.is_fixed.now
+      → AreTold now.lines.old now.memory.old now.is_fixed.now;
+    from : before_of now.lines.old ≡ before_of now.args.lines.old;
+  };
 }
 
 abbrev pub eliminate-save {𝓁} : eliminate-save-given {𝓁, _}
@@ -519,15 +514,15 @@ eliminate-save = record {
 
 abbrev pub eliminate-take_away {𝓁} : eliminate-take_away-given {𝓁, _}
 eliminate-take_away = record {
-  loop-place = λ now.
-    Removing now.args.memory.old now.places.now now.place-iterator now.memory.old
-    × (length now.counts.old ≡ length now.args.counts.old)
-    × (((at : ℕ) → Contains at now.places.now → IsNeeded now.args.memory.old at)
+  loop-place = λ now. record {
+    removing : Removing now.args.memory.old now.places.now now.place-iterator now.memory.old;
+    sized : length now.opened.old ≡ length now.args.opened.old;
+    counted : ((at : ℕ) → Contains at now.places.now → IsNeeded now.args.memory.old at)
       → StillCounted now.args.is_counted.old now.args.counts.old now.args.memory.old now.is_counted.old
-        now.counts.old now.memory.old)
-    × Listed now.is_open.old now.members.old
-    × (length now.is_open.old ≡ length now.args.is_open.old)
-    × (before_of now.lines.old ≡ before_of now.args.lines.old)
-    × ((is_fixed : List Bool) → AreTold now.args.lines.old now.args.memory.old is_fixed
-      → AreTold now.lines.old now.memory.old is_fixed);
+        now.counts.old now.memory.old;
+    numbered : length now.counts.old ≡ length now.args.counts.old;
+    told : (is_fixed : List Bool) → AreTold now.args.lines.old now.args.memory.old is_fixed
+      → AreTold now.lines.old now.memory.old is_fixed;
+    from : before_of now.lines.old ≡ before_of now.args.lines.old;
+  };
 }

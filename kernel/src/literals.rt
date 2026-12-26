@@ -1,0 +1,112 @@
+//! Marks for literals, and sets of them.
+
+use core::marker::Model;
+
+ghost { from Rattle.formula.specs.Proof use has_repeats };
+ghost { from Rattle.kernel.specs.Back use Closed };
+ghost { from native.List use get_or, replicate, set };
+
+/// Whether the literal is marked in a list that has a mark for each literal below some limit.
+#[inline]
+pub fn is_marked(marks: &[bool], literal: u32) -> bool
+    ensures { result ≡ get_or marks.now literal false }
+{
+    (literal as usize) < marks.len() && marks[literal as usize]
+}
+
+/// A set of literals below some limit. To empty it takes no more steps than literals went in. Contracts see it as one
+/// mark for each literal below the limit.
+#[derive(Drop)]
+pub struct LiteralSet {
+    marks: Vec<bool>,
+    /// The marked literals, and maybe more.
+    members: Vec<u32>,
+    ghost listed: { specs.Listed marks members },
+}
+
+impl Model for LiteralSet {
+    ghost Value = { List Bool };
+    ghost LiteralSet = { λ marks members. marks };
+}
+
+impl LiteralSet {
+    pub fn new(limit: usize) -> LiteralSet
+        ensures { result ≡ replicate limit false }
+    {
+        LiteralSet { marks: Vec::zeroed(limit), members: Vec::new() }
+    }
+
+    /// Raises the limit by the two literals of a new variable.
+    pub fn add_variable(&mut self)
+        ensures { self.new ≡ self.old ++ [ false, false ] }
+    {
+        self.marks.push(false);
+        self.marks.push(false);
+    }
+
+    #[inline]
+    pub fn has(&self, literal: u32) -> bool
+        ensures { result ≡ get_or self.now literal false }
+    {
+        is_marked(&self.marks, literal)
+    }
+
+    /// `None` if the literal isn't below the limit.
+    #[inline]
+    pub fn insert(&mut self, literal: u32) -> Option<()>
+        ensures { self.new ≡ set self.old literal true }
+        ensures inserted { result ≢ None → literal < length self.old }
+        ensures outside { result ≡ None → (length self.old ≤ literal) × (self.new ≡ self.old) }
+        ensures sized { length self.new ≡ length self.old }
+    {
+        let index = literal as usize;
+        if index >= self.marks.len() {
+            return None;
+        }
+        if !self.marks[index] {
+            self.marks[index] = true;
+            self.members.push(literal);
+        }
+        Some(())
+    }
+
+    #[inline]
+    pub fn remove(&mut self, literal: u32)
+        ensures { self.new ≡ set self.old literal false }
+        ensures sized { length self.new ≡ length self.old }
+    {
+        let index = literal as usize;
+        if index < self.marks.len() {
+            self.marks[index] = false;
+        }
+    }
+
+    pub fn clear(&mut self)
+        ensures { Closed self.new }
+        ensures sized { length self.new ≡ length self.old }
+    {
+        'clear: while let Some(literal) = self.members.pop() {
+            if (literal as usize) < self.marks.len() {
+                self.marks[literal as usize] = false;
+            }
+        }
+    }
+
+    /// Empties the set and gives its literals, the last ones first.
+    pub fn take(&mut self) -> Vec<u32>
+        ensures { specs.Marks self.old result }
+        ensures below { specs.below (length self.old) result ≡ true }
+        ensures once { has_repeats result ≡ false }
+        ensures closed { Closed self.new }
+        ensures sized { length self.new ≡ length self.old }
+    {
+        let mut literals = Vec::new();
+        'take: while let Some(literal) = self.members.pop() {
+            if is_marked(&self.marks, literal) {
+                self.marks[literal as usize] = false;
+                literals.push(literal);
+            }
+        }
+        literals
+    }
+}

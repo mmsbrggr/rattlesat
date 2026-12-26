@@ -2,15 +2,15 @@
 
 from Prim.Native.Nat use suc, zero
 from Rattle.formula.specs use is_true, satisfies_clause
-from Rattle.formula.specs.Lemmas.Lists use below_or
 from Rattle.formula.specs.Lemmas.Literals use negated_near, negated_true
-from Rattle.kernel.specs use
-    Added, Contains, Defined, Everywhere, Keeps, Listed, Satisfied, Shaped, below, literals_at, negated, negations
-from RattleGenerated.Prelude use
-    Bool, List, Some, [], cond, eqb, false, inl, inr, length, not, refl, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌,
-    ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌
+from Rattle.kernel.crate.proofs.Literals use marked_old
 from Rattle.kernel.crate.proofs.Memory use below_first, below_is, everywhere_more
-from native.List use get_elem?, get_or, get_or-append, get_or-append_right
+from Rattle.kernel.specs use
+    Added, Contains, Defined, Everywhere, Keeps, Satisfied, Shaped, below, literals_at, negated, negations
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], cond, eqb, false, length, not, refl, true, ℕ, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌,
+    ◌≡◌, ◌≤◌
+from native.List use get_elem?
 from std.List use append_assoc
 from std.Path use ap, sym, ◌∙◌
 
@@ -156,26 +156,6 @@ extended_satisfied assignment limit value memory even within model at starts =
     extended_clause assignment limit value (literals_at memory at) even (within at starts) ∙ model at starts
 
 -- ---- The new marks
-
-pub marked_old : (marks : List Bool) (literal : ℕ)
-    → get_or (marks ++ [ false, false ]) literal false ≡ true
-    → (literal < length marks) × (get_or marks literal false ≡ true)
-marked_old marks literal marked = elim (below_or literal (length marks)) [
-  | inl within ↦ (within, sym (get_or-append marks [ false, false ] false literal within) ∙ marked)
-  | inr past ↦
-    let cleared = get_or-append_right marks [ false, false ] false literal past ∙ none (literal - length marks) in
-    absurd (grind only (cleared, marked))
-]
-  where
-    none : (at : ℕ) → get_or [ false, false ] at false ≡ false
-    none zero = refl
-    none (suc zero) = refl
-    none (suc (suc at)) = refl
-
-pub listed_old : (marks : List Bool) (members : List ℕ)
-    → Listed marks members
-    → Listed (marks ++ [ false, false ]) members
-listed_old marks _ listed literal marked = listed literal (marked_old marks literal marked).1
 
 -- ---- What `Kernel::define` keeps
 

@@ -1,0 +1,103 @@
+-- What a set of literals keeps: its marks, and a list that has each marked literal. None of it cites a goal.
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take, same_or_not
+from Rattle.formula.specs.Lemmas.Lists use at_push, below_or, marked_before, some_same, still_marked
+from Rattle.kernel.specs use Contains, Listed, Marks
+from RattleGenerated.Prelude use
+    Bool, List, Some, [], false, inl, inr, length, refl, take, true, ℕ, ◌++◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌⊎◌
+from native.List use get_elem?, get_or, get_or-append, get_or-append_right, get_or-set-ne, set, set-get_or
+from std.Path use ap, sym, ◌∙◌
+
+pub listed_added : (marks : List Bool) (members : List ℕ) (literal : ℕ)
+    → Listed marks members
+    → Listed (set marks literal true) (members ++ [ literal ])
+listed_added marks members literal listed other marked =
+    elim (marked_before marks literal other marked) [
+      | inl same ↦ (length members, at_end members literal ∙ ap Some same)
+      | inr before ↦
+        let (at, is) = listed other before in (at, at_front members [ literal ] at (at_bound members at is) ∙ is)
+    ]
+
+pub listed_cleared : (marks : List Bool) (members : List ℕ) (literal : ℕ)
+    → Listed marks members
+    → Listed (set marks literal false) members
+listed_cleared marks _ literal listed other marked = listed other (still_marked marks literal other marked).1
+
+-- After a `pop` the last literal isn't marked any more.
+pub listed_popped : (marks : List Bool) (members : List ℕ) (literal : ℕ)
+    → Listed marks members
+    → get_elem? members (length members - 1) ≡ Some literal
+    → Listed (set marks literal false) (take (length members - 1) members)
+listed_popped marks members literal listed last other marked =
+    let (differs, was) = still_marked marks literal other marked in
+    let (at, is) = listed other was in
+    let within : at < length members = at_bound members at is in
+    let cases : (at ≡ length members - 1) ⊎ (at < length members - 1) = omega only within in
+    elim cases [
+      | inl same ↦ absurd (differs (some_same (sym last ∙ ap (get_elem? members) (sym same) ∙ is)))
+      | inr below ↦ (at, at_take members (length members - 1) at below ∙ is)
+    ]
+
+-- Clearing a mark that isn't there changes nothing.
+pub cleared_already : (marks : List Bool) (literal : ℕ)
+    → get_or marks literal false ≡ false
+    → set marks literal false ≡ marks
+cleared_already marks literal clear = ap (set marks literal) (sym clear) ∙ set-get_or marks literal false
+
+-- ---- Two more literals
+
+pub marked_old : (marks : List Bool) (literal : ℕ)
+    → get_or (marks ++ [ false, false ]) literal false ≡ true
+    → (literal < length marks) × (get_or marks literal false ≡ true)
+marked_old marks literal marked = elim (below_or literal (length marks)) [
+  | inl within ↦ (within, sym (get_or-append marks [ false, false ] false literal within) ∙ marked)
+  | inr past ↦
+    let cleared = get_or-append_right marks [ false, false ] false literal past ∙ none (literal - length marks) in
+    absurd (grind only (cleared, marked))
+]
+  where
+    none : (at : ℕ) → get_or [ false, false ] at false ≡ false
+    none zero = refl
+    none (suc zero) = refl
+    none (suc (suc at)) = refl
+
+pub listed_old : (marks : List Bool) (members : List ℕ)
+    → Listed marks members
+    → Listed (marks ++ [ false, false ]) members
+listed_old marks _ listed literal marked = listed literal (marked_old marks literal marked).1
+
+-- ---- Taking all literals out
+
+-- The clause has exactly the literals that were marked before and aren't any more.
+abbrev pub Collected : (before now : List Bool) (clause : List ℕ) → Type 0
+Collected before now clause =
+    ((literal : ℕ) → Contains literal clause → get_or before literal false ≡ true)
+    × ((literal : ℕ) → get_or before literal false ≡ true → Contains literal clause ⊎ (get_or now literal false ≡ true))
+    × ((literal : ℕ) → get_or now literal false ≡ true → get_or before literal false ≡ true)
+
+pub collected_one : (before now : List Bool) (clause : List ℕ) (literal : ℕ)
+    → get_or now literal false ≡ true
+    → Collected before now clause
+    → Collected before (set now literal false) (clause ++ [ literal ])
+collected_one before now clause literal marked (were, all, still) =
+    (λ other (at, found). elim (at_push clause literal at found) [
+        | inl old ↦ were other (at, old)
+        | inr same ↦ ap (λ it. get_or before it false) (sym same) ∙ still literal marked
+      ],
+      λ other was. elim (all other was) [
+        | inl (at, found) ↦ inl (at, at_front clause [ literal ] at (at_bound clause at found) ∙ found)
+        | inr stays ↦ elim (same_or_not literal other) [
+          | inl same ↦ inl (length clause, at_end clause literal ∙ ap Some same)
+          | inr differs ↦ inr (get_or-set-ne now literal other false false differs ∙ stays)
+        ]
+      ],
+      λ other stays. still other (still_marked now literal other stays).1)
+
+pub collected_all : (before now : List Bool) (clause : List ℕ)
+    → Listed now [] → Collected before now clause → Marks before clause
+collected_all _ _ _ listed (were, all, _) =
+    (were, λ literal marked. elim (all literal marked) [
+      | inl within ↦ within
+      | inr stays ↦ let (at, found) = listed literal stays in absurd (omega only (at_bound [] at found))
+    ])

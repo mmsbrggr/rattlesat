@@ -4,7 +4,8 @@ from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, same_or_not, with_last
 from RattleGenerated.Prelude use
     Bool, List, Some, [], false, inl, inr, length, take, true, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.List use get_elem?, get_elem?-eq-get_or, get_or, get_or-set-ne, get_or-set_same, set
+from native.List use
+    get_elem?, get_elem?-eq-get_or, get_or, get_or-eq_default, get_or-set-ne, get_or-set_same, length-set, set
 from std.Path use ap, sym, ◌∙◌
 
 pub some_same : {A : Type 0} {one other : A} → Some one ≡ Some other → one ≡ other
@@ -58,16 +59,26 @@ marked_before marks literal other marked = elim (same_or_not literal other) [
   | inr differs ↦ inr (sym (get_or-set-ne marks literal other true false differs) ∙ marked)
 ]
 
+-- Only what is in the list is marked.
+marked_within : (marks : List Bool) (literal : ℕ)
+    → get_or (set marks literal false) literal false ≡ true → literal < length marks
+marked_within marks literal marked = elim (below_or literal (length marks)) [
+  | inl within ↦ within
+  | inr past ↦
+    let none : get_or (set marks literal false) literal false ≡ false =
+      get_or-eq_default (set marks literal false) false (omega only (past, length-set marks literal false)) in
+    absurd (grind only (none, marked))
+]
+
 pub still_marked : (marks : List Bool) (literal other : ℕ)
-    → literal < length marks
     → get_or (set marks literal false) other false ≡ true
     → (literal ≢ other) × (get_or marks other false ≡ true)
-still_marked marks literal other within marked = elim (same_or_not literal other) [
+still_marked marks literal other marked = elim (same_or_not literal other) [
   | inl same ↦
-    let cleared : get_or (set marks literal false) other false ≡ false =
-      ap (λ it. get_or (set marks literal false) it false) (sym same)
-      ∙ get_or-set_same marks literal false false within in
-    absurd (grind only (cleared, marked))
+    let at_literal : get_or (set marks literal false) literal false ≡ true =
+      ap (λ it. get_or (set marks literal false) it false) same ∙ marked in
+    let within : literal < length marks = marked_within marks literal at_literal in
+    absurd (grind only (get_or-set_same marks literal false false within, at_literal))
   | inr differs ↦ (differs, sym (get_or-set-ne marks literal other false false differs) ∙ marked)
 ]
 

@@ -1,6 +1,6 @@
 //! Writes the lines of a proof file, in the binary DRAT format: see `Proof` in the specs of `formula`.
 
-use crate::reason::close_all;
+use crate::literals::LiteralSet;
 use crate::{clause_at, negated};
 use core::cell::Seen;
 use core::marker::Model;
@@ -55,19 +55,17 @@ impl Lines {
 }
 
 /// Checkers guess from the first bytes whether a file is binary, and there a deletion can pass for text. So the first
-/// line adds a clause that is there already. This may close all literals.
-pub fn tell_first(lines: &mut Option<Lines>, memory: &[u32], is_open: &mut Vec<bool>, members: &mut Vec<u32>)
+/// line adds a clause that is there already. This may clear `opened`.
+pub fn tell_first(lines: &mut Option<Lines>, memory: &[u32], opened: &mut LiteralSet)
     requires shaped { specs.Shaped memory.now }
     requires limited { length memory.now ≤ specs.mark }
-    requires within { specs.Everywhere (specs.below (length is_open.old)) memory.now }
-    requires listed { specs.Listed is_open.old members.old }
+    requires within { specs.Everywhere (specs.below (length opened.old)) memory.now }
     ensures told {
-        (is_fixed : List Bool) → length is_fixed ≡ length is_open.old → AreTold lines.old memory.now is_fixed
+        (is_fixed : List Bool) → length is_fixed ≡ length opened.old → AreTold lines.old memory.now is_fixed
           → AreTold lines.new memory.now is_fixed
     }
     ensures from { before_of lines.new ≡ before_of lines.old }
-    ensures listed { specs.Listed is_open.new members.new }
-    ensures sized { length is_open.new ≡ length is_open.old }
+    ensures sized { length opened.new ≡ length opened.old }
 {
     let Some(lines) = lines else {
         return;
@@ -75,7 +73,7 @@ pub fn tell_first(lines: &mut Option<Lines>, memory: &[u32], is_open: &mut Vec<b
     let mut at = 0;
     'find: while at < memory.len() {
         if let Some(clause) = clause_at(memory, at as u32) {
-            if are_distinct(clause, is_open, members) {
+            if are_distinct(clause, opened) {
                 push_line(&mut lines.bytes, b'a', clause);
                 return;
             }
@@ -84,38 +82,34 @@ pub fn tell_first(lines: &mut Option<Lines>, memory: &[u32], is_open: &mut Vec<b
     }
 }
 
-/// Says that a clause was derived, unless it is always true, since some checkers refuse such a clause. This may close all
-/// literals.
-pub fn tell_learned(lines: &mut Option<Lines>, clause: &[u32], is_open: &mut Vec<bool>, members: &mut Vec<u32>)
-    requires { specs.Listed is_open.old members.old }
-    requires below { specs.below (length is_open.old) clause.now ≡ true }
+/// Says that a clause was derived, unless it is always true, since some checkers refuse such a clause. This may clear
+/// `opened`.
+pub fn tell_learned(lines: &mut Option<Lines>, clause: &[u32], opened: &mut LiteralSet)
+    requires below { specs.below (length opened.old) clause.now ≡ true }
     ensures { lines.new ≡ more_lines lines.old (learned clause.now) }
-    ensures closed { Closed is_open.old → Closed is_open.new }
-    ensures listed { specs.Listed is_open.new members.new }
-    ensures sized { length is_open.new ≡ length is_open.old }
+    ensures closed { Closed opened.old → Closed opened.new }
+    ensures sized { length opened.new ≡ length opened.old }
 {
     let Some(lines) = lines else {
         return;
     };
-    if !is_always_true(clause, is_open, members) {
+    if !is_always_true(clause, opened) {
         push_line(&mut lines.bytes, b'a', clause);
     }
 }
 
 /// Says that a clause was removed. Checkers ignore this for a clause with one literal, so those get no line. Nor does a
 /// clause that is always true, since the checker may not have it.
-pub fn tell_removed(lines: &mut Option<Lines>, clause: &[u32], is_open: &mut Vec<bool>, members: &mut Vec<u32>)
-    requires { specs.Listed is_open.old members.old }
-    requires below { specs.below (length is_open.old) clause.now ≡ true }
+pub fn tell_removed(lines: &mut Option<Lines>, clause: &[u32], opened: &mut LiteralSet)
+    requires below { specs.below (length opened.old) clause.now ≡ true }
     ensures { lines.new ≡ more_lines lines.old (removed clause.now) }
-    ensures closed { Closed is_open.old → Closed is_open.new }
-    ensures listed { specs.Listed is_open.new members.new }
-    ensures sized { length is_open.new ≡ length is_open.old }
+    ensures closed { Closed opened.old → Closed opened.new }
+    ensures sized { length opened.new ≡ length opened.old }
 {
     let Some(lines) = lines else {
         return;
     };
-    if is_long(clause) && !is_always_true(clause, is_open, members) {
+    if is_long(clause) && !is_always_true(clause, opened) {
         push_line(&mut lines.bytes, b'd', clause);
     }
 }
@@ -169,49 +163,39 @@ fn is_long(clause: &[u32]) -> bool
     false
 }
 
-/// Whether each literal is of another variable. This closes all literals.
-pub fn are_distinct(literals: &[u32], is_open: &mut Vec<bool>, members: &mut Vec<u32>) -> bool
-    requires { specs.Listed is_open.old members.old }
+/// Whether each literal is of another variable. This clears `opened`.
+pub fn are_distinct(literals: &[u32], opened: &mut LiteralSet) -> bool
     ensures { result ≡ true → (is_always_true literals.now ≡ false) × (has_repeats literals.now ≡ false) }
-    ensures listed { specs.Listed is_open.new members.new }
-    ensures sized { length is_open.new ≡ length is_open.old }
+    ensures sized { length opened.new ≡ length opened.old }
 {
-    close_all(is_open, members);
+    opened.clear();
     let mut are = true;
     for &literal in literals {
-        let index = literal as usize;
-        let negation = negated(literal) as usize;
-        if index >= is_open.len() || is_open[index] || negation < is_open.len() && is_open[negation] {
+        if opened.has(literal) || opened.has(negated(literal)) || opened.insert(literal).is_none() {
             are = false;
             break;
         }
-        is_open[index] = true;
-        members.push(literal);
     }
-    close_all(is_open, members);
+    opened.clear();
     are
 }
 
-/// Whether it has a literal and its negation. This closes all literals.
-fn is_always_true(clause: &[u32], is_open: &mut Vec<bool>, members: &mut Vec<u32>) -> bool
-    requires { specs.Listed is_open.old members.old }
-    requires below { specs.below (length is_open.old) clause.now ≡ true }
+/// Whether it has a literal and its negation. This clears `opened`.
+fn is_always_true(clause: &[u32], opened: &mut LiteralSet) -> bool
+    requires below { specs.below (length opened.old) clause.now ≡ true }
     ensures { result ≡ is_always_true clause.now }
-    ensures closed { Closed is_open.new }
-    ensures listed { specs.Listed is_open.new members.new }
-    ensures sized { length is_open.new ≡ length is_open.old }
+    ensures closed { Closed opened.new }
+    ensures sized { length opened.new ≡ length opened.old }
 {
-    close_all(is_open, members);
+    opened.clear();
     let mut is_always = false;
     for &literal in clause {
-        let negation = negated(literal) as usize;
-        if negation < is_open.len() && is_open[negation] {
+        if opened.has(negated(literal)) {
             is_always = true;
             break;
         }
-        is_open[literal as usize] = true;
-        members.push(literal);
+        opened.insert(literal);
     }
-    close_all(is_open, members);
+    opened.clear();
     is_always
 }

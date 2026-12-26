@@ -2,17 +2,14 @@
 
 from Rattle.core.specs.Lemmas.Unsafe.Elements use same_or_not
 from Rattle.formula.specs use is_true, satisfies_clause
-from Rattle.formula.specs.Lemmas.Lists use still_marked
 from Rattle.formula.specs.Lemmas.Literals use negated_true
 from Rattle.formula.specs.Lemmas.Truth use never_both, true_or_false
-from Rattle.kernel.crate.proofs.Logic use Passed, listed_popped, passed_one, satisfied_by, true_literal
-from Rattle.kernel.specs use ClauseAt, Contains, Listed, Small, literals_at, mark, negated, word
-from Rattle.kernel.specs.Back use
-    AllFalse, Clashes, Closed, Defines, FalseBut, Fixes, Follows, IsLeft, IsNeeded
+from Rattle.kernel.crate.proofs.Logic use Passed, passed_one, satisfied_by, true_literal
+from Rattle.kernel.specs use ClauseAt, Contains, Small, literals_at, mark, negated, word
+from Rattle.kernel.specs.Back use AllFalse, Clashes, Closed, Defines, FalseBut, Fixes, Follows, IsLeft, IsNeeded
 from Rattle.kernel.types use More, Nothing, One, reason-Left as Left
-from RattleGenerated.Prelude use
-    Bool, List, Some, [], false, inl, inr, length, not, take, true, ℕ, ⊤, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.List use get_elem?, get_or, get_or-eq_default, get_or-set-ne, set
+from RattleGenerated.Prelude use Bool, List, [], false, inl, inr, not, true, ℕ, ⊤, ◌/◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_or, get_or-set-ne, set
 from std.Path use ap, subst, sym, ◌∙◌
 
 -- After the loop, all have been passed.
@@ -22,23 +19,6 @@ passed_all _ passed item within = elim (passed item within) [
   | inl (at, never) ↦ absurd (grind only never)
   | inr holds ↦ holds
 ]
-
--- ---- Closing all literals
-
--- The last literal of the list was closed, or it is out of range.
-pub closed_one : (before after : List Bool) (members : List ℕ) (literal : ℕ)
-    → Listed before members
-    → get_elem? members (length members - 1) ≡ Some literal
-    → (literal < length before × after ≡ set before literal false) ⊎ (length before ≤ literal × after ≡ before)
-    → Listed after (take (length members - 1) members)
-closed_one before after members literal listed last cases =
-    listed_popped before after members literal listed last λ other marked. elim cases [
-      | inl (within, is) ↦
-        still_marked before literal other within (ap (λ it. get_or it other false) (sym is) ∙ marked)
-      | inr (past, is) ↦
-        let was : get_or before other false ≡ true = ap (λ it. get_or it other false) (sym is) ∙ marked in
-        (λ same. never_both was (get_or-eq_default before false (subst (λ it. length before ≤ it) same past)), was)
-    ]
 
 -- ---- What is left of a clause
 

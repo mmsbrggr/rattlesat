@@ -1,17 +1,12 @@
 -- What the kernel's steps mean. None of it cites a goal.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, at_take
 from Rattle.formula.specs use Unsatisfiable, is_true, satisfies, satisfies_clause
 pub from Rattle.formula.specs.Lemmas.Literals use negated_is, negated_true
-from Rattle.formula.specs.Lemmas.Lists use marked_before, some_same, still_marked
+from Rattle.formula.specs.Lemmas.Lists use marked_before
 from Rattle.formula.specs.Lemmas.Truth use and_both, both, either
-from Rattle.kernel.specs use
-    Added, Agree, ClauseAt, Contains, Entails, Grows, Keeps, Listed, Models, Poured, Refuted, Satisfied,
-    Settled, Shaped, below, negated
-from RattleGenerated.Prelude use
-    Bool, List, Option, Some, [], cond, eqb, false, inl, inr, length, not, refl, take, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌,
-    ◌-◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌⊎◌
+from Rattle.kernel.specs use Added, Agree, ClauseAt, Contains, Entails, Grows, Keeps, Models, Poured, Refuted, Satisfied, Settled, Shaped, below, negated
+from RattleGenerated.Prelude use Bool, List, Option, Some, [], cond, eqb, false, inl, inr, not, refl, true, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌⊎◌
 from Rattle.kernel.crate.proofs.Memory use below_first, passes_at
 from native.List use get_elem?, get_or, set
 from std.Path use ap, subst, sym, ◌∙◌
@@ -64,43 +59,6 @@ pub all_false : (assignment : ℕ → Bool) (clause : List ℕ)
 all_false assignment clause fails literal (at, found) =
     decide (is_true assignment literal) λ holds.
       let so = satisfied_by assignment clause at literal found holds in absurd (grind only (so, fails))
-
--- ---- Marks
-
--- ---- Members
-
-pub listed_added : (marks : List Bool) (members : List ℕ) (literal : ℕ)
-    → Listed marks members
-    → Listed (set marks literal true) (members ++ [ literal ])
-listed_added marks members literal listed other marked =
-    elim (marked_before marks literal other marked) [
-      | inl same ↦ (length members, at_end members literal ∙ ap Some same)
-      | inr before ↦
-        let (at, is) = listed other before in (at, at_front members [ literal ] at (at_bound members at is) ∙ is)
-    ]
-
-pub listed_cleared : (marks : List Bool) (members : List ℕ) (literal : ℕ)
-    → literal < length marks
-    → Listed marks members
-    → Listed (set marks literal false) members
-listed_cleared marks _ literal within listed other marked =
-    listed other (still_marked marks literal other within marked).1
-
--- After a `pop`, if the literal isn't marked any more.
-pub listed_popped : (before after : List Bool) (members : List ℕ) (literal : ℕ)
-    → Listed before members
-    → get_elem? members (length members - 1) ≡ Some literal
-    → ((other : ℕ) → get_or after other false ≡ true → (literal ≢ other) × (get_or before other false ≡ true))
-    → Listed after (take (length members - 1) members)
-listed_popped before after members literal listed last cleared other marked =
-    let (differs, was) = cleared other marked in
-    let (at, is) = listed other was in
-    let within : at < length members = at_bound members at is in
-    let cases : (at ≡ length members - 1) ⊎ (at < length members - 1) = omega only within in
-    elim cases [
-      | inl same ↦ absurd (differs (some_same (sym last ∙ ap (get_elem? members) (sym same) ∙ is)))
-      | inr below ↦ (at, at_take members (length members - 1) at below ∙ is)
-    ]
 
 -- ---- Loops over a clause
 

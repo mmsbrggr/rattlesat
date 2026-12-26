@@ -4,7 +4,6 @@ from Prim.Native.Nat use suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, same_or_not
 from Rattle.formula.specs use is_true, satisfies_clause
 from Rattle.formula.specs.Lemmas.Literals use negated_is, negated_true
-from Rattle.formula.specs.Lemmas.Lists use get_elem?-get_or, still_marked
 from Rattle.formula.specs.Lemmas.Truth use true_or_false
 from Rattle.kernel.crate.proofs.Count use tally_appended, tally_removed, uses_needed
 from Rattle.kernel.crate.proofs.Logic use Passed, passed_one, satisfied_by, true_literal
@@ -12,14 +11,14 @@ from Rattle.kernel.crate.proofs.Memory use below_append, below_is, literals_same
 from Rattle.kernel.crate.proofs.Needed use block_literals, block_needed, marked_within, same_literals, still_needed
 from Rattle.kernel.crate.proofs.Symmetry use Among, among_rest
 from Rattle.kernel.specs use
-    Added, Contains, Everywhere, Listed, Models, Satisfied, Shaped, below, end_of, literals_at, mark, negated, word
+    Added, Contains, Everywhere, Models, Satisfied, Shaped, below, end_of, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use
     Appended, AreAll, Counted, Extended, FitsFrom, Fixes, IsNeeded, IsResolvent, Joined, TrueBut, block, occurrences,
     saved, stacked, tally, uses
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], false, inl, inr, length, ltb, not, refl, true, ℕ, ◌++◌, ◌+◌, ◌/◌, ◌<◌, ◌||◌,
     ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
-from native.List use get_elem?, get_or, get_or-eq_default, get_or-set_same, length-append, length-set, set
+from native.List use get_or, get_or-set_same, length-append, length-set, set
 from std.List use append_assoc
 from std.Path use ap, subst, sym, ◌∙◌
 
@@ -131,12 +130,6 @@ pub skipped_again : (is_fixed : List Bool) (variable literal : ℕ) (collected :
 skipped_again _ _ literal collected (at, is) assignment _ _ holds =
     satisfied_by assignment collected at literal is holds
 
--- For a literal that is out of range.
-pub listed_more : (marks : List Bool) (members : List ℕ) (literal : ℕ)
-    → Listed marks members → Listed marks (members ++ [ literal ])
-listed_more _ members literal listed other marked =
-    let (at, is) = listed other marked in (at, at_front members [ literal ] at (at_bound members at is) ∙ is)
-
 -- The literals below the limit stay there.
 pub below_pushed : (limit : ℕ) (source collected : List ℕ) (literal : ℕ)
     → Contains literal source
@@ -147,32 +140,6 @@ below_pushed limit source collected literal (at, is) small holds =
     let one : literal < limit = below_is limit source at literal small is in
     let last : ltb literal limit ≡ true = grind only one in
     below_append limit collected [ literal ] ∙ grind_qf only (holds, last)
-
--- ---- Closing the literals again
-
-rest_of : (first other : ℕ) (left : List ℕ) → first ≢ other → Contains other (first ∷ left) → Contains other left
-rest_of first other _ differs (zero, is) = let same : first ≡ other = cc in absurd (differs same)
-rest_of _ _ _ _ (suc at, is) = (at, is)
-
-pub listed_closed : (marks : List Bool) (literal : ℕ) (left : List ℕ)
-    → literal < length marks
-    → Listed marks (literal ∷ left)
-    → Listed (set marks literal false) left
-listed_closed marks literal left within listed other marked =
-    let (differs, was) = still_marked marks literal other within marked in
-    rest_of literal other left differs (listed other was)
-
-pub listed_past : (marks : List Bool) (literal : ℕ) (left : List ℕ)
-    → length marks ≤ literal
-    → Listed marks (literal ∷ left)
-    → Listed marks left
-listed_past marks literal left past listed other marked =
-    rest_of literal other left
-      (λ same.
-        let none : get_or marks literal false ≡ false = get_or-eq_default marks false past in
-        let is : get_or marks literal false ≡ true = ap (λ it. get_or marks it false) same ∙ marked in
-        absurd (grind only (none, is)))
-      (listed other marked)
 
 -- ---- Keeping the clauses on a stack
 
@@ -203,6 +170,10 @@ saving_one memory literal _ _ _ removed clause after place saving is new older s
     ((literal ∷ literals_at memory place) ∷ entries, on_top, rest)
 
 -- ---- Removing clauses
+
+rest_of : (first other : ℕ) (left : List ℕ) → first ≢ other → Contains other (first ∷ left) → Contains other left
+rest_of first other _ differs (zero, is) = let same : first ≡ other = cc in absurd (differs same)
+rest_of _ _ _ _ (suc at, is) = (at, is)
 
 -- The places that are left still have to be removed. Clauses that are still there have the same first two words.
 abbrev pub Removing : (before places left memory : List ℕ) → Type 0
@@ -529,8 +500,3 @@ pub appended_is : (memory after clause : List ℕ) (note : ℕ) (at : Option ℕ
     → (after ≡ memory ++ block note clause) × (length after < mark)
 appended_is _ _ _ _ None _ never = absurd (grind only never)
 appended_is _ _ _ _ (Some _) (_, new, few) _ = (new, few)
-
-pub marked_at : (marks : List Bool) (at literal : ℕ) {value : Bool}
-    → get_elem? marks at ≡ Some value → value ≡ true → at ≡ literal → get_or marks literal false ≡ true
-marked_at marks at _ found holds same =
-    ap (λ it. get_or marks it false) (sym same) ∙ get_elem?-get_or marks at false found ∙ holds

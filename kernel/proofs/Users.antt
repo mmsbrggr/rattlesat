@@ -2,15 +2,14 @@
 -- goal.
 
 from Prim.Native.Nat use suc, zero
-from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, at_end, at_front, same_or_not, swap_moves
-from Rattle.formula.specs.Lemmas.Lists use at_push, marked_before, some_same, still_marked
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, swap_moves
+from Rattle.formula.specs.Lemmas.Lists use marked_before, some_same, still_marked
 from Rattle.formula.specs.Lemmas.Truth use never_both
-
 from Rattle.kernel.crate.proofs.Memory use Alike, literals_same, part_is, word_is, word_set
 from Rattle.kernel.crate.proofs.Needed use block_first, block_literals, marked_within, same_literals, same_word
 from Rattle.kernel.specs use
-    Contains, HasNew, IsWatched, Listed, Marks, Opened, Rearranged, Remains, RemainsBut, Resolves, SameLiterals, Shaped,
-    Starts, end_of, literals_at, mark, negated, word
+    Contains, HasNew, IsWatched, Opened, Rearranged, Remains, RemainsBut, Resolves, SameLiterals, Shaped, Starts,
+    end_of, literals_at, mark, negated, word
 from Rattle.kernel.specs.Back use Closed, block
 from Rattle.kernel.types use Forced
 from RattleGenerated.Prelude use
@@ -160,15 +159,14 @@ starts_with _ is_fixed before _ closed no_more opened =
       ])
 
 pub resolves_with : (clause : List ℕ) (literal : ℕ) (is_fixed before after : List Bool)
-    → negated literal < length before
     → NoMore clause is_fixed (Some literal) (set before (negated literal) false) after
     → ((other : ℕ) → get_or (set before (negated literal) false) other false ≡ true → get_or after other false ≡ true)
     → Opened clause is_fixed (Some literal) after
     → Resolves clause literal is_fixed before after
-resolves_with _ literal is_fixed before _ small no_more grows opened =
+resolves_with _ literal is_fixed before _ no_more grows opened =
     (λ other marked. elim (no_more other marked) [
         | inl was ↦
-          let (differs, marked_before) = still_marked before (negated literal) other small was in
+          let (differs, marked_before) = still_marked before (negated literal) other was in
           inl (marked_before, λ same. differs (sym same))
         | inr (within, differs, free) ↦ inr (within, (λ same. differs (ap Some (sym same))), free)
       ],
@@ -179,42 +177,6 @@ resolves_with _ literal is_fixed before _ small no_more grows opened =
         | inr (inl fixed) ↦ absurd (never_both fixed free)
         | inr (inr marked) ↦ marked
       ])
-
--- ---- Collecting the derived clause
-
--- The clause has exactly the literals that were marked before and aren't any more.
-abbrev pub Collected : (before now : List Bool) (clause : List ℕ) → Type 0
-Collected before now clause =
-    ((literal : ℕ) → Contains literal clause → get_or before literal false ≡ true)
-    × ((literal : ℕ) → get_or before literal false ≡ true → Contains literal clause ⊎ (get_or now literal false ≡ true))
-    × ((literal : ℕ) → get_or now literal false ≡ true → get_or before literal false ≡ true)
-
-pub collected_one : (before now : List Bool) (clause : List ℕ) (literal : ℕ)
-    → literal < length now
-    → get_or now literal false ≡ true
-    → Collected before now clause
-    → Collected before (set now literal false) (clause ++ [ literal ])
-collected_one before now clause literal small marked (were, all, still) =
-    (λ other (at, found). elim (at_push clause literal at found) [
-        | inl old ↦ were other (at, old)
-        | inr same ↦ ap (λ it. get_or before it false) (sym same) ∙ still literal marked
-      ],
-      λ other was. elim (all other was) [
-        | inl (at, found) ↦ inl (at, at_front clause [ literal ] at (at_bound clause at found) ∙ found)
-        | inr stays ↦ elim (same_or_not literal other) [
-          | inl same ↦ inl (length clause, at_end clause literal ∙ ap Some same)
-          | inr differs ↦ inr (get_or-set-ne now literal other false false differs ∙ stays)
-        ]
-      ],
-      λ other stays. still other (still_marked now literal other small stays).1)
-
-pub collected_all : (before now : List Bool) (clause : List ℕ)
-    → Listed now [] → Collected before now clause → Marks before clause
-collected_all _ _ _ listed (were, all, _) =
-    (were, λ literal marked. elim (all literal marked) [
-      | inl within ↦ within
-      | inr stays ↦ let (at, found) = listed literal stays in absurd (omega only (at_bound [] at found))
-    ])
 
 -- ---- Watched literals
 
