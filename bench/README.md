@@ -46,7 +46,7 @@ On satisfiable formulas, the gain from more threads is mostly luck. On the unsat
 
 Version 0.1.0 solved 32 of the 40 instances, one more than version 0.2.0, with a PAR-2 of 150.9. With 6 threads, it solved 34 with a PAR-2 of 119.9. It was timed on another day, and in a build slightly older than the release.
 
-The two released programs were therefore also compared side by side, with both runs of a pair on the same core, one after the other. On three renumbered copies of 20 instances used during development, each solves 56 of 60 within 300 seconds. On eight development instances that take long and on copies of them, 23 formulas in total, 0.1.0 solves 18 within 450 seconds and 0.2.0 solves 17. Where both solve one of these, 0.2.0 needs 0.95 times as long, with a range from 0.85 to 1.06. So with one thread, the two versions are about equally fast.
+The two released programs were therefore also compared side by side, with both runs of a pair on the same core, one after the other. [The file](results/2026-12-26-side-by-side.csv) has copy 0 for an instance as it is, and the others for renumbered copies. On three renumbered copies of 20 instances used during development, each solves 56 of 60 within 300 seconds. On eight development instances that take long and on copies of them, 23 formulas in total, 0.1.0 solves 18 within 450 seconds and 0.2.0 solves 17. Where both solve one of these, 0.2.0 needs 0.95 times as long, with a range from 0.85 to 1.06. So with one thread, the two versions are about equally fast.
 
 ## Instances
 
