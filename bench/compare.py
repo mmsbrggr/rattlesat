@@ -18,7 +18,7 @@ the geometric mean, with a range of two standard errors. If 1 is in the range, t
 without an answer counts as its limit. The exit status is 1 if an answer is wrong.
 """
 import argparse, concurrent.futures, csv, math, os, pathlib, random, re, resource, signal, statistics, subprocess, sys
-import tempfile
+import tempfile, time
 
 import bench
 
@@ -47,16 +47,33 @@ def renumbered(text, seed):
     return "\n".join([f"p cnf {variables} {len(clauses)}"] + clauses) + "\n"
 
 
-def run(binary, cnf, work, seconds):
-    """The status, the million steps and the CPU seconds."""
+def run(binary, cnf, work, seconds, threads=1):
+    """The status, the million steps and the CPU or wall seconds."""
     def limit():
         resource.setrlimit(resource.RLIMIT_AS, (MEMORY, MEMORY))
-        resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds + 2))
+        if threads <= 1:
+            resource.setrlimit(resource.RLIMIT_CPU, (seconds, seconds + 2))
 
-    # The first argument is a limit that goes by the clock, which shouldn't matter here.
-    command = [binary, str(100 * seconds)] + ([str(work)] if work else [])
+    if threads > 1:
+        command = [binary, str(seconds), "0", str(threads)]
+    else:
+        # The first argument is a limit that goes by the clock, which shouldn't matter here.
+        command = [binary, str(100 * seconds)] + ([str(work)] if work else [])
     with open(cnf, "rb") as given, tempfile.TemporaryFile("w+") as notes:
-        process = subprocess.Popen(command, stdin=given, stdout=subprocess.DEVNULL, stderr=notes, preexec_fn=limit)
+        started = time.monotonic()
+        process = subprocess.Popen(command, stdin=given, stdout=subprocess.DEVNULL, stderr=notes,
+                                   preexec_fn=limit, start_new_session=(threads > 1))
+        if threads > 1:
+            try:
+                process.wait(timeout=seconds)
+                elapsed = time.monotonic() - started
+                status = {10: "sat", 20: "unsat", 0: "-"}.get(process.returncode, f"exit {process.returncode}")
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+                elapsed = float(seconds)
+                status = "-"
+            return status, 0, elapsed
         _, code, usage = os.wait4(process.pid, 0)
         process.returncode = os.waitstatus_to_exitcode(code)
         notes.seek(0)
@@ -65,23 +82,35 @@ def run(binary, cnf, work, seconds):
     return status, int(steps[-1]) / 1e6 if steps else 0, usage.ru_utime + usage.ru_stime
 
 
-def compared(binaries, row, copy, work, seconds):
+def compared(binaries, row, copy, work, seconds, threads=1, repeats=1):
     """What each version did on this formula: the status, how much it needed or its limit, and the text for the table."""
-    results, most = [], work or seconds
+    most = work or seconds
     limit = most
+    samples = [[] for _ in binaries]
     with tempfile.NamedTemporaryFile("w", suffix=".cnf") as cnf:
         cnf.write(renumbered(bench.cnf_path(row).read_text(), copy))
         cnf.flush()
-        for binary in binaries:
-            status, steps, cpu = run(binary, cnf.name, limit if work else None, seconds or LONGEST)
-            if status == row["result"]:
-                results.append((status, steps if work else cpu, f"{steps:.1f} / {cpu:.1f}" if work else f"{cpu:.1f}"))
-            elif status in ("sat", "unsat"):
-                results.append(("WRONG", limit, "WRONG"))
-            else:
-                results.append((status, limit, f">{limit}" if status == "-" and limit < most else status))
-            if work and len(results) == 1 and status == row["result"]:
-                limit = min(work, max(60, math.ceil(4 * steps)))
+        for _ in range(repeats):
+            for index, binary in enumerate(binaries):
+                status, steps, secs = run(binary, cnf.name, limit if work else None, seconds or LONGEST, threads)
+                if status == row["result"]:
+                    samples[index].append((status, steps if work else secs,
+                                           f"{steps:.1f} / {secs:.1f}" if work else f"{secs:.1f}"))
+                elif status in ("sat", "unsat"):
+                    samples[index].append(("WRONG", limit, "WRONG"))
+                else:
+                    samples[index].append((status, limit, f">{limit}" if status == "-" and limit < most else status))
+                if work and repeats == 1 and index == 0 and status == row["result"]:
+                    limit = min(work, max(60, math.ceil(4 * steps)))
+    results = []
+    for runs in samples:
+        if any(status == "WRONG" for status, _, _ in runs):
+            results.append(("WRONG", limit, "WRONG"))
+        elif len(runs) == 1:
+            results.append(runs[0])
+        else:
+            ordered = sorted(runs, key=lambda r: (not solved(r), r[1]))
+            results.append(ordered[len(ordered) // 2])
     return results
 
 
@@ -106,33 +135,59 @@ def summary(first, other):
     return f"{text}, {math.exp(mean):.2f} times ({math.exp(mean - off):.2f} to {math.exp(mean + off):.2f}) on {len(logs)}"
 
 
+def load_rows(csv_path, only, result_filter):
+    """Loads benchmark rows from `csv_path`, or from the 29 baseline-solved dev instances by default."""
+    if csv_path:
+        with open(csv_path) as file:
+            rows = list(csv.DictReader(file))
+        rows = [r for r in rows if only in r["name"]]
+    else:
+        with open(BASELINE) as file:
+            names = {r["name"] for r in csv.DictReader(file) if r["status"] in ("sat", "unsat") and only in r["name"]}
+        rows = [r for r in bench.instances(["dev"], bench.HERE / "instances.csv") if r["name"] in names]
+    if result_filter:
+        rows = [r for r in rows if r.get("result") == result_filter]
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("binaries", nargs="+", type=pathlib.Path, help="builds of //solver/try, the first one is the base")
     limit = parser.add_mutually_exclusive_group()
     limit.add_argument("--work", type=int, default=600, help="million steps for each run")
-    limit.add_argument("--seconds", type=int, help="CPU seconds for each run, instead of steps")
+    limit.add_argument("--seconds", type=int, help="CPU seconds (or wall seconds with --threads > 1) for each run")
     parser.add_argument("--copies", type=int, default=3, help="renumbered copies of each instance, besides itself")
+    parser.add_argument("--seeds", help="comma-separated seeds instead of 0..copies (e.g. 31,32,33,34)")
+    parser.add_argument("--csv", type=pathlib.Path, help="instance list CSV instead of the 29 dev instances")
+    parser.add_argument("--result", choices=("sat", "unsat"), help="filter instances by expected result")
+    parser.add_argument("--threads", type=int, default=1, help="threads per solver run (>1 measures wall time)")
+    parser.add_argument("--repeats", type=int, default=1, help="interleaved runs per formula, taking the median")
     parser.add_argument("--only", default="", help="take the instances with this text in their name")
-    parser.add_argument("--jobs", type=int, default=3, help="formulas at the same time")
+    parser.add_argument("--jobs", type=int, help="formulas at the same time (defaults to 1 with --threads > 1, else 3)")
     options = parser.parse_args()
+    if options.threads > 1 and not options.seconds:
+        parser.error("--threads > 1 requires --seconds")
+    jobs = options.jobs if options.jobs is not None else (1 if options.threads > 1 else 3)
     work = None if options.seconds else options.work
-    with open(BASELINE) as file:
-        names = {r["name"] for r in csv.DictReader(file) if r["status"] in ("sat", "unsat") and options.only in r["name"]}
-    rows = [r for r in bench.instances(["dev"], bench.HERE / "instances.csv") if r["name"] in names]
+    seeds = [int(s) for s in options.seeds.split(",")] if options.seeds else list(range(options.copies + 1))
+    rows = load_rows(options.csv, options.only, options.result)
     if not rows:
-        parser.error(f"none of the instances has {options.only} in its name")
+        parser.error(f"none of the instances matches the selection")
     bench.need("bazel build //solver/try", *options.binaries)
     bench.need("bench/bench.py fetch --set dev", *map(bench.cnf_path, rows))
 
     binaries = [path.resolve() for path in options.binaries]
-    formulas = [(row, copy) for copy in range(options.copies + 1) for row in rows]
+    formulas = [(row, seed) for seed in seeds for row in rows]
     results = []
-    print(f"{'million steps / CPU seconds' if work else 'CPU seconds':44}" + "".join(f"{p.name[:18]:>20}" for p in options.binaries))
-    with concurrent.futures.ThreadPoolExecutor(options.jobs) as pool:
-        for (row, copy), result in zip(formulas, pool.map(lambda f: compared(binaries, *f, work, options.seconds), formulas)):
+    label = "wall seconds" if options.threads > 1 else ("million steps / CPU seconds" if work else "CPU seconds")
+    print(f"{label:44}" + "".join(f"{p.name[:18]:>20}" for p in options.binaries))
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        for (row, seed), result in zip(
+            formulas,
+            pool.map(lambda f: compared(binaries, *f, work, options.seconds, options.threads, options.repeats), formulas),
+        ):
             results.append(result)
-            name = row["name"][:34] + (f", copy {copy}" if copy else "")
+            name = row["name"][:34] + (f", copy {seed}" if seed else "")
             print(f"{name:44}" + "".join(f"{text:>20}" for _, _, text in result), flush=True)
     first, *others = zip(*results)
     print(f"{options.binaries[0].name}: {solved_in(first)} of {len(first)} solved")

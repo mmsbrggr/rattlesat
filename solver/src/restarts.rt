@@ -56,6 +56,8 @@ pub struct Restarts {
     /// Luby's sequence, by Knuth: `length` is the current term.
     step: u64,
     length: u64,
+    margin: Average,
+    luby: u64,
 }
 
 impl Restarts {
@@ -72,7 +74,14 @@ impl Restarts {
             turns: 0,
             step: 1,
             length: 1,
+            margin: Average::from(MARGIN),
+            luby: LUBY_CONFLICTS,
         }
+    }
+
+    pub fn configure(&mut self, margin: f64, luby: u64) {
+        self.margin = Average::from(margin);
+        self.luby = luby;
     }
 
     /// Has only this mode from now on.
@@ -125,11 +134,11 @@ impl Restarts {
     }
 
     fn is_glue_high(&self) -> bool {
-        self.since_restart >= LEAST_CONFLICTS && self.fast.get() > Average::from(MARGIN) * self.slow.get()
+        self.since_restart >= LEAST_CONFLICTS && self.fast.get() > self.margin * self.slow.get()
     }
 
     fn is_luby_due(&mut self) -> bool {
-        if self.since_restart < self.length.wrapping_mul(LUBY_CONFLICTS) {
+        if self.since_restart < self.length.wrapping_mul(self.luby) {
             return false;
         }
         if self.step & self.step.wrapping_neg() == self.length {

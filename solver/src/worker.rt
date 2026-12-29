@@ -17,10 +17,10 @@ ghost { from Rattle.kernel.specs.Back use AllBelow };
 ghost { from Rattle.solver.types use Ended, Ready };
 
 /// The least work between two trades. Later it is this share of all work so far, so that the places suffice.
-const INTERVAL: u64 = 6_000_000;
+const INTERVAL: u64 = 300_000;
 const SHARE: u64 = 4096;
 /// The most literals in the learned clauses that a worker tells at once.
-const ROOM: usize = 4800;
+const ROOM: usize = 1000;
 
 /// How far a worker is with the batches: how many it wrote, and how many it read of each worker.
 #[derive(Drop)]
@@ -164,16 +164,32 @@ fn begin<K: Common>(start: Start<'_>, worker: u32) -> Begun
         };
         kernel.set_note(place, note);
     }
-    let is_calm = mode_of(worker);
-    match Engine::begin(kernel, start.parts.for_worker(is_calm, worker / 3 % 2 == 1)) {
-        Ok(engine) => Begun::Ready(start.first.for_worker(start.variables, is_calm), engine),
+    let style = style_of(worker);
+    match Engine::begin(kernel, start.parts.for_worker(style.is_calm, style.starts_false, style.decay)) {
+        Ok(engine) => Begun::Ready(start.first.for_worker(start.variables, style.is_calm, style.margin, style.luby), engine),
         Err(_) => Begun::Ended(Answer::Unsatisfiable),
     }
 }
 
-/// The mode that the worker with this number stays in, if it does.
-fn mode_of(worker: u32) -> Option<bool> {
-    if worker % 3 == 0 { None } else { Some(worker % 3 == 1) }
+#[derive(Clone, Copy)]
+struct Style {
+    is_calm: Option<bool>,
+    starts_false: bool,
+    decay: f64,
+    margin: f64,
+    luby: u64,
+}
+
+/// How this worker searches: mode, initial phase, VSIDS decay (for calm/alternating), focused margin, and Luby scale.
+fn style_of(worker: u32) -> Style {
+    match worker % 6 {
+        0 => Style { is_calm: None, starts_false: false, decay: 0.95, margin: 1.1, luby: 1024 },
+        1 => Style { is_calm: Some(true), starts_false: false, decay: 0.92, margin: 1.1, luby: 512 },
+        2 => Style { is_calm: Some(false), starts_false: false, decay: 0.95, margin: 1.05, luby: 1024 },
+        3 => Style { is_calm: None, starts_false: true, decay: 0.97, margin: 1.25, luby: 2048 },
+        4 => Style { is_calm: Some(true), starts_false: true, decay: 0.97, margin: 1.1, luby: 256 },
+        _ => Style { is_calm: Some(false), starts_false: true, decay: 0.95, margin: 1.20, luby: 1024 },
+    }
 }
 
 /// `None` if another worker has an answer.
@@ -188,8 +204,11 @@ fn run<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Opti
             return Some(answer);
         }
     };
+    search.has_traded(&engine);
     let mut told = Told { written: 0, read: Vec::zeroed(exchange.workers() as usize) };
-    let mut next_trade = search.counts.work.wrapping_add(INTERVAL);
+    let base_interval = (start.variables as u64).wrapping_mul(8);
+    let interval = if base_interval > INTERVAL { base_interval } else { INTERVAL };
+    let mut next_trade = search.counts.work.wrapping_add(interval);
     'work: loop {
         let answer = match search.advance(engine, STEPS) {
             Progress::Satisfiable(values) => Answer::Satisfiable(values),
@@ -203,7 +222,7 @@ fn run<K: Common>(start: Start<'_>, exchange: &Exchange<K>, worker: u32) -> Opti
                 if !search.may_trade() || !search.has_to_trade() && search.counts.work < next_trade {
                     continue;
                 }
-                next_trade = search.counts.work.wrapping_add(INTERVAL).wrapping_add(search.counts.work / SHARE);
+                next_trade = search.counts.work.wrapping_add(interval).wrapping_add(search.counts.work / SHARE);
                 let Some(conflict) = trade(&mut search, &mut engine, exchange, worker, &mut told) else {
                     continue;
                 };
@@ -243,7 +262,6 @@ fn trade<K: Common>(
     }
 {
     engine.facts();
-    engine.undo(0);
     let mut batch = Batch::<K>::new();
     let mut room = ROOM;
     'learned: for &ranked in search.best_clauses() {

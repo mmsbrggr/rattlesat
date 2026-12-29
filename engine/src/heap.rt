@@ -14,6 +14,7 @@ const SHRINK: f64 = 1e-100;
 pub struct Heap {
     scores: Vec<Score>,
     raise: Score,
+    decay: Score,
     heap: Vec<u32>,
     /// By variable: its place in the heap, or `NONE`.
     places: Vec<u32>,
@@ -29,7 +30,11 @@ impl Heap {
             heap.push(variable);
             places.push(variable);
         }
-        Heap { scores, raise: Score::from(1.0), heap, places }
+        Heap { scores, raise: Score::from(1.0), decay: Score::from(DECAY), heap, places }
+    }
+
+    pub fn set_decay(&mut self, decay: f64) {
+        self.decay = Score::from(decay);
     }
 
     /// Adds a new variable, with the lowest score.
@@ -85,7 +90,7 @@ impl Heap {
     }
 
     pub fn decay(&mut self) {
-        self.raise = self.raise / Score::from(DECAY);
+        self.raise = self.raise / self.decay;
     }
 
     fn rescale(&mut self) {

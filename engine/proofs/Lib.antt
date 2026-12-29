@@ -11,6 +11,7 @@ pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, with_last
 from Rattle.engine.crate.needs use
     accept-returns-in-Ok-clause-extends-goal, accept-returns-in_err-place-clause-extends-goal,
+    accept-returns-then-is_longer-clause-extends-goal,
     analyze-arrange-level_of-its_level-requires-goal, analyze-arrange-returns-clause-remains-goal,
     analyze-arrange-returns-goal, analyze-impl-Analyzer-is_marked-returns-goal,
     analyze-impl-Analyzer-learn-glue-glue-requires-goal, analyze-impl-Analyzer-learn-literals_of-requires-goal,
@@ -34,8 +35,10 @@ from Rattle.engine.crate.needs use
     analyze-impl-Analyzer-try_derive-see-requires-clause-unnamed-1-goal,
     analyze-impl-Analyzer-unmark-in_bounds-value-goal, analyze-impl-Analyzer-unmark-unmark-preserved-goal,
     checked-put-returns-goal, highest_level-level_of-level-requires-goal, highest_level-loop-literal-preserved-goal,
+    impl-Engine-accept-enter-2-requires-clause-unnamed-1-goal, impl-Engine-accept-enter-2-requires-clause-watched-goal,
     impl-Engine-accept-enter-requires-clause-unnamed-1-goal, impl-Engine-accept-enter-requires-clause-watched-goal,
-    impl-Engine-accept-invariant_of-self-else-accept-goal, impl-Engine-accept-invariant_of-self-goal,
+    impl-Engine-accept-invariant_of-self-else-accept-goal, impl-Engine-accept-invariant_of-self-else-clause-goal,
+    impl-Engine-accept-invariant_of-self-goal,
     impl-Engine-decide-invariant_of-self-goal, impl-Engine-finish-invariant_of-self-goal,
     impl-Engine-finish-loop-literal-init-goal, impl-Engine-finish-loop-literal-preserved-goal,
     impl-Engine-finish-model-2-requires-clause-fixed-goal, impl-Engine-finish-returns-clause-missed-goal,
@@ -72,7 +75,8 @@ from Rattle.engine.crate.needs use
     trail-impl-Trail-below_last-index-requires-goal, trail-impl-Trail-decide-cast-origin-goal,
     trail-impl-Trail-decide-invariant_of-self-goal, trail-impl-Trail-decide-overflow_add-origin-goal,
     trail-impl-Trail-decide-returns-clause-fewer-goal, trail-impl-Trail-decide-returns-goal,
-    trail-impl-Trail-eliminate-invariant_of-self-goal, trail-impl-Trail-for_worker-invariant_of-result-goal,
+    trail-impl-Trail-eliminate-invariant_of-self-goal, trail-impl-Trail-fixed-index-requires-goal,
+    trail-impl-Trail-for_worker-invariant_of-result-goal,
     trail-impl-Trail-for_worker-loop-value-preserved-goal, trail-impl-Trail-grow-invariant_of-self-goal,
     trail-impl-Trail-is_free-returns-clause-not-goal, trail-impl-Trail-is_free-returns-goal,
     trail-impl-Trail-last_start-returns-goal, trail-impl-Trail-level_of-returns-goal,
@@ -94,9 +98,10 @@ from Rattle.engine.crate.proofs.Facts use
     implied_fits, in_take, negated_below, remains_fits, remains_implies, remains_itself, remains_twice, undone_fits,
     value_within
 from Rattle.engine.crate.proofs.Steps use
-    Passed, among_rest, clause_fits, conflict_here, extended, extends_fits, extends_learned, extends_same,
-    extends_shorter, extends_twice, extends_watched, ground, ground_new, lesson_frees, lesson_implies, none_left,
-    passed_one, ready_still, refuted_ground, removed_watched, trail_fixes
+    Passed, among_rest, clause_fits, conflict_here, extended, extended_at, extended_same, extends_but, extends_fits,
+    extends_learned, extends_new, extends_same, extends_shorter, extends_twice, extends_watched, ground, ground_new,
+    lesson_frees, lesson_implies, new_place, none_left, passed_one, ready_still, refuted_ground, removed_watched,
+    returned_fits, trail_fixes
 from Rattle.engine.crate.proofs.Trail use
     AllFree, Reads, assigned_fewer, assigned_first, assigned_last, eliminated_is, empty_free, empty_is, fixed_more,
     free_push, free_set, free_zeros, grown_is, knows_all, last_early, levels_few, model_agrees, popped_is, reads_more,
@@ -393,26 +398,24 @@ impl-Engine-learn-invariant_of-self-2 known =
     }
 
 pub impl-Engine-accept-invariant_of-self {𝓁} : impl-Engine-accept-invariant_of-self-goal {𝓁}
-impl-Engine-accept-invariant_of-self known =
-    extended known.fields_of-self.kernel known.fields_of-self.kernel known.fields_of-self.trail known.borrow-undo-3.new
-      known.fields_of-self.watches.lists known.fields_of-self.analyzer
-      known.ranges-fields_of-self.self-trail-invariant.is_trail
-      known.ranges-returned-self-trail.self-trail-invariant.is_trail
-      known.undo.ensures.value
-      (extends_same known.fields_of-self.kernel known.fields_of-self.kernel refl refl) known.invariant_of-self
+impl-Engine-accept-invariant_of-self known = known.invariant_of-self
 
 pub impl-Engine-accept-invariant_of-self-else-accept {𝓁} : impl-Engine-accept-invariant_of-self-else-accept-goal {𝓁}
 impl-Engine-accept-invariant_of-self-else-accept known =
-    extended known.fields_of-self.kernel known.borrow-accept.new known.fields_of-self.trail known.borrow-undo-3.new
+    extended_same known.fields_of-self.kernel known.borrow-accept.new known.fields_of-self.trail
       known.fields_of-self.watches.lists known.fields_of-self.analyzer
-      known.ranges-fields_of-self.self-trail-invariant.is_trail
-      known.ranges-returned-self-trail.self-trail-invariant.is_trail
-      known.undo.ensures.value known.accept-place.ensures.extends known.invariant_of-self
+      known.accept-place.ensures.extends known.invariant_of-self
+
+pub impl-Engine-accept-invariant_of-self-else-clause {𝓁} : impl-Engine-accept-invariant_of-self-else-clause-goal {𝓁}
+impl-Engine-accept-invariant_of-self-else-clause known =
+    extended_same known.fields_of-self.kernel known.borrow-accept.new known.fields_of-self.trail
+      known.fields_of-self.watches.lists known.fields_of-self.analyzer
+      known.accept-place.ensures.extends known.invariant_of-self
 
 pub impl-Engine-accept-enter-requires-clause-unnamed-1 {𝓁} : impl-Engine-accept-enter-requires-clause-unnamed-1-goal {𝓁}
 impl-Engine-accept-enter-requires-clause-unnamed-1 known =
-    (extended known.fields_of-self.kernel known.borrow-accept.new known.fields_of-self.trail known.borrow-undo-3.new
-       known.fields_of-self.watches.lists known.fields_of-self.analyzer
+    (extended known.fields_of-self.kernel known.borrow-accept.new known.fields_of-self.trail
+       known.borrow-undo-then-len-lt2-2.new known.fields_of-self.watches.lists known.fields_of-self.analyzer
        known.ranges-fields_of-self.self-trail-invariant.is_trail
        known.ranges-returned-self-trail.self-trail-invariant.is_trail
        known.undo.ensures.value known.accept-place.ensures.extends known.invariant_of-self).fits
@@ -421,6 +424,38 @@ pub impl-Engine-accept-enter-requires-clause-watched {𝓁} : impl-Engine-accept
 impl-Engine-accept-enter-requires-clause-watched known =
     extends_watched known.fields_of-self.kernel known.borrow-accept.new known.fields_of-self.watches.lists
       known.accept-place.ensures.extends known.invariant_of-self.watched
+
+pub impl-Engine-accept-enter-2-requires-clause-unnamed-1 {𝓁} : impl-Engine-accept-enter-2-requires-clause-unnamed-1-goal {𝓁}
+impl-Engine-accept-enter-2-requires-clause-unnamed-1 known =
+    let k0 = known.fields_of-self.kernel in
+    let k1 = known.borrow-accept.new in
+    let k2 = known.borrow-swap.new in
+    let k3 = known.borrow-swap-2.new in
+    let ext1 = extends_twice k0 k1 k2 known.accept-place.ensures.extends
+      (known.swap.ensures.remains, known.swap.ensures.rest.0) in
+    let ext2 = extends_twice k0 k2 k3 ext1 (known.swap-2.ensures.remains, known.swap-2.ensures.rest.0) in
+    elim known.if-second_key-lt68719476736.branch [
+      | inl way ↦ rw way.self-trail-is (elim way.if-not-is_fine.branch [
+          | inl then ↦ rw then.self-trail-is
+              (returned_fits k0 k3 known.fields_of-self.trail then.borrow-undo-then-not-is_fine-3.new
+                then.saturating_sub.result known.ranges-fields_of-self.self-trail-invariant.is_trail
+                then.ranges-returned-self-trail.self-trail-invariant.is_trail
+                then.undo-then-not-is_fine.ensures.value ext2 known.invariant_of-self.fits)
+          | inr then ↦ rw then.self-trail-is (extends_fits k0 k3 known.fields_of-self.trail ext2 known.invariant_of-self.fits)
+        ])
+      | inr way ↦ rw way.self-trail-is (extends_fits k0 k3 known.fields_of-self.trail ext2 known.invariant_of-self.fits)
+    ]
+
+pub impl-Engine-accept-enter-2-requires-clause-watched {𝓁} : impl-Engine-accept-enter-2-requires-clause-watched-goal {𝓁}
+impl-Engine-accept-enter-2-requires-clause-watched known =
+    let k0 = known.fields_of-self.kernel in
+    let k1 = known.borrow-accept.new in
+    let k2 = known.borrow-swap.new in
+    let k3 = known.borrow-swap-2.new in
+    let ext1 = extends_twice k0 k1 k2 known.accept-place.ensures.extends
+      (known.swap.ensures.remains, known.swap.ensures.rest.0) in
+    let ext2 = extends_twice k0 k2 k3 ext1 (known.swap-2.ensures.remains, known.swap-2.ensures.rest.0) in
+    extends_watched k0 k3 known.fields_of-self.watches.lists ext2 known.invariant_of-self.watched
 
 pub accept-returns-in_err-place-clause-extends {𝓁} : accept-returns-in_err-place-clause-extends-goal {𝓁}
 accept-returns-in_err-place-clause-extends known =
@@ -436,6 +471,24 @@ accept-returns-in-Ok-clause-extends known =
     extends_shorter known.args.kernel.old known.borrow-accept.new known.borrow-start.new known.borrow-learn.new
       known.args.kernel.new place known.in-Ok.field-0 known.args.clause.now less new known.accept-place.ensures.rest
       known.start.ensures.rest more known.learn.ensures.rest known.remove.ensures.remains known.remove.ensures.rest.0
+
+pub accept-returns-then-is_longer-clause-extends {𝓁} : accept-returns-then-is_longer-clause-extends-goal {𝓁}
+accept-returns-then-is_longer-clause-extends known =
+    let place = known.in_ok-place.field-0 in
+    let new = known.accept-place.ensures.accepted place known.in_ok-place.is in
+    let first = extends_new known.args.kernel.old known.borrow-accept.new place known.args.clause.now new
+      known.accept-place.ensures.rest in
+    let second = extends_twice known.args.kernel.old known.borrow-accept.new known.borrow-start.new first
+      (extends_same known.borrow-accept.new known.borrow-start.new known.start.ensures.rest.1 known.start.ensures.rest.0) in
+    let third : Extends known.args.kernel.old known.if-is_some.kernel = elim known.if-is_some.branch [
+      | inl way ↦ rw way.kernel-is (extends_twice known.args.kernel.old known.borrow-start.new way.borrow-learn.new second
+          (extends_same known.borrow-start.new way.borrow-learn.new (way.learn.ensures.full way.in-Err.field-0 way.in-Err.is).0
+            way.learn.ensures.rest))
+      | inr way ↦ rw way.kernel-is second
+    ] in
+    extends_but known.args.kernel.old known.if-is_some.kernel known.args.kernel.new place third
+      known.remove-then-is_longer.ensures.remains known.remove-then-is_longer.ensures.rest.0
+      (new_place known.args.kernel.old.memory place known.args.clause.now known.borrow-accept.new.memory new)
 
 pub impl-Engine-replace-invariant_of-self {𝓁} : impl-Engine-replace-invariant_of-self-goal {𝓁}
 impl-Engine-replace-invariant_of-self known =
@@ -1822,6 +1875,18 @@ trail-impl-Trail-decide-returns-clause-fewer known =
       grind_qf only (known.end-self, known.deref_mut.ensures.before, known.deref_mut.ensures.after,
         known.set_both.ensures.value) in
     assigned_fewer before after known.args.literal is_trail known.requires values
+
+pub trail-impl-Trail-fixed-index-requires {𝓁} : trail-impl-Trail-fixed-index-requires-goal {𝓁}
+trail-impl-Trail-fixed-index-requires known =
+    let is_trail = known.ranges.self-invariant.is_trail in
+    let trail = known.args.self.now in
+    elim known.if-len-eq0.branch [
+      | inl way ↦ grind_qf only (way.value-is, way.len-then-len-eq0.ensures.value, known.deref.ensures.value)
+      | inr way ↦
+          let early = starts_early trail 0 is_trail (omega only (known.len.ensures.value, way.if-len-eq0.is)) in
+          let same = get_elem?-get_or way.deref-else-len-eq0.result.now 0 0 way.element-value.is in
+          grind_qf only (way.value-is, way.deref-else-len-eq0.ensures.value, known.deref.ensures.value, early, same)
+    ]
 
 pub trail-impl-Trail-below_last-index-requires {𝓁} : trail-impl-Trail-below_last-index-requires-goal {𝓁}
 trail-impl-Trail-below_last-index-requires known =

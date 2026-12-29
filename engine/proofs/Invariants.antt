@@ -7,7 +7,7 @@ from Rattle.engine.crate.given use
     analyze-impl-Analyzer-note_failed-given, analyze-impl-Analyzer-resolve-given, analyze-impl-Analyzer-see-given,
     analyze-impl-Analyzer-shorten-given, analyze-impl-Analyzer-shrink_along-given,
     analyze-impl-Analyzer-shrink_block-given, analyze-impl-Analyzer-try_derive-given,
-    analyze-impl-Analyzer-unmark-given, heap-impl-Heap-rescale-given, heap-impl-Heap-rise-given,
+    analyze-impl-Analyzer-unmark-given, best_two-given, heap-impl-Heap-rescale-given, heap-impl-Heap-rise-given,
     heap-impl-Heap-sink-given, highest_level-given, impl-Engine-accept-given, impl-Engine-count_kept-given,
     impl-Engine-finish-given, order-impl-Order-bump-given, order-impl-Order-next-given, phases-impl-Phases-fill-given,
     phases-impl-Phases-fit-given, phases-impl-Phases-flip-given, phases-impl-Phases-take_best-given,
@@ -43,6 +43,12 @@ impl-Engine-count_kept = record {
 
 abbrev pub impl-Engine-accept {𝓁} : impl-Engine-accept-given {𝓁, _}
 impl-Engine-accept = record { loop-literal = λ _. ⊤; }
+
+abbrev pub best_two {𝓁} : best_two-given {𝓁, _}
+best_two = record {
+  watch = λ _. ⊤;
+  watch-measure = λ now. 2 ^ 64 - now.i;
+}
 
 abbrev pub highest_level {𝓁} : highest_level-given {𝓁, _}
 highest_level = record {

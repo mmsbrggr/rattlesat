@@ -240,15 +240,31 @@ IsEngineOf kernel trail lists analyzer = record {
   ready : IsReady analyzer trail.values;
 }
 
+-- The trail went back to a level, and the kernel kept its clauses.
+pub extended_at : (before after : kernel.State) (first second : Trail) (level : ℕ) (lists : List (List Watch))
+    (analyzer : Analyzer) → IsTrail first → IsTrail second → Undone first level second → Extends before after
+    → IsEngineOf before first lists analyzer → IsEngineOf after second lists analyzer
+extended_at before after first second level lists analyzer is_first is_second undone extends is = record {
+  fits = returned_fits before after first second level is_first is_second undone extends is.fits;
+  watched = extends_watched before after lists extends is.watched;
+  ready = ready_still analyzer first.values second.values undone.1 is.ready;
+}
+
+-- The kernel kept its clauses, and the trail didn't change.
+pub extended_same : (before after : kernel.State) (trail : Trail) (lists : List (List Watch)) (analyzer : Analyzer)
+    → Extends before after → IsEngineOf before trail lists analyzer → IsEngineOf after trail lists analyzer
+extended_same before after trail lists analyzer extends is = record {
+  fits = extends_fits before after trail extends is.fits;
+  watched = extends_watched before after lists extends is.watched;
+  ready = is.ready;
+}
+
 -- The trail went back to level 0, and the kernel kept its clauses.
 pub extended : (before after : kernel.State) (first second : Trail) (lists : List (List Watch)) (analyzer : Analyzer)
     → IsTrail first → IsTrail second → Undone first 0 second → Extends before after
     → IsEngineOf before first lists analyzer → IsEngineOf after second lists analyzer
-extended before after first second lists analyzer is_first is_second undone extends is = record {
-  fits = returned_fits before after first second 0 is_first is_second undone extends is.fits;
-  watched = extends_watched before after lists extends is.watched;
-  ready = ready_still analyzer first.values second.values undone.1 is.ready;
-}
+extended before after first second lists analyzer is_first is_second undone extends is =
+    extended_at before after first second 0 lists analyzer is_first is_second undone extends is
 
 -- ---- Models
 

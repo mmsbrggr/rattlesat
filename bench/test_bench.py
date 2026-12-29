@@ -171,6 +171,18 @@ class Harness(unittest.TestCase):
         self.assertEqual([(status, needed) for status, needed, _ in results], [("sat", 30), ("-", 120), ("WRONG", 120), ("exit 3", 120)])
         self.assertTrue(compare.summary(results[:1] * 3, results[1:2] * 3).startswith("+0 -3, 3.90 times (3.90 to 3.90) on 3"))
 
+    def test_threaded_compare_uses_wall_time_and_repeats(self):
+        fast = self.dir / "tfast"
+        fast.write_text('#!/bin/sh\n[ "$3" = "4" ] || exit 3\nexit 10\n')
+        fast.chmod(0o755)
+        slow = self.dir / "tslow"
+        slow.write_text('#!/bin/sh\nsleep 5\nexit 10\n')
+        slow.chmod(0o755)
+        results = compare.compared([fast, slow], self.row, 0, None, 1, threads=4, repeats=3)
+        self.assertEqual(results[0][0], "sat")
+        self.assertLess(results[0][1], 1.0)
+        self.assertEqual(results[1][:2], ("-", 1))
+
     def test_the_checksum_is_enforced(self):
         with self.assertRaises(SystemExit):
             bench.fetch([dict(self.row, sha256="0" * 64)])

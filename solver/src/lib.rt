@@ -62,7 +62,7 @@ pub struct Plan {
     pub alone: u64,
 }
 
-const ALONE: u64 = 20_000_000;
+const ALONE: u64 = 1;
 
 impl Plan {
     pub fn new(threads: u32) -> Plan {

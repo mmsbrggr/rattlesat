@@ -86,7 +86,7 @@ impl Search {
     }
 
     /// The search of a worker, which goes on from here with so many variables, in one of the two modes or as this one.
-    pub fn for_worker(&self, variables: u32, is_calm: Option<bool>) -> Search
+    pub fn for_worker(&self, variables: u32, is_calm: Option<bool>, margin: f64, luby: u64) -> Search
         ensures { (result.reduction ≡ self.now.reduction) × (result.until_reduction ≡ self.now.until_reduction) }
     {
         let mut search = Search {
@@ -104,6 +104,7 @@ impl Search {
         if let Some(is_calm) = is_calm {
             search.restarts.stay(is_calm);
         }
+        search.restarts.configure(margin, luby);
         search
     }
 
@@ -268,13 +269,13 @@ impl Search {
         &self.best
     }
 
-    /// After going back: the fixed literals that the others may not know.
+    /// The fixed literals that the others may not know.
     pub fn new_literals<'b>(&self, engine: &'b Engine) -> &'b [u32] {
-        let literals = engine.trail().literals();
+        let literals = engine.trail().fixed();
         if self.told <= literals.len() { &literals[self.told..] } else { &[] }
     }
 
-    /// Notes that it has told and heard all, for which it went back.
+    /// Notes that it has told and heard all.
     pub fn has_traded(&mut self, engine: &Engine)
         ensures {
             (self.new.reduction ≡ self.old.reduction) × (self.new.until_reduction ≡ self.old.until_reduction)
@@ -283,7 +284,7 @@ impl Search {
         }
     {
         self.best.clear();
-        self.told = engine.trail().literals().len();
+        self.told = engine.trail().fixed().len();
         self.may_restart = false;
     }
 }
