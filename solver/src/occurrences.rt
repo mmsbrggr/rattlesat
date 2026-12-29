@@ -232,6 +232,6 @@ impl Occurrences {
 }
 
 #[inline]
-fn bit_of(literal: u32) -> u64 {
+pub fn bit_of(literal: u32) -> u64 {
     1 << (((literal / 2).wrapping_mul(0x9e37_79b1)) >> 26) as u64
 }

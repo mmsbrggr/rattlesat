@@ -157,6 +157,8 @@ class Harness(unittest.TestCase):
         self.assertNotEqual(copy, text)
         self.assertEqual(copy, compare.renumbered(text, 1))
         self.assertEqual(models(copy), models(text))
+        split = compare.renumbered("p cnf 2 2\n1\n2 0 -1 0\n", 1)
+        self.assertEqual(models(split), models("p cnf 2 2\n1 2 0\n-1 0\n"))
 
     def test_versions_are_compared(self):
         paths = []

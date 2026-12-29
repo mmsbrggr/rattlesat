@@ -18,7 +18,8 @@ from Rattle.kernel.crate.given use
     symmetry-are_checked-given, symmetry-check_pairs-given, symmetry-choose-given, symmetry-collect_uses-given,
     symmetry-count_staying-given, symmetry-count_symmetries-given, symmetry-identity-given,
     symmetry-is_within_image-given, symmetry-keeps_marks-given, symmetry-mark_all-given, symmetry-reach-given,
-    symmetry-reset_images-given, symmetry-set_images-given, symmetry-stays-given, watch-find-given
+    symmetry-reset_images-given, symmetry-set_images-given, symmetry-stays-given, symmetry-unmark_all-given,
+    watch-find-given
 from Rattle.kernel.crate.proofs.Count use Adds, Has, Names, Tallied
 from Rattle.kernel.crate.proofs.Definitions use Defines
 from Rattle.kernel.crate.proofs.Eliminate use Collecting, Growing, Removing, Saving, SettlesAll, Settling, StillCounted
@@ -404,7 +405,8 @@ symmetry-choose = record {
   loop-leader = λ now.
     (now.valid ≤ length now.symmetries.now)
     × Preserved (take now.valid now.symmetries.now) now.memory.now now.is_fixed.now now.groups
-    × Choosable now.memory.now now.is_fixed.now now.groups;
+    × Choosable now.memory.now now.is_fixed.now now.groups
+    × Listed now.marks [];
 }
 
 abbrev pub symmetry-add_groups {𝓁} : symmetry-add_groups-given {𝓁, _}
@@ -509,10 +511,17 @@ symmetry-reach = record {
 abbrev pub symmetry-mark_all {𝓁} : symmetry-mark_all-given {𝓁, _}
 symmetry-mark_all = record {
   loop-literal = λ now.
-    (length now.marks ≡ now.literals)
-    × Listed now.marks now.others.now
+    (length now.marks.old ≡ length now.args.marks.old)
+    × Listed now.marks.old now.others.now
     × Among now.literal-iterator now.others.now
-    × Passed now.others.now now.literal-iterator λ literal. get_or now.marks literal false ≡ true;
+    × Passed now.others.now now.literal-iterator λ literal. get_or now.marks.old literal false ≡ true;
+}
+
+abbrev pub symmetry-unmark_all {𝓁} : symmetry-unmark_all-given {𝓁, _}
+symmetry-unmark_all = record {
+  loop-literal = λ now.
+    (length now.marks.old ≡ length now.args.marks.old)
+    × Listed now.marks.old now.literal-iterator;
 }
 
 abbrev pub symmetry-count_staying {𝓁} : symmetry-count_staying-given {𝓁, _}

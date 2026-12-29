@@ -79,7 +79,8 @@ from Rattle.kernel.crate.needs use
     impl-Kernel-swap-returns-clause-remains-goal, impl-Kernel-swap-returns-then-deref-lt2147483648-clause-remains-goal,
     impl-Kernel-swap-returns-then-other-len-clause-remains-goal, impl-Kernel-watch-invariant_of-self-goal,
     impl-Kernel-watch-returns-clause-remains-goal, impl-Kernel-watch-returns-clause-watched-goal,
-    impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains-goal, lines-push_number-digits-init-goal,
+    impl-Kernel-watch-returns-then-len-len-clause-remains-goal, impl-Kernel-watch-watch_other-requires-clause-below-goal,
+    lines-push_number-digits-init-goal,
     lines-push_number-digits-preserved-goal, lines-push_number-returns-goal,
     lines-tell_first-returns-then-are_distinct-clause-told-goal, literals-are_distinct-loop-literal-init-goal,
     literals-are_distinct-loop-literal-preserved-goal, literals-are_distinct-returns-goal,
@@ -117,8 +118,11 @@ from Rattle.kernel.crate.needs use
     symmetry-keeps_marks-loop-change-preserved-goal, symmetry-mark_all-loop-literal-preserved-goal,
     symmetry-reach-loop-step-init-goal, symmetry-reach-loop-step-preserved-goal,
     symmetry-reset_images-loop-change-preserved-goal, symmetry-set_images-set-preserved-goal,
-    symmetry-stays-loop-change-preserved-goal, watch-watch_other-returns-clause-kept-goal,
-    watch-watch_other-returns-then-place-first-clause-watched-goal
+    symmetry-stays-loop-change-preserved-goal, symmetry-unmark_all-loop-literal-preserved-goal,
+    watch-find-find-preserved-goal, watch-find-in_bounds-values-goal, watch-find-returns-clause-found-goal,
+    watch-watch_other-in_bounds-values-goal, watch-watch_other-returns-clause-kept-goal,
+    watch-watch_other-returns-clause-watched-goal, watch-watch_other-returns-then-place-first-clause-watched-goal,
+    watch-watch_other-returns-then-values-eq1-clause-watched-goal
 from Rattle.kernel.crate.private use Kernel-invariant-Kernel-as-written
 from Rattle.kernel.crate.proofs.Checker use
     copied_one, copies_appended, copies_more, copies_removed, derived_alike, ending, in_pair, same_before, told_again,
@@ -166,9 +170,10 @@ from Rattle.kernel.crate.proofs.Returns use
     extended_one, fixed_fits, fixed_one, fixed_skip, needed_counted, new_variable_fits, none_below, poured_more,
     poured_one, poured_skip, poured_spare, removed_counted, removed_fits, removed_uncounted, returns_kept, spare_counted
 from Rattle.kernel.crate.proofs.Symmetry use
-    Kept, all_more, among_rest, choosable_first, choosable_more, image_reset, image_set, keeps_ordering, listed_mark,
-    mark_added, marks_one, nothing_left, ordering_one, pair_checked, preserved_first, preserved_less, preserved_more,
-    reachable_first, reachable_more, stamped_one, symmetric, take_shorter, unmoved_more, use_added
+    Kept, all_more, among_rest, choosable_first, choosable_more, image_reset, image_set, keeps_ordering, listed_clear,
+    listed_mark, listed_outside, mark_added, marks_one, nothing_left, ordering_one, pair_checked, preserved_first,
+    preserved_less, preserved_more, reachable_first, reachable_more, stamped_one, symmetric, take_shorter, unmoved_more,
+    use_added
 from Rattle.kernel.crate.proofs.Users use
     after_second, forced, has_new, no_more_one, remains_alike, remains_all, remains_others, remains_same, resolves_with,
     starts_with
@@ -488,10 +493,33 @@ impl-Kernel-watch-invariant_of-self known =
       (λ needed. omega only (kept, needed))
       λ is_counted. (is_counted, λ needed. omega only (kept, needed))
 
-pub impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains {𝓁} :
-    impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains-goal {𝓁}
-impl-Kernel-watch-returns-then-deref-lt2147483648-clause-remains known =
+pub impl-Kernel-watch-returns-then-len-len-clause-remains {𝓁} :
+    impl-Kernel-watch-returns-then-len-len-clause-remains-goal {𝓁}
+impl-Kernel-watch-returns-then-len-len-clause-remains known =
     rw known.end-self (remains_same known.args.self.old.memory)
+
+pub impl-Kernel-watch-watch_other-requires-clause-below {𝓁} :
+    impl-Kernel-watch-watch_other-requires-clause-below-goal {𝓁}
+unfolding Everywhere
+impl-Kernel-watch-watch_other-requires-clause-below known =
+    let it = known.fields_of-self in
+    let at = known.index.result in
+    let start = at + 1 in
+    let end = known.start.result + known.len-2.result in
+    let value : get_elem? it.memory at ≡ Some known.element-value-2.value = grind_qf in
+    let is = word_is it.memory at value in
+    let marked = starts_at it.memory at known.element-value.value grind_qf known.if-deref-lt2147483648.is in
+    let is_end : end ≡ end_of it.memory at = omega only (is, known.len-2.is, known.start.is) in
+    let (opens, _) = known.index-2.ensures.value in
+    let whole : known.index-2.result.old ≡ drop start (take end it.memory) =
+      rw (← known.deref_mut.ensures.before) opens in
+    let clause : known.split_at_mut-second.result.1.old ≡ literals_at it.memory at =
+      known.split_at_mut-second.ensures.rest ∙ ap (drop 1) whole ∙ after_second it.memory at start end refl is_end in
+    let enough : length it.is_fixed ≤ length known.args.values.now =
+      omega only (known.if-len-len.is, known.len-else-deref-lt2147483648.ensures.value,
+        known.len-else-deref-lt2147483648-2.ensures.value) in
+    rw clause (below_more (length it.is_fixed) (length known.args.values.now) (literals_at it.memory at) enough
+      (known.invariant_of-self.within at marked))
 
 pub impl-Kernel-watch-returns-clause-remains {𝓁} : impl-Kernel-watch-returns-clause-remains-goal {𝓁}
 impl-Kernel-watch-returns-clause-remains known =
@@ -3080,10 +3108,15 @@ symmetry-choose-loop-leader-init known =
     let count = known.count_symmetries-valid in
     let memory = known.args.memory.now in
     let is_fixed = known.args.is_fixed.now in
+    let empty : Listed known.zeroed-marks.result [] = λ literal marked.
+      let none : get_or known.zeroed-marks.result literal false ≡ true → ⊥ =
+        rw known.zeroed-marks.ensures.elements (none_marked known.len.result literal) in
+      absurd (none marked) in
     rw known.new-groups.ensures.value
       (count.ensures.few,
         preserved_first (take count.result known.args.symmetries.now) memory is_fixed count.ensures.valid,
-        choosable_first memory is_fixed)
+        choosable_first memory is_fixed,
+        empty)
 
 pub symmetry-choose-loop-leader-preserved {𝓁} : symmetry-choose-loop-leader-preserved-goal {𝓁}
 symmetry-choose-loop-leader-preserved known =
@@ -3094,15 +3127,15 @@ symmetry-choose-loop-leader-preserved known =
     let groups = known.loop-leader.groups in
     let leader = known.in-Some.field-0.now.literal in
     let others = known.in-Some-reach.field-0 in
-    let marks = known.in-Some-mark_all.field-0 in
+    let marks = known.borrow-mark_all.new in
     let stays = known.count_staying-valid.result in
-    let (within, preserved, choosable) = known.loop-leader.invariant in
+    let (within, preserved, choosable, _) = known.loop-leader.invariant in
     let reached : AllReachable (take valid symmetries) leader others =
       rw known.index.ensures.value at (known.reach-others.ensures.value others known.in-Some-reach.is) in
     let listed : Listed marks others =
-      rw known.deref-2.ensures.value at (known.mark_all-marks.ensures.only marks known.in-Some-mark_all.is) in
+      rw known.deref-2.ensures.value at (known.mark_all.ensures.only known.if-not-mark_all.is) in
     let marked : AllMarked marks others =
-      rw known.deref-2.ensures.value at (known.mark_all-marks.ensures.all marks known.in-Some-mark_all.is) in
+      rw known.deref-2.ensures.value at (known.mark_all.ensures.all known.if-not-mark_all.is) in
     let less : stays ≤ length (take valid symmetries) =
       rw known.index-2.ensures.value at known.count_staying-valid.ensures.few in
     let fewer : stays ≤ valid = grind only (lengths, less, within) in
@@ -3114,7 +3147,8 @@ symmetry-choose-loop-leader-preserved known =
       (omega only (fewer, within),
         preserved_more (take stays symmetries) memory is_fixed groups group marks
           (preserved_less symmetries stays valid memory is_fixed groups fewer preserved) stay listed marked,
-        choosable_more (take valid symmetries) memory is_fixed groups group preserved reached choosable)
+        choosable_more (take valid symmetries) memory is_fixed groups group preserved reached choosable,
+        known.unmark_all.ensures.empty)
 
 pub symmetry-add_groups-returns-then-is_none {𝓁} : symmetry-add_groups-returns-then-is_none-goal {𝓁}
 symmetry-add_groups-returns-then-is_none known =
@@ -3221,7 +3255,7 @@ symmetry-collect_uses-loop-literal-preserved known =
     let at = known.loop-at.at in
     let before = known.element-value.value in
     let uses = known.loop-literal.uses in
-    let clause = known.in_ok-clause.field-0.now in
+    let clause = known.index-clause.result.now in
     let left = known.borrow-next.new in
     let (earlier, passed) = known.loop-literal.invariant in
     let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
@@ -3235,36 +3269,42 @@ symmetry-collect_uses-loop-literal-preserved known =
           (λ other. grows (other / 2) at) here)
 
 pub symmetry-collect_uses-loop-at-preserved {𝓁} : symmetry-collect_uses-loop-at-preserved-goal {𝓁}
+unfolding Shaped
 symmetry-collect_uses-loop-at-preserved known place less starts literal within =
     let memory = known.args.memory.now in
     let at = known.loop-at.at in
     let value = word_is memory at known.element-memory.is in
-    let cases : (place < at) ⊎ (at ≡ place) = omega only (less, known.at.is) in
-    elim known.if-memory-ge2147483648.branch [
+    elim known.if-word-ge2147483648.branch [
       | inl way ↦
         let (earlier, passed) = way.loop-literal.invariant in
-        let clause = way.in_ok-clause.field-0 in
         let none : way.loop-literal.literal-iterator ≡ [] = grind_qf in
+        let marked : mark ≤ word memory at = omega only (value, way.if-word-ge2147483648.is) in
+        let end : way.end.result ≡ end_of memory at = omega only (value, way.end.is) in
+        let cases : (place < at) ⊎ (at ≡ place) ⊎ (at < place) = omega in
         rw way.uses-is
           (elim cases [
               | inl before ↦ earlier place before starts literal within
-              | inr same ↦
-                let lies : ClauseAt memory at clause.now =
-                  way.clause_at-clause.ensures.lies clause way.in_ok-clause.is in
-                let there : Contains literal clause.now =
-                  rw lies.1 (subst (λ it. Contains literal (literals_at memory it)) (sym same) within) in
+              | inr (inl same) ↦
+                let part : way.index-clause.result.now ≡ literals_at memory at =
+                  way.index-clause.ensures.value ∙ ap (λ i. drop (at + 2) (take i memory)) end ∙ part_is memory at in
+                let there : Contains literal way.index-clause.result.now =
+                  rw part (subst (λ it. Contains literal (literals_at memory it)) (sym same) within) in
                 elim (passed literal there) [
                   | inl left ↦ absurd (nothing_left literal (rw none at left))
                   | inr here ↦ subst (λ it. Contains it (get_or way.loop-literal.uses (literal / 2) [])) same here
                 ]
+              | inr (inr after) ↦
+                let quiet = (known.requires at marked).1 place after (omega only (less, way.at-is, end)) in
+                absurd (omega only (starts, quiet))
             ])
       | inr way ↦
+        let cases : (place < at) ⊎ (at ≡ place) = omega only (less, way.at-is, way.at.is) in
         rw way.uses-is
           (elim cases [
               | inl before ↦ known.loop-at.invariant place before starts literal within
               | inr same ↦
                 let none : word memory place ≡ known.element-memory.value = sym (ap (word memory) same) ∙ value in
-                absurd (omega only (none, starts, way.if-memory-ge2147483648.is))
+                absurd (omega only (none, starts, way.if-word-ge2147483648.is))
             ])
     ]
 
@@ -3417,13 +3457,31 @@ symmetry-mark_all-loop-literal-preserved known =
     let (size, listed, among, passed) = known.loop-literal.invariant in
     let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
     let among_next = rw next at among in
-    let within : literal < length marks = omega only (known.if-literal-literals.is, size) in
+    let within : literal < length marks = omega only (known.if-literal-len.is, known.len.ensures.value) in
     let after : known.borrow-deref_mut.new ≡ set marks literal true = grind_qf in
     rw after
       (length-set marks literal true ∙ size,
         listed_mark marks others literal within (among_next 0 literal refl) listed,
         among_rest literal left others among_next,
         mark_added marks others left literal within (rw next at passed))
+
+pub symmetry-unmark_all-loop-literal-preserved {𝓁} : symmetry-unmark_all-loop-literal-preserved-goal {𝓁}
+symmetry-unmark_all-loop-literal-preserved known =
+    let literal = known.in-Some.field-0.now in
+    let marks = known.loop-literal.marks in
+    let left = known.borrow-next.new in
+    let (size, listed) = known.loop-literal.invariant in
+    let next : known.loop-literal.literal-iterator ≡ literal ∷ left = grind_qf in
+    let listed_next : Listed marks (literal ∷ left) = rw next at listed in
+    elim known.if-literal-len.branch [
+      | inl way ↦
+        let within : literal < length marks = omega only (way.if-literal-len.is, known.len.ensures.value) in
+        let after : way.borrow-deref_mut.new ≡ set marks literal false = grind_qf in
+        rw (way.marks-is, after) (length-set marks literal false ∙ size, listed_clear marks literal left within listed_next)
+      | inr way ↦
+        let beyond : length marks ≤ literal = omega only (way.if-literal-len.is, known.len.ensures.value) in
+        rw way.marks-is (size, listed_outside marks literal left beyond listed_next)
+    ]
 
 pub symmetry-count_staying-loop-count-preserved {𝓁} : symmetry-count_staying-loop-count-preserved-goal {𝓁}
 symmetry-count_staying-loop-count-preserved known =
@@ -3450,6 +3508,38 @@ symmetry-stays-loop-change-preserved known =
 
 -- ---- watch.rt
 
+other_below : (clause : List ℕ) (limit other x y : ℕ)
+    → below limit clause ≡ true
+    → get_elem? clause 0 ≡ Some x
+    → get_elem? clause 1 ≡ Some y
+    → (other ≡ x) ⊎ (other ≡ y)
+    → other < limit
+other_below clause limit other x y small first second which = elim which [
+  | inl is ↦ rw is (below_is limit clause 0 x small first)
+  | inr is ↦ rw is (below_is limit clause 1 y small second)
+]
+
+some_same : {A : Type 0} {one two : A} → Some one ≡ Some two → one ≡ two
+some_same same = cc
+
+pub watch-watch_other-in_bounds-values {𝓁} : watch-watch_other-in_bounds-values-goal {𝓁}
+watch-watch_other-in_bounds-values known =
+    other_below known.args.clause.old (length known.args.values.now) known.other.result known.element-clause.value
+      known.element-clause-2.value known.requires.below known.element-clause.is known.element-clause-2.is
+      (grind_qf only known.if-other-other.is)
+
+pub watch-watch_other-returns-then-values-eq1-clause-watched {𝓁} :
+    watch-watch_other-returns-then-values-eq1-clause-watched-goal {𝓁}
+watch-watch_other-returns-then-values-eq1-clause-watched known found returned =
+    let other = known.other.result in
+    let values = known.args.values.now in
+    let small = other_below known.args.clause.old (length values) other known.element-clause.value
+      known.element-clause-2.value known.requires.below known.element-clause.is known.element-clause-2.is
+      (grind_qf only known.if-other-other.is) in
+    let is_true : get_or values other 0 ≡ 1 =
+      get_elem?-get_or values other 0 known.element-values.is ∙ known.if-values-eq1.is in
+    subst (IsWatched known.args.clause.old values known.args.gone) (some_same returned) (small, is_true)
+
 pub watch-watch_other-returns-clause-kept {𝓁} : watch-watch_other-returns-clause-kept-goal {𝓁}
 watch-watch_other-returns-clause-kept known _ =
     rw known.end-second (kept_note known.args.second.old known.if-place-len.place known.ranges.second)
@@ -3464,19 +3554,80 @@ watch-watch_other-returns-then-place-first-clause-watched known found returned =
     let other = known.other.result in
     let which : (other ≡ x) ⊎ (other ≡ y) = grind_qf only known.if-other-other.is in
     let size : length clause ≡ known.len-len.result = grind_qf in
-    let small : other < length values = grind_qf in
-    let last = known.in_ok-place in
-    let middle = known.in_ok-place-2 in
+    let small : other < length values =
+      other_below clause (length values) other x y known.requires.below known.element-clause.is
+        known.element-clause-2.is which in
     let rest : (at : ℕ) → 2 ≤ at → at < length clause → get_or values (get_or clause at 0) 0 ≡ 2 = λ at above below.
       elim (below_or at known.after-if-last-lt2.first) [
-        | inl before ↦ known.find-place-then-place-len.ensures.passed middle.field-0 middle.is at above
+        | inl before ↦ known.find-place-then-place-len.ensures.passed at above
           (omega only (before, known.if-place-first.is))
-        | inr later ↦ known.find-place.ensures.passed last.field-0 last.is at later
-          (omega only (below, size, known.if-place-len.is))
+        | inr later ↦ known.find-place.ensures.passed at later (omega only (below, size, known.if-place-len.is))
       ] in
     subst (IsWatched clause values known.args.gone) (some_same returned)
       (forced clause values known.args.gone other x y known.element-clause.is known.element-clause-2.is known.other.is
         which small rest)
-  where
-    some_same : {A : Type 0} {one two : A} → Some one ≡ Some two → one ≡ two
-    some_same same = cc
+
+pub watch-watch_other-returns-clause-watched {𝓁} : watch-watch_other-returns-clause-watched-goal {𝓁}
+watch-watch_other-returns-clause-watched known found returned =
+    let clause = known.args.clause.old in
+    let values = known.args.values.now in
+    let other = known.other.result in
+    let place = known.if-place-len.place in
+    let literal = known.element-clause-3.value in
+    let small : other < length values =
+      other_below clause (length values) other known.element-clause.value known.element-clause-2.value
+        known.requires.below known.element-clause.is known.element-clause-2.is (grind_qf only known.if-other-other.is) in
+    let (below_val, not_false) : (get_or clause place 0 < length values) × (get_or values (get_or clause place 0) 0 ≢ 2) =
+      elim known.if-place-len.branch [
+        | inl way ↦
+          let p = way.find-place-then-place-len in
+          rw way.place-is (p.ensures.found (omega only (p.ensures.value.1, way.if-place-first.is)))
+        | inr way ↦
+          let p = known.find-place in
+          rw way.place-is (p.ensures.found (omega only (p.ensures.value.1, way.if-place-len.is)))
+      ] in
+    let is : get_or clause place 0 ≡ literal = get_elem?-get_or clause place 0 known.element-clause-3.is in
+    subst (IsWatched clause values known.args.gone) (some_same returned)
+      ((place, known.element-clause-3.is), rw is at below_val, rw is at not_false, small)
+
+pub watch-find-in_bounds-values {𝓁} : watch-find-in_bounds-values-goal {𝓁}
+watch-find-in_bounds-values known =
+    below_is (length known.args.values.now) known.args.clause.now known.find.place known.element-clause.value
+      known.requires.below known.element-clause.is
+
+pub watch-find-find-preserved {𝓁} : watch-find-find-preserved-goal {𝓁}
+watch-find-find-preserved known =
+    let clause = known.args.clause.now in
+    let values = known.args.values.now in
+    let place = known.find.place in
+    let (after, within, passed) = known.find.invariant in
+    let lit_is : get_or clause place 0 ≡ known.element-clause.value =
+      get_elem?-get_or clause place 0 known.element-clause.is in
+    let val_is : get_or values known.element-clause.value 0 ≡ 2 =
+      get_elem?-get_or values known.element-clause.value 0 known.element-values.is ∙ known.if-values-ne2.is in
+    rw known.place.is
+      (omega only after,
+        omega only known.find-test.is,
+        λ at from below. elim (below_or at place) [
+          | inl earlier ↦ passed at from earlier
+          | inr same ↦
+            let eq : at ≡ place = omega only (same, below) in
+            rw eq (ap (λ it. get_or values it 0) lit_is ∙ val_is)
+        ])
+
+pub watch-find-returns-clause-found {𝓁} : watch-find-returns-clause-found-goal {𝓁}
+watch-find-returns-clause-found known less =
+    let clause = known.args.clause.now in
+    let values = known.args.values.now in
+    let place = known.find.place in
+    elim known.after-find.branch [
+      | inl way ↦
+        let lit_is : get_or clause place 0 ≡ way.element-clause.value =
+          get_elem?-get_or clause place 0 way.element-clause.is in
+        let val_is : get_or values way.element-clause.value 0 ≡ way.element-values.value =
+          get_elem?-get_or values way.element-clause.value 0 way.element-values.is in
+        let small : way.element-clause.value < length values =
+          below_is (length values) clause place way.element-clause.value known.requires.below way.element-clause.is in
+        (rw lit_is small, λ eq. way.if-values-ne2.is (sym val_is ∙ ap (λ it. get_or values it 0) (sym lit_is) ∙ eq))
+      | inr way ↦ absurd (omega only (less, way.find-test.is))
+    ]

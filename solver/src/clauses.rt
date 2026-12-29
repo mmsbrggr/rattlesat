@@ -8,6 +8,8 @@ use kernel::{Kernel, negated};
 #[derive(Clone, Copy)]
 enum State {
     Fine,
+    /// All its literals are fixed to false.
+    Empty,
     /// It has a true literal, or a literal and its negation.
     Useless,
     /// It has a false literal, or one twice.
@@ -20,19 +22,23 @@ enum State {
 const MANY_FIXED: u32 = 16;
 const MOST_PASSES: u32 = 4;
 
-/// Cleans, and does so again while that fixes many literals. Units may take away most of a formula, and what is gone
-/// before there are watches never needs any. Kissat fixes units while it reads.
-pub fn clean_thoroughly(kernel: &mut Kernel, trail: &mut Trail)
+/// Cleans, and does so again while that fixes many literals. Says whether the last pass fixed nothing and found no
+/// empty clause. Units may take away most of a formula, and what is gone before there are watches never needs any.
+/// Kissat fixes units while it reads.
+pub fn clean_thoroughly(kernel: &mut Kernel, trail: &mut Trail) -> bool
     ensures { kernel.new.problem ≡ kernel.old.problem }
 {
     let mut passes_left = MOST_PASSES;
+    let mut is_settled = false;
     'clean: while let Some(fixed) = clean(kernel, trail) {
         passes_left -= 1;
+        is_settled = fixed == 0;
         if passes_left == 0 || fixed <= kernel.variables() / MANY_FIXED {
             break;
         }
         kernel.compact();
     }
+    is_settled
 }
 
 /// Removes clauses that are always true, shortens those with false or repeated literals, and fixes the literals of
@@ -54,6 +60,7 @@ pub fn clean(kernel: &mut Kernel, trail: &mut Trail) -> Option<u32>
         owner = owner.checked_add(1)?;
         match inspect(kernel, kernel.clause(place)?, &mut owners, owner)? {
             State::Fine => {}
+            State::Empty => return None,
             State::Useless => kernel.remove(place, &[])?,
             State::Unit(literal) => {
                 fix(kernel, trail, literal, place)?;
@@ -89,7 +96,7 @@ fn inspect(kernel: &Kernel, clause: &[u32], owners: &mut Vec<u32>, owner: u32) -
         }
         put(owners, literal as usize, owner)?;
     }
-    Some(if frees == 1 { State::Unit(free) } else { state })
+    Some(if frees == 0 { State::Empty } else if frees == 1 { State::Unit(free) } else { state })
 }
 
 /// Removes the worst three quarters of the learned clauses that weren't used lately: those with the most glue, then

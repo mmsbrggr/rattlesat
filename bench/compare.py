@@ -35,11 +35,14 @@ def renumbered(text, seed):
     header, *lines = [line for line in text.split("\n") if line and line[0] not in "c%"]
     variables = int(header.split()[2])
     names = [name * rng.choice((1, -1)) for name in rng.sample(range(1, variables + 1), variables)]
-    clauses = []
-    for line in lines:
-        clause = [names[abs(x) - 1] * (1 if x > 0 else -1) for x in map(int, line.split()[:-1])]
-        rng.shuffle(clause)
-        clauses.append(" ".join(map(str, clause + [0])))
+    clauses, clause = [], []
+    for x in map(int, " ".join(lines).split()):
+        if x == 0:
+            rng.shuffle(clause)
+            clauses.append(" ".join(map(str, clause + [0])))
+            clause = []
+        else:
+            clause.append(names[abs(x) - 1] * (1 if x > 0 else -1))
     rng.shuffle(clauses)
     return "\n".join([f"p cnf {variables} {len(clauses)}"] + clauses) + "\n"
 

@@ -41,9 +41,10 @@ pub fn first_note(glue: u32) -> u32 {
     note(glue, 1)
 }
 
-/// The note for a clause that another worker learned. It has to prove useful here before it is always kept.
-pub fn foreign_note() -> u32 {
-    note(BEST_GLUE + 1, 2)
+/// The note for a clause that another worker learned. It has to prove useful here before it is always kept,
+/// unless it has at most two literals.
+pub fn foreign_note(len: usize) -> u32 {
+    note(if len <= 2 { BEST_GLUE } else { BEST_GLUE + 1 }, 2)
 }
 
 #[inline]

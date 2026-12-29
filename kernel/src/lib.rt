@@ -384,7 +384,7 @@ impl Kernel {
         }
     {
         let index = at as usize;
-        if index >= self.memory.len() || self.memory[index] < MARK {
+        if index >= self.memory.len() || self.memory[index] < MARK || values.len() < self.is_fixed.len() {
             return None;
         }
         let len = (self.memory[index] - MARK) as usize;

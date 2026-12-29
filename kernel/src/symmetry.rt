@@ -9,7 +9,7 @@
 //! change, since there may be thousands of symmetries that move little.
 
 use crate::literals::{are_below, negated};
-use crate::memory::{MARK, add, clause_at};
+use crate::memory::{HEAD, MARK, add, clause_at};
 
 ghost { from Rattle.kernel.specs.Back use Extended };
 ghost { from native.List use get_or };
@@ -69,14 +69,16 @@ pub fn choose(memory: &[u32], is_fixed: &[bool], symmetries: &[Symmetry], leader
 {
     let mut groups = Vec::new();
     let mut valid = count_symmetries(memory, is_fixed, symmetries);
+    let mut marks = Vec::zeroed(is_fixed.len());
     for leader in leaders {
         let Some(others) = reach(&symmetries[..valid], leader.literal, &leader.steps) else {
             break;
         };
-        let Some(marks) = mark_all(&others, is_fixed.len()) else {
+        if !mark_all(&mut marks, &others) {
             break;
-        };
+        }
         valid = count_staying(&symmetries[..valid], leader.literal, &marks);
+        unmark_all(&mut marks, &others);
         groups.push(Group { leader: leader.literal, others });
     }
     groups
@@ -145,8 +147,10 @@ fn collect_uses(memory: &[u32], variables: usize) -> Option<Vec<Vec<u32>>>
     }
     let mut at = 0;
     while at < memory.len() {
-        if memory[at] >= MARK {
-            let clause = clause_at(memory, at as u32)?;
+        let word = memory[at];
+        if word >= MARK {
+            let end = at + HEAD + (word - MARK) as usize;
+            let clause = &memory[at + HEAD..end];
             for &literal in clause {
                 let variable = (literal / 2) as usize;
                 if variable >= uses.len() {
@@ -154,8 +158,10 @@ fn collect_uses(memory: &[u32], variables: usize) -> Option<Vec<Vec<u32>>>
                 }
                 uses[variable].push(at as u32);
             }
+            at = end;
+        } else {
+            at += 1;
         }
-        at += 1;
     }
     Some(uses)
 }
@@ -334,19 +340,33 @@ fn reach(symmetries: &[Symmetry], leader: u32, steps: &[Step]) -> Option<Vec<u32
     Some(reached)
 }
 
-/// By literal: whether it is one of these.
-fn mark_all(others: &[u32], literals: usize) -> Option<Vec<bool>>
-    ensures only { (it : List Bool) → result ≡ Some it → specs.Listed it others.now }
-    ensures all { (it : List Bool) → result ≡ Some it → specs.AllMarked it others.now }
+/// Marks each of these literals in `marks`, which starts unmarked.
+fn mark_all(marks: &mut Vec<bool>, others: &[u32]) -> bool
+    requires { specs.Listed marks.old [] }
+    ensures only { result ≡ true → specs.Listed marks.new others.now }
+    ensures all { result ≡ true → specs.AllMarked marks.new others.now }
+    ensures sized { length marks.new ≡ length marks.old }
 {
-    let mut marks = Vec::zeroed(literals);
     for &literal in others {
-        if literal as usize >= literals {
-            return None;
+        if literal as usize >= marks.len() {
+            return false;
         }
         marks[literal as usize] = true;
     }
-    Some(marks)
+    true
+}
+
+/// Clears all marks set by `mark_all`.
+fn unmark_all(marks: &mut Vec<bool>, others: &[u32])
+    requires { specs.Listed marks.old others.now }
+    ensures empty { specs.Listed marks.new [] }
+    ensures sized { length marks.new ≡ length marks.old }
+{
+    for &literal in others {
+        if (literal as usize) < marks.len() {
+            marks[literal as usize] = false;
+        }
+    }
 }
 
 /// How many of the symmetries keep the clauses for this group, up to the first that doesn't. The leader has to

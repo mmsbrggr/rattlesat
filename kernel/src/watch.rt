@@ -21,6 +21,7 @@ pub enum Watched {
 #[inline]
 pub fn watch_other(second: &mut u32, clause: &mut [u32], gone: u32, values: &[u8]) -> Option<Watched>
     requires { length clause.old < 2 ^ 31 }
+    requires below { specs.below (length values.now) clause.old ≡ true }
     ensures small { second.old < 2 ^ 31 → second.new < 2 ^ 31 }
     ensures kept { second.old < 2 ^ 31 → second.new / 65536 ≡ second.old / 65536 }
     ensures swaps { specs.Rearranged clause.old clause.new }
@@ -32,7 +33,7 @@ pub fn watch_other(second: &mut u32, clause: &mut [u32], gone: u32, values: &[u8
     }
     let other = clause[0] ^ clause[1] ^ gone;
     // One of the two has to be the false one.
-    if (other != clause[0]) & (other != clause[1]) || other as usize >= values.len() {
+    if (other != clause[0]) & (other != clause[1]) {
         return None;
     }
     if values[other as usize] == 1 {
@@ -40,9 +41,9 @@ pub fn watch_other(second: &mut u32, clause: &mut [u32], gone: u32, values: &[u8
     }
     let last = (*second & PLACE) as usize;
     let first = if last < 2 || last >= len { 2 } else { last };
-    let mut place = find(clause, values, first, len)?;
+    let mut place = find(clause, values, first, len);
     if place == len {
-        place = find(clause, values, 2, first)?;
+        place = find(clause, values, 2, first);
         if place == first {
             return Some(Watched::Forced(other));
         }
@@ -53,31 +54,26 @@ pub fn watch_other(second: &mut u32, clause: &mut [u32], gone: u32, values: &[u8
     Some(Watched::Moved(literal, other))
 }
 
-/// The first place in this range whose literal isn't false, or `end` if there is none. `None` if a literal has
-/// no value.
+/// The first place in this range whose literal isn't false, or `end` if there is none.
 #[inline]
-fn find(clause: &[u32], values: &[u8], start: usize, end: usize) -> Option<usize>
+fn find(clause: &[u32], values: &[u8], start: usize, end: usize) -> usize
     requires { start ≤ end × end ≤ length clause.now }
-    ensures { (place : ℕ) → result ≡ Some place → start ≤ place × place ≤ end }
+    requires below { specs.below (length values.now) clause.now ≡ true }
+    ensures { start ≤ result × result ≤ end }
     ensures passed {
-        (place : ℕ) → result ≡ Some place
-          → (at : ℕ) → start ≤ at → at < place → get_or values.now (get_or clause.now at 0) 0 ≡ 2
+        (at : ℕ) → start ≤ at → at < result → get_or values.now (get_or clause.now at 0) 0 ≡ 2
     }
     ensures found {
-        (place : ℕ) → result ≡ Some place → place < end
-          → get_or clause.now place 0 < length values.now × get_or values.now (get_or clause.now place 0) 0 ≢ 2
+        result < end
+          → get_or clause.now result 0 < length values.now × get_or values.now (get_or clause.now result 0) 0 ≢ 2
     }
 {
     let mut place = start;
     'find: while place < end {
-        let literal = clause[place] as usize;
-        if literal >= values.len() {
-            return None;
-        }
-        if values[literal] != 2 {
+        if values[clause[place] as usize] != 2 {
             break;
         }
         place += 1;
     }
-    Some(place)
+    place
 }

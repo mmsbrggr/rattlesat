@@ -120,7 +120,7 @@ impl LiteralSet {
         ensures closed { Closed self.new }
         ensures sized { length self.new ≡ length self.old }
     {
-        let mut literals = Vec::new();
+        let mut literals = Vec::with_capacity(self.members.len());
         'take: while let Some(literal) = self.members.pop() {
             if is_marked(&self.marks, literal) {
                 self.marks[literal as usize] = false;

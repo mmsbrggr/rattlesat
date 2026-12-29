@@ -7,7 +7,7 @@ use crate::queue::Queue;
 
 #[derive(Clone, Drop)]
 pub struct Order {
-    pub is_calm: bool,
+    is_calm: bool,
     heap: Heap,
     queue: Queue,
     /// Used for sorting.
@@ -17,6 +17,19 @@ pub struct Order {
 impl Order {
     pub fn new(variables: u32) -> Order {
         Order { is_calm: false, heap: Heap::new(variables), queue: Queue::new(variables), keys: Vec::new() }
+    }
+
+    #[inline]
+    pub fn is_calm(&self) -> bool {
+        self.is_calm
+    }
+
+    /// Switches to this mode. Call at level 0 so the heap already holds all unassigned variables.
+    pub fn set_mode(&mut self, is_calm: bool) {
+        if !is_calm {
+            self.queue.reset_free();
+        }
+        self.is_calm = is_calm;
     }
 
     /// Has so many variables. New ones come last.
@@ -34,8 +47,11 @@ impl Order {
     /// The variable is unassigned again.
     #[inline]
     pub fn release(&mut self, variable: u32) -> Option<()> {
-        self.queue.release(variable)?;
-        self.heap.insert(variable)
+        if self.is_calm {
+            self.heap.insert(variable)
+        } else {
+            self.queue.release(variable)
+        }
     }
 
     /// The next variable to decide, if any is unassigned. The values are by literal, and 0 for none.

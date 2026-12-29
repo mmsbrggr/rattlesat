@@ -274,7 +274,7 @@ fn trade<K: Common>(
             number += 1;
             let mut clauses = batch.iter();
             'clauses: while let Some(clause) = clauses.next() {
-                if let Outcome::Conflict(clause) = engine.accept(clause, foreign_note()) {
+                if let Outcome::Conflict(clause) = engine.accept(clause, foreign_note(clause.len())) {
                     engine.facts();
                     return Some(clause);
                 }

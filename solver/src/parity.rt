@@ -183,6 +183,9 @@ fn find(kernel: &Kernel) -> Option<System> {
     let mut work = 0u64;
     let mut next = 0;
     'count: while let Some(place) = kernel.next_clause(&mut next) {
+        if work >= MOST_WORK {
+            return None;
+        }
         if is_original(kernel, place)? {
             let clause = kernel.clause(place)?;
             work = work.wrapping_add(1);

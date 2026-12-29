@@ -383,6 +383,37 @@ listed_mark marks others literal within contains listed other marked = elim (sam
   | inr differs ↦ listed other (sym (get_or-set-ne marks literal other true false differs) ∙ marked)
 ]
 
+listed_drop : (literal other : ℕ) (left : List ℕ)
+    → literal ≢ other
+    → Contains other (literal ∷ left)
+    → Contains other left
+listed_drop _ _ _ differs (zero, found) = absurd (differs (grind only found))
+listed_drop _ _ _ _ (suc at, found) = (at, found)
+
+pub listed_clear : (marks : List Bool) (literal : ℕ) (left : List ℕ)
+    → literal < length marks
+    → Listed marks (literal ∷ left)
+    → Listed (set marks literal false) left
+listed_clear marks literal left within listed other marked = elim (same_or_not literal other) [
+  | inl same ↦
+    let cleared = get_or-set_same marks literal false false within in
+    absurd (grind only (same, cleared, marked))
+  | inr differs ↦
+    listed_drop literal other left differs
+      (listed other (sym (get_or-set-ne marks literal other false false differs) ∙ marked))
+]
+
+pub listed_outside : (marks : List Bool) (literal : ℕ) (left : List ℕ)
+    → length marks ≤ literal
+    → Listed marks (literal ∷ left)
+    → Listed marks left
+listed_outside marks literal left beyond listed other marked = elim (same_or_not literal other) [
+  | inl same ↦
+    let absent = get_or-eq_default marks false {n = other} (omega only (same, beyond)) in
+    absurd (grind only (absent, marked))
+  | inr differs ↦ listed_drop literal other left differs (listed other marked)
+]
+
 -- A stamp for the image of one more literal.
 pub stamped_one : (images clause stamps : List ℕ) (literal it stamp : ℕ)
     → it < length stamps

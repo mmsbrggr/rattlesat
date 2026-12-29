@@ -111,7 +111,7 @@ impl Parts {
     pub fn for_worker(&self, is_calm: Option<bool>, starts_false: bool) -> Parts {
         let mut order = self.order.clone();
         if let Some(is_calm) = is_calm {
-            order.is_calm = is_calm;
+            order.set_mode(is_calm);
         }
         let mut phases = self.phases.clone();
         if starts_false {
@@ -247,14 +247,14 @@ impl Engine {
     }
 
     pub fn is_calm(&self) -> bool {
-        self.order.is_calm
+        self.order.is_calm()
     }
 
     /// Changes the mode, which says how it chooses decisions.
     pub fn change_mode(&mut self)
         ensures { self.new ≡ self.old }
     {
-        self.order.is_calm = !self.order.is_calm;
+        self.order.set_mode(!self.order.is_calm());
     }
 
     pub fn set_note(&mut self, clause: u32, note: u32) -> Option<()>
@@ -306,7 +306,7 @@ impl Engine {
         ensures { self.new ≡ self.old }
     {
         let variable = self.order.next(self.trail.values())?;
-        self.phases.choose(variable, self.order.is_calm)
+        self.phases.choose(variable, self.order.is_calm())
     }
 
     /// Looks whether the literals that are true make a model. Otherwise some clause isn't true yet. Then it decides one

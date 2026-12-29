@@ -52,6 +52,8 @@ pub struct Tidier {
     prober: Prober,
     /// Whether nothing was tidied yet.
     is_new: bool,
+    /// How many literals were fixed when the clauses were last cleaned.
+    cleaned: usize,
     /// The work when we last looked for failed literals, and when we last shortened clauses.
     probed: u64,
     vivified: u64,
@@ -66,6 +68,7 @@ impl Tidier {
             simplifier: Simplifier::new(variables),
             prober: Prober::new(variables),
             is_new: true,
+            cleaned: 0,
             probed: 0,
             vivified: 0,
             broken: 0,
@@ -79,6 +82,7 @@ impl Tidier {
             simplifier: self.simplifier.for_worker(variables),
             prober: Prober::new(variables),
             is_new: false,
+            cleaned: 0,
             probed: self.probed,
             vivified: self.vivified,
             broken: self.broken,
@@ -94,10 +98,18 @@ impl Tidier {
         let (mut kernel, mut parts) = engine.open();
         // What fails here is left out, as the next engine relies on nothing.
         reduce(&mut kernel);
-        clean_thoroughly(&mut kernel, &mut parts.trail);
+        let is_settled = if self.is_new || parts.trail.literals().len() != self.cleaned {
+            let is_settled = clean_thoroughly(&mut kernel, &mut parts.trail);
+            if is_settled {
+                self.cleaned = parts.trail.literals().len();
+            }
+            is_settled
+        } else {
+            true
+        };
         // This only makes sense before the search learns clauses.
         if self.is_new && !kernel.is_told() {
-            (kernel, parts) = self.break_symmetries(kernel, parts)?;
+            (kernel, parts) = self.break_symmetries(kernel, parts, is_settled)?;
         }
         self.is_new = false;
         prove! { kernel.problem ≡ args.engine.problem };
@@ -117,13 +129,15 @@ impl Tidier {
         self.vivify(engine)
     }
 
-    fn break_symmetries(&mut self, kernel: Kernel, parts: Parts) -> Result<(Kernel, Parts), Refutation>
+    fn break_symmetries(&mut self, mut kernel: Kernel, mut parts: Parts, is_settled: bool) -> Result<(Kernel, Parts), Refutation>
         ensures { (it : _) → result ≡ Ok it → it.0.problem ≡ kernel.problem }
         ensures refuted { (it : _) → result ≡ Err it → IsRefuted kernel.problem it.lines }
     {
         // Units first, since they may take away what isn't symmetric.
-        let (mut kernel, mut parts) = Engine::begin(kernel, parts)?.open();
-        clean(&mut kernel, &mut parts.trail);
+        if !is_settled {
+            (kernel, parts) = Engine::begin(kernel, parts)?.open();
+            clean(&mut kernel, &mut parts.trail);
+        }
         kernel.compact();
         // The new clauses and what follows from them may bring new symmetries to light (Anders, Codel and Heule).
         let limit = parts.work().wrapping_add(REPEATING_WORK);
@@ -131,9 +145,6 @@ impl Tidier {
         let mut is_small = true;
         'repeat: while is_small && times < MOST_TIMES && parts.work() < limit {
             let Some(broken) = break_symmetries(&mut kernel) else {
-                if times == 0 {
-                    return Ok((kernel, parts));
-                }
                 break;
             };
             times += 1;
@@ -187,7 +198,9 @@ impl Tidier {
         self.broken = parts.work();
         self.probed = parts.work();
         self.vivified = parts.work();
-        clean(&mut kernel, &mut parts.trail);
+        if clean(&mut kernel, &mut parts.trail) == Some(0) {
+            self.cleaned = parts.trail.literals().len();
+        }
         Ok((kernel, parts))
     }
 
@@ -210,7 +223,9 @@ impl Tidier {
             }
         }
         self.prober.fit(kernel.variables());
-        clean(&mut kernel, &mut parts.trail);
+        if clean(&mut kernel, &mut parts.trail) == Some(0) {
+            self.cleaned = parts.trail.literals().len();
+        }
         Ok((kernel, parts))
     }
 

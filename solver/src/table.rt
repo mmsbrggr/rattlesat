@@ -58,12 +58,14 @@ impl Table {
             finder.collect(occurrences, positive)?;
             if finder.find_and(kernel, marks, positive)? {
                 table.add_and(kernel, positive, &finder.positive, &finder.negative)?;
+                finder.positive.gate = 0;
+                finder.negative.gate = 0;
             }
-            finder.collect(occurrences, positive)?;
             if finder.find_and(kernel, marks, negative)? {
                 table.add_and(kernel, negative, &finder.negative, &finder.positive)?;
+                finder.positive.gate = 0;
+                finder.negative.gate = 0;
             }
-            finder.collect(occurrences, positive)?;
             if let Some((test, then, otherwise)) = finder.find_choice(kernel, positive)? {
                 table.add_choice(positive, [test, then, otherwise], &finder)?;
             }

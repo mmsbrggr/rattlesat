@@ -4,7 +4,7 @@
 //! with one clause for each literal and one for each rest.
 
 use crate::matches::{Match, Matches};
-use crate::occurrences::Occurrences;
+use crate::occurrences::{Occurrences, bit_of};
 use engine::checked::{NONE, at, put, small};
 use engine::trail::Trail;
 use kernel::{Kernel, negated};
@@ -178,8 +178,12 @@ impl Factorer {
         if rarest == NONE {
             return Some(());
         }
+        let mut rest_sign = 0u64;
         for &other in clause {
             put(marks, other as usize, true)?;
+            if other != literal {
+                rest_sign |= bit_of(other);
+            }
         }
         // Without the literal, all others have to be in the clause.
         put(marks, literal as usize, false)?;
@@ -189,9 +193,12 @@ impl Factorer {
             let Some(place) = occurrences.place_of(its_number) else {
                 continue;
             };
-            let its = kernel.clause(place)?;
             work = work.wrapping_add(1);
-            if its_number == number || its.len() != clause.len() {
+            if its_number == number || rest_sign & !occurrences.sign_of(its_number)? != 0 {
+                continue;
+            }
+            let its = kernel.clause(place)?;
+            if its.len() != clause.len() {
                 continue;
             }
             let mut more = 0usize;

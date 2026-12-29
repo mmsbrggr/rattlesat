@@ -47,6 +47,11 @@ impl Queue {
         Some(())
     }
 
+    /// Starts looking from the end again, after another mode did not call `release`.
+    pub fn reset_free(&mut self) {
+        self.free = self.last;
+    }
+
     /// The last unassigned variable. The values are by literal, and 0 for none.
     pub fn next(&mut self, values: &[u8]) -> Option<u32> {
         let mut variable = self.free;
