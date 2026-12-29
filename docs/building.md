@@ -19,4 +19,10 @@ cd rattlesat
 bazel build //rattlesat
 ```
 
-The executable is `bazel-bin/rattlesat/rattlesat`. To compare it with the one from a release, build the release's tag: its notes have the checksum of the executable.
+The executable is `bazel-bin/rattlesat/rattlesat`. To recheck every proof from scratch with AnTT's elaborator-free core checker (both the main kernel and the proved kernel), run:
+
+```sh
+python3 bench/verify.py
+```
+
+To compare the executable with one from a release, build the release's tag: its notes have the checksum of the executable.

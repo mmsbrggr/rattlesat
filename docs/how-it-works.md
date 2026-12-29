@@ -71,9 +71,9 @@ A group of clauses can say that an odd or even number of certain variables is tr
 
 ## Threads
 
-The first thread starts alone. It breaks symmetries, solves parity constraints and simplifies, so easy formulas are finished before other threads are started. The others then continue from its simplified formula, each with its own kernel ([`worker.rt`](../solver/src/worker.rt)). They differ in how often they restart and which values they try first.
+The first thread starts alone. It breaks symmetries, solves parity constraints and simplifies, so easy formulas are finished before other threads are started. The others then continue from its simplified formula, each with its own kernel ([`worker.rt`](../solver/src/worker.rt)). They differ in search mode, initial phase, VSIDS decay, restart margin and Luby scale.
 
-The threads exchange fixed literals and their best learned clauses. A kernel can't recheck a clause from another thread, so its interface asks for a proof that the clause follows from the shared formula. The type `Batch` in `exchange.rt` carries that proof, and only clauses from a kernel can be put into one. A batch is written once and only read afterwards, so no thread waits for a lock.
+The threads exchange fixed literals and their best learned clauses frequently without resetting the trail to level 0 when accepting clauses. A kernel can't recheck a clause from another thread, so its interface asks for a proof that the clause follows from the shared formula. The type `Batch` in `exchange.rt` carries that proof, and only clauses from a kernel can be put into one. A batch is written once and only read afterwards, so no thread waits for a lock.
 
 ## Memory
 

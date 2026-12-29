@@ -114,6 +114,7 @@ By default, it counts steps of work. Their number is the same however busy the m
 
 | Script | Purpose |
 |---|---|
+| `verify.py` | Rechecks all proofs from scratch with `antt-core --kernel both` (main + proved kernel) |
 | `test_bench.py` | Tests the harness with fake solvers that lie, crash or never stop |
 | `profile.sh` | Remakes `rattlesat/profile.txt`, which tells the compiler which parts of the program run most |
 | `select_instances.py`, `freeze_instances.py` | Rebuild `instances.csv` |

@@ -5,6 +5,7 @@ import csv, pathlib, random, subprocess, tempfile, unittest
 import bench
 import compare
 import fuzz
+import verify
 
 LIAR_SAT = "#!/bin/sh\necho 's SATISFIABLE'\necho 'v -1 -2 0'\nexit 10\n"
 LIAR_UNSAT = "#!/bin/sh\necho 's UNSATISFIABLE'\nexit 20\n"
@@ -182,6 +183,20 @@ class Harness(unittest.TestCase):
         self.assertEqual(results[0][0], "sat")
         self.assertLess(results[0][1], 1.0)
         self.assertEqual(results[1][:2], ("-", 1))
+
+    def test_verify_orders_caches_and_flags(self):
+        caches = verify.ordered_caches(self.dir)
+        self.assertEqual(caches[0], self.dir / "external/rattle+/bazel/checked_linux_logic")
+        self.assertEqual(caches[-1], self.dir / "rattlesat/rattlesat.verdict.cache")
+        names = [p.name for p in caches]
+        self.assertLess(names.index("core.contracts.cache"), names.index("std.theorem.cache"))
+        self.assertLess(names.index("kernel.theorem.cache"), names.index("engine.contracts.cache"))
+        self.assertLess(names.index("solver.typing.cache"), names.index("rattlesat.verdict.cache"))
+        cmd = verify.build_command(self.dir / "antt-core", self.dir, kernel="both", jobs=4)
+        self.assertIn("--kernel", cmd)
+        self.assertIn("both", cmd)
+        self.assertIn("Program.theorem", cmd)
+        self.assertIn("--hashes", cmd)
 
     def test_the_checksum_is_enforced(self):
         with self.assertRaises(SystemExit):
