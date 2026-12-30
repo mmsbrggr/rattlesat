@@ -1,7 +1,7 @@
 #!/bin/bash
 # Packs the proved executable for a release, together with all licence texts, and tries the archive.
 #
-#     rattlesat/pack.sh 0.2.0 FOLDER
+#     rattlesat/pack.sh 0.3.0 FOLDER
 #
 # FOLDER then has the archive and SHA256SUMS. The same commit always gives the same archive.
 set -euo pipefail

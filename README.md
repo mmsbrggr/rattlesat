@@ -34,7 +34,7 @@ To test the proofs, 137 bugs were planted in the source, one at a time. The proo
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/speed-dark.svg">
-  <img src="docs/pictures/speed-light.svg" width="640" alt="One dot for each of 100 formulas, by the time that each solver takes. Within 300 seconds, RattleSAT solves 51, Kissat 48, CaDiCaL 44 and IsaSAT 19.">
+  <img src="docs/pictures/speed-light.svg" width="640" alt="One dot for each of 100 formulas, by the time that each solver takes. Within 300 seconds, RattleSAT solves 55, Kissat 48, CaDiCaL 44 and IsaSAT 19.">
 </picture>
 
 Each dot is one of 100 formulas from the SAT Competition 2025, on which RattleSAT was never tuned. Kissat and CaDiCaL are leading solvers without a proof, and IsaSAT is verified too. RattleSAT gains most from formulas with symmetries or parity constraints, while Kissat is better at long searches. The [comparison](bench/comparison.md) has the details, and says which differences could be chance.
@@ -52,8 +52,8 @@ A SAT solver is a great place to do that. To be fast, it needs intricate low-lev
 The [latest release](https://github.com/mmsbrggr/rattlesat/releases/latest) has an executable for Linux on x86-64 that only needs a processor with AVX2.
 
 ```sh
-curl -sSL https://github.com/mmsbrggr/rattlesat/releases/download/v0.2.0/rattlesat-0.2.0-linux-x86_64.tar.gz | tar -xz
-cd rattlesat-0.2.0-linux-x86_64
+curl -sSL https://github.com/mmsbrggr/rattlesat/releases/download/v0.3.0/rattlesat-0.3.0-linux-x86_64.tar.gz | tar -xz
+cd rattlesat-0.3.0-linux-x86_64
 
 ./rattlesat formula.cnf              # one thread
 ./rattlesat --threads=6 formula.cnf  # six threads
@@ -70,7 +70,7 @@ Usually, a solver writes a proof of its answer, and a small verified program che
 
 ## Check the proofs yourself
 
-`bazel build //rattlesat` checks all proofs and builds the executable in about 8 minutes. Before that, you have to build Rattle's compiler once, which takes several hours. [docs/building.md](docs/building.md) has the steps.
+`bazel build //rattlesat` checks all proofs and builds the executable in about 8 minutes, and `python3 bench/verify.py` rechecks every proof from scratch with AnTT's elaborator-free dual-kernel verifier (`antt-core --kernel both`). Before that, you have to build Rattle's compiler once, which takes several hours. [docs/building.md](docs/building.md) has the steps.
 
 ---
 

@@ -1,6 +1,6 @@
 # Comparison on the instances of SAT Competition 2025
 
-RattleSAT 0.2.0 against Kissat, CaDiCaL and IsaSAT on 100 instances that it was never tuned on. The [rules](#rules) were fixed before any solver ran on these instances.
+RattleSAT 0.3.0 against RattleSAT 0.2.0, Kissat, CaDiCaL and IsaSAT on 100 instances that it was never tuned on. The [rules](#rules) were fixed before any solver ran on these instances.
 
 ## Results
 
@@ -8,6 +8,7 @@ Instances solved within 300 seconds and 6 GiB of memory, on one thread:
 
 | Solver | Solved, of 100 | Satisfiable | Unsatisfiable |
 |---|--:|--:|--:|
+| RattleSAT 0.3.0 | 55 | 29 | 26 |
 | RattleSAT 0.2.0 | 51 | 25 | 26 |
 | Kissat 4.0.5 | 48 | 30 | 18 |
 | CaDiCaL 3.1.1 | 44 | 28 | 16 |
@@ -19,6 +20,7 @@ PAR-2 is the mean time in seconds, where an unsolved instance counts as 600. 44 
 
 | Solver | PAR-2 | Satisfiable | Unsatisfiable |
 |---|--:|--:|--:|
+| RattleSAT 0.3.0 | 299.2 | 232.0 | 316.7 |
 | RattleSAT 0.2.0 | 327.7 | 293.9 | 319.0 |
 | Kissat 4.0.5 | 355.9 | 242.5 | 422.9 |
 | CaDiCaL 3.1.1 | 365.7 | 258.7 | 428.4 |
@@ -26,16 +28,17 @@ PAR-2 is the mean time in seconds, where an unsolved instance counts as 600. 44 
 | CaDiCaL, with the time to check them | 378.3 | 261.7 | 451.3 |
 | IsaSAT | 495.1 | 465.4 | 506.7 |
 
-No solver gave a wrong answer. The raw data is in [`results/2026-12-26-comparison.csv`](results/2026-12-26-comparison.csv).
+No solver gave a wrong answer. The raw data is in [`results/2026-12-30-rattlesat-2025.csv`](results/2026-12-30-rattlesat-2025.csv) (RattleSAT 0.3.0) and [`results/2026-12-26-comparison.csv`](results/2026-12-26-comparison.csv) (0.2.0 and the other solvers).
 
-Only the differences to IsaSAT are clear. The others could be chance:
+The differences to CaDiCaL, CaDiCaL with proof checking, and IsaSAT are clear (p < 0.05). The difference to Kissat could still be chance:
 
 | Solvers | Only the first solves | Only the second solves | p-value |
 |---|--:|--:|--:|
-| RattleSAT and Kissat | 14 | 11 | 0.69 |
-| RattleSAT and CaDiCaL | 16 | 9 | 0.23 |
-| RattleSAT and CaDiCaL with checking | 16 | 7 | 0.09 |
-| RattleSAT and IsaSAT | 34 | 2 | < 0.0001 |
+| RattleSAT 0.3.0 and Kissat | 17 | 10 | 0.25 |
+| RattleSAT 0.3.0 and CaDiCaL | 17 | 6 | 0.035 |
+| RattleSAT 0.3.0 and CaDiCaL with checking | 17 | 4 | 0.0072 |
+| RattleSAT 0.3.0 and IsaSAT | 37 | 1 | < 0.0001 |
+| RattleSAT 0.3.0 and RattleSAT 0.2.0 | 5 | 1 | 0.22 |
 | Kissat and CaDiCaL | 13 | 9 | 0.52 |
 | Kissat and CaDiCaL with checking | 14 | 8 | 0.29 |
 | Kissat and IsaSAT | 29 | 0 | < 0.0001 |
@@ -46,16 +49,17 @@ CaDiCaL solves the same instances with and without writing proofs.
 
 ### Where RattleSAT is ahead
 
-RattleSAT solves 11 instances in less than 4 seconds each that none of the others solves. Five of them are from one family, `scheduling`. The reason is that RattleSAT breaks symmetries and solves parity constraints. When it writes a proof file, it does neither. We ran these 11 again that way: it solved four of them, in 37 to 75 seconds, and not the other seven.
+- RattleSAT 0.3.0 solves 11 instances in less than 4 seconds each that none of the others solves (five from `scheduling`) by breaking symmetries and solving parity constraints, plus `at-least-two-sol-cdf559a1` in 140 s. When 0.2.0 ran those 11 fast instances while writing a proof file (which disables symmetries and parity), it solved four in 37 to 75 seconds and not the other seven.
+- 38 instances are solved by both RattleSAT 0.3.0 and Kissat. RattleSAT needs 2169 seconds for them in total and Kissat 2703, and each is faster on 19 of them.
+- On satisfiable instances, RattleSAT 0.3.0 improves by +4 solves over 0.2.0 (`+5 -1`: gaining `argumentation-9754fc1a`, `md5-equivalence-checking-753757e8`, `polynomial-multiplication-7e58b502`, `pythagorean-triples-4c7e09f0`, and `stedman-triples-cdd89d1b`; losing `graceful-production-42fdd4f4`), lowering its SAT PAR-2 from 293.9 to 232.0 (ahead of Kissat's 242.5).
+- On the 50 instances solved by both 0.3.0 and 0.2.0, total CPU time fell 23% (2569 seconds vs 3344).
 
 ### Where it is behind
 
-- Kissat and CaDiCaL solve more of the satisfiable instances.
-- 37 instances are solved by both RattleSAT and Kissat. RattleSAT needs 2793 seconds for them in total and Kissat 2456, and Kissat is faster on 22 of them.
-- 35 instances are solved by both RattleSAT and CaDiCaL. RattleSAT needs 2628 seconds for them in total and CaDiCaL 1748, and CaDiCaL is faster on 23 of them.
-- Kissat is better at long searches. It solves 10 instances after more than 100 seconds that RattleSAT doesn't solve. The other way round, there are 3.
-- Of the 11 instances that Kissat solves and RattleSAT doesn't, five are about circuits: `circuit-equivalence-checking`, `miter` and three of `hardware-model-checking`.
-- RattleSAT needs more memory than Kissat on 20 of the 22 formulas over 50 MB, though less than CaDiCaL on all of them.
+- Kissat still solves one more satisfiable instance (30 vs 29), and is better at long searches: it solves 9 instances after more than 100 seconds that RattleSAT doesn't solve. The other way round, there are 4.
+- 38 instances are solved by both RattleSAT 0.3.0 and CaDiCaL. RattleSAT needs 2269 seconds for them in total and CaDiCaL 2042, and each is faster on 19 of them (with proof checking, CaDiCaL takes 2438 seconds and RattleSAT is faster on 22 of 38).
+- Of the 10 instances that Kissat solves and RattleSAT 0.3.0 doesn't, five are about circuits: `circuit-equivalence-checking`, `miter` and three of `hardware-model-checking`.
+- RattleSAT 0.3.0 needs more memory than Kissat on 18 of the 22 formulas over 50 MB, though less than CaDiCaL on all of them.
 
 ### With more memory
 
@@ -89,7 +93,8 @@ RattleSAT wasn't tuned on any of these instances. Its techniques were chosen wit
 
 | Solver | Version | What is verified |
 |---|---|---|
-| RattleSAT | 0.2.0, built from commit f954f4c | The whole program |
+| RattleSAT 0.3.0 | 0.3.0 (solver code at commit 7de1f4b before the version-string bump) | The whole program |
+| RattleSAT 0.2.0 | 0.2.0, built from commit f954f4c | The whole program |
 | IsaSAT | SAT Competition 2026 | The solver, but not its parser and output |
 | CaDiCaL with cake_lpr | 3.1.1 | The checker, which reads the formula and CaDiCaL's proof |
 | CaDiCaL | 3.1.1 | Nothing |

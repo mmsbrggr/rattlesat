@@ -8,7 +8,7 @@
 <text x="294.1" y="448" fill="#9198a1" font-size="18" font-weight="400" text-anchor="middle">10 s</text>
 <path d="M386.1 34V424" stroke="#262c34"/>
 <text x="386.1" y="448" fill="#9198a1" font-size="18" font-weight="400" text-anchor="middle">100 s</text>
-<text x="2" y="24" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="start">RattleSAT <tspan font-weight="400" fill="#9198a1">solves 51 of 100</tspan></text>
+<text x="2" y="24" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="start">RattleSAT <tspan font-weight="400" fill="#9198a1">solves 55 of 100</tspan></text>
 <circle cx="6" cy="47.5" r="3.8" fill="#4493f8"/>
 <circle cx="6" cy="56.5" r="3.8" fill="#4493f8"/>
 <circle cx="6" cy="65.5" r="3.8" fill="#4493f8"/>
@@ -69,46 +69,46 @@
 <circle cx="533" cy="47.5" r="3" fill="none" stroke="#4493f8" stroke-width="1.5"/>
 <circle cx="533" cy="56.5" r="3" fill="none" stroke="#4493f8" stroke-width="1.5"/>
 <circle cx="533" cy="65.5" r="3" fill="none" stroke="#4493f8" stroke-width="1.5"/>
-<circle cx="533" cy="74.5" r="3" fill="none" stroke="#4493f8" stroke-width="1.5"/>
-<circle cx="533" cy="83.5" r="3" fill="none" stroke="#4493f8" stroke-width="1.5"/>
-<circle cx="533" cy="92.5" r="3" fill="none" stroke="#4493f8" stroke-width="1.5"/>
-<circle cx="542" cy="47.5" r="3" fill="none" stroke="#4493f8" stroke-width="1.5"/>
-<circle cx="146" cy="70.0" r="3.8" fill="#4493f8"/>
-<circle cx="155" cy="65.5" r="3.8" fill="#4493f8"/>
-<circle cx="155" cy="74.5" r="3.8" fill="#4493f8"/>
+<circle cx="155" cy="61.0" r="3.8" fill="#4493f8"/>
+<circle cx="155" cy="70.0" r="3.8" fill="#4493f8"/>
+<circle cx="155" cy="79.0" r="3.8" fill="#4493f8"/>
 <circle cx="191" cy="70.0" r="3.8" fill="#4493f8"/>
 <circle cx="209" cy="70.0" r="3.8" fill="#4493f8"/>
-<circle cx="254" cy="70.0" r="3.8" fill="#4493f8"/>
+<circle cx="227" cy="70.0" r="3.8" fill="#4493f8"/>
+<circle cx="281" cy="70.0" r="3.8" fill="#4493f8"/>
 <circle cx="290" cy="65.5" r="3.8" fill="#4493f8"/>
 <circle cx="290" cy="74.5" r="3.8" fill="#4493f8"/>
 <circle cx="299" cy="70.0" r="3.8" fill="#4493f8"/>
+<circle cx="308" cy="65.5" r="3.8" fill="#4493f8"/>
+<circle cx="308" cy="74.5" r="3.8" fill="#4493f8"/>
 <circle cx="317" cy="65.5" r="3.8" fill="#4493f8"/>
 <circle cx="317" cy="74.5" r="3.8" fill="#4493f8"/>
-<circle cx="326" cy="70.0" r="3.8" fill="#4493f8"/>
+<circle cx="326" cy="65.5" r="3.8" fill="#4493f8"/>
+<circle cx="326" cy="74.5" r="3.8" fill="#4493f8"/>
+<circle cx="335" cy="61.0" r="3.8" fill="#4493f8"/>
 <circle cx="335" cy="70.0" r="3.8" fill="#4493f8"/>
-<circle cx="344" cy="61.0" r="3.8" fill="#4493f8"/>
+<circle cx="335" cy="79.0" r="3.8" fill="#4493f8"/>
 <circle cx="344" cy="70.0" r="3.8" fill="#4493f8"/>
-<circle cx="344" cy="79.0" r="3.8" fill="#4493f8"/>
 <circle cx="353" cy="70.0" r="3.8" fill="#4493f8"/>
-<circle cx="371" cy="70.0" r="3.8" fill="#4493f8"/>
-<circle cx="380" cy="61.0" r="3.8" fill="#4493f8"/>
+<circle cx="362" cy="65.5" r="3.8" fill="#4493f8"/>
+<circle cx="362" cy="74.5" r="3.8" fill="#4493f8"/>
+<circle cx="371" cy="65.5" r="3.8" fill="#4493f8"/>
+<circle cx="371" cy="74.5" r="3.8" fill="#4493f8"/>
 <circle cx="380" cy="70.0" r="3.8" fill="#4493f8"/>
-<circle cx="380" cy="79.0" r="3.8" fill="#4493f8"/>
 <circle cx="389" cy="61.0" r="3.8" fill="#4493f8"/>
 <circle cx="389" cy="70.0" r="3.8" fill="#4493f8"/>
 <circle cx="389" cy="79.0" r="3.8" fill="#4493f8"/>
+<circle cx="398" cy="61.0" r="3.8" fill="#4493f8"/>
 <circle cx="398" cy="70.0" r="3.8" fill="#4493f8"/>
-<circle cx="407" cy="47.5" r="3.8" fill="#4493f8"/>
+<circle cx="398" cy="79.0" r="3.8" fill="#4493f8"/>
 <circle cx="407" cy="56.5" r="3.8" fill="#4493f8"/>
 <circle cx="407" cy="65.5" r="3.8" fill="#4493f8"/>
 <circle cx="407" cy="74.5" r="3.8" fill="#4493f8"/>
 <circle cx="407" cy="83.5" r="3.8" fill="#4493f8"/>
-<circle cx="407" cy="92.5" r="3.8" fill="#4493f8"/>
-<circle cx="416" cy="65.5" r="3.8" fill="#4493f8"/>
-<circle cx="416" cy="74.5" r="3.8" fill="#4493f8"/>
-<circle cx="425" cy="61.0" r="3.8" fill="#4493f8"/>
+<circle cx="416" cy="61.0" r="3.8" fill="#4493f8"/>
+<circle cx="416" cy="70.0" r="3.8" fill="#4493f8"/>
+<circle cx="416" cy="79.0" r="3.8" fill="#4493f8"/>
 <circle cx="425" cy="70.0" r="3.8" fill="#4493f8"/>
-<circle cx="425" cy="79.0" r="3.8" fill="#4493f8"/>
 <text x="2" y="128" fill="#f0f6fc" font-size="18" font-weight="700" text-anchor="start">Kissat <tspan font-weight="400" fill="#9198a1">solves 48 of 100</tspan></text>
 <circle cx="6" cy="151.5" r="3.8" fill="#7d8590"/>
 <circle cx="6" cy="160.5" r="3.8" fill="#7d8590"/>

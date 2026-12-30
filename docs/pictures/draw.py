@@ -11,6 +11,7 @@ THEMES = {
     "dark": dict(ink="#f0f6fc", soft="#9198a1", accent="#4493f8", dots="#7d8590", grid="#262c34"),
 }
 RESULTS = pathlib.Path(__file__).parents[2] / "bench/results/2026-12-26-comparison.csv"
+RATTLESAT = pathlib.Path(__file__).parents[2] / "bench/results/2026-12-30-rattlesat-2025.csv"
 SOLVERS = {"rattlesat": "RattleSAT", "kissat": "Kissat", "cadical": "CaDiCaL", "isasat": "IsaSAT"}
 LIMIT, FASTEST = 300, 0.1  # Seconds.
 
@@ -86,8 +87,12 @@ def speed(c):
     times = {solver: [] for solver in SOLVERS}
     with open(RESULTS) as file:
         for row in csv.DictReader(file):
-            if row["solver"] in SOLVERS:
+            if row["solver"] in SOLVERS and row["solver"] != "rattlesat":
                 times[row["solver"]].append(float(row["cpu_s"]) if row["status"] in ("sat", "unsat") else None)
+    with open(RATTLESAT) as file:
+        for row in csv.DictReader(file):
+            if row["solver"] == "rattlesat":
+                times["rattlesat"].append(float(row["cpu_s"]) if row["status"] in ("sat", "unsat") else None)
     fast, left, right, unsolved, band = 6, 110, 430, 470, 104
     bottom = 8 + band * len(SOLVERS)
 

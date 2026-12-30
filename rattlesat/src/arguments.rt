@@ -24,7 +24,7 @@ The exit status is 10 for satisfiable, 20 for unsatisfiable, 0 for unknown and
 ";
 
 /// `pack.sh` only packs a release with this number.
-const VERSION: [u8; 6] = *b"0.2.0\n";
+const VERSION: [u8; 6] = *b"0.3.0\n";
 
 #[derive(Drop)]
 pub struct Asked {

@@ -16,9 +16,9 @@ RattleSAT itself has to be built first, with `bazel build //rattlesat`. `check` 
 
 ## Results
 
-[comparison.md](comparison.md) compares RattleSAT with Kissat, CaDiCaL and IsaSAT on 100 instances that it was never tuned on. RattleSAT solves 51 of them within 300 seconds, Kissat 48, CaDiCaL 44 and IsaSAT 19. The differences to Kissat and CaDiCaL could be chance.
+[comparison.md](comparison.md) compares RattleSAT with Kissat, CaDiCaL and IsaSAT on 100 instances that it was never tuned on. RattleSAT 0.3.0 solves 55 of them within 300 seconds (29 SAT, 26 UNSAT, PAR-2 299.2), Kissat 48, CaDiCaL 44 and IsaSAT 19. The leads over CaDiCaL (p = 0.035), CaDiCaL with proof checking (p = 0.0072), and IsaSAT are statistically significant; the lead over Kissat (p = 0.25) could still be chance.
 
-The table has the results of version 0.2.0 on the 40 development instances with a limit of 300 seconds. RattleSAT was timed on 26 December 2026, and the other solvers on 23 and 24 December. PAR-2 is the mean time in seconds, where an unsolved instance counts as 600.
+The table has the results of version 0.3.0 on the 40 development instances with a limit of 300 seconds. RattleSAT 0.3.0 was timed on 30 December 2026 (0.2.0 on 26 December, and the other solvers on 23 and 24 December). PAR-2 is the mean time in seconds, where an unsolved instance counts as 600.
 
 | Solver | Solved | PAR-2 | easy (11) | medium (8) | structure (8) | old (13) |
 |---|--:|--:|--:|--:|--:|--:|
@@ -26,9 +26,11 @@ The table has the results of version 0.2.0 on the 40 development instances with 
 | CaDiCaL 3.1.1 | 22 | 289.9 | 7 | 3 | 0 | 12 |
 | Kissat 4.0.5 | 29 | 201.8 | 11 | 4 | 1 | 13 |
 | RattleSAT 0.2.0 | 31 | 155.3 | 11 | 3 | 4 | 13 |
+| RattleSAT 0.3.0 | 31 | 159.2 | 10 | 4 | 4 | 13 |
 | RattleSAT 0.2.0, 6 threads | 34 | 112.7 | 11 | 6 | 4 | 13 |
+| RattleSAT 0.3.0, 6 threads | 36 | 93.2 | 11 | 7 | 5 | 13 |
 
-With 6 threads, the wall time counts instead of the CPU time. This isn't a fair comparison with the others, since it uses 4.6 times as much CPU time as one thread in total.
+With 6 threads, the wall time counts instead of the CPU time. This isn't a fair comparison with the others, since it uses 4.1 times as much CPU time as one thread in total.
 
 No solver gave a wrong answer. The raw data is in `results/`, and `bench.py report FILE` prints the tables for a file. [experiments.md](experiments.md) has the measurements made during development.
 
@@ -36,13 +38,13 @@ No solver gave a wrong answer. The raw data is in `results/`, and `bench.py repo
 
 RattleSAT was tuned on these 40 instances, so [the comparison on new ones](comparison.md) says more. The 20 held-out instances haven't been run with it yet.
 
-Its lead over Kissat comes from eight instances that are settled by symmetries or parity constraints. RattleSAT solves each of them in at most 0.1 seconds, and Kissat solves three. On the other 32, Kissat solves 26 with a PAR-2 of 158.2, and RattleSAT solves 23 with 194.1. There are 26 instances that both solve, and Kissat needs 1028 seconds for them in total and RattleSAT 811. The difference comes from one satisfiable instance, `hamiltonian`, where Kissat needs 261 seconds and RattleSAT 17. On the other 25, they need 767 and 794.
+Its lead over Kissat comes from eight instances that are settled by symmetries or parity constraints. RattleSAT solves each of them in at most 0.1 seconds, and Kissat solves three. On the other 32, Kissat solves 26 with a PAR-2 of 158.2, and RattleSAT 0.3.0 solves 23 with 199.0. On the 25 development instances that both solve, Kissat needs 595 seconds and RattleSAT 0.3.0 needs 719.
 
 The choice of instances matters too. The group "structure" was chosen because Kissat is bad at it. Instances that MiniSat solves within a minute are left out of the competition, so the group "old" adds some back.
 
 A limit of 300 seconds is much shorter than the competition's 5000, which hides techniques that pay off late. And 40 instances are few: Kissat needed 297 seconds for one of its solves, so a difference of one or two means nothing.
 
-On satisfiable formulas, the gain from more threads is mostly luck. On the unsatisfiable ones that take one thread at least 5 seconds, 6 threads are 2.5 times as fast in the median.
+On satisfiable formulas, the gain from more threads is mostly luck. On the unsatisfiable ones that take one thread at least 5 seconds, 6 threads are 2.2 times as fast in the median (and solve three more hard UNSAT instances that one thread times out on: `algorithm-equivalence-checking`, `gray_codes`, and `ramsey`, plus `boxfolding` and `hamiltonian` on SAT).
 
 ### Compared with version 0.1.0
 
