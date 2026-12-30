@@ -1,0 +1,171 @@
+//! Fast lucky-assignment search (Kissat / CaDiCaL): checks pure-polarity formulas and runs forward/backward
+//! greedy propagation passes with single-level conflict flipping and optional level-1 failed-literal learning.
+
+use engine::notes::is_original;
+use engine::trail::{TRUE, Trail, UNSET};
+use engine::{Engine, Lesson, Outcome};
+use kernel::{Kernel, Refutation, negated};
+
+ghost { from Rattle.kernel.specs.Proof use IsRefuted };
+
+/// Maximum watch work spent inside early (pre-symmetry) and late (post-simplify) lucky passes.
+pub const EARLY_WORK: u64 = 5_000_000;
+pub const LATE_WORK: u64 = 20_000_000;
+
+/// Outcome of lucky-assignment search.
+#[derive(Drop)]
+pub enum Lucky {
+    /// A consistent assignment covering all unassigned active variables was left on `engine.trail()`.
+    Satisfiable,
+    /// A level-0 contradiction was derived while learning a failed literal.
+    Unsatisfiable(Refutation),
+    /// No lucky model or refutation was found; `engine` is back at level 0 with fresh phases.
+    Unknown,
+}
+
+/// Zero-watch linear check for formulas with no all-negative or no all-positive original clauses.
+/// Returns `Some(true)` if all-true satisfies all remaining original clauses, `Some(false)` for all-false.
+pub fn check_pure(kernel: &Kernel, trail: &Trail) -> Option<bool> {
+    let mut has_all_negative = false;
+    let mut has_all_positive = false;
+    let mut next = 0;
+    'clauses: while let Some(place) = kernel.next_clause(&mut next) {
+        if is_original(kernel, place) != Some(true) {
+            continue;
+        }
+        let Some(clause) = kernel.clause(place) else {
+            continue;
+        };
+        let mut satisfied = false;
+        let mut has_pos = false;
+        let mut has_neg = false;
+        for &literal in clause {
+            let Some(val) = trail.value(literal) else {
+                continue;
+            };
+            if val == TRUE {
+                satisfied = true;
+                break;
+            }
+            if val == UNSET {
+                if literal & 1 == 0 {
+                    has_pos = true;
+                } else {
+                    has_neg = true;
+                }
+            }
+        }
+        if satisfied {
+            continue;
+        }
+        if !has_pos {
+            has_all_negative = true;
+        }
+        if !has_neg {
+            has_all_positive = true;
+        }
+        if has_all_negative && has_all_positive {
+            return None;
+        }
+    }
+    if !has_all_negative {
+        Some(true)
+    } else if !has_all_positive {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Runs pure-polarity assignment and 4 greedy propagation passes (forward/backward, false/true),
+/// stopping once watch work reaches `work_limit`. When `may_learn` is `false`, never learns clauses.
+pub fn try_lucky(engine: &mut Engine, may_learn: bool, work_limit: u64) -> Lucky
+    ensures { engine.new.problem ≡ engine.old.problem }
+    ensures refuted { (it : _) → result ≡ types.Unsatisfiable it → IsRefuted engine.old.problem it.lines }
+{
+    if let Some(prefer_true) = check_pure(engine.kernel(), engine.trail()) {
+        if assign_pure(engine, prefer_true) {
+            return Lucky::Satisfiable;
+        }
+        engine.undo(0);
+    }
+    let limit = engine.work().wrapping_add(work_limit);
+    let mut attempt = 0u32;
+    'attempts: while attempt < 4 && engine.work() < limit {
+        match greedy_pass(engine, attempt, may_learn, limit) {
+            Lucky::Satisfiable => return Lucky::Satisfiable,
+            Lucky::Unsatisfiable(refutation) => return Lucky::Unsatisfiable(refutation),
+            Lucky::Unknown => {
+                engine.undo(0);
+            }
+        }
+        attempt += 1;
+    }
+    engine.forget_phases();
+    Lucky::Unknown
+}
+
+fn assign_pure(engine: &mut Engine, prefer_true: bool) -> bool
+    ensures { engine.new.problem ≡ engine.old.problem }
+{
+    let variables = engine.variables();
+    let mut i = 0u32;
+    'pure: while i < variables {
+        let positive = i.wrapping_mul(2);
+        i += 1;
+        if engine.trail().value(positive) == Some(UNSET) {
+            let literal = if prefer_true { positive } else { negated(positive) };
+            engine.decide(literal);
+            if matches!(engine.propagate(), Outcome::Conflict(_)) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn greedy_pass(engine: &mut Engine, attempt: u32, may_learn: bool, limit: u64) -> Lucky
+    ensures { engine.new.problem ≡ engine.old.problem }
+    ensures refuted { (it : _) → result ≡ types.Unsatisfiable it → IsRefuted engine.old.problem it.lines }
+{
+    let variables = engine.variables();
+    let mut i = 0u32;
+    'decide: while i < variables && engine.work() < limit {
+        let variable = if attempt < 2 { i } else { variables - 1 - i };
+        let positive = variable.wrapping_mul(2);
+        i += 1;
+        if engine.trail().value(positive) != Some(UNSET) {
+            continue;
+        }
+        let literal = if attempt % 2 == 0 { negated(positive) } else { positive };
+        engine.decide(literal);
+        let Outcome::Conflict(conflict) = engine.propagate() else {
+            continue;
+        };
+        let level = engine.trail().level();
+        if level > 1 {
+            engine.undo(level - 1);
+            engine.decide(negated(literal));
+            if matches!(engine.propagate(), Outcome::Conflict(_)) {
+                return Lucky::Unknown;
+            }
+        } else if may_learn {
+            match engine.learn(conflict) {
+                Lesson::Refuted(refutation) => return Lucky::Unsatisfiable(refutation),
+                Lesson::Full(_) => return Lucky::Unknown,
+                Lesson::Learned(_) => {
+                    engine.undo(0);
+                    if let Outcome::Conflict(next_conflict) = engine.propagate() {
+                        if let Lesson::Refuted(refutation) = engine.learn(next_conflict) {
+                            return Lucky::Unsatisfiable(refutation);
+                        }
+                        return Lucky::Unknown;
+                    }
+                }
+            }
+        } else {
+            return Lucky::Unknown;
+        }
+    }
+    if i == variables { Lucky::Satisfiable } else { Lucky::Unknown }
+}

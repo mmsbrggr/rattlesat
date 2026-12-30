@@ -11,7 +11,7 @@ from Rattle.engine.crate.given use
     heap-impl-Heap-sink-given, highest_level-given, impl-Engine-accept-given, impl-Engine-count_kept-given,
     impl-Engine-finish-given, order-impl-Order-bump-given, order-impl-Order-next-given, phases-impl-Phases-fill-given,
     phases-impl-Phases-fit-given, phases-impl-Phases-flip-given, phases-impl-Phases-take_best-given,
-    phases-impl-Record-clear-given, propagate-attach_all-given, propagate-impl-Watches-drop_watch-given,
+    phases-impl-Record-clear-given, phases-impl-Record-seed_from-given, propagate-attach_all-given, propagate-impl-Watches-drop_watch-given,
     propagate-impl-Watches-make_room-given, propagate-impl-Watches-new-given, propagate-propagate-given,
     propagate-visit-given, queue-impl-Queue-next-given, queue-impl-Queue-number-given,
     trail-impl-Trail-for_worker-given, trail-impl-Trail-model-given, trail-impl-Trail-renew-given,
@@ -228,6 +228,8 @@ abbrev pub phases-impl-Phases-fit {𝓁} : phases-impl-Phases-fit-given {𝓁, _
 phases-impl-Phases-fit = record {
   grow = λ _. ⊤;
   grow-measure = λ now. now.variables - length now.self.last;
+  gone = λ _. ⊤;
+  gone-measure = λ now. 2 ^ 64 - now.i;
 }
 
 abbrev pub phases-impl-Phases-fill {𝓁} : phases-impl-Phases-fill-given {𝓁, _}
@@ -246,6 +248,12 @@ abbrev pub phases-impl-Phases-take_best {𝓁} : phases-impl-Phases-take_best-gi
 phases-impl-Phases-take_best = record {
   take = λ _. ⊤;
   take-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub phases-impl-Record-seed_from {𝓁} : phases-impl-Record-seed_from-given {𝓁, _}
+phases-impl-Record-seed_from = record {
+  seed = λ _. ⊤;
+  seed-measure = λ now. 2 ^ 64 - now.i;
 }
 
 abbrev pub phases-impl-Record-clear {𝓁} : phases-impl-Record-clear-given {𝓁, _}

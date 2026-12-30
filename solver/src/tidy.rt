@@ -2,8 +2,9 @@
 //! (inprocessing). Before the first round, it also breaks symmetries and solves parity constraints.
 
 use crate::clauses::{clean, clean_thoroughly, reduce};
+use crate::lucky::{EARLY_WORK, LATE_WORK, Lucky, check_pure, try_lucky};
 use crate::parity::solve_parities;
-use crate::probe::{Prober, try_simple};
+use crate::probe::Prober;
 use crate::simplify::Simplifier;
 use crate::symmetry::break_symmetries;
 use crate::vivify::{Kind, Vivifier};
@@ -107,6 +108,23 @@ impl Tidier {
         } else {
             true
         };
+        // Early non-learning lucky check before symmetry breaking / parity / BVE.
+        let mut is_settled = is_settled;
+        if self.is_new && (!is_settled || kernel.end() <= 16_000_000 || check_pure(&kernel, &parts.trail).is_some()) {
+            let mut engine = Engine::begin(kernel, parts)?;
+            prove! { engine.problem ≡ args.engine.problem };
+            if matches!(try_lucky(&mut engine, false, EARLY_WORK), Lucky::Satisfiable) {
+                self.is_new = false;
+                return Ok(engine);
+            }
+            (kernel, parts) = engine.open();
+            if parts.trail.literals().len() != self.cleaned {
+                if clean(&mut kernel, &mut parts.trail) == Some(0) {
+                    self.cleaned = parts.trail.literals().len();
+                }
+            }
+            is_settled = true;
+        }
         // This only makes sense before the search learns clauses.
         if self.is_new && !kernel.is_told() {
             (kernel, parts) = self.break_symmetries(kernel, parts, is_settled)?;
@@ -120,8 +138,12 @@ impl Tidier {
         kernel.compact();
         let mut engine = Engine::begin(kernel, parts)?;
         prove! { engine.problem ≡ args.engine.problem };
-        if conflicts == 0 && try_simple(&mut engine) {
-            return Ok(engine);
+        if conflicts == 0 {
+            match try_lucky(&mut engine, true, LATE_WORK) {
+                Lucky::Satisfiable => return Ok(engine),
+                Lucky::Unsatisfiable(refutation) => return Err(refutation),
+                Lucky::Unknown => {}
+            }
         }
         if is_simplified {
             engine = self.probe(engine)?;

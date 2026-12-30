@@ -1,15 +1,24 @@
 //! Which value a decision tries first. That is the value that the variable had last. In the calm mode it is the
 //! one in the largest assignment without a conflict, if that has one (target phases, from CaDiCaL). From time to
-//! time all values start afresh (rephasing).
+//! time in the calm mode all values start afresh (rephasing).
 
 use crate::checked::{at, put};
-use crate::trail::{FALSE, TRUE, UNSET};
+use crate::trail::{FALSE, GONE, TRUE, UNSET};
 use kernel::negated;
 
-/// How many conflicts there are before the values first start afresh. It takes longer each time.
+/// How many calm-mode conflicts there are before the values first start afresh. Each next interval grows by this much.
 const INTERVAL: u64 = 1000;
 
-/// The values of some variables, and how many have one. The others are unset.
+/// Which phase reset to perform on a calm-mode rephase.
+#[derive(Clone, Copy)]
+pub enum Rephase {
+    Original,
+    Inverted,
+    Best,
+    Flip,
+}
+
+/// The values of some variables, and how many (including eliminated ones) were assigned when it was recorded.
 #[derive(Clone, Drop)]
 struct Record {
     values: Vec<u8>,
@@ -19,13 +28,16 @@ struct Record {
 #[derive(Clone, Drop)]
 pub struct Phases {
     last: Vec<u8>,
-    /// The largest one since the values started afresh.
+    /// The largest assignment since the last rephase.
     target: Record,
-    /// The largest one since the values were last taken from here.
+    /// The largest assignment since `Best` was last taken.
     best: Record,
+    /// Eliminated variables count as assigned so thresholds remain reachable after BVE.
+    eliminated: usize,
+    /// Number of rephases performed so far, and conflicts left until the next.
     turns: u64,
     left: u64,
-    /// The value that all start with, and the other one.
+    /// The initial polarity, and its opposite.
     first: u8,
     second: u8,
 }
@@ -37,6 +49,7 @@ impl Phases {
             last: vec![TRUE; count],
             target: Record { values: Vec::zeroed(count), size: 0 },
             best: Record { values: Vec::zeroed(count), size: 0 },
+            eliminated: 0,
             turns: 0,
             left: INTERVAL,
             first: TRUE,
@@ -44,11 +57,17 @@ impl Phases {
         }
     }
 
-    /// Starts with false instead of true.
-    pub fn start_false(&mut self) {
-        self.first = FALSE;
-        self.second = TRUE;
-        self.fill(FALSE);
+    /// Clones phase state for a worker, optionally inverting its initial polarity.
+    pub fn for_worker(&self, starts_false: bool) -> Phases {
+        let mut phases = self.clone();
+        if starts_false {
+            phases.first = FALSE;
+            phases.second = TRUE;
+            phases.fill(FALSE);
+            phases.target.clear();
+            phases.best.size = 0;
+        }
+        phases
     }
 
     /// The literal of this variable to decide.
@@ -56,8 +75,7 @@ impl Phases {
         let index = variable as usize;
         let target = if is_calm { at(&self.target.values, index)? } else { UNSET };
         let value = if target == UNSET { at(&self.last, index)? } else { target };
-        let positive = variable.checked_mul(2)?;
-        Some(if value == TRUE { positive } else { negated(positive) })
+        literal_of(variable, value)
     }
 
     /// The literal was true until now.
@@ -66,13 +84,22 @@ impl Phases {
         put(&mut self.last, (literal / 2) as usize, value_of(literal))
     }
 
-    /// Makes room for so many variables.
-    pub fn fit(&mut self, variables: u32) {
+    /// Makes room for so many variables, and updates the count of eliminated variables.
+    pub fn fit(&mut self, variables: u32, values: &[u8]) {
         'grow: while self.last.len() < variables as usize {
             self.last.push(self.first);
             self.target.values.push(UNSET);
             self.best.values.push(UNSET);
         }
+        let mut eliminated = 0usize;
+        let mut i = 0usize;
+        'gone: while i < values.len() {
+            if values[i] == GONE {
+                eliminated = eliminated.wrapping_add(1);
+            }
+            i += 2;
+        }
+        self.eliminated = eliminated;
     }
 
     /// Starts anew, as if nothing was assigned yet.
@@ -80,35 +107,49 @@ impl Phases {
         self.fill(self.first);
     }
 
-    /// These literals are true together without a conflict.
+    /// These literals are true together without a conflict (calm mode only).
     pub fn record(&mut self, literals: &[u32]) -> Option<()> {
-        self.target.improve(literals)?;
-        self.best.improve(literals)
+        let size = literals.len().wrapping_add(self.eliminated);
+        self.target.improve(literals, size)?;
+        self.best.improve(literals, size)
     }
 
-    /// Counts a conflict. Says whether the values started afresh.
-    pub fn count_conflict(&mut self) -> bool {
+    /// Counts a conflict towards the next rephase.
+    #[inline]
+    pub fn note_conflict(&mut self) {
         self.left = self.left.saturating_sub(1);
-        if self.left > 0 {
-            return false;
+    }
+
+    /// Which rephase is due now, if any (calm mode, or single-mode specialist workers).
+    pub fn rephase_due(&self, allowed: bool) -> Option<Rephase> {
+        if !allowed || self.left > 0 {
+            return None;
         }
-        let turn = self.turns;
+        Some(if self.turns == 0 {
+            Rephase::Original
+        } else if self.turns == 1 {
+            Rephase::Inverted
+        } else {
+            match (self.turns - 2) % 6 {
+                1 => Rephase::Flip,
+                3 => Rephase::Original,
+                5 => Rephase::Inverted,
+                _ => Rephase::Best,
+            }
+        })
+    }
+
+    /// Applies a calm-mode rephase after `undo(0)` and seeds `target` from the resulting `last`.
+    pub fn apply_rephase(&mut self, kind: Rephase) {
         self.turns = self.turns.wrapping_add(1);
         self.left = self.turns.wrapping_add(1).wrapping_mul(INTERVAL);
-        if turn == 0 {
-            self.fill(self.first);
-        } else if turn == 1 {
-            self.fill(self.second);
-        } else {
-            match (turn - 2) % 6 {
-                1 => self.flip(),
-                3 => self.fill(self.first),
-                5 => self.fill(self.second),
-                _ => self.take_best(),
-            }
+        match kind {
+            Rephase::Original => self.fill(self.first),
+            Rephase::Inverted => self.fill(self.second),
+            Rephase::Best => self.take_best(),
+            Rephase::Flip => self.flip(),
         }
-        self.target.clear();
-        true
+        self.target.seed_from(&self.last);
     }
 
     fn fill(&mut self, value: u8) {
@@ -140,16 +181,26 @@ impl Phases {
 }
 
 impl Record {
-    fn improve(&mut self, literals: &[u32]) -> Option<()> {
-        if literals.len() <= self.size {
+    /// Overlays the assigned literals without clearing previously saved/seeded values (Kissat).
+    fn improve(&mut self, literals: &[u32], size: usize) -> Option<()> {
+        if size <= self.size {
             return Some(());
         }
-        self.clear();
-        self.size = literals.len();
+        self.size = size;
         for &literal in literals {
             put(&mut self.values, (literal / 2) as usize, value_of(literal))?;
         }
         Some(())
+    }
+
+    /// Seeds `target` from the freshly rephased `last` assignment and resets the threshold.
+    fn seed_from(&mut self, source: &[u8]) {
+        self.size = 0;
+        let mut i = 0;
+        'seed: while i < self.values.len() && i < source.len() {
+            self.values[i] = source[i];
+            i += 1;
+        }
     }
 
     fn clear(&mut self) {
@@ -160,6 +211,12 @@ impl Record {
             i += 1;
         }
     }
+}
+
+#[inline]
+fn literal_of(variable: u32, value: u8) -> Option<u32> {
+    let positive = variable.checked_mul(2)?;
+    Some(if value == TRUE { positive } else { negated(positive) })
 }
 
 /// The value of the literal's variable if the literal is true.

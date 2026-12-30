@@ -54,6 +54,7 @@ The solver simplifies the formula before the search and again while it runs, alw
 | `subsume.rt` | Subsumption and strengthening |
 | `eliminate.rt` | Bounded variable elimination, using gate definitions |
 | `factor.rt` | Bounded variable addition |
+| `lucky.rt` | Lucky-assignment search |
 | `probe.rt` | Failed literal probing |
 | `vivify.rt` | Shortens clauses by propagation |
 

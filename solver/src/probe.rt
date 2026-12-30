@@ -5,35 +5,6 @@ use engine::trail::UNSET;
 use engine::{Engine, Lesson, Outcome};
 use kernel::negated;
 
-/// Tries some simple assignments: all variables false or true, from the first to the last or back, as long as
-/// no other value follows (lucky phases, from CaDiCaL). If one has no conflict, it stays, and this says so.
-pub fn try_simple(engine: &mut Engine) -> bool
-    ensures { engine.new.problem ≡ engine.old.problem }
-{
-    let variables = engine.variables();
-    let mut attempt = 0u32;
-    'attempts: while attempt < 4 {
-        let mut i = 0;
-        let mut is_fine = true;
-        'decide: while is_fine && i < variables {
-            let variable = if attempt < 2 { i } else { variables - 1 - i };
-            let positive = variable.wrapping_mul(2);
-            i += 1;
-            if engine.trail().value(positive) == Some(UNSET) {
-                engine.decide(if attempt % 2 == 0 { negated(positive) } else { positive });
-                is_fine = !matches!(engine.propagate(), Outcome::Conflict(_));
-            }
-        }
-        if is_fine {
-            return true;
-        }
-        engine.undo(0);
-        attempt += 1;
-    }
-    engine.forget_phases();
-    false
-}
-
 #[derive(Drop)]
 pub struct Prober {
     /// By literal: how many literals were assigned at level 0 when it was last tried, plus 1.

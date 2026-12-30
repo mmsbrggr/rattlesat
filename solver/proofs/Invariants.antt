@@ -27,6 +27,7 @@ from Rattle.solver.crate.given use
     graph-impl-Graph-a-new-given, graph-impl-Graph-a-put_places-given, graph-impl-Index-look_up-given,
     graph-impl-Lists-new-given, hashes-hash_of_clause-given, leaders-impl-Leaders-next_best-given,
     leaders-impl-Leaders-next_in_clique-given, leaders-impl-Leaders-propagate-given, leaders-impl-Leaders-undo-given,
+    lucky-assign_pure-given, lucky-check_pure-given, lucky-greedy_pass-given, lucky-try_lucky-given,
     matches-impl-Matches-note_paths-given, matches-impl-Matches-sort-given, occurrences-impl-Occurrences-collect-given,
     occurrences-impl-Occurrences-settle-given, occurrences-impl-Occurrences-touch_all-given, parity-find-given,
     parity-impl-Rows-forget_uses-given, parity-impl-Rows-new-given, parity-impl-System-eliminate-given,
@@ -34,7 +35,7 @@ from Rattle.solver.crate.given use
     parity-implied-given, parity-merge-given, partition-impl-Partition-undo-given, partition-impl-Refiner-count-given,
     partition-impl-Refiner-refine-given, partition-impl-Refiner-split-given, partition-impl-Refiner-split_by-given,
     partition-impl-Refiner-start-given, probe-impl-Prober-fit-given, probe-impl-Prober-probe-given,
-    probe-try_simple-given, search-impl-Search-advance-given, signatures-different-given,
+    search-impl-Search-advance-given, signatures-different-given,
     signatures-moves_between-given, simplify-impl-Simplifier-eliminate-given, simplify-impl-Simplifier-simplify-given,
     simplify-impl-Simplifier-substitute-given, simplify-remove_eliminated-given, solve-given,
     substitute-impl-Graph-new-given, substitute-impl-Substituter-close-given,
@@ -601,15 +602,34 @@ partition-impl-Refiner-split = record {
   arrange = λ _. ⊤;
 }
 
--- ---- probe.rt
+-- ---- lucky.rt
 
-abbrev pub probe-try_simple {𝓁} : probe-try_simple-given {𝓁, _}
-probe-try_simple = record {
+abbrev pub lucky-check_pure {𝓁} : lucky-check_pure-given {𝓁, _}
+lucky-check_pure = record {
+  clauses = λ _. ⊤;
+  clauses-measure = λ now. 2 ^ 64 - now.next;
+  loop-literal = λ _. ⊤;
+}
+
+abbrev pub lucky-try_lucky {𝓁} : lucky-try_lucky-given {𝓁, _}
+lucky-try_lucky = record {
   attempts = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
-  decide = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
   attempts-measure = λ now. 2 ^ 64 - now.attempt;
+}
+
+abbrev pub lucky-assign_pure {𝓁} : lucky-assign_pure-given {𝓁, _}
+lucky-assign_pure = record {
+  pure = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
+  pure-measure = λ now. 2 ^ 64 - now.i;
+}
+
+abbrev pub lucky-greedy_pass {𝓁} : lucky-greedy_pass-given {𝓁, _}
+lucky-greedy_pass = record {
+  decide = λ now. now.engine.old.problem ≡ now.args.engine.old.problem;
   decide-measure = λ now. 2 ^ 64 - now.i;
 }
+
+-- ---- probe.rt
 
 abbrev pub probe-impl-Prober-fit {𝓁} : probe-impl-Prober-fit-given {𝓁, _}
 probe-impl-Prober-fit = record {

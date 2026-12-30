@@ -29,6 +29,7 @@ use propagate::{Watches, attach_all, enter, imply, propagate};
 use trail::{FALSE, TRUE, Trail};
 
 pub use analyze::Learned;
+pub use phases::Rephase;
 pub use propagate::Outcome;
 
 ghost { from Rattle.formula.specs use given_by, satisfies };
@@ -114,10 +115,7 @@ impl Parts {
             order.set_mode(is_calm);
         }
         order.set_decay(decay);
-        let mut phases = self.phases.clone();
-        if starts_false {
-            phases.start_false();
-        }
+        let phases = self.phases.for_worker(starts_false);
         Parts { trail: self.trail.for_worker(), work: self.work, analyzer: Analyzer::new(0), order, phases }
     }
 
@@ -142,7 +140,7 @@ impl Engine {
         let variables = kernel.variables();
         let watches = Watches::new(kernel.literals(), work);
         analyzer.fit(variables);
-        phases.fit(variables);
+        phases.fit(variables, trail.values());
         order.fit(variables);
         Ok(Engine { kernel, trail, watches, analyzer, order, phases })
     }
@@ -405,20 +403,43 @@ impl Engine {
         Lesson::Learned(learned)
     }
 
-    /// Notes the literals that had no conflict, for the phases. Call it before `learn`.
+    /// Notes the literals that had no conflict, for the phases (calm mode only). Call it before `learn`.
     pub fn record(&mut self)
         ensures { self.new ≡ self.old }
     {
-        self.phases.record(self.trail.below_last());
+        if self.order.is_calm() {
+            self.phases.record(self.trail.below_last());
+        }
     }
 
-    /// Counts a conflict for the phases. If they start anew, it goes back.
-    pub fn count_conflict(&mut self)
-        ensures { (self.new.problem ≡ self.old.problem) × (self.new.memory ≡ self.old.memory) }
+    /// Notes all literals on a consistent trail, for the phases (calm mode only). Call before `restart`/`undo`.
+    pub fn record_consistent(&mut self)
+        ensures { self.new ≡ self.old }
     {
-        if self.phases.count_conflict() {
-            self.undo(0);
+        if self.order.is_calm() {
+            self.phases.record(self.trail.literals());
         }
+    }
+
+    /// Counts a conflict for rephasing (calm mode, or single-mode specialist workers).
+    pub fn note_conflict(&mut self, always: bool)
+        ensures { self.new ≡ self.old }
+    {
+        if always || self.order.is_calm() {
+            self.phases.note_conflict();
+        }
+    }
+
+    /// Which rephase is due now, if any.
+    pub fn rephase_due(&self, always: bool) -> Option<Rephase> {
+        self.phases.rephase_due(always || self.order.is_calm())
+    }
+
+    /// Applies a rephase after `undo(0)` and seeds `target` from `last`.
+    pub fn apply_rephase(&mut self, kind: Rephase)
+        ensures { self.new ≡ self.old }
+    {
+        self.phases.apply_rephase(kind);
     }
 
     /// Adds a clause of another kernel, unless it is of no use here. Goes back only as far as needed.

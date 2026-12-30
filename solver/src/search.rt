@@ -1,9 +1,10 @@
 //! The search: it decides literals, propagates them, and learns a clause from each conflict (conflict-driven clause
 //! learning, from GRASP, Chaff and MiniSat). It runs in rounds, and tidies up between them.
 
+use crate::mode::Mode;
 use crate::restarts::Restarts;
 use crate::tidy::Tidier;
-use engine::{Engine, Finish, Lesson, Outcome};
+use engine::{Engine, Finish, Lesson, Outcome, Rephase};
 use kernel::{Full, Refutation};
 
 ghost { from Rattle.engine.specs use IsFalse, State };
@@ -45,6 +46,7 @@ pub struct Counts {
 
 #[derive(Drop)]
 pub struct Search {
+    mode: Mode,
     restarts: Restarts,
     pub tidier: Tidier,
     /// How many conflicts are left in this round, and how many it has in all.
@@ -72,6 +74,7 @@ impl Search {
         }
     {
         Search {
+            mode: Mode::new(),
             restarts: Restarts::new(),
             tidier: Tidier::new(variables),
             until_reduction: 0,
@@ -90,6 +93,7 @@ impl Search {
         ensures { (result.reduction ≡ self.now.reduction) × (result.until_reduction ≡ self.now.until_reduction) }
     {
         let mut search = Search {
+            mode: self.mode.clone(),
             restarts: self.restarts.clone(),
             tidier: self.tidier.for_worker(variables),
             until_reduction: self.until_reduction,
@@ -102,7 +106,7 @@ impl Search {
             counts: self.counts,
         };
         if let Some(is_calm) = is_calm {
-            search.restarts.stay(is_calm);
+            search.mode.stay(is_calm);
         }
         search.restarts.configure(margin, luby);
         search
@@ -144,7 +148,7 @@ impl Search {
                 engine.facts();
                 continue;
             } else {
-                self.restart(&mut engine);
+                self.maintain(&mut engine);
                 self.counts.decisions = self.counts.decisions.wrapping_add(1);
                 if engine.decide_next() {
                     continue;
@@ -167,7 +171,7 @@ impl Search {
     }
 
     /// Tidies up, and starts a round that is longer than the last. It fails if the formula has no model.
-    fn start_round(&mut self, engine: Engine) -> Result<Engine, Refutation>
+    fn start_round(&mut self, mut engine: Engine) -> Result<Engine, Refutation>
         ensures { (it : _) → result ≡ Ok it → it.problem ≡ engine.problem }
         ensures refuted { (it : _) → result ≡ Err it → IsRefuted engine.problem it.lines }
         ensures rounds {
@@ -176,6 +180,7 @@ impl Search {
               × (self.new.is_worker ≡ self.old.is_worker)
         }
     {
+        engine.record_consistent();
         self.reduction = self.reduction.saturating_add(REDUCTION_STEP);
         self.until_reduction = self.reduction;
         let before = engine.work();
@@ -184,9 +189,9 @@ impl Search {
         Ok(engine)
     }
 
-    /// Goes back if it is time for that.
+    /// Switches mode, restarts, or rephases when settled and due (following Kissat's order).
     #[inline]
-    fn restart(&mut self, engine: &mut Engine)
+    fn maintain(&mut self, engine: &mut Engine)
         ensures { (engine.new.problem ≡ engine.old.problem) × (engine.new.memory ≡ engine.old.memory) }
         ensures pace {
             (self.new.reduction ≡ self.old.reduction) × (self.new.until_reduction ≡ self.old.until_reduction)
@@ -200,15 +205,36 @@ impl Search {
         if !self.may_restart {
             return;
         }
-        if self.restarts.change_mode(engine.work().wrapping_sub(self.tidied)) {
+        let search_work = engine.work().wrapping_sub(self.tidied);
+        if self.mode.is_switch_due(self.counts.conflicts, search_work) {
             self.may_restart = false;
+            engine.record_consistent();
             engine.undo(0);
+            self.mode.switch(search_work);
+            self.restarts.reset_mode();
             engine.change_mode();
-        } else if self.restarts.is_due() {
+            if let Some(kind) = engine.rephase_due(self.mode.stays()) {
+                self.rephase(engine, kind);
+            }
+        } else if self.restarts.is_due(self.mode.is_calm()) {
             self.may_restart = false;
+            engine.record_consistent();
             engine.restart();
+        } else if let Some(kind) = engine.rephase_due(self.mode.stays()) {
+            self.may_restart = false;
+            self.rephase(engine, kind);
         }
         engine.facts();
+    }
+
+    /// Rephases in calm mode after recording the consistent trail and backtracking to level 0.
+    fn rephase(&mut self, engine: &mut Engine, kind: Rephase)
+        ensures { (engine.new.problem ≡ engine.old.problem) × (engine.new.memory ≡ engine.old.memory) }
+        ensures pace { specs.SamePace self.old self.new }
+    {
+        engine.record_consistent();
+        engine.undo(0);
+        engine.apply_rephase(kind);
     }
 
     /// Learns a clause from the conflict, goes back, and assigns its literal.
@@ -231,7 +257,7 @@ impl Search {
             return lesson;
         };
         self.may_restart = true;
-        self.restarts.count(learned.glue);
+        self.restarts.count(learned.glue, self.mode.is_calm());
         if self.is_worker && learned.level > 0 && learned.glue <= SHARED_GLUE {
             let len = match engine.kernel().clause(learned.clause) {
                 Some(literals) => literals.len(),
@@ -239,7 +265,7 @@ impl Search {
             };
             self.best.push(share_rank(learned.glue, len, learned.clause));
         }
-        engine.count_conflict();
+        engine.note_conflict(self.mode.stays());
         engine.facts();
         self.until_reduction = self.until_reduction.saturating_sub(1);
         Lesson::Learned(learned)

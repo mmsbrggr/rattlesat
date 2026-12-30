@@ -153,3 +153,44 @@ Ideas tried and dropped:
 - **Late single-pass binary-graph transitive reduction (`implications.rt`, `simplify.rt`):** regressed on `dev` (`35/58` vs `38/58`, `+1 -4`, `1.12×`, CI `0.96 to 1.31`), likely because removing direct binary shortcuts weakens RattleSAT's 1-hop binary-reason minimization (`origin.other`).
 - **ProbSAT local-search rephasing (`walk.rt`):** on 1 thread, all three schedule variants (`W1`–`W3`) were `1.05×–1.14×` slower even on a 16-instance SAT suite (`22/32`, `+4 -4` best). As a 6-thread specialist on 2 calm workers, unseen seeds 31+32 finished `22/26` vs `20/26` (`+4 -2`, `0.98×`, CI `0.83 to 1.16`) while slowing UNSAT spot checks by ~12%; dropped for failing the confirmation gate.
 - **SAT sweeping (`sweep.rt` / `tiny.rt`):** existing Kissat `--sweep=0` ablation (`bench/work/notes/sweep/kissat.txt`) and `real2` runs (`r-c.txt`) showed Kissat itself only gains on 3 of 38 real circuits while RattleSAT's prior 1,589-LOC sweeping branch lost solves on both real circuits (`37/64` vs `38/64`) and general `dev` (`51/60` vs `55/60`, `1.17×`); not ported.
+
+## Closing the SAT gap (rephasing, target phases, search maintenance, and lucky search)
+
+On SC 2025 (`comparison.md`), RattleSAT led Kissat overall (51 vs 48) and on UNSAT (26 vs 18), but trailed on SAT (25 vs 30). To diagnose the SAT gap without touching `heldout` or `instances-2025.csv`, we built a leak-free 37-instance SAT diagnostic pool (`dev` + `bench/work/tune/tuning.csv`, disjoint from `heldout` sources and families) and ablated Kissat 4.0.5 across all 37 instances (35 s CPU):
+
+- Kissat default: **18/37** (PAR-2 42.4 s); `--rephase=0`: **11/37** (50.7 s, `+2 -9`); `--target=0`: **12/37** (49.2 s, `+2 -8`); `--chrono=0`: **16/37** (44.2 s); `--walkeffort=0 --warmup=0`: **16/37** (42.6 s); `--walkeffort=0`: **17/37** (42.1 s); `--stable=2`: **17/37** (41.3 s). Target phases and rephasing accounted for nearly the entire SAT advantage.
+
+Inspecting RattleSAT's search loop against Kissat exposed seven root causes, fixed via a clean modular refactor (`engine/src/phases.rt`, `engine/src/lib.rt`, new `solver/src/mode.rt`, slimmed `solver/src/restarts.rt`, `solver/src/search.rt`, new `solver/src/lucky.rt`, `solver/src/tidy.rt`):
+
+1. **Rephase-order bug:** `Engine::count_conflict` previously overwrote `last` *before* `undo(0)`, so the next backtrack immediately clobbered the rephase with stale trail phases. Rephasing now runs only when settled inside `Search::maintain` (`mode → restart → rephase`) *after* `record_consistent()` and `undo(0)`.
+2. **Calm-only target/best & BVE-safe sizing:** `Phases::record` records only in calm mode and adds the count of eliminated variables (`Phases::fit`), keeping trail-size thresholds reachable after BVE. Consistent trails are also recorded before restarts, mode switches, rephases, and round boundaries.
+3. **Target seeding & Kissat overlay:** `Record::improve` overlays assigned literals onto `target`/`best` without calling `clear()`, and `apply_rephase` seeds `target` from the freshly rephased `last` (`Record::seed_from`) instead of wiping it to `UNSET`. (Unlike the earlier standalone removal of `clear()`, combining overlay with calm-only recording and `seed_from` avoids mixing focused-mode trails and sped `coloring-0b8d274c` up from 0.83 s to 0.11 s.)
+4. **Mode/restart separation:** extracted `Mode` (`solver/src/mode.rt`) from `Restarts`, calling `restarts.reset_mode()` on mode transitions while keeping `Search::maintain`'s potential-decrease proof intact without changing `solver/specs/Lib.antt`.
+5. **Work-capped lucky-assignment search (`solver/src/lucky.rt`):** extracted from `probe.rt`, adding zero-watch pure-polarity detection (`check_pure`), 1-level conflict flipping, and optional level-1 failed-literal learning. Runs non-learning before symmetry/parity/BVE (`EARLY_WORK = 5_000_000`, cutting `miter-9d20bb1b` from 2.10 s to 0.17 s while preserving symmetry breaking) and with learning after simplification (`LATE_WORK = 20_000_000`).
+
+Multi-seed ablation on the 27 active leak-free SAT instances (`seeds 0, 1, 2` = 81 runs, 30 s CPU, `//solver/try` without PGO):
+
+| Variant | Solved / 81 | PAR-2 (s) | vs Base (`+ -`, geo) |
+|---|---|---|---|
+| Baseline (`try_sat_base`) | 41 | 33.81 | — |
+| Kissat 4.0.5 | 42 | 33.31 | `+13 -12`, 1.236× |
+| `A0` (rephase after `undo(0)` only) | 40 | 34.15 | `+6 -7`, 0.978× |
+| `A1a` (calm-only + BVE offset + overlay + `seed_from`) | 46 | 30.88 | `+14 -9`, 0.839× |
+| `A1b` (same with `Record::clear()`) | 44 | 31.47 | `+11 -8`, 0.884× |
+| `A2s_ovly` (`A1a` + `mode.rt` + settled `maintain`) | 43 | 31.81 | `+7 -5`, **0.740×** (0.575–0.952) |
+| `C_lucky` (`A2s_ovly` + `lucky.rt`, uncapped) | 46 | 30.75 | `+13 -8`, 0.785× |
+| **Kept (`A2s_ovly` + work-capped `lucky.rt`)** | **45** | **31.19** | **`+13 -9`, 0.792×** |
+
+Verified PGO confirmation (`bazel build //rattlesat` with regenerated `profile.txt`, `antt-core --kernel both` passing with `axioms: none`), evaluated on brand-new unseen scrambled seeds never used during tuning:
+
+- **Unseen SAT (108 runs: `sat27 × seeds 71–74`, 30 s CPU):** **56/108** (PAR-2 **33.16 s**) vs verified baseline **51/108** (35.01 s, `+13 -8`) and Kissat 4.0.5 **51/108** (35.58 s, `+17 -12`, `0.690×` geomean).
+- **Unseen UNSAT (66 runs: `unsat22 × seeds 81–83`, 30 s CPU):** **39/66** (PAR-2 **26.28 s**) vs verified baseline **38/66** (26.53 s, `+1 -0`, `1.022×`, CI `0.986–1.060`).
+- **Full 37 leak-free SAT pool (seed 0, 45 s CPU):** **22/37** (PAR-2 **44.34 s**) vs verified baseline **15/37** (56.72 s, `+8 -1`, `0.638×`, CI `0.425–0.958`) and Kissat 4.0.5 **18/37** (52.39 s, `+5 -1`, `0.572×`), solving 5 of the 6 previously Kissat-only instances plus 3 solved by neither before.
+- **6-thread unseen seed 93 (35 `dev` formulas, 25 s wall, interleaved):** **25/35** (PAR-2 **16.14 s**) vs verified baseline **25/35** (16.69 s, `+2 -2`, `0.884×` geomean, CI `0.648–1.205`, including `circuit-multiplier` timeout→12.49 s, `hamiltonian-7d311f62` timeout→2.97 s, and `rbsat-3ed56242` 7.43 s→0.51 s).
+
+Ideas tried and dropped:
+
+- **Forced polarity phase on focused-only workers (`ForcedPhase`):** disabling phase saving on single-mode focused workers caused `prime-factoring` to regress to 0/2 in 6-thread runs (`seeds 91–92`); removing it restored 2/2 (`0.47×`) with zero effect on 1 thread.
+- **`Engine::warmup` + `walk.rt` local-search rephasing:** `B1_warm` (`40/81`, PAR-2 33.68 s) and `B2_walk` (`42/81`, PAR-2 32.68 s) both underperformed the simpler `A2s_ovly` + `lucky.rt` core while adding propagation/memory-proof complexity; dropped.
+- **Kissat `NLOG4N` mode schedule (`D_mode`) and global `NLOG3N` rephase schedule (`A2_nlog3`):** regressed on the 81-run SAT suite (`39/81`, 34.39 s and `38/81`, 35.05 s); dropped.
+- **Keeping `Record::clear()` inside settled `maintain` (`A2s_setl`):** regressed sharply (`35/81`, 36.47 s vs `43/81`, 31.81 s without `clear()`); dropped.

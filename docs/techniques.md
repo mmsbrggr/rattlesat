@@ -18,7 +18,7 @@ These are the techniques that RattleSAT uses, the files that implement them, and
 | Rating learned clauses by glue | [`notes.rt`](../engine/src/notes.rt) | [Audemard and Simon 2009](https://www.ijcai.org/proceedings/2009/74) (Glucose) |
 | Phase saving | [`phases.rt`](../engine/src/phases.rt) | [Pipatsrisawat and Darwiche 2007](https://doi.org/10.1007/978-3-540-72788-0_28) |
 | Target phases and rephasing | [`phases.rt`](../engine/src/phases.rt) | [Cai et al. 2022](https://doi.org/10.1613/jair.1.13666) |
-| Two alternating restart modes | [`restarts.rt`](../solver/src/restarts.rt) | [Oh 2015](https://doi.org/10.1007/978-3-319-24318-4_23), [CaDiCaL](https://github.com/arminbiere/cadical) |
+| Two alternating search modes | [`mode.rt`](../solver/src/mode.rt) | [Oh 2015](https://doi.org/10.1007/978-3-319-24318-4_23), [CaDiCaL](https://github.com/arminbiere/cadical) |
 | Restarts after conflicts with more glue than usual | [`restarts.rt`](../solver/src/restarts.rt) | [Audemard and Simon 2012](https://doi.org/10.1007/978-3-642-33558-7_11) (Glucose), [Biere and Fröhlich 2019](https://doi.org/10.29007/89dw) |
 | Luby restarts | [`restarts.rt`](../solver/src/restarts.rt) | [Luby et al. 1993](https://doi.org/10.1016/0020-0190(93)90029-9) |
 | Reusing the trail after a restart | [`lib.rt`](../engine/src/lib.rt) | [van der Tak et al. 2011](https://doi.org/10.3233/SAT190082) |
@@ -34,7 +34,7 @@ These are the techniques that RattleSAT uses, the files that implement them, and
 | Bounded variable addition | [`factor.rt`](../solver/src/factor.rt) | [Manthey et al. 2012](https://doi.org/10.1007/978-3-642-39611-3_14), [Haberlandt et al. 2023](https://doi.org/10.4230/LIPIcs.SAT.2023.11) |
 | Fixing units before there are watches | [`clauses.rt`](../solver/src/clauses.rt) | [Kissat](https://github.com/arminbiere/kissat) |
 | Failed literal probing | [`probe.rt`](../solver/src/probe.rt) | [Lynce and Marques-Silva 2003](https://doi.org/10.1109/TAI.2003.1250177) |
-| Lucky phases | [`probe.rt`](../solver/src/probe.rt) | [CaDiCaL](https://github.com/arminbiere/cadical) |
+| Lucky phases | [`lucky.rt`](../solver/src/lucky.rt) | [CaDiCaL](https://github.com/arminbiere/cadical), [Kissat](https://github.com/arminbiere/kissat) |
 | Vivification | [`vivify.rt`](../solver/src/vivify.rt) | [Piette et al. 2008](https://doi.org/10.3233/978-1-58603-891-5-525), [Li et al. 2020](https://doi.org/10.1016/j.artint.2019.103197) |
 
 ## Symmetries, parity and threads

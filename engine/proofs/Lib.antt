@@ -132,7 +132,7 @@ impl-Engine-new-invariant_of-result known =
     let kernel = known.args.kernel in
     let trail = known.in_ok-trail.field-0 in
     let fixes = known.renew-trail.ensures.unnamed-2 trail known.in_ok-trail.is in
-    let fits = ground_new kernel trail known.ranges-value-field-0.value-invariant.is_trail fixes in
+    let fits = ground_new kernel trail known.ranges-value-field-0.trail-invariant.is_trail fixes in
     let room = known.fit.ensures.value in
     let even = known.facts.ensures.value.5 in
     record {

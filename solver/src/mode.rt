@@ -1,0 +1,61 @@
+//! Alternation between focused mode (good at unsatisfiable formulas) and calm mode (good at satisfiable ones).
+//! Both modes receive equal work, with each pair of turns growing quadratically from the first turn's work (CaDiCaL).
+
+/// The first focused turn ends after this many conflicts.
+const FIRST_TURN: u64 = 1000;
+
+#[derive(Clone, Drop)]
+pub struct Mode {
+    is_calm: bool,
+    /// Whether this search stays permanently in its initial mode (specialist workers).
+    stays: bool,
+    /// Work of the first turn, and work target for the current turn.
+    unit: u64,
+    end: u64,
+    turns: u64,
+}
+
+impl Mode {
+    pub fn new() -> Mode {
+        Mode { is_calm: false, stays: false, unit: 0, end: 0, turns: 0 }
+    }
+
+    #[inline]
+    pub fn is_calm(&self) -> bool {
+        self.is_calm
+    }
+
+    #[inline]
+    pub fn stays(&self) -> bool {
+        self.stays
+    }
+
+    /// Stays in this mode from now on.
+    pub fn stay(&mut self, is_calm: bool) {
+        self.is_calm = is_calm;
+        self.stays = true;
+    }
+
+    /// Whether the current mode turn has finished.
+    pub fn is_switch_due(&self, conflicts: u64, work: u64) -> bool {
+        if self.stays {
+            return false;
+        }
+        if self.turns == 0 {
+            conflicts >= FIRST_TURN
+        } else {
+            work >= self.end
+        }
+    }
+
+    /// Switches between focused and calm modes and sets the next turn limit.
+    pub fn switch(&mut self, work: u64) {
+        if self.turns == 0 {
+            self.unit = work;
+        }
+        self.turns = self.turns.wrapping_add(1);
+        self.is_calm = !self.is_calm;
+        let pair = (self.turns / 2).wrapping_add(1);
+        self.end = work.wrapping_add(self.unit.wrapping_mul(pair).wrapping_mul(pair));
+    }
+}

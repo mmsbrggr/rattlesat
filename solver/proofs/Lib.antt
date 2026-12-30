@@ -24,7 +24,7 @@ from Rattle.solver.crate.needs use
     prover-impl-Prover-advance-returns-goal, prover-impl-Prover-begin-new-requires-clause-below-goal,
     prover-impl-Prover-begin-returns-goal, search-impl-Search-advance-prove-goal,
     search-impl-Search-advance-returns-in-Err-goal, search-impl-Search-advance-search-preserved-4-goal,
-    search-impl-Search-advance-search-preserved-goal, search-impl-Search-restart-returns-clause-falls-goal,
+    search-impl-Search-advance-search-preserved-goal, search-impl-Search-maintain-returns-clause-falls-goal,
     solve-alone-preserved-goal, solve-alone-smaller-goal, solve-new-requires-clause-below-goal,
     solve-returns-else-new-goal, solve-returns-goal, solve-returns-in-Satisfiable-goal,
     symmetries-impl-Symmetries-add-invariant_of-self-2-goal, symmetries-impl-Symmetries-add-loop-change-preserved-goal,
@@ -338,7 +338,7 @@ search-impl-Search-advance-prove known =
       | inr way ↦
           let (missed, is_false) = way.finish.ensures.missed _ way.in-Missed.is in
           let decided = way.decide_next.ensures.same way.if-decide_next.is in
-          let same = ap (λ it. it.problem) (missed ∙ decided) ∙ way.restart.ensures.value.0 in
+          let same = ap (λ it. it.problem) (missed ∙ decided) ∙ way.maintain.ensures.value.0 in
           rw way.engine-is (same ∙ kept ∙ start, rw (way.conflict-is, missed) is_false)
     ]
 
@@ -349,7 +349,7 @@ search-impl-Search-advance-search-preserved-4 known =
     let now = known.after-match-outcome in
     let worker : now.self.is_worker ≡ known.search.self.is_worker = elim now.branch [
       | inl way ↦ ap (λ it. it.is_worker) way.self-is
-      | inr way ↦ ap (λ it. it.is_worker) way.self-is ∙ way.restart.ensures.pace.3
+      | inr way ↦ ap (λ it. it.is_worker) way.self-is ∙ way.maintain.ensures.pace.3
     ] in
     let before : (slack : ℕ) → Paced slack known.search.self known.search.engine
           → Paced slack now.self now.engine
@@ -365,12 +365,12 @@ search-impl-Search-advance-search-preserved-4 known =
             | inr way ↦
                 let missed = (way.finish.ensures.missed _ way.in-Missed.is).0 in
                 let decided = way.decide_next.ensures.same way.if-decide_next.is in
-                let pace = way.restart.ensures.pace in
+                let pace = way.maintain.ensures.pace in
                 rw (way.self-is, way.engine-is, missed, decided)
-                  (same_paced slack known.search.self way.borrow-restart-else-until_reduction-eq0.new
-                      known.borrow-propagate.new way.borrow-restart.new pace.0 pace.1
-                      (ap length way.restart.ensures.value.1) moved,
-                    omega only (way.restart.ensures.falls slack, less))
+                  (same_paced slack known.search.self way.borrow-maintain-else-until_reduction-eq0.new
+                      known.borrow-propagate.new way.borrow-maintain.new pace.0 pace.1
+                      (ap length way.maintain.ensures.value.1) moved,
+                    omega only (way.maintain.ensures.falls slack, less))
           ] in
     (known.learn.ensures.value ∙ known.prove.0,
       known.learn.ensures.worker ∙ worker ∙ start.1,
@@ -387,30 +387,84 @@ search-impl-Search-advance-returns-in-Err known =
       (known.propagate-outcome.ensures.value.0 ∙ known.search.invariant.0)
       (known.start_round.ensures.refuted _ known.in-Err.is)
 
-pub search-impl-Search-restart-returns-clause-falls {𝓁} : search-impl-Search-restart-returns-clause-falls-goal {𝓁}
-search-impl-Search-restart-returns-clause-falls known slack =
-    let after = known.if-change_mode.engine in
-    let went : known.if-change_mode.self-may_restart ≡ false → after.memory ≡ known.args.engine.old.memory
-          → potential slack known.args.self.new after ≤ potential slack known.args.self.old known.args.engine.old =
-        λ not same.
-          let falls = went_back slack known.args.self.old known.args.self.new known.args.engine.old after
-              (ap (λ it. it.reduction) known.end-self) (ap (λ it. length it.best) known.end-self)
-              known.if-not-may_restart.is (ap (λ it. it.may_restart) known.end-self ∙ not) (ap length same)
-              known.facts-2.ensures.value.1 in
-          omega only falls in
-    let falls : potential slack known.args.self.new after ≤ potential slack known.args.self.old known.args.engine.old =
-        elim known.if-change_mode.branch [
-          | inl way ↦ went way.self-may_restart-is
-              (ap (λ it. it.memory) (way.engine-is ∙ way.change_mode-then-change_mode.ensures.value)
-                ∙ way.undo.ensures.value.1)
-          | inr way ↦ elim way.if-is_due.branch [
-              | inl then ↦ went (way.self-may_restart-is ∙ then.self-may_restart-is)
-                  (ap (λ it. it.memory) (way.engine-is ∙ then.engine-is) ∙ then.restart.ensures.value.1)
-              | inr then ↦ rw (known.end-self, way.self-may_restart-is ∙ then.self-may_restart-is,
-                    way.engine-is ∙ then.engine-is) (le_refl _)
-            ]
-        ] in
-    rw known.end-engine falls
+pub search-impl-Search-maintain-returns-clause-falls {𝓁} : search-impl-Search-maintain-returns-clause-falls-goal {𝓁}
+search-impl-Search-maintain-returns-clause-falls known slack =
+    let before = known.args.self.old in
+    let after = known.args.self.new in
+    let engine = known.args.engine.old in
+    let engine_after = known.args.engine.new in
+    let may : before.may_restart ≡ true = grind only known.if-not-may_restart.is in
+    elim known.if-is_switch_due.branch [
+      | inl way ↦
+          let mem_before : way.borrow-change_mode.new.memory ≡ engine.memory =
+              ap (λ it. it.memory) way.change_mode.ensures.value
+              ∙ way.undo.ensures.value.1
+              ∙ ap (λ it. it.memory) way.record_consistent.ensures.value in
+          elim way.after-match-rephase_due.branch [
+            | inl rep ↦
+                let same_self = known.end-self ∙ way.self-is ∙ rep.self-is in
+                let same_eng = known.end-engine ∙ way.engine-is ∙ rep.engine-is in
+                let mem : engine_after.memory ≡ engine.memory =
+                    ap (λ it. it.memory) same_eng ∙ rep.rephase.ensures.value.1 ∙ mem_before in
+                omega only (went_back slack before after engine engine_after
+                  (ap (λ it. it.reduction) same_self ∙ rep.rephase.ensures.pace.0)
+                  (ap (λ it. length it.best) same_self ∙ rep.rephase.ensures.pace.3)
+                  may
+                  (ap (λ it. it.may_restart) same_self ∙ rep.rephase.ensures.pace.2)
+                  (ap length mem)
+                  (rw known.end-engine known.facts-2.ensures.value.1))
+            | inr no_rep ↦
+                let same_self = known.end-self ∙ way.self-is ∙ no_rep.self-is in
+                let same_eng = known.end-engine ∙ way.engine-is ∙ no_rep.engine-is in
+                let mem : engine_after.memory ≡ engine.memory =
+                    ap (λ it. it.memory) same_eng ∙ mem_before in
+                omega only (went_back slack before after engine engine_after
+                  (ap (λ it. it.reduction) same_self)
+                  (ap (λ it. length it.best) same_self)
+                  may
+                  (ap (λ it. it.may_restart) same_self)
+                  (ap length mem)
+                  (rw known.end-engine known.facts-2.ensures.value.1))
+          ]
+      | inr way ↦
+          elim way.if-is_due.branch [
+            | inl rest ↦
+                let same_self = known.end-self ∙ way.self-is ∙ rest.self-is in
+                let same_eng = known.end-engine ∙ way.engine-is ∙ rest.engine-is in
+                let mem : engine_after.memory ≡ engine.memory =
+                    ap (λ it. it.memory) same_eng
+                    ∙ rest.restart.ensures.value.1
+                    ∙ ap (λ it. it.memory) rest.record_consistent-then-is_due.ensures.value in
+                omega only (went_back slack before after engine engine_after
+                  (ap (λ it. it.reduction) same_self)
+                  (ap (λ it. length it.best) same_self)
+                  may
+                  (ap (λ it. it.may_restart) same_self)
+                  (ap length mem)
+                  (rw known.end-engine known.facts-2.ensures.value.1))
+            | inr no_rest ↦
+                elim no_rest.after-match-rephase_due-else-is_due.branch [
+                  | inl rep ↦
+                      let same_self = known.end-self ∙ way.self-is ∙ no_rest.self-is ∙ rep.self-is in
+                      let same_eng = known.end-engine ∙ way.engine-is ∙ no_rest.engine-is ∙ rep.engine-is in
+                      let mem : engine_after.memory ≡ engine.memory =
+                          ap (λ it. it.memory) same_eng ∙ rep.rephase-in-Some.ensures.value.1 in
+                      omega only (went_back slack before after engine engine_after
+                        (ap (λ it. it.reduction) same_self ∙ rep.rephase-in-Some.ensures.pace.0)
+                        (ap (λ it. length it.best) same_self ∙ rep.rephase-in-Some.ensures.pace.3)
+                        may
+                        (ap (λ it. it.may_restart) same_self ∙ rep.rephase-in-Some.ensures.pace.2)
+                        (ap length mem)
+                        (rw known.end-engine known.facts-2.ensures.value.1))
+                  | inr no_rep ↦
+                      let same_self = known.end-self ∙ way.self-is ∙ no_rest.self-is ∙ no_rep.self-is in
+                      let same_eng = known.end-engine ∙ way.engine-is ∙ no_rest.engine-is ∙ no_rep.engine-is in
+                      rw (ap (λ it. it.reduction) same_self, ap (λ it. length it.best) same_self,
+                          ap (λ it. it.may_restart) same_self, same_eng)
+                        (le_refl (potential slack before engine))
+                ]
+          ]
+    ]
 
 -- ---- symmetries.rt
 
